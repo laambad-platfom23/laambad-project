@@ -7,6 +7,7 @@ import { useTheme } from "next-themes";
 import { Logo } from "@/components/ui/logo";
 import { SmartSearch } from "@/components/landing/smart-search";
 import { LandingHeaderAuth } from "@/components/landing/landing-header-auth";
+import { MobileSiteMenu } from "@/components/landing/mobile-site-menu";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -28,46 +29,37 @@ export function MarketingSiteHeader(_props: Props = {}) {
     <header className="sticky top-0 z-50 shadow-none">
       <div className="border-b border-white/10 bg-[#0B1F3A] dark:border-b-0 dark:bg-[#030A14]">
         <div className="mx-auto min-h-[72px] max-w-[1440px] px-4 py-2.5 sm:px-6 lg:px-8 lg:py-3">
-          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center lg:gap-4">
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_minmax(280px,1fr)_auto] lg:items-center lg:gap-4">
             <div className="flex items-center justify-between gap-3 lg:contents">
               <div className="flex min-w-0 shrink-0 items-center gap-4 lg:gap-6">
                 <Logo size="md" href="/" variant="dark" className="opacity-100" />
               </div>
               <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 md:gap-2">
                 <div className="hidden items-center gap-3 lg:flex xl:gap-4">
+                  {/* the links that fit; the menu (☰) has all of them. "Be Instructor" is in the hero and the menu. */}
                   <Link href="/courses" className={navLink}>
                     Courses
                   </Link>
                   <Link href="/books" className={navLink}>
                     Books
                   </Link>
-                  <Link href="/diplomas" className={navLink}>
+                  <Link href="/diplomas" className={cn(navLink, "hidden xl:inline")}>
                     Diplomas
                   </Link>
-                  <Link href="/learning-paths" className={navLink}>
+                  <Link href="/learning-paths" className={cn(navLink, "hidden xl:inline")}>
                     Learning paths
                   </Link>
-                  <Link href="/about" className={cn(navLink, "hidden xl:inline")}>
+                  <Link href="/about" className={cn(navLink, "hidden 2xl:inline")}>
                     About
                   </Link>
-                  <Link href="/dashboard" className={navLink}>
+                  <Link href="/dashboard" className={cn(navLink, "hidden 2xl:inline")}>
                     My learning
-                  </Link>
-                  <Link
-                    href="/instructor"
-                    className="whitespace-nowrap rounded-full border-2 border-[#E84A27] bg-[#E84A27] px-3.5 py-1.5 text-sm font-semibold !text-white shadow-sm shadow-[#E84A27]/30 transition duration-300 hover:-translate-y-0.5 hover:bg-[#D03F1F] hover:!text-white hover:shadow-md dark:border-[#FF6B45] dark:bg-[#E84A27] dark:!text-white dark:hover:bg-[#FF6B45] dark:hover:!text-white"
-                  >
-                    Be Instructor
                   </Link>
                 </div>
                 <ShoppingCartSheet className="text-white/90 hover:bg-white/15 hover:text-white dark:text-white/90 dark:hover:bg-white/15" />
-                <button
-                  type="button"
-                  className={cn(iconBtn, "hidden md:flex")}
-                  aria-label="Notifications"
-                >
+                <Link href="/dashboard/notifications" className={cn(iconBtn, "hidden xl:flex")} aria-label="Notifications">
                   <Bell className="h-5 w-5" />
-                </button>
+                </Link>
                 <button
                   type="button"
                   onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -78,6 +70,7 @@ export function MarketingSiteHeader(_props: Props = {}) {
                   <Moon className="hidden h-5 w-5 dark:block" />
                 </button>
                 <LandingHeaderAuth variant="navBlue" />
+                <MobileSiteMenu className="2xl:hidden" />
               </div>
             </div>
             <div className="mx-auto flex w-full min-w-0 justify-center lg:col-start-2 lg:row-start-1 lg:justify-center">
