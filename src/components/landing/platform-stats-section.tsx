@@ -61,7 +61,7 @@ export function PlatformStatsSection() {
 
   const items = data
     ? [
-        { icon: Users, value: data.students, label: "Students" },
+        { icon: Users, value: data.students, label: "Learners" },
         { icon: BookOpen, value: data.courses, label: "Courses" },
         { icon: GraduationCap, value: data.instructors, label: "Instructors" },
         { icon: Award, value: data.certificates, label: "Certificates issued" },

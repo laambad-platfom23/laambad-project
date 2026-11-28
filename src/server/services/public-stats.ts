@@ -39,11 +39,19 @@ export async function publicInstructors(page = 1, pageSize = 6) {
         where: { id: { in: ids }, deletedAt: null, isActive: true },
         select: { id: true, name: true, avatarUrl: true },
       }),
-      // distinct students per instructor (across that instructor's published courses)
+      // distinct learners per instructor (across that instructor's published courses) — only enrollments that
+      // give access (active / completed and paid or free, like hasCourseAccess): cancelled, on-hold and unpaid
+      // ones are not learners; staff accounts and the instructor are not counted either
       prisma.$queryRaw<{ instructor_id: string; n: bigint }[]>`
         SELECT c.instructor_id, count(DISTINCT e.user_id) AS n
-        FROM enrollments e JOIN courses c ON c.id = e.course_id
-        WHERE c.status = 'published' AND c.deleted_at IS NULL AND e.deleted_at IS NULL
+        FROM enrollments e
+        JOIN courses c ON c.id = e.course_id
+        JOIN users u ON u.id = e.user_id
+        JOIN roles r ON r.id = u.role_id
+        WHERE c.status = 'published' AND c.deleted_at IS NULL AND e.deleted_at IS NULL AND u.deleted_at IS NULL
+          AND lower(e.status) IN ('active', 'completed')
+          AND lower(e.payment_status) IN ('paid', 'not_required', 'free')
+          AND r.slug = 'user' AND e.user_id <> c.instructor_id
         GROUP BY c.instructor_id`,
     ]);
     const count = new Map(grouped.map((g) => [g.instructorId, g._count._all]));

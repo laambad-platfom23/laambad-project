@@ -38,7 +38,7 @@ export const SODEMY_TEAM: TeamMember[] = [
     id: "design-lead",
     name: "Amina Hassan",
     title: "Head of Graphic Design",
-    bio: "Graphic Design instructor with deep Adobe Illustrator, Photoshop, and branding experience — helping students build strong portfolios.",
+    bio: "Graphic Design instructor with deep Adobe Illustrator, Photoshop, and branding experience — helping learners build strong portfolios.",
     imageKey: "team_design_lead_image",
     nameKey: "team_design_lead_name",
     titleKey: "team_design_lead_title",
@@ -94,7 +94,7 @@ export const SODEMY_PARTNERS: PartnerLogo[] = [
 ];
 
 export const SODEMY_ABOUT_BLURB =
-  "Laambad is an e-learning platform offering practical courses taught by experienced instructors — so students gain job-ready skills and certificates.";
+  "Laambad is an e-learning platform offering practical courses taught by experienced instructors — so learners gain job-ready skills and certificates.";
 
 export function initialsFromName(name: string, fallback: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

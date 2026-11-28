@@ -47,7 +47,6 @@ import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/ui/logo";
 import { useAuthStore } from "@/store/auth-store";
 import {
-  defaultDashboardPathForUser,
   isAdminUser,
   isStaffUser,
   type AuthLikeUser,
@@ -202,7 +201,8 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const navItems = (isStaffUser(user) ? staffNavItems : studentNavItems).filter(
     (item) => !item.visible || item.visible(user),
   );
-  const logoHref = isStaffUser(user) ? defaultDashboardPathForUser(user) : "/";
+  // the logo always opens the website's home page (students, instructors and admins)
+  const logoHref = "/";
 
   // Admin: number of orders waiting for approval (one cheap count, refreshed every minute).
   const showOrders = isAdminUser(user);

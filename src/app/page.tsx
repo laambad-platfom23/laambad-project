@@ -7,7 +7,6 @@ import { FeaturedCoursesSection } from "@/components/landing/featured-courses";
 import { MarketingSiteHeader } from "@/components/landing/marketing-site-header";
 import { HeroEconomicBackdrop } from "@/components/landing/hero-economic-backdrop";
 import { HeroCeoShowcase } from "@/components/landing/hero-ceo-showcase";
-import { HeroRotatingBadge } from "@/components/landing/hero-rotating-badge";
 import { HeroRotatingTitle } from "@/components/landing/hero-rotating-title";
 import { CategoryPillarsSection } from "@/components/landing/category-pillars-section";
 import { OurTeamSection } from "@/components/landing/our-team-section";
@@ -45,7 +44,6 @@ export default function LandingPage() {
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 py-6 sm:py-8 lg:py-10">
           <div className="grid items-center gap-8 sm:gap-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:items-stretch lg:gap-8 xl:gap-10">
             <div className="hero-stagger flex max-w-xl flex-col justify-center self-stretch lg:max-w-none">
-              <HeroRotatingBadge />
               <h1 className="font-bold leading-[1.08] tracking-[-0.02em] text-[clamp(1.35rem,0.55rem+3.5vw,3.05rem)] sm:leading-[1.06] lg:leading-[1.05]">
                 <HeroRotatingTitle />
               </h1>
@@ -74,7 +72,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-4 flex flex-wrap gap-2.5 text-xs sm:mt-5 sm:gap-3 sm:text-sm">
                 {[
-                  { icon: Users, label: stats ? `${stats.students.toLocaleString()} arday` : "Arday badan" },
+                  { icon: Users, label: stats ? `${stats.students.toLocaleString()} learners` : "Learners" },
                   { icon: BookOpen, label: categoryCount ? `${categoryCount} categories` : "Online courses" },
                   { icon: Award, label: "Certificates" },
                 ].map(({ icon: Icon, label }, i) => (

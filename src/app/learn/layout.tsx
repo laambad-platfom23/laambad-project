@@ -23,7 +23,7 @@ export default function LearnLayout({ children }: { children: React.ReactNode })
       >
         <div className="flex h-[3.75rem] w-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-5 lg:px-8">
           <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-6">
-            <Logo size="sm" href="/dashboard/my-learning" />
+            <Logo size="sm" href="/" />
             <nav
               className="hidden min-w-0 items-center gap-1 text-sm font-medium text-[#0B1F3A]/80 dark:text-white/90 sm:flex sm:gap-1"
               aria-label="Learn navigation"

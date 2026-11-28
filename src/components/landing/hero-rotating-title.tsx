@@ -10,7 +10,8 @@ const FALLBACK_WORDS = ["Online courses"];
 
 export function HeroRotatingTitle() {
   const { data } = usePublicCategories();
-  const loaded = subjectCategories(data, 6).map((c) => shortCategoryLabel(c.name));
+  // Phase 2: only the 4 main subjects take turns (fewer moving names in the hero)
+  const loaded = subjectCategories(data, 4).map((c) => shortCategoryLabel(c.name));
   const WORDS = loaded.length > 0 ? loaded : FALLBACK_WORDS;
   const [active, setActive] = useState(0);
 
@@ -19,7 +20,7 @@ export function HeroRotatingTitle() {
     if (mq.matches) return;
     const id = window.setInterval(() => {
       setActive((i) => (i + 1) % WORDS.length);
-    }, 2400);
+    }, 3200);
     return () => window.clearInterval(id);
   }, [WORDS.length]);
 

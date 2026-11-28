@@ -92,7 +92,7 @@ export function AboutTeaserSection({ className }: { className?: string }) {
               {SODEMY_ABOUT_BLURB}
             </p>
             <p className="mt-3 text-base leading-relaxed text-[#0A1830]/80 dark:text-white/75">
-              Students learn from experienced instructors, follow a quality curriculum, and earn a recognized certificate — ready for freelancing or professional work.
+              Learners study with experienced instructors, follow a quality curriculum, and earn a recognized certificate — ready for freelancing or professional work.
             </p>
             <div className="mt-8">
               <Button

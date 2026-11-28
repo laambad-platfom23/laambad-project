@@ -92,7 +92,7 @@ export function OurTeamSection({ className }: { className?: string }) {
             Instructors &amp; leaders
           </h2>
           <p className="mt-3 text-base leading-relaxed text-[#0A1830]/90 dark:text-white/85">
-            A skilled team dedicated to helping Laambad students grow in digital careers.
+            A skilled team dedicated to helping Laambad learners grow in digital careers.
           </p>
         </Reveal>
 
