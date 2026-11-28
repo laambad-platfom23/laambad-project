@@ -34,7 +34,9 @@ export default function LearningPathsPage() {
     queryFn: () => learningPathsApi.list().then((r) => r.data),
     enabled: !!user,
   });
-  const paged = usePaged(data);
+  // Phase 2: a student sees only the paths they are on; every path is on /learning-paths
+  const shown = admin ? data ?? [] : (data ?? []).filter((p) => p.courses.some((c) => c.enrolled));
+  const paged = usePaged(shown);
 
   const remove = useMutation({
     mutationFn: (id: string) => learningPathsApi.remove(id),
@@ -51,15 +53,21 @@ export default function LearningPathsPage() {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
             <Route className="h-7 w-7 text-primary" />
-            Learning paths
+            {admin ? "Learning paths" : "My learning paths"}
           </h1>
-          <p className="mt-1 text-muted-foreground">Step-by-step programs: take the courses in order to master a skill.</p>
+          <p className="mt-1 text-muted-foreground">
+            {admin ? "Step-by-step programs: take the courses in order to master a skill." : "The paths you are on, with your progress through their courses."}
+          </p>
         </div>
         {admin ? (
           <Button onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" /> New path
           </Button>
-        ) : null}
+        ) : (
+          <Button asChild variant="outline">
+            <Link href="/learning-paths">Browse learning paths</Link>
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -68,14 +76,19 @@ export default function LearningPathsPage() {
             <Skeleton key={i} className="h-56 rounded-xl" />
           ))}
         </div>
-      ) : !data?.length ? (
+      ) : !shown.length ? (
         <Card className="border-dashed">
           <CardContent className="py-14 text-center">
             <MapIcon className="mx-auto h-10 w-10 text-muted-foreground/50" />
-            <p className="mt-3 font-semibold">No learning paths yet</p>
+            <p className="mt-3 font-semibold">{admin ? "No learning paths yet" : "You are not on a learning path yet"}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {admin ? "Create the first path from your courses." : "New programs will appear here soon."}
+              {admin ? "Create the first path from your courses." : "Choose a path on the website and start its first course."}
             </p>
+            {!admin ? (
+              <Button asChild size="sm" className="mt-4">
+                <Link href="/learning-paths">Browse learning paths</Link>
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       ) : (

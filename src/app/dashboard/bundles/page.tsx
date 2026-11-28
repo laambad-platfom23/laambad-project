@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Check, GraduationCap, Loader2, Pencil, Plus, Search, ShoppingCart, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, GraduationCap, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,20 +16,20 @@ import { coursesApi } from "@/services/api/courses";
 import { bundleApi, money, type Bundle } from "@/services/api/course-features";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
-import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
-import { MANUAL_PAYMENT_TEXT } from "@/lib/payment-info";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
 
-/** A5: diplomas (course bundles). Students buy one and get all its courses; admins build and approve. */
+/**
+ * A5: diplomas (course bundles). Admins build them and approve the payments.
+ * Phase 2: a student sees here only the diplomas they bought (or are paying for); every diploma is on /diplomas.
+ */
 export default function BundlesPage() {
   const user = useAuthStore((s) => s.user);
   const admin = isAdminUser(user);
   const qc = useQueryClient();
   const [tab, setTab] = useState<"store" | "orders">("store");
-  const [buying, setBuying] = useState<Bundle | null>(null);
   const [editing, setEditing] = useState<Bundle | "new" | null>(null);
 
   const list = useQuery({ queryKey: ["bundles", user?.id], queryFn: () => bundleApi.list().then((r) => r.data), enabled: !!user });
@@ -46,7 +46,9 @@ export default function BundlesPage() {
     mutationFn: (id: string) => bundleApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["bundles"] }),
   });
-  const listPage = usePaged(list.data);
+  const mine = (list.data ?? []).filter((b) => b.owned || b.pending);
+  const shownList = admin ? list.data ?? [] : mine;
+  const listPage = usePaged(shownList);
   const ordersPage = usePaged(orders.data);
 
   return (
@@ -54,15 +56,23 @@ export default function BundlesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <GraduationCap className="h-7 w-7 text-primary" /> Diplomas
+            <GraduationCap className="h-7 w-7 text-primary" /> {admin ? "Diplomas" : "My diplomas"}
           </h1>
-          <p className="mt-1 text-muted-foreground">Several courses together at one price — one payment opens them all.</p>
+          <p className="mt-1 text-muted-foreground">
+            {admin ? "Several courses together at one price — one payment opens them all." : "The diplomas you bought. Every course of a diploma is in My courses."}
+          </p>
         </div>
         {admin ? (
           <Button onClick={() => setEditing("new")}>
             <Plus className="h-4 w-4" /> New diploma
           </Button>
-        ) : null}
+        ) : (
+          <Button asChild variant="outline">
+            <Link href="/diplomas">
+              <ExternalLink className="h-4 w-4" /> Browse diplomas
+            </Link>
+          </Button>
+        )}
       </div>
 
       {admin ? (
@@ -118,9 +128,19 @@ export default function BundlesPage() {
         )
       ) : list.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
-      ) : !list.data?.length ? (
+      ) : !shownList.length ? (
         <Card className="border-dashed">
-          <CardContent className="py-12 text-center text-sm text-muted-foreground">No diplomas yet.</CardContent>
+          <CardContent className="py-12 text-center text-sm text-muted-foreground">
+            <GraduationCap className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+            {admin ? "No diplomas yet." : "You have no diploma yet."}
+            {!admin ? (
+              <div className="mt-4">
+                <Button asChild size="sm">
+                  <Link href="/diplomas">Browse diplomas</Link>
+                </Button>
+              </div>
+            ) : null}
+          </CardContent>
         </Card>
       ) : (
         <div className="space-y-4">
@@ -168,9 +188,12 @@ export default function BundlesPage() {
                     <Button variant="outline" disabled>
                       Payment being verified
                     </Button>
-                  ) : b.status === "published" ? (
-                    <Button onClick={() => setBuying(b)}>
-                      <ShoppingCart className="h-4 w-4" /> {b.effective_price === 0 ? "Enroll" : "Buy diploma"}
+                  ) : null}
+                  {b.status === "published" ? (
+                    <Button asChild variant="ghost">
+                      <Link href={`/diplomas/${encodeURIComponent(b.slug)}`}>
+                        <ExternalLink className="h-4 w-4" /> View on the website
+                      </Link>
                     </Button>
                   ) : null}
                   {admin ? (
@@ -192,116 +215,8 @@ export default function BundlesPage() {
         </div>
       )}
 
-      {buying ? <BuyDialog bundle={buying} onClose={() => setBuying(null)} /> : null}
       {editing ? <BundleEditor bundle={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
     </div>
-  );
-}
-
-function BuyDialog({ bundle, onClose }: { bundle: Bundle; onClose: () => void }) {
-  const qc = useQueryClient();
-  const [method, setMethod] = useState<"waafi" | "manual">("waafi");
-  const [phone, setPhone] = useState("");
-  const [reference, setReference] = useState("");
-  const [manualDone, setManualDone] = useState(false);
-  const price = bundle.effective_price === 0 ? "Free" : money(bundle.effective_price, bundle.currency);
-  const pay = useMutation({
-    mutationFn: async () => {
-      if (bundle.effective_price === 0) {
-        await bundleApi.enrollFree(bundle.id);
-        return { outcome: "approved" as const, message: "" };
-      }
-      if (method === "waafi") return (await bundleApi.payWaafi(bundle.id, phone)).data;
-      await bundleApi.payManual(bundle.id, phone, reference || undefined);
-      return { outcome: "manual" as const, message: "" };
-    },
-    onSuccess: (r) => {
-      qc.invalidateQueries({ queryKey: ["bundles"] });
-      qc.invalidateQueries({ queryKey: ["dashboard-overview"] });
-      if (r.outcome === "approved") {
-        toast.success("All courses are open — good luck!");
-        onClose();
-      } else if (r.outcome === "declined") toast.error(r.message || "The payment was declined.");
-      else if (r.outcome === "manual") setManualDone(true);
-      else {
-        toast.message(r.message);
-        onClose();
-      }
-    },
-    onError: (e) => toast.error(getApiErrorMessage(e, "Payment failed")),
-  });
-  const wa = `https://wa.me/${SODEMY_CONTACT.whatsappUrl.replace(/\D/g, "")}?text=${encodeURIComponent(
-    [`Asc, waxaan iibsaday diploma Laambad (Manual payment).`, `Diploma: ${bundle.title}`, `Lacagta: ${price}`, phone ? `Lambarka: ${phone}` : "", reference ? `Transaction ID: ${reference}` : ""]
-      .filter(Boolean)
-      .join("\n")
-  )}`;
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>{bundle.title}</DialogTitle>
-          <DialogDescription>
-            {bundle.course_count} courses · {price}
-          </DialogDescription>
-        </DialogHeader>
-        {manualDone ? (
-          <div className="space-y-3 text-center">
-            <p className="text-sm">Request submitted. We open the courses after checking your transfer.</p>
-            <Button asChild className="w-full">
-              <a href={wa} target="_blank" rel="noopener noreferrer">
-                Send confirmation on WhatsApp
-              </a>
-            </Button>
-          </div>
-        ) : bundle.effective_price === 0 ? (
-          <Button onClick={() => pay.mutate()} disabled={pay.isPending}>
-            {pay.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Enroll in all courses
-          </Button>
-        ) : (
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!pay.isPending) pay.mutate();
-            }}
-          >
-            <div className="grid grid-cols-2 gap-2">
-              {(["waafi", "manual"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMethod(m)}
-                  className={cn("rounded-lg border px-3 py-2 text-left text-sm", method === m ? "border-brand bg-brand-soft font-semibold" : "hover:bg-muted/60")}
-                >
-                  {m === "waafi" ? "Pay now (PIN)" : "Manual payment"}
-                </button>
-              ))}
-            </div>
-            {method === "manual" ? (
-              <p className="text-sm text-muted-foreground">
-                Send <strong className="text-foreground">{price}</strong> to <strong className="text-foreground">{MANUAL_PAYMENT_TEXT}</strong>, then submit.
-              </p>
-            ) : (
-              <p className="text-sm text-muted-foreground">You will get a prompt on your phone — confirm it with your PIN.</p>
-            )}
-            <div className="space-y-1.5">
-              <Label>{method === "waafi" ? "Mobile number to pay with" : "Number you paid from"}</Label>
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="61 234 5678" inputMode="tel" />
-            </div>
-            {method === "manual" ? (
-              <div className="space-y-1.5">
-                <Label>Transaction ID (optional)</Label>
-                <Input value={reference} onChange={(e) => setReference(e.target.value)} />
-              </div>
-            ) : null}
-            <Button type="submit" className="w-full" disabled={!phone.trim() || pay.isPending}>
-              {pay.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {pay.isPending && method === "waafi" ? "Waiting for your PIN…" : method === "waafi" ? `Pay ${price}` : "Submit request"}
-            </Button>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

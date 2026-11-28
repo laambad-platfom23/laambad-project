@@ -68,8 +68,9 @@ const studentNavItems: NavItem[] = [
   // flat list (the former "My Learning" group's tabs are top-level items)
   { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
   { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
-  { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route },
-  { label: "Diplomas", href: "/dashboard/bundles", icon: Layers },
+  // Phase 2: only the student's own paths / diplomas (all of them are on the website)
+  { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route },
+  { label: "My diplomas", href: "/dashboard/bundles", icon: Layers },
   { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
   { label: "Books", href: "/dashboard/books", icon: BookMarked },
@@ -79,7 +80,6 @@ const studentNavItems: NavItem[] = [
   { label: "Resources", href: "/dashboard/resources", icon: FolderOpen },
   { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
   { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
-  { label: "Reviews", href: "/dashboard/reviews", icon: Star },
   { label: "Certificates", href: "/dashboard/certificates", icon: Award },
   { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },

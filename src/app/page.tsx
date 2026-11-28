@@ -12,6 +12,7 @@ import { CategoryPillarsSection } from "@/components/landing/category-pillars-se
 import { OurTeamSection } from "@/components/landing/our-team-section";
 import { PlatformStatsSection } from "@/components/landing/platform-stats-section";
 import { InstructorsSection } from "@/components/landing/instructors-section";
+import { ProgramsSections } from "@/components/landing/programs-sections";
 import { ClientsPartnersSection } from "@/components/landing/clients-partners-section";
 import { AboutTeaserSection } from "@/components/landing/about-teaser-section";
 import { HomeSocialDock } from "@/components/landing/home-social-dock";
@@ -104,6 +105,9 @@ export default function LandingPage() {
       <CategoryPillarsSection />
 
       <FeaturedCoursesSection />
+
+      {/* Phase 2: diplomas and learning paths are shown on the website */}
+      <ProgramsSections />
 
       <InstructorsSection />
 

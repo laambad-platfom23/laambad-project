@@ -15,8 +15,8 @@ interface LogoProps {
    * dark = the logo sits on a navy / dark surface (sidebar, site header, footer, navy panels).
    * light = a white card (even in the dark theme).
    * auto = follow the theme.
-   * The logo is ALWAYS shown in its own colours (navy wordmark, orange play marks and tagline): on a dark
-   * surface it sits on a small white badge instead of being turned white.
+   * No background behind the logo: light surfaces get the navy wordmark, dark surfaces the white wordmark —
+   * the orange play marks and the orange "E-learning platform" stay orange on both.
    */
   variant?: "auto" | "dark" | "light";
   /** Centre the logo artwork inside its box (default: left, for headers/sidebars). */
@@ -30,10 +30,13 @@ const sizes = {
   md: { h: 42, title: "text-lg", sub: "text-[10px]" },
   lg: { h: 54, title: "text-2xl", sub: "text-xs" },
 };
-/** The Laambad logo (CMS upload and the built-in file) is 491 × 167. */
+/** The Laambad logo (CMS upload and the built-in files) is 491 × 167. */
 const LOGO_RATIO = 491 / 167;
 
+/** Navy wordmark, orange play marks and tagline — for light surfaces */
 const LOGO_FALLBACK = "/images/laambad-logo.png";
+/** The same logo for navy / dark surfaces: white wordmark, the orange stays orange (transparent background) */
+const LOGO_ON_DARK = "/images/laambad-logo-dark.png";
 
 function useCmsLogoSrc(override?: string): string {
   const { data: settings } = useSiteSettings();
@@ -41,12 +44,7 @@ function useCmsLogoSrc(override?: string): string {
   return resolveSiteImage(settings, "logo_image") || LOGO_FALLBACK;
 }
 
-/** White badge behind the logo on dark surfaces, so its navy and orange stay exactly as designed. */
-const BADGE = "rounded-xl bg-white px-2.5 py-1.5 shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45)] ring-1 ring-black/5";
-const BADGE_IN_DARK_THEME =
-  "dark:rounded-xl dark:bg-white dark:px-2.5 dark:py-1.5 dark:shadow-[0_6px_18px_-8px_rgba(0,0,0,0.45)] dark:ring-1 dark:ring-black/5";
-
-/** The Laambad logo in its original colours. */
+/** The Laambad logo in its own colours, without any background. */
 function LogoIcon({
   size = "md",
   src,
@@ -59,34 +57,30 @@ function LogoIcon({
   src?: string;
   center?: boolean;
   className?: string;
-  /** on a navy / dark surface (sidebar, footer, navy panels): white badge */
+  /** on a navy / dark surface (sidebar, footer, navy panels): the white-wordmark logo */
   onDark?: boolean;
-  /** on a white card even in the dark theme: no badge */
+  /** on a white card even in the dark theme: always the navy-wordmark logo */
   forceLight?: boolean;
 }) {
   const s = sizes[size];
   const imageSrc = useCmsLogoSrc(src);
   const width = Math.round(s.h * LOGO_RATIO);
+  const img = (source: string, extra?: string) => (
+    <Image
+      key={`${source}-${extra ?? ""}`}
+      src={source}
+      alt="Laambad — E-learning platform"
+      fill
+      className={cn("object-contain", center ? "object-center" : "object-left", extra)}
+      priority
+      sizes={`${width}px`}
+      unoptimized={source.startsWith("http")}
+    />
+  );
 
   return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center",
-        onDark ? BADGE : !forceLight ? BADGE_IN_DARK_THEME : null,
-        className,
-      )}
-    >
-      <span className="relative block" style={{ width, height: s.h }}>
-        <Image
-          src={imageSrc}
-          alt="Laambad — E-learning platform"
-          fill
-          className={cn("object-contain", center ? "object-center" : "object-left")}
-          priority
-          sizes={`${width}px`}
-          unoptimized={imageSrc.startsWith("http")}
-        />
-      </span>
+    <span className={cn("relative inline-block shrink-0 bg-transparent", className)} style={{ width, height: s.h }}>
+      {onDark ? img(LOGO_ON_DARK) : forceLight ? img(imageSrc) : [img(imageSrc, "dark:hidden"), img(LOGO_ON_DARK, "hidden dark:block")]}
     </span>
   );
 }

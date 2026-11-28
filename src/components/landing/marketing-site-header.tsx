@@ -41,7 +41,13 @@ export function MarketingSiteHeader(_props: Props = {}) {
                   <Link href="/books" className={navLink}>
                     Books
                   </Link>
-                  <Link href="/about" className={navLink}>
+                  <Link href="/diplomas" className={navLink}>
+                    Diplomas
+                  </Link>
+                  <Link href="/learning-paths" className={navLink}>
+                    Learning paths
+                  </Link>
+                  <Link href="/about" className={cn(navLink, "hidden xl:inline")}>
                     About
                   </Link>
                   <Link href="/dashboard" className={navLink}>
