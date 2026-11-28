@@ -91,8 +91,22 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
     );
   }
 
+  // Phase 2: "Sign in" comes first and is the main button; "Sign up" is a text link (on phones it is in the menu)
   return (
     <>
+      <Button
+        size="sm"
+        className={cn(
+          "rounded-full border px-4 font-semibold shadow-sm transition sm:px-5",
+          gold && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90",
+          navBlue &&
+            "border-white bg-white text-[#0B1F3A] hover:bg-white/90 dark:border-white dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/90",
+          !gold && !navBlue && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90"
+        )}
+        asChild
+      >
+        <Link href="/login">Sign in</Link>
+      </Button>
       <Button
         variant="ghost"
         size="sm"
@@ -102,19 +116,6 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
           navBlue &&
             "text-white/90 hover:bg-white/15 hover:text-white dark:hover:text-[#FF8A66]",
           !gold && !navBlue && "text-gray-800 dark:text-gray-100"
-        )}
-        asChild
-      >
-        <Link href="/login">Log in</Link>
-      </Button>
-      <Button
-        size="sm"
-        className={cn(
-          "rounded-full border px-4 font-semibold shadow-sm transition sm:px-5",
-          gold && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90",
-          navBlue &&
-            "border-white bg-white text-[#0B1F3A] hover:bg-white/90 dark:border-white dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/90",
-          !gold && !navBlue && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90"
         )}
         asChild
       >

@@ -150,10 +150,13 @@ export function MobileSiteMenu({ className }: { className?: string }) {
       <SheetTrigger asChild>
         <button
           type="button"
-          className={cn("rounded-full p-2 text-white/90 transition-colors hover:bg-white/15 hover:text-white", className)}
+          className={cn(
+            "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20",
+            className
+          )}
           aria-label="Open the menu"
         >
-          <Menu className="h-6 w-6" />
+          <Menu className="h-5 w-5" />
         </button>
       </SheetTrigger>
       <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto p-0">

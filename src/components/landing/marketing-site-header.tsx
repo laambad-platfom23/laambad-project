@@ -34,7 +34,7 @@ export function MarketingSiteHeader(_props: Props = {}) {
               <div className="flex min-w-0 shrink-0 items-center gap-4 lg:gap-6">
                 <Logo size="md" href="/" variant="dark" className="opacity-100" />
               </div>
-              <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 md:gap-2">
+              <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-1.5 md:gap-2">
                 <div className="hidden items-center gap-3 lg:flex xl:gap-4">
                   {/* the links that fit; the menu (☰) has all of them. "Be Instructor" is in the hero and the menu. */}
                   <Link href="/courses" className={navLink}>
@@ -70,7 +70,7 @@ export function MarketingSiteHeader(_props: Props = {}) {
                   <Moon className="hidden h-5 w-5 dark:block" />
                 </button>
                 <LandingHeaderAuth variant="navBlue" />
-                <MobileSiteMenu className="2xl:hidden" />
+                <MobileSiteMenu className="xl:hidden" />
               </div>
             </div>
             <div className="mx-auto flex w-full min-w-0 justify-center lg:col-start-2 lg:row-start-1 lg:justify-center">
