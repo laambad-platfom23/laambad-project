@@ -1064,12 +1064,16 @@ model Book {
   pageCount   Int?      @map("page_count")
   /// A12: "Practise what this book teaches"
   courseId    String?   @map("course_id") @db.Uuid
+  /// A14: what the admin asked to change (status "rejected"), and when the instructor sent it for review
+  reviewNote  String?   @map("review_note") @db.Text
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz()
 
   orders   BookOrder[]
   course   Course?        @relation(fields: [courseId], references: [id])
   progress BookProgress[]
   reviews  BookReview[]
 
+  @@index([createdBy], map: "books_created_by_idx")
   @@map("books")
 }
 

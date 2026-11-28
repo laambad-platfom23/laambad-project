@@ -505,14 +505,20 @@ export interface DashboardOverview {
 
 /** GET /api/v1/dashboard/institute-stats — staff institute KPIs + charts. */
 export interface InstituteStatsOverview {
+  /** Phase 2: "instructor" = only the instructor's own courses and students */
+  scope?: "instructor";
   counts: {
     learners: number;
     programmes: number;
-    research_papers: number;
-    assignment_tasks: number;
+    research_papers?: number;
+    assignment_tasks?: number;
+    /** instructor scope */
+    courses_total?: number;
+    quiz_attempts?: number;
+    to_grade?: number;
   };
   enrollment_trend: { month: string; count: number }[];
-  weekly_activity: { day: string; submissions: number; reviews: number }[];
+  weekly_activity: { day: string; submissions: number; reviews?: number; quiz_attempts?: number }[];
   learners_mom_pct?: number;
 }
 

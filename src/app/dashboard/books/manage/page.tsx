@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, FileUp, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileUp, Loader2, MessageSquareWarning, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +18,7 @@ import { uploadsApi } from "@/services/api/uploads";
 import { coursesApi } from "@/services/api/courses";
 import { shrinkImage } from "@/components/dashboard/asset-upload-button";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -27,31 +28,72 @@ function money(cents: number, currency = "USD") {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
 
-/** A2 admin: publish books (PDF, free or paid) and approve manual book payments. */
-export default function ManageBooksPage() {
+/** A14: the four states of a book, in the words both sides understand */
+function StatusBadge({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    draft: { label: "Draft", cls: "bg-muted text-muted-foreground" },
+    pending: { label: "Waiting for review", cls: "bg-warning-soft text-warning" },
+    published: { label: "Published", cls: "bg-success-soft text-success" },
+    rejected: { label: "Changes requested", cls: "bg-destructive/10 text-destructive" },
+  };
+  const m = map[status] ?? { label: status, cls: "bg-muted text-muted-foreground" };
+  return <span className={cn("inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold", m.cls)}>{m.label}</span>;
+}
+
+/**
+ * Books (A2 admin, A14 instructors): instructors add their own books like their courses and send them for review;
+ * an admin approves (publishes) or asks for changes, and handles the book payments.
+ */
+function ManageBooksInner() {
   const user = useAuthStore((s) => s.user);
+  const admin = isAdminUser(user);
+  const staff = !!user && isStaffUser(user);
   const qc = useQueryClient();
+  const params = useSearchParams();
   const [tab, setTab] = useState<"books" | "orders">("books");
+  const [filter, setFilter] = useState<"all" | "pending">(params.get("status") === "pending" ? "pending" : "all");
   const [editing, setEditing] = useState<Book | "new" | null>(null);
+  const [reviewing, setReviewing] = useState<Book | null>(null);
 
   const books = useQuery({
-    queryKey: ["books", user?.id],
-    queryFn: () => booksApi.list().then((r) => r.data),
-    enabled: isAdminUser(user),
+    queryKey: ["staff-books", user?.id],
+    queryFn: () => booksApi.staffList().then((r) => r.data),
+    enabled: staff,
   });
   const orders = useQuery({
     queryKey: ["book-orders"],
     queryFn: () => booksApi.orders().then((r) => r.data),
-    enabled: isAdminUser(user) && tab === "orders",
+    enabled: admin && tab === "orders",
   });
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["staff-books"] });
+    qc.invalidateQueries({ queryKey: ["books"] });
+    qc.invalidateQueries({ queryKey: ["admin-pending-books"] });
+  };
 
   const remove = useMutation({
     mutationFn: (id: string) => booksApi.remove(id),
     onSuccess: () => {
       toast.success("Book removed");
-      qc.invalidateQueries({ queryKey: ["books"] });
+      refresh();
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not remove")),
+  });
+  const submit = useMutation({
+    mutationFn: (id: string) => booksApi.submit(id),
+    onSuccess: () => {
+      toast.success("Sent for review — an admin will check the book and publish it");
+      refresh();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not send the book for review")),
+  });
+  const approveBook = useMutation({
+    mutationFn: (id: string) => booksApi.review(id, true),
+    onSuccess: () => {
+      toast.success("Published — the instructor was told");
+      refresh();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not publish")),
   });
   const approve = useMutation({
     mutationFn: (id: string) => booksApi.approveOrder(id),
@@ -67,21 +109,31 @@ export default function ManageBooksPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not reject")),
   });
 
-  const booksPage = usePaged(books.data);
+  const all = books.data ?? [];
+  const pendingCount = all.filter((b) => b.status === "pending").length;
+  const shown = filter === "pending" ? all.filter((b) => b.status === "pending") : all;
+  const booksPage = usePaged(shown, { resetKey: filter });
   const ordersPage = usePaged(orders.data);
 
-  if (!isAdminUser(user)) {
-    return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
+  if (!staff) {
+    return <p className="py-16 text-center text-muted-foreground">Admins and instructors only.</p>;
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/dashboard/books" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-            <ArrowLeft className="h-4 w-4" /> Books
-          </Link>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">Manage books</h1>
+          {admin ? (
+            <Link href="/dashboard/books" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+              <ArrowLeft className="h-4 w-4" /> Books
+            </Link>
+          ) : null}
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">{admin ? "Manage books" : "My books"}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            {admin
+              ? "Every book, who added it and its state. Books from instructors wait for your review before students see them."
+              : "Add your books like your courses: write the details, upload the PDF and send it for review. An admin publishes it."}
+          </p>
         </div>
         {tab === "books" ? (
           <Button onClick={() => setEditing("new")}>
@@ -90,57 +142,143 @@ export default function ManageBooksPage() {
         ) : null}
       </div>
 
-      <div className="inline-flex rounded-lg border p-1">
-        {(["books", "orders"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={cn(
-              "rounded-md px-4 py-1.5 text-sm font-medium transition",
-              tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {t === "books" ? "Books" : "Book orders"}
-          </button>
-        ))}
-      </div>
+      {admin ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex rounded-lg border p-1">
+            {(["books", "orders"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={cn(
+                  "rounded-md px-4 py-1.5 text-sm font-medium transition",
+                  tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {t === "books" ? "Books" : "Book orders"}
+              </button>
+            ))}
+          </div>
+          {tab === "books" ? (
+            <div className="flex gap-2">
+              {(
+                [
+                  ["all", `All (${all.length})`],
+                  ["pending", `Waiting for review (${pendingCount})`],
+                ] as const
+              ).map(([k, label]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter(k)}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-sm font-medium transition",
+                    filter === k ? "border-brand bg-brand text-white" : "hover:bg-muted",
+                    k === "pending" && pendingCount > 0 && filter !== k && "border-warning/50 text-warning"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {tab === "books" ? (
         books.isLoading ? (
           <Skeleton className="h-64 rounded-xl" />
-        ) : !books.data?.length ? (
+        ) : !shown.length ? (
           <Card className="border-dashed">
-            <CardContent className="py-14 text-center text-sm text-muted-foreground">No books yet.</CardContent>
+            <CardContent className="py-14 text-center text-sm text-muted-foreground">
+              {filter === "pending" ? "No book is waiting for review." : admin ? "No books yet." : "You have not added a book yet. Use “New book”."}
+            </CardContent>
           </Card>
         ) : (
           <div className="space-y-4">
-          <div className="divide-y rounded-xl border bg-card">
-            {booksPage.slice.map((b) => (
-              <div key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{b.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {b.author ? `${b.author} · ` : ""}
-                    {b.is_free ? "Free" : money(b.price, b.currency)} · {b.has_file ? `PDF ${b.file_size ? `${(b.file_size / 1048576).toFixed(1)} MB` : ""}` : "no PDF yet"}
-                  </p>
-                </div>
-                <Badge variant={b.status === "published" ? "default" : "secondary"}>{b.status}</Badge>
-                <Button size="sm" variant="outline" onClick={() => setEditing(b)}>
-                  <Pencil className="h-4 w-4" /> Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-destructive"
-                  onClick={() => window.confirm(`Remove "${b.title}"? Students who bought it lose access.`) && remove.mutate(b.id)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            ))}
-          </div>
-          <PaginationBar page={booksPage.page} pageSize={booksPage.size} total={booksPage.total} onPage={booksPage.setPage} noun="books" />
+            <div className="divide-y rounded-xl border bg-card">
+              {booksPage.slice.map((b) => {
+                const canEdit = admin || b.mine;
+                const canSubmit = !admin && b.mine && (b.status === "draft" || b.status === "rejected");
+                const canDelete = admin || (b.mine && b.status !== "published");
+                return (
+                  <div key={b.id} className="space-y-2 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      {b.cover_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={b.cover_url} alt="" className="h-14 w-10 shrink-0 rounded object-cover" />
+                      ) : (
+                        <span className="h-14 w-10 shrink-0 rounded bg-muted" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium">{b.title}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {b.author ? `${b.author} · ` : ""}
+                          {b.is_free ? "Free" : money(b.price, b.currency)} ·{" "}
+                          {b.has_file ? `PDF ${b.file_size ? `${(b.file_size / 1048576).toFixed(1)} MB` : ""}${b.page_count ? ` · ${b.page_count} pages` : ""}` : "no PDF yet"}
+                          {admin && b.owner ? ` · added by ${b.mine ? "you" : b.owner.name}` : ""}
+                          {b.status === "pending" && b.submitted_at ? ` · sent ${formatDateTime(b.submitted_at)}` : ""}
+                        </p>
+                      </div>
+                      <StatusBadge status={b.status} />
+                      <div className="flex flex-wrap gap-2">
+                        {admin && b.status === "pending" ? (
+                          <>
+                            <Button size="sm" disabled={approveBook.isPending} onClick={() => window.confirm(`Publish "${b.title}"?`) && approveBook.mutate(b.id)}>
+                              <Check className="h-4 w-4" /> Approve
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => setReviewing(b)}>
+                              <MessageSquareWarning className="h-4 w-4" /> Request changes
+                            </Button>
+                          </>
+                        ) : null}
+                        {canSubmit ? (
+                          <Button
+                            size="sm"
+                            disabled={submit.isPending || !b.has_file}
+                            title={b.has_file ? undefined : "Upload the PDF first"}
+                            onClick={() => submit.mutate(b.id)}
+                          >
+                            <Send className="h-4 w-4" /> Send for review
+                          </Button>
+                        ) : null}
+                        <Button asChild size="sm" variant="ghost" title="Preview">
+                          <Link href={`/books/${encodeURIComponent(b.slug)}`} target="_blank">
+                            <ExternalLink className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                        {canEdit ? (
+                          <Button size="sm" variant="outline" onClick={() => setEditing(b)}>
+                            <Pencil className="h-4 w-4" /> Edit
+                          </Button>
+                        ) : null}
+                        {canDelete ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-destructive"
+                            aria-label="Remove"
+                            onClick={() => window.confirm(`Remove "${b.title}"?${b.status === "published" ? " Students who bought it lose access." : ""}`) && remove.mutate(b.id)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                    {b.status === "rejected" && b.review_note ? (
+                      <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm">
+                        <span className="font-semibold text-destructive">What to change: </span>
+                        {b.review_note}
+                      </p>
+                    ) : null}
+                    {!admin && b.status === "pending" ? (
+                      <p className="text-xs text-muted-foreground">An admin is checking this book. You get a notification when it is published.</p>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            <PaginationBar page={booksPage.page} pageSize={booksPage.size} total={booksPage.total} onPage={booksPage.setPage} noun="books" />
           </div>
         )
       ) : orders.isLoading ? (
@@ -182,17 +320,56 @@ export default function ManageBooksPage() {
       )}
 
       {editing ? (
-        <BookEditor
-          book={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => qc.invalidateQueries({ queryKey: ["books"] })}
-        />
+        <BookEditor book={editing === "new" ? null : editing} admin={admin} onClose={() => setEditing(null)} onSaved={refresh} />
       ) : null}
+      {reviewing ? <RequestChanges book={reviewing} onClose={() => setReviewing(null)} onDone={refresh} /> : null}
     </div>
   );
 }
 
-function BookEditor({ book, onClose, onSaved }: { book: Book | null; onClose: () => void; onSaved: () => void }) {
+export default function ManageBooksPage() {
+  return (
+    <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
+      <ManageBooksInner />
+    </Suspense>
+  );
+}
+
+/** A14: the admin sends an instructor's book back with what to change. */
+function RequestChanges({ book, onClose, onDone }: { book: Book; onClose: () => void; onDone: () => void }) {
+  const [note, setNote] = useState("");
+  const send = useMutation({
+    mutationFn: () => booksApi.review(book.id, false, note.trim()),
+    onSuccess: () => {
+      toast.success("Sent back to the instructor");
+      onDone();
+      onClose();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not send")),
+  });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Request changes</DialogTitle>
+          <DialogDescription>{book.title}</DialogDescription>
+        </DialogHeader>
+        <Textarea rows={4} value={note} onChange={(e) => setNote(e.target.value)} placeholder="What should the instructor change? (required)" />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => send.mutate()} disabled={!note.trim() || send.isPending}>
+            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Send back
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BookEditor({ book, admin, onClose, onSaved }: { book: Book | null; admin: boolean; onClose: () => void; onSaved: () => void }) {
   const [current, setCurrent] = useState<Book | null>(book);
   const [title, setTitle] = useState(book?.title ?? "");
   const [author, setAuthor] = useState(book?.author ?? "");
@@ -203,11 +380,26 @@ function BookEditor({ book, onClose, onSaved }: { book: Book | null; onClose: ()
   const [published, setPublished] = useState(book?.status === "published");
   const [courseId, setCourseId] = useState(book?.course_id ?? "");
   const [uploading, setUploading] = useState<string | null>(null);
-  // A12: "Practise what this book teaches" — any course can be linked
+  // A12: "Practise what this book teaches" — admins: any course; instructors: one of their own courses
   const courses = useQuery({
-    queryKey: ["book-related-courses"],
-    queryFn: () => coursesApi.list(1, 200, false).then((r) => (r.data.data ?? []) as { id: string; title: string }[]),
+    queryKey: ["book-related-courses", admin],
+    queryFn: () => coursesApi.list(1, 200, !admin).then((r) => (r.data.data ?? []) as { id: string; title: string }[]),
     staleTime: 5 * 60_000,
+  });
+  const qc = useQueryClient();
+  const sendForReview = useMutation({
+    mutationFn: async () => {
+      if (!current) throw new Error("Save the book first");
+      return (await booksApi.submit(current.id)).data;
+    },
+    onSuccess: (b) => {
+      setCurrent(b);
+      onSaved();
+      qc.invalidateQueries({ queryKey: ["staff-books"] });
+      toast.success("Sent for review — an admin will check the book and publish it");
+      onClose();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not send the book for review")),
   });
   const pdfRef = useRef<HTMLInputElement>(null);
   const coverRef = useRef<HTMLInputElement>(null);
@@ -222,7 +414,8 @@ function BookEditor({ book, onClose, onSaved }: { book: Book | null; onClose: ()
         cover_url: coverUrl || null,
         is_free: isFree,
         price: isFree ? 0 : cents,
-        status: (published ? "published" : "draft") as "draft" | "published",
+        // only admins publish here; an instructor's book is published through the review
+        ...(admin ? { status: (published ? "published" : "draft") as "draft" | "published" } : {}),
         course_id: courseId || null,
       };
       if (current) return (await booksApi.update(current.id, data)).data;
@@ -375,13 +568,30 @@ function BookEditor({ book, onClose, onSaved }: { book: Book | null; onClose: ()
                 {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
                 {uploading ?? (current.has_file ? "Replace PDF" : "Upload PDF")}
               </Button>
-              <label className="flex items-center gap-2 pt-1 text-sm">
-                <input type="checkbox" checked={published} disabled={!current.has_file} onChange={(e) => setPublished(e.target.checked)} />
-                Published (visible to students)
-              </label>
+              {admin ? (
+                <label className="flex items-center gap-2 pt-1 text-sm">
+                  <input type="checkbox" checked={published} disabled={!current.has_file} onChange={(e) => setPublished(e.target.checked)} />
+                  Published (visible to students)
+                </label>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+                  <StatusBadge status={current.status} />
+                  {current.status === "pending"
+                    ? "An admin is checking the book."
+                    : current.status === "published"
+                      ? "Students can find it in Books."
+                      : "When the PDF is uploaded, send the book for review."}
+                </div>
+              )}
+              {!admin && current.status === "rejected" && current.review_note ? (
+                <p className="rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-1.5 text-xs">
+                  <span className="font-semibold text-destructive">What to change: </span>
+                  {current.review_note}
+                </p>
+              ) : null}
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Save first, then upload the PDF and publish.</p>
+            <p className="text-xs text-muted-foreground">{admin ? "Save first, then upload the PDF and publish." : "Save first, then upload the PDF and send the book for review."}</p>
           )}
         </div>
         <DialogFooter>
@@ -392,6 +602,17 @@ function BookEditor({ book, onClose, onSaved }: { book: Book | null; onClose: ()
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {current ? "Save" : "Create"}
           </Button>
+          {!admin && current && (current.status === "draft" || current.status === "rejected") ? (
+            <Button
+              variant="secondary"
+              onClick={() => sendForReview.mutate()}
+              disabled={!current.has_file || sendForReview.isPending || !!uploading}
+              title={current.has_file ? undefined : "Upload the PDF first"}
+            >
+              {sendForReview.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              Send for review
+            </Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

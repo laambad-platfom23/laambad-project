@@ -160,6 +160,12 @@ export type Book = {
   course?: { id: string; title: string; slug: string } | null;
   progress?: { last_page: number; percent: number } | null;
   course_id?: string | null;
+  /** A14 (staff list): the review of an instructor's book */
+  review_note?: string | null;
+  submitted_at?: string | null;
+  created_by?: string | null;
+  owner?: { id: string; name: string; role: string } | null;
+  mine?: boolean;
 };
 export type BookProgress = { last_page: number; page_count: number | null; percent: number; bookmarks: number[]; updated_at: string | null };
 export type BookReviewList = {
@@ -242,7 +248,11 @@ export const booksApi = {
       saved_minor: number;
       message?: string;
     }>(`/api/v1/books/${id}/coupon-preview`, { code }),
-  // admin
+  // staff (A14: instructors manage their own books; an admin reviews them)
+  staffList: () => apiClient.get<Book[]>("/api/v1/admin/books"),
+  submit: (id: string) => apiClient.post<Book>(`/api/v1/admin/books/${id}/submit`),
+  review: (id: string, approve: boolean, note?: string) => apiClient.post<Book>(`/api/v1/admin/books/${id}/review`, { approve, note }),
+  pendingCount: () => apiClient.get<{ total: number }>("/api/v1/admin/books/pending-count"),
   create: (data: BookInput) => apiClient.post<Book>("/api/v1/admin/books", data),
   update: (id: string, data: BookInput) => apiClient.patch<Book>(`/api/v1/admin/books/${id}`, data),
   remove: (id: string) => apiClient.delete(`/api/v1/admin/books/${id}`),

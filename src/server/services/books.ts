@@ -20,7 +20,7 @@ import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/se
 import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
-import { notifyBook, notifyPaymentRejected } from "@/server/notify";
+import { notify, notifyBook, notifyPaymentRejected } from "@/server/notify";
 import * as coupons from "@/server/services/coupons";
 
 const MAX_PDF_BYTES = 200 * 1024 * 1024;
@@ -47,6 +47,7 @@ function priceMinor(b: Pick<BookRow, "isFree" | "price">) {
 /** Has this user paid for / may read this book? */
 export async function hasAccess(user: AuthUser, b: BookRow) {
   if (user.role === "admin") return true;
+  if (b.createdBy && b.createdBy === user.user_id && !b.deletedAt) return true; // A14: the instructor's own book
   if (b.status !== "published" || b.deletedAt) return false;
   if (priceMinor(b) === 0) return true;
   const paid = await prisma.bookOrder.findFirst({
@@ -87,7 +88,16 @@ function view(b: BookRow, extra?: Extra) {
     ...(extra?.progress !== undefined ? { progress: extra.progress } : {}),
     ...(extra?.owned !== undefined ? { owned: extra.owned } : {}),
     ...(extra?.pending !== undefined ? { payment_pending: extra.pending } : {}),
-    ...(extra?.admin ? { file_name: b.fileName, course_id: b.courseId } : {}),
+    ...(extra?.admin
+      ? {
+          file_name: b.fileName,
+          course_id: b.courseId,
+          // A14: the review of an instructor's book
+          review_note: b.reviewNote ?? null,
+          submitted_at: b.submittedAt?.toISOString() ?? null,
+          created_by: b.createdBy ?? null,
+        }
+      : {}),
   };
 }
 
@@ -157,11 +167,12 @@ export async function listBooks(user: AuthUser | null) {
 export async function getBook(user: AuthUser | null, slugOrId: string) {
   const b = await prisma.book.findFirst({ where: { deletedAt: null, ...(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId }) } });
   const admin = user?.role === "admin";
-  if (!b || (!admin && b.status !== "published")) throw Err.notFound("book not found");
+  const owner = !!b && !!user && b.createdBy === user.user_id;
+  if (!b || (!admin && !owner && b.status !== "published")) throw Err.notFound("book not found");
   const deco = (await decorations([b], user?.user_id ?? null))(b);
   if (!user) return view(b, deco);
   const own = await ownership(user.user_id, [b.id]);
-  return view(b, { ...deco, owned: admin || priceMinor(b) === 0 || own.paid.has(b.id), pending: own.pending.has(b.id), admin });
+  return view(b, { ...deco, owned: admin || owner || priceMinor(b) === 0 || own.paid.has(b.id), pending: own.pending.has(b.id), admin: admin || owner });
 }
 
 /** My books: bought (or waiting for approval) and free books I have opened, most recent first. */
@@ -243,15 +254,118 @@ function cleanBook(input: BookInput) {
   return data;
 }
 
-async function assertCourse(courseId: unknown) {
+async function assertCourse(courseId: unknown, user?: AuthUser) {
   if (!courseId) return;
-  const c = await prisma.course.findFirst({ where: { id: String(courseId), deletedAt: null }, select: { id: true } });
+  const c = await prisma.course.findFirst({ where: { id: String(courseId), deletedAt: null }, select: { id: true, instructorId: true } });
   if (!c) throw Err.invalidInput("the related course was not found");
+  // an instructor links a book only to one of their own courses
+  if (user && user.role !== "admin" && c.instructorId !== user.user_id) throw Err.invalidInput("choose one of your own courses");
+}
+
+function requireBookStaff(user: AuthUser) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+}
+
+/** A14: admins manage every book; an instructor only the books they added. */
+async function bookForStaff(user: AuthUser, id: string) {
+  requireBookStaff(user);
+  assertUuid(id, "book not found");
+  const b = await prisma.book.findFirst({ where: { id, deletedAt: null } });
+  if (!b || (user.role !== "admin" && b.createdBy !== user.user_id)) throw Err.notFound("book not found");
+  return b;
+}
+
+/** A14: the books of the "Books" management page — admins: every book (with its author account); instructors: theirs. */
+export async function staffBooks(user: AuthUser) {
+  requireBookStaff(user);
+  const admin = user.role === "admin";
+  const rows = await prisma.book.findMany({
+    where: { deletedAt: null, ...(admin ? {} : { createdBy: user.user_id }) },
+    orderBy: [{ updatedAt: "desc" }],
+    take: 1000,
+  });
+  const ownerIds = [...new Set(rows.map((r) => r.createdBy).filter((x): x is string => !!x))];
+  const owners = ownerIds.length
+    ? await prisma.user.findMany({ where: { id: { in: ownerIds } }, select: { id: true, name: true, role: { select: { slug: true } } } })
+    : [];
+  const ownerBy = new Map(owners.map((o) => [o.id, o]));
+  const deco = await decorations(rows, null);
+  return rows.map((b) => {
+    const o = b.createdBy ? ownerBy.get(b.createdBy) : undefined;
+    return {
+      ...view(b, { ...deco(b), admin: true }),
+      owner: o ? { id: o.id, name: o.name, role: o.role.slug } : null,
+      mine: b.createdBy === user.user_id,
+    };
+  });
+}
+
+/** A14: books waiting for an admin (the sidebar badge). */
+export async function pendingBookCount() {
+  return { total: await prisma.book.count({ where: { deletedAt: null, status: "pending" } }) };
+}
+
+/** A14: the instructor sends the book for review — it needs a title, the PDF and a valid price. Admins are told. */
+export async function submitBook(user: AuthUser, id: string) {
+  const b = await bookForStaff(user, id);
+  if (b.status === "published") throw Err.invalidInput("this book is already published");
+  if (!b.fileUrl) throw Err.invalidInput("upload the PDF before sending the book for review");
+  if (!b.isFree && toMinor(b.price) <= 0) throw Err.invalidInput("a paid book needs a price");
+  const t = now();
+  const row = await prisma.book.update({ where: { id: b.id }, data: { status: "pending", submittedAt: t, reviewNote: null, updatedAt: t } });
+  const admins = await prisma.user.findMany({ where: { deletedAt: null, isActive: true, role: { slug: "admin" } }, select: { id: true }, take: 20 });
+  const who = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true } });
+  for (const a of admins) {
+    if (a.id === user.user_id) continue;
+    notify({
+      userId: a.id,
+      kind: "book_review",
+      ref: `${b.id}:${t.getTime()}`,
+      title: `New book to review: ${b.title}`,
+      body: `${who?.name ?? "An instructor"} sent a book for review.`,
+      link: "/dashboard/books/manage?status=pending",
+    });
+  }
+  return view(row, { admin: true });
+}
+
+/** A14: the admin approves (publishes) or sends the book back with what to change. The instructor is told. */
+export async function reviewBook(user: AuthUser, id: string, input: { approve?: boolean; note?: string | null }) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const b = await bookForStaff(user, id);
+  if (b.status !== "pending") throw Err.invalidInput("this book is not waiting for review");
+  const note = String(input.note ?? "").trim().slice(0, 2000);
+  const t = now();
+  let row: BookRow;
+  if (input.approve) {
+    if (!b.fileUrl) throw Err.invalidInput("the book has no PDF");
+    row = await prisma.book.update({ where: { id: b.id }, data: { status: "published", reviewNote: null, updatedAt: t } });
+  } else {
+    if (!note) throw Err.invalidInput("write what the instructor should change");
+    row = await prisma.book.update({ where: { id: b.id }, data: { status: "rejected", reviewNote: note, updatedAt: t } });
+  }
+  if (b.createdBy && b.createdBy !== user.user_id) {
+    notify({
+      userId: b.createdBy,
+      kind: input.approve ? "book_approved" : "book_changes",
+      ref: `${b.id}:${t.getTime()}`,
+      title: input.approve ? `Your book is published: ${b.title}` : `Changes requested for your book: ${b.title}`,
+      body: input.approve ? (note || "Students can now find it in Books.") : note,
+      link: input.approve ? `/books/${encodeURIComponent(b.slug)}` : "/dashboard/books/manage",
+    });
+  }
+  return view(row, { admin: true });
 }
 
 export async function createBook(user: AuthUser, input: BookInput) {
+  requireBookStaff(user);
+  if (user.role !== "admin") input = { ...input, status: undefined }; // an instructor's book starts as a draft
+  return createBookInner(user, input);
+}
+
+async function createBookInner(user: AuthUser, input: BookInput) {
   const data = cleanBook(input);
-  await assertCourse(data.courseId);
+  await assertCourse(data.courseId, user);
   if (!data.title) throw Err.invalidInput("title is required");
   if (data.isFree === false && !(data.price && toMinor(data.price as never) > 0)) {
     throw Err.invalidInput("a paid book needs a price");
@@ -270,12 +384,14 @@ export async function createBook(user: AuthUser, input: BookInput) {
   return view(row, { admin: true });
 }
 
-export async function updateBook(id: string, input: BookInput) {
-  assertUuid(id, "book not found");
-  const b = await prisma.book.findFirst({ where: { id, deletedAt: null } });
-  if (!b) throw Err.notFound("book not found");
+export async function updateBook(user: AuthUser, id: string, input: BookInput) {
+  const b = await bookForStaff(user, id);
+  // instructors publish only through the review; they may take a book back to draft
+  if (user.role !== "admin" && input.status !== undefined && input.status !== "draft") {
+    throw Err.invalidInput("send the book for review — an admin publishes it");
+  }
   const data = cleanBook(input);
-  await assertCourse(data.courseId);
+  await assertCourse(data.courseId, user);
   if (input.slug !== undefined && input.slug.trim() && slugify(input.slug) !== b.slug) {
     data.slug = await uniqueBookSlug(input.slug, id);
   }
@@ -288,10 +404,9 @@ export async function updateBook(id: string, input: BookInput) {
   return view(row, { admin: true });
 }
 
-export async function deleteBook(id: string) {
-  assertUuid(id, "book not found");
-  const b = await prisma.book.findFirst({ where: { id, deletedAt: null } });
-  if (!b) throw Err.notFound("book not found");
+export async function deleteBook(user: AuthUser, id: string) {
+  const b = await bookForStaff(user, id);
+  if (user.role !== "admin" && b.status === "published") throw Err.invalidInput("a published book can only be removed by an admin");
   await prisma.book.update({ where: { id }, data: { deletedAt: now(), status: "draft", updatedAt: now() } });
   return { ok: true };
 }
@@ -308,10 +423,8 @@ function safeFileName(name: string) {
  * allows one PDF at one random path; the browser uploads straight to Blob (no 4.5 MB limit).
  * Without Blob (local dev) the browser posts the file to the server instead.
  */
-export async function uploadTicket(bookId: string) {
-  assertUuid(bookId, "book not found");
-  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { id: true } });
-  if (!b) throw Err.notFound("book not found");
+export async function uploadTicket(user: AuthUser, bookId: string) {
+  const b = await bookForStaff(user, bookId);
   if (!process.env.BLOB_READ_WRITE_TOKEN) return { mode: "server" as const, max_bytes: MAX_PDF_BYTES };
   const { generateClientTokenFromReadWriteToken } = await import("@vercel/blob/client");
   const pathname = `${BLOB_PREFIX}/${b.id}/${randomBytes(32).toString("hex")}.pdf`;
@@ -327,10 +440,8 @@ export async function uploadTicket(bookId: string) {
 }
 
 /** Step 2 (Blob mode): attach the uploaded blob to the book after checking where it lives. */
-export async function attachBlobFile(bookId: string, input: { url?: string; file_name?: string; size?: number }) {
-  assertUuid(bookId, "book not found");
-  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
-  if (!b) throw Err.notFound("book not found");
+export async function attachBlobFile(user: AuthUser, bookId: string, input: { url?: string; file_name?: string; size?: number }) {
+  const b = await bookForStaff(user, bookId);
   let u: URL;
   try {
     u = new URL(String(input.url ?? ""));
@@ -354,10 +465,8 @@ export async function attachBlobFile(bookId: string, input: { url?: string; file
 }
 
 /** Server-side upload (local dev, or small files when Blob is configured). */
-export async function uploadServerFile(bookId: string, file: File) {
-  assertUuid(bookId, "book not found");
-  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
-  if (!b) throw Err.notFound("book not found");
+export async function uploadServerFile(user: AuthUser, bookId: string, file: File) {
+  const b = await bookForStaff(user, bookId);
   if (file.size > (process.env.BLOB_READ_WRITE_TOKEN ? MAX_SERVER_UPLOAD : MAX_PDF_BYTES)) {
     throw Err.invalidInput("file too large for this upload");
   }

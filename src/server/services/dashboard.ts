@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { instructorStats } from "@/server/services/instructor";
 import { courseCoverUrl } from "@/server/services/courses";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
@@ -117,6 +118,8 @@ export async function instituteStats(user: AuthUser) {
     user.role === "instructor" ||
     user.perms.includes("users.write");
   if (!allowed) throw Err.forbidden();
+  // Phase 2: an instructor sees only their own courses and students, never the institute's numbers
+  if (user.role === "instructor") return instructorStats(user);
 
   const [learners, programmes, researchPapers, assignmentTasks] = await Promise.all([
     prisma.enrollment.findMany({

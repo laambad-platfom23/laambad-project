@@ -272,7 +272,7 @@ export function DashboardSearch() {
           setUsed(true);
         }}
         onKeyDown={onKeyDown}
-        placeholder={!wide ? "Search…" : staff ? "Search pages, courses, users…" : "Search courses, books, pages…"}
+        placeholder={!wide ? "Search…" : admin ? "Search pages, courses, users…" : staff ? "Search pages, your courses, books…" : "Search courses, books, pages…"}
         aria-label="Search"
         aria-expanded={open && searching}
         aria-controls="dashboard-search-results"

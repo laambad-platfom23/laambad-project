@@ -30,7 +30,10 @@ export type NotifyEvent = {
     | "live_session"
     | "bundle"
     | "assignment_submitted"
-    | "assignment_graded";
+    | "assignment_graded"
+    | "book_review"
+    | "book_approved"
+    | "book_changes";
   ref: string;
   title: string;
   body: string;

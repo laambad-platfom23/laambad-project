@@ -41,6 +41,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { paymentsApi } from "@/services/api/payments";
 import { reviewApi } from "@/services/api/course-features";
+import { booksApi } from "@/services/api/student-features";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/ui/logo";
@@ -60,7 +61,7 @@ type NavItem = {
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks";
 };
 
 /** Learners: My Learning first — no institute-wide admin stats or staff tools. */
@@ -133,9 +134,14 @@ const staffNavItems: NavItem[] = [
     icon: GraduationCap,
     visible: (u) => isAdminUser(u),
   },
+  // Phase 2: an instructor sees only their own students
+  { label: "My students", href: "/dashboard/students", icon: Users, visible: (u) => !isAdminUser(u) },
   { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+  { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
   { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: (u) => isAdminUser(u) },
-  { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u) },
+  { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
+  // Phase 2: instructors add books like courses (an admin reviews them)
+  { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => !isAdminUser(u) },
   { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: (u) => isAdminUser(u) },
   { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: (u) => isAdminUser(u) },
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
@@ -212,8 +218,21 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 120_000,
   });
+  // A14: books instructors sent for review
+  const { data: pendingBooks } = useQuery({
+    queryKey: ["admin-pending-books"],
+    queryFn: () => booksApi.pendingCount().then((r) => r.data.total),
+    enabled: showOrders,
+    refetchInterval: 120_000,
+  });
   const badgeValue = (b?: NavItem["badge"]) =>
-    b === "pendingOrders" && pending ? pending : b === "pendingReviews" && pendingReviews ? pendingReviews : 0;
+    b === "pendingOrders" && pending
+      ? pending
+      : b === "pendingReviews" && pendingReviews
+        ? pendingReviews
+        : b === "pendingBooks" && pendingBooks
+          ? pendingBooks
+          : 0;
 
   // The drawer on mobile is always full width; the icon rail only exists on desktop.
   const [isDesktop, setIsDesktop] = useState(true);

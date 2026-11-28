@@ -7,7 +7,10 @@ import { useAuthStore } from "@/store/auth-store";
 import { isStaffUser } from "@/lib/auth-routing";
 import { dashboardApi } from "@/services/api/dashboard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Users, BookOpen, FlaskConical, ClipboardList, TrendingUp, Activity, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Users, BookOpen, FlaskConical, ClipboardList, TrendingUp, Activity, Loader2, BrainCircuit, ArrowRight } from "lucide-react";
+import { instructorApi } from "@/services/api/instructor";
+import { cn, formatDateTime } from "@/lib/utils";
 import {
   AreaChart,
   Area,
@@ -58,8 +61,31 @@ export default function DashboardPage() {
     }
   }, [user, router]);
 
+  // Phase 2: an instructor's home = their own courses and students (never the institute's numbers)
+  const instructorScope = data?.scope === "instructor";
+  const recentAttempts = useQuery({
+    queryKey: ["dashboard-recent-attempts", user?.id],
+    queryFn: () => instructorApi.quizAttempts({ page: 1 }).then((r) => r.data.data.slice(0, 6)),
+    enabled: instructorScope,
+  });
+
   const stats = useMemo(() => {
     if (!data) return [];
+    if (data.scope === "instructor") {
+      return [
+        { title: "My students", value: formatCount(data.counts.learners), change: formatMomPct(data.learners_mom_pct), icon: Users, color: statStyles[0], href: "/dashboard/students" },
+        {
+          title: "My published courses",
+          value: formatCount(data.counts.programmes),
+          change: `${formatCount(data.counts.courses_total ?? 0)} in total`,
+          icon: BookOpen,
+          color: statStyles[1],
+          href: "/dashboard/courses",
+        },
+        { title: "Quiz attempts", value: formatCount(data.counts.quiz_attempts ?? 0), change: "on your quizzes", icon: BrainCircuit, color: statStyles[2], href: "/dashboard/quiz-attempts" },
+        { title: "To grade", value: formatCount(data.counts.to_grade ?? 0), change: "assignment submissions", icon: ClipboardList, color: statStyles[3], href: "/dashboard/assignments" },
+      ];
+    }
     return [
       {
         title: "Learners",
@@ -77,14 +103,14 @@ export default function DashboardPage() {
       },
       {
         title: "Research papers",
-        value: formatCount(data.counts.research_papers),
+        value: formatCount(data.counts.research_papers ?? 0),
         change: "—",
         icon: FlaskConical,
         color: statStyles[2],
       },
       {
         title: "Case & finance tasks",
-        value: formatCount(data.counts.assignment_tasks),
+        value: formatCount(data.counts.assignment_tasks ?? 0),
         change: "—",
         icon: ClipboardList,
         color: statStyles[3],
@@ -127,7 +153,9 @@ export default function DashboardPage() {
         <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white">
           Dashboard
         </h1>
-        <p className="mt-1 text-muted-foreground">Your learning and platform activity at a glance.</p>
+        <p className="mt-1 text-muted-foreground">
+          {instructorScope ? "Your courses and your students at a glance." : "Your learning and platform activity at a glance."}
+        </p>
       </div>
 
       {isError && (
@@ -150,8 +178,11 @@ export default function DashboardPage() {
           stats.map((stat) => (
             <Card
               key={stat.title}
-              className="shadow-sm transition-shadow hover:border-brand/30 hover:shadow-md"
+              className={cn("relative shadow-sm transition-shadow hover:border-brand/30 hover:shadow-md")}
             >
+              {"href" in stat && stat.href ? (
+                <Link href={stat.href as string} className="absolute inset-0 z-10 rounded-xl" aria-label={stat.title} />
+              ) : null}
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -229,8 +260,12 @@ export default function DashboardPage() {
                         color: "hsl(var(--foreground))",
                       }}
                     />
-                    <Bar dataKey="submissions" fill="hsl(var(--brand))" radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="reviews" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="submissions" name="Assignment submissions" fill="hsl(var(--brand))" radius={[4, 4, 0, 0]} />
+                    {instructorScope ? (
+                      <Bar dataKey="quiz_attempts" name="Quiz attempts" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
+                    ) : (
+                      <Bar dataKey="reviews" name="Research reviews" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -243,13 +278,41 @@ export default function DashboardPage() {
         <CardHeader>
           <CardTitle className="text-lg flex items-center gap-2">
             <Activity className="h-5 w-5" />
-            Recent Activity
+            {instructorScope ? "Latest quiz attempts" : "Recent Activity"}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">
-            A live activity feed is not wired yet; KPIs and charts above reflect your database.
-          </p>
+          {instructorScope ? (
+            !recentAttempts.data?.length ? (
+              <p className="text-sm text-muted-foreground">{recentAttempts.isLoading ? "Loading…" : "No quiz attempts on your courses yet."}</p>
+            ) : (
+              <div className="space-y-3">
+                <ul className="divide-y rounded-xl border">
+                  {recentAttempts.data.map((a) => (
+                    <li key={a.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{a.student.name}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {a.quiz.title} · {a.course.title}
+                        </span>
+                      </span>
+                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", a.passed ? "bg-success-soft text-success" : "bg-destructive/10 text-destructive")}>
+                        {Math.round(a.percent)}% {a.passed ? "passed" : "failed"}
+                      </span>
+                      <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{formatDateTime(a.finished_at)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/dashboard/quiz-attempts" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+                  All quiz attempts <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            )
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              A live activity feed is not wired yet; KPIs and charts above reflect your database.
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>
