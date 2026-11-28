@@ -12,6 +12,8 @@ import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** Staff: post and manage course announcements. Students: the announcements of their courses. */
 export default function AnnouncementsPage() {
@@ -31,6 +33,7 @@ export default function AnnouncementsPage() {
     enabled: staff,
   });
   const list = data?.data ?? [];
+  const paged = usePaged(list, { size: 9 });
 
   if (!user) return <Skeleton className="h-64 rounded-xl" />;
   return (
@@ -78,11 +81,14 @@ export default function AnnouncementsPage() {
           </CardContent>
         </Card>
       ) : (
-        <ul className="space-y-3">
-          {list.map((a) => (
-            <AnnouncementCard key={a.id} a={a} canEdit={!!data?.staff} showCourse />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="space-y-3">
+            {paged.slice.map((a) => (
+              <AnnouncementCard key={a.id} a={a} canEdit={!!data?.staff} showCourse />
+            ))}
+          </ul>
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="announcements" />
+        </div>
       )}
     </div>
   );

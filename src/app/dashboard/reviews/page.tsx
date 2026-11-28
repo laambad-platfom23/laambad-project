@@ -15,6 +15,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 export default function ReviewsPage() {
   const user = useAuthStore((s) => s.user);
@@ -30,6 +32,7 @@ function StudentReviews() {
   });
   const list = data ?? [];
   const done = list.filter((c) => c.mine).length;
+  const paged = usePaged(list, { size: 9 });
   return (
     <div className="space-y-6">
       <div>
@@ -55,8 +58,9 @@ function StudentReviews() {
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <ul className="space-y-3">
-          {list.map((c) => (
+          {paged.slice.map((c) => (
             <li key={c.course.id} className="overflow-hidden rounded-2xl border bg-card">
               <div className="flex items-center gap-3 border-b bg-muted/30 px-4 py-3">
                 {c.course.cover_image_url ? (
@@ -82,6 +86,8 @@ function StudentReviews() {
             </li>
           ))}
         </ul>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="courses" />
+        </div>
       )}
     </div>
   );

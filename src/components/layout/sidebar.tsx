@@ -153,6 +153,17 @@ const staffNavItems: NavItem[] = [
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
+/** Phase 2: every page of this user's menu (groups flattened) — the header search finds pages here. */
+export function dashboardNavFor(user: AuthLikeUser | null | undefined) {
+  const items = (isStaffUser(user) ? staffNavItems : studentNavItems).filter((item) => !item.visible || (user ? item.visible(user) : false));
+  const out: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[] = [];
+  for (const it of items) {
+    out.push({ label: it.label, href: it.href, icon: it.icon });
+    for (const ch of it.children ?? []) out.push({ label: `${it.label} · ${ch.label}`, href: ch.href, icon: ch.icon });
+  }
+  return out;
+}
+
 /** Exact index vs nested paths (e.g. /dashboard/research vs /dashboard/research/categories). */
 function pathMatchesChild(pathname: string, childHref: string): boolean {
   if (pathname === childHref) return true;
@@ -185,7 +196,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const navItems = (isStaffUser(user) ? staffNavItems : studentNavItems).filter(
     (item) => !item.visible || item.visible(user),
   );
-  const logoHref = defaultDashboardPathForUser(user);
+  const logoHref = isStaffUser(user) ? defaultDashboardPathForUser(user) : "/";
 
   // Admin: number of orders waiting for approval (one cheap count, refreshed every minute).
   const showOrders = isAdminUser(user);

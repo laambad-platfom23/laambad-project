@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, ChevronLeft, ChevronRight, Users, Loader2, KeyRound, Eye, EyeOff, RefreshCw, Copy } from "lucide-react";
+import { Search, Users, Loader2, KeyRound, Eye, EyeOff, RefreshCw, Copy } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn, getInitials, formatDate, getApiErrorMessage } from "@/lib/utils";
 import type { User } from "@/types";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 
 type RoleSlug = "admin" | "instructor" | "student";
 
@@ -159,7 +160,7 @@ export default function UsersPage() {
   const [q, setQ] = useState(""); // debounced, searched on the server
   const [roleTab, setRoleTab] = useState<string>("all");
   const [pwUser, setPwUser] = useState<User | null>(null);
-  const pageSize = 20;
+  const pageSize = 12;
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -412,21 +413,7 @@ export default function UsersPage() {
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      {totalPages > 1 ? <PaginationBar page={page} pageSize={pageSize} total={total} onPage={setPage} noun="users" /> : null}
       <SetPasswordDialog user={pwUser} onClose={() => setPwUser(null)} />
     </div>
   );

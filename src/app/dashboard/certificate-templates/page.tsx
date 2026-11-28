@@ -18,6 +18,8 @@ import { isAdminUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import type { Certificate } from "@/types";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 const SAMPLE: Certificate = {
   id: "preview",
@@ -60,6 +62,7 @@ export default function CertificateTemplatesPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not remove")),
   });
 
+  const paged = usePaged(list.data);
   if (!isAdminUser(user)) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
   if (editing) {
     return (
@@ -98,8 +101,9 @@ export default function CertificateTemplatesPage() {
       {list.isLoading ? (
         <Skeleton className="h-32 rounded-xl" />
       ) : (
+        <div className="space-y-4">
         <div className="divide-y rounded-xl border bg-card">
-          {(list.data ?? []).map((t) => (
+          {paged.slice.map((t) => (
             <div key={t.id} className="flex items-center gap-3 px-4 py-3">
               <div className="h-8 w-8 rounded-md border" style={{ background: t.design.ribbon ?? DEFAULT_CERTIFICATE_DESIGN.ribbon }} />
               <div className="min-w-0 flex-1">
@@ -115,6 +119,8 @@ export default function CertificateTemplatesPage() {
             </div>
           ))}
           {!list.data?.length ? <p className="px-4 py-6 text-center text-sm text-muted-foreground">No custom templates yet.</p> : null}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="templates" />
         </div>
       )}
     </div>

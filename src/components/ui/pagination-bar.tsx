@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,29 @@ function pageList(page: number, pages: number): (number | "…")[] {
   if (to < pages - 1) out.push("…");
   out.push(pages);
   return out;
+}
+
+/**
+ * After a page change: bring the top of the list (the pager's parent) back into view when it is above the
+ * screen. The dashboard scrolls the window; the learn page scrolls its own column, so use the nearest
+ * scrolling parent.
+ */
+function scrollToListTop(nav: HTMLElement | null) {
+  const list = nav?.parentElement;
+  if (!list || typeof window === "undefined") return;
+  const top = list.getBoundingClientRect().top;
+  if (top >= 80) return; // already visible (below the sticky header)
+  let el: HTMLElement | null = list.parentElement;
+  while (el && el !== document.body) {
+    const oy = getComputedStyle(el).overflowY;
+    if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight) break;
+    el = el.parentElement;
+  }
+  if (el && el !== document.body) {
+    el.scrollBy({ top: top - el.getBoundingClientRect().top - 16, behavior: "smooth" });
+  } else {
+    window.scrollBy({ top: top - 88, behavior: "smooth" });
+  }
 }
 
 /**
@@ -36,16 +60,17 @@ export function PaginationBar({
   className?: string;
   noun?: string;
 }) {
+  const navRef = useRef<HTMLElement | null>(null);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total <= pageSize) return null;
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(total, page * pageSize);
   const go = (p: number) => {
     onPage(Math.min(pages, Math.max(1, p)));
-    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToListTop(navRef.current);
   };
   return (
-    <nav className={cn("flex flex-wrap items-center justify-between gap-3", className)} aria-label="Pages">
+    <nav ref={navRef} className={cn("flex flex-wrap items-center justify-between gap-3", className)} aria-label="Pages">
       <p className="text-sm text-muted-foreground">
         Showing <span className="font-medium text-foreground">{first.toLocaleString()}</span>–
         <span className="font-medium text-foreground">{last.toLocaleString()}</span> of{" "}

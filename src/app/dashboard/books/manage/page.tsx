@@ -20,6 +20,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 function money(cents: number, currency = "USD") {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
@@ -65,6 +67,9 @@ export default function ManageBooksPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not reject")),
   });
 
+  const booksPage = usePaged(books.data);
+  const ordersPage = usePaged(orders.data);
+
   if (!isAdminUser(user)) {
     return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
   }
@@ -109,8 +114,9 @@ export default function ManageBooksPage() {
             <CardContent className="py-14 text-center text-sm text-muted-foreground">No books yet.</CardContent>
           </Card>
         ) : (
+          <div className="space-y-4">
           <div className="divide-y rounded-xl border bg-card">
-            {books.data.map((b) => (
+            {booksPage.slice.map((b) => (
               <div key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{b.title}</p>
@@ -134,6 +140,8 @@ export default function ManageBooksPage() {
               </div>
             ))}
           </div>
+          <PaginationBar page={booksPage.page} pageSize={booksPage.size} total={booksPage.total} onPage={booksPage.setPage} noun="books" />
+          </div>
         )
       ) : orders.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
@@ -142,8 +150,9 @@ export default function ManageBooksPage() {
           <CardContent className="py-14 text-center text-sm text-muted-foreground">No book orders yet.</CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="divide-y rounded-xl border bg-card">
-          {orders.data.map((o) => (
+          {ordersPage.slice.map((o) => (
             <div key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{o.book_title}</p>
@@ -167,6 +176,8 @@ export default function ManageBooksPage() {
               ) : null}
             </div>
           ))}
+        </div>
+        <PaginationBar page={ordersPage.page} pageSize={ordersPage.size} total={ordersPage.total} onPage={ordersPage.setPage} noun="orders" />
         </div>
       )}
 

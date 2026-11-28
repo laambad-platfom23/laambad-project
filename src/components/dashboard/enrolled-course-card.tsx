@@ -15,7 +15,6 @@ import {
   Play,
   User,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton as SkeletonPrimitive } from "@/components/ui/skeleton";
 import { cn, formatDate, getApiErrorMessage, getInitials } from "@/lib/utils";
 import { certificatesApi } from "@/services/api/certificates";
@@ -116,127 +115,117 @@ export function EnrolledCourseCard({
     }
   };
 
+  const started = progress > 0 || course.completed_lessons > 0;
+  const action = !hasPaidAccess ? "Awaiting approval" : done ? "Review" : started ? "Continue" : "Start course";
+
   return (
     <div
       className={cn(
-        "group relative flex w-full flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-left shadow-sm",
-        hasPaidAccess &&
-          "transition-all duration-300 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md hover:shadow-brand-navy/10 dark:hover:shadow-black/30",
-        !hasPaidAccess &&
-          "border-amber-500/25 transition-all duration-300 hover:-translate-y-0.5 hover:border-amber-500/40 hover:shadow-md hover:shadow-amber-950/10",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "group relative flex w-full flex-col overflow-hidden rounded-2xl border bg-card text-left shadow-sm transition-all duration-300",
+        hasPaidAccess
+          ? "border-border/70 hover:-translate-y-1 hover:border-brand/40 hover:shadow-lg hover:shadow-brand-navy/10 dark:hover:shadow-black/30"
+          : "border-warning/30 hover:-translate-y-0.5 hover:shadow-md",
         className
       )}
     >
       {/* stretched link: the whole card opens the course; the certificate button sits above it */}
       <Link
         href={href}
-        className="absolute inset-0 z-10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-label={course.course_title}
+        className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+        aria-label={`${action}: ${course.course_title}`}
       />
-      <div className="relative h-32 w-full shrink-0 overflow-hidden bg-brand-navy sm:h-36">
+      {/* the cover, bright and uncovered */}
+      <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-muted">
         <EnrolledCourseCoverImage description={course.description} coverUrl={course.cover_image_url} />
-        <div
-          className="pointer-events-none absolute inset-0 bg-black/45"
-          aria-hidden
-        />
-        <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-          <Badge
-            variant="secondary"
+        <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+          <span
             className={cn(
-              "border-0 px-1.5 py-0 text-[9px] font-semibold uppercase tracking-wide shadow-sm backdrop-blur-sm",
-              done
-                ? "bg-success text-success-foreground"
-                : "bg-white/90 text-brand-navy dark:bg-brand-navy-deep/90 dark:text-white"
+              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide shadow-sm",
+              done ? "bg-success text-success-foreground" : "bg-white text-brand-navy dark:bg-brand-navy-deep dark:text-white"
             )}
           >
-            {done ? (
-              <CheckCircle2 className="mr-0.5 h-2.5 w-2.5" />
-            ) : (
-              <Clock className="mr-0.5 h-2.5 w-2.5" />
-            )}
-            {course.status}
-          </Badge>
+            {done ? <CheckCircle2 className="h-3 w-3" /> : <BookOpen className="h-3 w-3" />}
+            {done ? "Completed" : started ? "In progress" : "Not started"}
+          </span>
           {course.payment_status === "pending" ? (
-            <Badge className="border-0 bg-warning px-1.5 py-0 text-[9px] font-semibold uppercase tracking-wide text-white shadow-sm">
-              Pending
-            </Badge>
+            <span className="inline-flex items-center gap-1 rounded-full bg-warning px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white shadow-sm">
+              <Clock className="h-3 w-3" /> Pending
+            </span>
           ) : null}
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-2.5 pt-8">
-          <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-tight text-white drop-shadow-md sm:text-base">
-            {course.course_title}
-          </h3>
-        </div>
+        {hasPaidAccess ? (
+          <span
+            className="pointer-events-none absolute bottom-2.5 right-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-brand shadow-md transition-transform duration-300 group-hover:scale-110 dark:bg-brand-navy-deep dark:text-white"
+            aria-hidden
+          >
+            <Play className="ml-0.5 h-4 w-4 fill-current" />
+          </span>
+        ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3 pt-2">
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <h3 className="line-clamp-2 min-h-[2.5rem] text-[15px] font-bold leading-snug tracking-tight text-foreground group-hover:text-brand">
+          {course.course_title}
+        </h3>
+
         {course.instructor_name ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <InstructorAvatar name={course.instructor_name} src={course.instructor_avatar_url} />
-            <span className="min-w-0 truncate">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground/80">
-                Instructor
-              </span>
-              <span className="block truncate font-medium text-foreground">{course.instructor_name}</span>
-            </span>
+            <span className="min-w-0 truncate font-medium text-foreground/80">{course.instructor_name}</span>
           </div>
         ) : null}
 
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <GraduationCap className="h-3 w-3 text-brand" />
+              <GraduationCap className="h-3.5 w-3.5 text-brand" />
               {course.completed_lessons}/{course.total_lessons} lessons
             </span>
-            <span>{progress}%</span>
+            <span className={cn("font-semibold tabular-nums", done ? "text-success" : "text-foreground")}>{progress}%</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
             <div
-              className={cn(
-                "h-full rounded-full transition-all duration-500 ease-out",
-                done ? "bg-success" : "bg-brand"
-              )}
-              style={{ width: `${progress}%` }}
+              className={cn("h-full rounded-full transition-all duration-500 ease-out", done ? "bg-success" : "bg-brand")}
+              style={{ width: `${Math.max(progress, started ? 3 : 0)}%` }}
             />
           </div>
         </div>
 
-        <p className="text-[10px] text-muted-foreground">Enrolled {formatDate(course.enrolled_at)}</p>
-
-        <div className="mt-auto flex gap-2">
+        <div className="mt-auto flex gap-2 pt-1">
           <span
             className={cn(
-              "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors",
+              "inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-semibold transition-colors",
               hasPaidAccess
                 ? done
-                  ? "border border-primary/25 bg-transparent text-foreground group-hover:border-primary/50 group-hover:bg-accent"
+                  ? "border border-border bg-background text-foreground group-hover:border-brand/50"
                   : "bg-brand text-brand-foreground shadow-sm group-hover:bg-brand-hover"
-                : "border border-warning/40 bg-warning-soft text-foreground group-hover:border-warning/60"
+                : "border border-warning/40 bg-warning-soft text-foreground"
             )}
           >
-            {hasPaidAccess ? <Play className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-            {hasPaidAccess ? (done ? "Review" : "Continue") : "Awaiting approval"}
+            {hasPaidAccess ? <Play className="h-4 w-4" /> : <Clock className="h-4 w-4" />}
+            {action}
           </span>
           {course.certificate_id ? (
             <Link
               href={`/dashboard/certificates/${course.certificate_id}`}
-              className="relative z-20 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-success py-2 text-xs font-semibold text-success-foreground shadow-sm transition hover:brightness-95"
+              className="relative z-20 inline-flex items-center justify-center gap-1.5 rounded-xl bg-success px-3 py-2.5 text-sm font-semibold text-success-foreground shadow-sm transition hover:brightness-95"
+              title="View certificate"
             >
-              <Award className="h-3.5 w-3.5" /> Certificate
+              <Award className="h-4 w-4" /> <span className="hidden sm:inline">Certificate</span>
             </Link>
           ) : course.certificate_available ? (
             <button
               type="button"
               disabled={claiming}
               onClick={claim}
-              className="relative z-20 inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-success py-2 text-xs font-semibold text-success-foreground shadow-sm transition hover:brightness-95 disabled:opacity-70"
+              className="relative z-20 inline-flex items-center justify-center gap-1.5 rounded-xl bg-success px-3 py-2.5 text-sm font-semibold text-success-foreground shadow-sm transition hover:brightness-95 disabled:opacity-70"
             >
-              {claiming ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Award className="h-3.5 w-3.5" />}
+              {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Award className="h-4 w-4" />}
               Get certificate
             </button>
           ) : null}
         </div>
+        <p className="-mt-1 text-[11px] text-muted-foreground">Enrolled {formatDate(course.enrolled_at)}</p>
       </div>
     </div>
   );
@@ -250,11 +239,11 @@ export function EnrolledCourseCardSkeleton({ className }: { className?: string }
         className
       )}
     >
-      <SkeletonPrimitive className="h-32 w-full rounded-none sm:h-36" />
-      <div className="space-y-2 p-3">
-        <SkeletonPrimitive className="h-8 w-full rounded-lg" />
+      <SkeletonPrimitive className="aspect-[16/9] w-full rounded-none" />
+      <div className="space-y-3 p-4">
+        <SkeletonPrimitive className="h-10 w-full rounded-lg" />
         <SkeletonPrimitive className="h-2 w-full rounded-full" />
-        <SkeletonPrimitive className="h-8 w-full rounded-lg" />
+        <SkeletonPrimitive className="h-10 w-full rounded-xl" />
       </div>
     </div>
   );

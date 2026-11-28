@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { announcementsApi, type Announcement } from "@/services/api/course-extras";
 import { formatDateTime, getApiErrorMessage, getInitials, timeAgo } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** Learn page → Announcements: the course's news, newest first; the course staff can post here. */
 export function AnnouncementsPanel({ courseId }: { courseId: string }) {
@@ -19,6 +21,7 @@ export function AnnouncementsPanel({ courseId }: { courseId: string }) {
     queryFn: () => announcementsApi.forCourse(courseId).then((r) => r.data),
   });
   const list = data?.data ?? [];
+  const paged = usePaged(list, { size: 9, resetKey: courseId });
   return (
     <div className="space-y-4">
       {data?.can_post ? <AnnouncementForm courseId={courseId} /> : null}
@@ -31,11 +34,14 @@ export function AnnouncementsPanel({ courseId }: { courseId: string }) {
           <p className="mt-1 text-sm text-muted-foreground">News from your instructor about this course shows here.</p>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {list.map((a) => (
-            <AnnouncementCard key={a.id} a={a} canEdit={!!data?.can_post} />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="space-y-3">
+            {paged.slice.map((a) => (
+              <AnnouncementCard key={a.id} a={a} canEdit={!!data?.can_post} />
+            ))}
+          </ul>
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="announcements" />
+        </div>
       )}
     </div>
   );

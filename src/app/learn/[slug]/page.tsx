@@ -16,7 +16,6 @@ import {
   FolderOpen,
   GraduationCap,
   Info,
-  ListTree,
   Loader2,
   Lock,
   Megaphone,
@@ -24,10 +23,12 @@ import {
   MessagesSquare,
   MoreHorizontal,
   NotebookPen,
+  Paperclip,
   RotateCcw,
   Star,
   Trophy,
   Video,
+  X,
 } from "lucide-react";
 import { learningApi } from "@/services/api/student-features";
 import { coursesApi } from "@/services/api/courses";
@@ -57,6 +58,7 @@ import { playback } from "@/components/learning/watch-tracker";
 import {
   AssignmentsPanel,
   GradebookPanel,
+  LessonResourcesPanel,
   OverviewPanel,
   QuizzesPanel,
   ResourcesPanel,
@@ -96,8 +98,17 @@ function formatDurationMinutes(min?: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-const TABS = ["content", "overview", "notes", "quizzes", "assignments", "resources", "announcements", "reviews", "qa", "grades"] as const;
+const TABS = ["content", "notes", "qa", "files", "quizzes", "assignments", "resources", "announcements", "reviews", "grades"] as const;
 type TabKey = (typeof TABS)[number];
+/** Phase 2: under the video only Content · Notes · Q&A · Lesson resources; these open from "More" (shown as one closable tab) */
+const MORE_TABS: Partial<Record<TabKey, { label: string; icon: React.ComponentType<{ className?: string }> }>> = {
+  quizzes: { label: "Quizzes", icon: BrainCircuit },
+  assignments: { label: "Assignments", icon: ClipboardList },
+  resources: { label: "All resources", icon: FolderOpen },
+  announcements: { label: "Announcements", icon: Megaphone },
+  reviews: { label: "Reviews", icon: Star },
+  grades: { label: "Gradebook", icon: Award },
+};
 
 function LearnCoursePageInner() {
   const params = useParams();
@@ -114,7 +125,8 @@ function LearnCoursePageInner() {
   const quizFromQuery = searchParams.get("quiz")?.trim() ?? "";
   const assignmentFromQuery = searchParams.get("assignment")?.trim() ?? "";
   const tabFromQuery = searchParams.get("tab")?.trim() ?? "";
-  const tab: TabKey = (TABS as readonly string[]).includes(tabFromQuery) ? (tabFromQuery as TabKey) : "overview";
+  // older links (?tab=overview) open the Content tab
+  const tab: TabKey = (TABS as readonly string[]).includes(tabFromQuery) ? (tabFromQuery as TabKey) : "content";
   const activeItem: ActiveItem = quizFromQuery
     ? { kind: "quiz", id: quizFromQuery }
     : assignmentFromQuery
@@ -221,7 +233,7 @@ function LearnCoursePageInner() {
     if (next.quiz) p.set("quiz", next.quiz);
     if (next.assignment) p.set("assignment", next.assignment);
     const t = next.tab === undefined ? tab : next.tab;
-    if (t && t !== "overview") p.set("tab", t);
+    if (t && t !== "content") p.set("tab", t);
     router.replace(`/learn/${encodeURIComponent(slug)}${p.toString() ? `?${p}` : ""}`, { scroll: false });
     if (typeof window === "undefined") return;
     if (scroll === "top") {
@@ -234,7 +246,10 @@ function LearnCoursePageInner() {
 
   const selectLesson = (id: string) => {
     setActiveLessonId(id);
-    go({ lesson: id, quiz: null, assignment: null, tab: tab === "content" ? "overview" : tab });
+    // "Lesson resources" only exists for a lesson with files or links
+    const ex = extrasOf(maps, id);
+    const nextTab = tab === "files" && !(ex.files.length + ex.links.length) ? "content" : tab;
+    go({ lesson: id, quiz: null, assignment: null, tab: nextTab });
   };
   const openQuiz = (id: string) => go({ quiz: id, assignment: null });
   const openAssignment = (id: string) => go({ assignment: id, quiz: null });
@@ -497,18 +512,19 @@ function LearnCoursePageInner() {
     />
   );
 
-  const tabButtons: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; count?: number; mobileOnly?: boolean }[] = [
-    { key: "content", label: "Content", icon: ListTree, mobileOnly: true },
-    { key: "overview", label: "Overview", icon: BookOpen },
+  const lessonFiles = extras.files.length + extras.links.length;
+  const moreTab = MORE_TABS[tab];
+  const tabButtons: { key: TabKey; label: string; icon: React.ComponentType<{ className?: string }>; count?: number; closable?: boolean }[] = [
+    { key: "content", label: "Content", icon: BookOpen },
     { key: "notes", label: "Notes", icon: NotebookPen, count: counts.notes },
-    { key: "quizzes", label: "Quizzes", icon: BrainCircuit, count: counts.quizzes },
-    { key: "assignments", label: "Assignments", icon: ClipboardList, count: counts.assignments },
-    { key: "resources", label: "Resources", icon: FolderOpen, count: counts.resources },
-    { key: "announcements", label: "Announcements", icon: Megaphone, count: counts.announcements },
-    { key: "reviews", label: "Reviews", icon: Star },
     { key: "qa", label: "Q&A", icon: MessageSquare },
-    { key: "grades", label: "Gradebook", icon: Award },
+    // only for a lesson with files or links (also while a ?tab=files link is still loading them)
+    ...(lessonFiles || tab === "files" ? [{ key: "files" as const, label: "Lesson resources", icon: Paperclip, count: lessonFiles }] : []),
+    // a section opened from "More" shows as one more tab, with a close button
+    ...(moreTab ? [{ key: tab, label: moreTab.label, icon: moreTab.icon, closable: true }] : []),
   ];
+  // the lesson's own files and links live in "Lesson resources", not in Content
+  const contentExtras = { ...extras, files: [], links: [] };
 
   return (
     // lg: a fixed-height app shell (curriculum and lesson scroll separately). `lg:flex-none` matters: with
@@ -657,7 +673,7 @@ function LearnCoursePageInner() {
 
               <CourseLiveSessions courseId={course.id} />
 
-              {/* lesson title + tabs (Overview / Quizzes / Assignments / Resources / Q&A / Gradebook) */}
+              {/* lesson title + tabs: Content · Notes · Q&A · Lesson resources (+ the section opened from "More") */}
               <div ref={tabsRef} className="scroll-mt-4 pt-5">
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0B1F3A]/65 dark:text-[#FF8A66]/85">
                   {selected?.section.title}
@@ -685,7 +701,6 @@ function LearnCoursePageInner() {
                           active
                             ? "border-brand text-[#0f172a] dark:text-white"
                             : "border-transparent text-muted-foreground hover:text-[#0f172a] dark:hover:text-white",
-                          t.mobileOnly && "lg:hidden",
                         )}
                       >
                         <t.icon className={cn("h-4 w-4", active ? "text-brand" : "opacity-70")} />
@@ -700,23 +715,58 @@ function LearnCoursePageInner() {
                             {t.count}
                           </span>
                         ) : null}
+                        {t.closable ? (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Close ${t.label}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              go({ tab: "content" }, "none");
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                go({ tab: "content" }, "none");
+                              }
+                            }}
+                            className="-mr-1 ml-0.5 rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </span>
+                        ) : null}
                       </button>
                     );
                   })}
                 </div>
 
                 <div className="pt-4" role="tabpanel">
-                  {tab === "content" ? (
-                    <div className="lg:hidden">{curriculum("embedded", true)}</div>
-                  ) : null}
-                  {tab === "overview" && selected ? (
-                    <OverviewPanel lesson={selected.lesson} extras={extras} onOpenQuiz={openQuiz} onOpenAssignment={openAssignment} />
-                  ) : null}
-                  {/* on large screens "Content" is the left column: show the overview instead */}
+                  {/* Content (default): the lesson's text and what comes after it; phones also get the course content here */}
                   {tab === "content" && selected ? (
-                    <div className="hidden lg:block">
-                      <OverviewPanel lesson={selected.lesson} extras={extras} onOpenQuiz={openQuiz} onOpenAssignment={openAssignment} />
+                    <div className="space-y-6">
+                      <OverviewPanel lesson={selected.lesson} extras={contentExtras} onOpenQuiz={openQuiz} onOpenAssignment={openAssignment} />
+                      {lessonFiles ? (
+                        <button
+                          type="button"
+                          onClick={() => go({ tab: "files" }, "none")}
+                          className="flex w-full items-center gap-3 rounded-xl border border-dashed px-4 py-3 text-left text-sm transition hover:border-brand/50 hover:bg-brand-soft/40"
+                        >
+                          <Paperclip className="h-4 w-4 shrink-0 text-brand" />
+                          <span className="min-w-0 flex-1">
+                            This lesson has <strong>{lessonFiles}</strong> {lessonFiles === 1 ? "resource" : "resources"} (files or links)
+                          </span>
+                          <span className="shrink-0 text-xs font-semibold text-brand">Open</span>
+                        </button>
+                      ) : null}
+                      <div className="lg:hidden">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Course content</p>
+                        {curriculum("embedded", true)}
+                      </div>
                     </div>
+                  ) : null}
+                  {tab === "files" && selected ? (
+                    <LessonResourcesPanel extras={extras} totalResources={counts.resources} onShowAll={() => showTab("resources")} />
                   ) : null}
                   {tab === "notes" && selected ? <NotesPanel lessonId={selected.lesson.id} /> : null}
                   {tab === "announcements" ? <AnnouncementsPanel courseId={course.id} /> : null}
@@ -760,7 +810,7 @@ function MoreMenu({
         >
           <MoreHorizontal className="h-5 w-5 text-muted-foreground" />
           More
-          <span className="ml-auto text-xs font-normal text-muted-foreground">Quizzes · Assignments · Resources</span>
+          <span className="ml-auto text-xs font-normal text-muted-foreground">Quizzes · Assignments · Gradebook</span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-[min(92vw,360px)] p-1.5">
@@ -772,7 +822,7 @@ function MoreMenu({
           <ClipboardList className="h-[18px] w-[18px] text-brand" /> Assignments {badge(counts.assignments)}
         </DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={() => onTab("resources")}>
-          <FolderOpen className="h-[18px] w-[18px] text-brand" /> Resources {badge(counts.resources)}
+          <FolderOpen className="h-[18px] w-[18px] text-brand" /> All resources {badge(counts.resources)}
         </DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={() => onTab("announcements")}>
           <Megaphone className="h-[18px] w-[18px] text-brand" /> Announcements {badge(counts.announcements)}
@@ -780,14 +830,8 @@ function MoreMenu({
         <DropdownMenuItem className={item} onSelect={() => onTab("reviews")}>
           <Star className="h-[18px] w-[18px] text-brand" /> Reviews
         </DropdownMenuItem>
-        <DropdownMenuItem className={item} onSelect={() => onTab("notes")}>
-          <NotebookPen className="h-[18px] w-[18px] text-brand" /> Notes
-        </DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={() => onTab("grades")}>
           <Award className="h-[18px] w-[18px] text-brand" /> Gradebook
-        </DropdownMenuItem>
-        <DropdownMenuItem className={item} onSelect={() => onTab("qa")}>
-          <MessageSquare className="h-[18px] w-[18px] text-brand" /> Lesson Q&amp;A
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className={item}>

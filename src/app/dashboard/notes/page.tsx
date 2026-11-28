@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { NoteItem } from "@/components/learning/notes-panel";
 import { notesApi, type Note } from "@/services/api/course-extras";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** The student's notebook: every note written under a lesson video, course by course. */
 export default function NotebookPage() {
@@ -36,11 +38,12 @@ export default function NotebookPage() {
     return [...m.values()];
   }, [all]);
   const shown = course ? all.filter((n) => n.course.id === course) : all;
+  const paged = usePaged(shown, { resetKey: `${course}|${search}` });
 
-  // course → lesson groups, most recent note first
+  // course → lesson groups (of this page), most recent note first
   const groups = useMemo(() => {
     const out: { course: Note["course"]; lessons: { lesson: Note["lesson"]; notes: Note[] }[] }[] = [];
-    for (const n of shown) {
+    for (const n of paged.slice) {
       let g = out.find((x) => x.course.id === n.course.id);
       if (!g) out.push((g = { course: n.course, lessons: [] }));
       let l = g.lessons.find((x) => x.lesson.id === n.lesson.id);
@@ -48,7 +51,7 @@ export default function NotebookPage() {
       l.notes.push(n);
     }
     return out;
-  }, [shown]);
+  }, [paged.slice]);
 
   return (
     <div className="space-y-6">
@@ -141,6 +144,7 @@ export default function NotebookPage() {
               ))}
             </section>
           ))}
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="notes" />
         </div>
       )}
     </div>

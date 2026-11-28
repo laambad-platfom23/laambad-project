@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { coursesApi } from "@/services/api/courses";
 import { enrollmentsApi } from "@/services/api/enrollments";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import type { Course } from "@/types";
 import { getApiErrorMessage } from "@/lib/utils";
 import { extractCoverImageUrl, publicCourseCoverImageUrlFromRaw } from "@/lib/course-cover";
 import { useAuthenticatedImageSrc } from "@/hooks/use-authenticated-image-src";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 
 function formatPrice(course: Course): string {
   const p = course.active_pricing;
@@ -72,20 +73,26 @@ function CatalogCoverBanner({
 export default function CatalogPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [page] = useState(1);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const pageSize = 24;
+  const [q, setQ] = useState("");
+  const pageSize = 12;
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setQ(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["catalog-courses", page, pageSize],
+    queryKey: ["catalog-courses", page, pageSize, q],
     queryFn: () =>
-      coursesApi.list(page, pageSize, false, { published_only: true }).then((r) => r.data),
+      coursesApi.list(page, pageSize, false, { published_only: true, q }).then((r) => r.data),
+    placeholderData: keepPreviousData,
   });
 
-  const courses = data?.data ?? [];
-  const filtered = search.trim()
-    ? courses.filter((c: Course) => c.title.toLowerCase().includes(search.toLowerCase()))
-    : courses;
+  const filtered = data?.data ?? [];
 
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
 
@@ -224,6 +231,7 @@ export default function CatalogPage() {
           })}
         </div>
       )}
+      <PaginationBar page={page} pageSize={pageSize} total={data?.total ?? 0} onPage={setPage} noun="courses" />
     </div>
   );
 }

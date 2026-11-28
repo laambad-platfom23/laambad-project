@@ -163,7 +163,7 @@ export default function CouponsPage() {
                 );
               })}
             </ul>
-            <PaginationBar className="border-t p-3 sm:px-5" page={data.page} pageSize={10} total={data.total} onPage={setPage} noun="coupons" />
+            <PaginationBar className="border-t p-3 sm:px-5" page={data.page} pageSize={12} total={data.total} onPage={setPage} noun="coupons" />
           </>
         )}
       </div>

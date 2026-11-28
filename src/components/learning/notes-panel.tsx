@@ -10,6 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { notesApi, type Note } from "@/services/api/course-extras";
 import { playback } from "@/components/learning/watch-tracker";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 export function clockOf(secs: number) {
   const s = Math.max(0, Math.floor(secs));
@@ -32,6 +34,7 @@ export function useLessonNotes(lessonId: string | null | undefined) {
 export function NotesPanel({ lessonId }: { lessonId: string }) {
   const qc = useQueryClient();
   const { data, isLoading } = useLessonNotes(lessonId);
+  const paged = usePaged(data, { resetKey: lessonId });
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -97,11 +100,14 @@ export function NotesPanel({ lessonId }: { lessonId: string }) {
           No notes yet. Write what you want to remember from this lesson — it is saved in your notebook.
         </div>
       ) : (
-        <ul className="space-y-2">
-          {data.map((n) => (
-            <NoteItem key={n.id} n={n} />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="space-y-2">
+            {paged.slice.map((n) => (
+              <NoteItem key={n.id} n={n} />
+            ))}
+          </ul>
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="notes" />
+        </div>
       )}
     </div>
   );

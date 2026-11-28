@@ -7,6 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { discussionsApi } from "@/services/api/student-features";
 import { timeAgo } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** A2: the class rooms (one per course) the user belongs to. */
 export default function DiscussionsPage() {
@@ -14,6 +16,7 @@ export default function DiscussionsPage() {
     queryKey: ["discussion-rooms"],
     queryFn: () => discussionsApi.rooms().then((r) => r.data),
   });
+  const paged = usePaged(data);
 
   return (
     <div className="space-y-6">
@@ -42,8 +45,9 @@ export default function DiscussionsPage() {
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="divide-y rounded-xl border bg-card">
-          {data.map((r) => (
+          {paged.slice.map((r) => (
             <Link
               key={r.course_id}
               href={`/dashboard/discussions/${encodeURIComponent(r.course_slug)}`}
@@ -62,6 +66,8 @@ export default function DiscussionsPage() {
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           ))}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="classes" />
         </div>
       )}
     </div>

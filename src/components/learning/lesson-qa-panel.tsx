@@ -9,6 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 type Props = {
   lessonId: string | null;
@@ -44,6 +46,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
     enabled: !!lessonId,
     staleTime: 30 * 1000,
   });
+  const paged = usePaged(data, { size: 9, resetKey: lessonId });
 
   const askMutation = useMutation({
     mutationFn: () => lessonQaApi.ask(lessonId!, draft.trim()),
@@ -125,8 +128,9 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
           ) : !data?.length ? (
             <p className="py-4 text-sm text-muted-foreground">No questions yet — be the first to ask.</p>
           ) : (
-            <ul className="mt-2 max-h-[min(50vh,420px)] space-y-4 overflow-y-auto pr-1">
-              {data.map((q) => (
+            <div className="mt-2 space-y-4">
+            <ul className="space-y-4">
+              {paged.slice.map((q) => (
                 <li
                   key={q.id}
                   className="rounded-xl border border-[#0B1F3A]/10 bg-[#f8fafc]/90 p-3 dark:border-white/20 dark:bg-[#0d1f35]/60"
@@ -194,6 +198,8 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
                 </li>
               ))}
             </ul>
+            <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="questions" />
+            </div>
           )}
         </div>
       </div>

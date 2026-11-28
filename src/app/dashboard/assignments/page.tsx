@@ -17,6 +17,8 @@ import { assignmentApi, type MyAssignmentRow, type StaffAssignmentRow, type Staf
 import { useAuthStore } from "@/store/auth-store";
 import { isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 function AssignmentsInner() {
   const user = useAuthStore((s) => s.user);
@@ -35,6 +37,11 @@ function StudentAssignments() {
     queryKey: ["my-assignments"],
     queryFn: () => assignmentApi.mine().then((r) => r.data.data),
   });
+  const list = data ?? [];
+  const shown = list.filter((a) =>
+    filter === "all" ? true : filter === "todo" ? a.status === "not_submitted" : filter === "submitted" ? a.status === "submitted" : a.status === "graded"
+  );
+  const paged = usePaged(shown, { resetKey: filter });
 
   if (open) {
     return (
@@ -47,12 +54,8 @@ function StudentAssignments() {
     );
   }
 
-  const list = data ?? [];
-  const shown = list.filter((a) =>
-    filter === "all" ? true : filter === "todo" ? a.status === "not_submitted" : filter === "submitted" ? a.status === "submitted" : a.status === "graded"
-  );
   const byCourse = new Map<string, { title: string; slug: string; rows: MyAssignmentRow[] }>();
-  for (const a of shown) {
+  for (const a of paged.slice) {
     const g = byCourse.get(a.course.id) ?? { title: a.course.title, slug: a.course.slug, rows: [] };
     g.rows.push(a);
     byCourse.set(a.course.id, g);
@@ -142,6 +145,7 @@ function StudentAssignments() {
               </ul>
             </div>
           ))}
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="assignments" />
         </div>
       )}
     </div>
@@ -159,6 +163,9 @@ function StaffAssignments() {
     queryKey: ["staff-assignments"],
     queryFn: () => assignmentApi.staffList().then((r) => r.data.data),
   });
+  const term = q.trim().toLowerCase();
+  const list = (data ?? []).filter((a) => !term || a.title.toLowerCase().includes(term) || a.course.title.toLowerCase().includes(term));
+  const paged = usePaged(list, { resetKey: term });
 
   if (open) {
     return (
@@ -171,11 +178,9 @@ function StaffAssignments() {
     );
   }
 
-  const term = q.trim().toLowerCase();
-  const list = (data ?? []).filter((a) => !term || a.title.toLowerCase().includes(term) || a.course.title.toLowerCase().includes(term));
   const toGrade = (data ?? []).reduce((n, a) => n + a.ungraded_count, 0);
   const byCourse = new Map<string, { title: string; id: string; rows: StaffAssignmentRow[] }>();
-  for (const a of list) {
+  for (const a of paged.slice) {
     const g = byCourse.get(a.course.id) ?? { title: a.course.title, id: a.course.id, rows: [] };
     g.rows.push(a);
     byCourse.set(a.course.id, g);
@@ -191,7 +196,7 @@ function StaffAssignments() {
           <p className="mt-1 text-muted-foreground">
             Grade your students&apos; work.{" "}
             {toGrade ? <span className="font-semibold text-warning">{toGrade} submissions are waiting for a grade.</span> : "Everything is graded."} New
-            assignments are added in the Course Builder, under a lesson.
+            assignments are added in the Course Builder, in a topic.
           </p>
         </div>
         <div className="relative w-full sm:w-72">
@@ -210,7 +215,7 @@ function StaffAssignments() {
         <Card className="border-dashed">
           <CardContent className="py-14 text-center text-sm text-muted-foreground">
             <ClipboardList className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
-            No assignments yet. Open a course in the Course Builder and use “+ Assignment” under a lesson.
+            No assignments yet. Open a course in the Course Builder and use “+ Assignment in this topic”.
           </CardContent>
         </Card>
       ) : (
@@ -258,6 +263,7 @@ function StaffAssignments() {
               </ul>
             </div>
           ))}
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="assignments" />
         </div>
       )}
     </div>
@@ -270,11 +276,13 @@ function Submissions({ assignmentId }: { assignmentId: string }) {
     queryFn: () => assignmentApi.submissions(assignmentId).then((r) => r.data),
   });
   const [show, setShow] = useState<"todo" | "all">("todo");
+  const all = data?.data ?? [];
+  const todo = all.filter((s) => !s.graded_at);
+  const rows = show === "todo" ? todo : all;
+  const paged = usePaged(rows, { resetKey: show });
   if (isLoading) return <Skeleton className="h-72 rounded-xl" />;
   if (isError || !data) return <p className="rounded-xl border p-6 text-sm text-destructive">{getApiErrorMessage(error, "Could not load the submissions")}</p>;
   const a = data.assignment;
-  const todo = data.data.filter((s) => !s.graded_at);
-  const rows = show === "todo" ? todo : data.data;
   const due = dueLabel(a.due_at);
   return (
     <div className="space-y-4">
@@ -317,11 +325,14 @@ function Submissions({ assignmentId }: { assignmentId: string }) {
           {show === "todo" ? "Nothing to grade — well done." : "No student has submitted this assignment yet."}
         </p>
       ) : (
-        <ul className="space-y-3">
-          {rows.map((s) => (
-            <SubmissionCard key={s.id} s={s} max={a.max_points} assignmentId={assignmentId} />
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-3">
+            {paged.slice.map((s) => (
+              <SubmissionCard key={s.id} s={s} max={a.max_points} assignmentId={assignmentId} />
+            ))}
+          </ul>
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="submissions" />
+        </>
       )}
     </div>
   );

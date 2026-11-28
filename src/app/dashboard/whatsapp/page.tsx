@@ -11,6 +11,8 @@ import { whatsappApi } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 const SEGMENTS = [
   { id: "inactive", label: "Inactive learners", hint: "Enrolled, but no learning for N days" },
@@ -35,6 +37,7 @@ export default function WhatsappPage() {
     queryFn: () => whatsappApi.contacts(segment, days, q).then((r) => r.data),
     enabled: isAdminUser(user),
   });
+  const paged = usePaged(data?.data, { resetKey: `${segment}|${days}|${q}` });
 
   if (!isAdminUser(user)) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
 
@@ -95,8 +98,9 @@ export default function WhatsappPage() {
           <CardContent className="py-14 text-center text-sm text-muted-foreground">No students in this group.</CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="divide-y rounded-xl border bg-card">
-          {data.data.map((c) => (
+          {paged.slice.map((c) => (
             <div key={c.user_id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
@@ -125,6 +129,8 @@ export default function WhatsappPage() {
               </Button>
             </div>
           ))}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="students" />
         </div>
       )}
     </div>

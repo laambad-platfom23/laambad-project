@@ -18,6 +18,8 @@ import { isStaffUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import { normalizeMeetUrl } from "@/lib/meet-url";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** A5: live classes on Google Meet. Instructors connect Google and schedule; students join. */
 function LiveSessionsInner() {
@@ -43,6 +45,7 @@ function LiveSessionsInner() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not cancel")),
   });
 
+  const paged = usePaged(mine.data);
   return (
     <div className="space-y-6">
       <div>
@@ -61,10 +64,13 @@ function LiveSessionsInner() {
             <CardContent className="py-10 text-center text-sm text-muted-foreground">No live sessions scheduled.</CardContent>
           </Card>
         ) : (
-          <div className="divide-y overflow-hidden rounded-xl border bg-card">
-            {mine.data.map((s) => (
-              <SessionRow key={s.id} s={s} staff={staff} onCancel={() => window.confirm(`Cancel "${s.title}"?`) && cancel.mutate(s.id)} />
-            ))}
+          <div className="space-y-4">
+            <div className="divide-y overflow-hidden rounded-xl border bg-card">
+              {paged.slice.map((s) => (
+                <SessionRow key={s.id} s={s} staff={staff} onCancel={() => window.confirm(`Cancel "${s.title}"?`) && cancel.mutate(s.id)} />
+              ))}
+            </div>
+            <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="sessions" />
           </div>
         )}
       </div>

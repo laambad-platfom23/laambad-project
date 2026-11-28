@@ -19,6 +19,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** A2: learning paths — students follow them; admins create / order / publish them. */
 export default function LearningPathsPage() {
@@ -32,6 +34,7 @@ export default function LearningPathsPage() {
     queryFn: () => learningPathsApi.list().then((r) => r.data),
     enabled: !!user,
   });
+  const paged = usePaged(data);
 
   const remove = useMutation({
     mutationFn: (id: string) => learningPathsApi.remove(id),
@@ -76,8 +79,9 @@ export default function LearningPathsPage() {
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
-          {data.map((p) => (
+          {paged.slice.map((p) => (
             <Card key={p.id} className="overflow-hidden">
               {p.cover_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -138,6 +142,8 @@ export default function LearningPathsPage() {
               </CardContent>
             </Card>
           ))}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="learning paths" />
         </div>
       )}
 

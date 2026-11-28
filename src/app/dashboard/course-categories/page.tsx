@@ -21,6 +21,8 @@ import { toast } from "sonner";
 import { Loader2, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import type { CourseCategory } from "@/types";
 import { categorySlugFromName } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 export default function CourseCategoriesPage() {
   const { ready } = useStaffOnlyPage();
@@ -35,6 +37,7 @@ export default function CourseCategoriesPage() {
   });
 
   const rows = categories ?? [];
+  const paged = usePaged(rows);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["course-categories"] });
@@ -106,7 +109,7 @@ export default function CourseCategoriesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((c) => (
+                  {paged.slice.map((c) => (
                     <tr key={c.id} className="border-t">
                       <td className="px-4 py-3 font-medium">{c.name}</td>
                       <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{c.slug}</td>
@@ -141,6 +144,7 @@ export default function CourseCategoriesPage() {
                   ))}
                 </tbody>
               </table>
+              <PaginationBar className="border-t p-3" page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="categories" />
             </div>
           )}
         </CardContent>

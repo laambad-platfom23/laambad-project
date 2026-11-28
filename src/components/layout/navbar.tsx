@@ -1,9 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useTheme } from "next-themes";
-import { Bell, Menu, Moon, Sun, Search } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Bell, Menu, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DashboardSearch } from "@/components/layout/dashboard-search";
+import { notificationsApi } from "@/services/api/notifications";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,7 +28,14 @@ interface NavbarProps {
 }
 
 export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
-  const { setTheme, theme } = useTheme();
+  const { setTheme, resolvedTheme } = useTheme();
+  // the bell: unread notifications (one small count, refreshed every minute)
+  const { data: unread = 0 } = useQuery({
+    queryKey: ["notifications-unread", user?.id ?? ""],
+    queryFn: () => notificationsApi.unreadCount().then((r) => r.data.unread),
+    enabled: !!user,
+    refetchInterval: 60_000,
+  });
 
   return (
     <header
@@ -45,26 +55,15 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
       >
         <Menu className="h-5 w-5" />
       </Button>
-      {/* Search */}
-      <div className="relative min-w-0 max-w-md flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B1F3A]/50 dark:text-white/70" />
-        <Input
-          placeholder="Search..."
-          className={cn(
-            "border border-[#0B1F3A]/10 bg-white/80 pl-9 shadow-sm",
-            "placeholder:text-muted-foreground/80",
-            "focus-visible:border-[#0B1F3A]/25 focus-visible:ring-2 focus-visible:ring-[#E84A27]/45",
-            "dark:border-white/30 dark:bg-[#061528] dark:text-white dark:placeholder:text-white/50",
-          )}
-        />
-      </div>
+      {/* Search: pages, courses, books (staff: their courses; admins: users) */}
+      <DashboardSearch />
 
       <div className="ml-auto flex items-center gap-2">
         {/* Theme Toggle */}
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
           className="rounded-full text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15"
         >
           <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
@@ -77,12 +76,19 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
 
         {/* Notifications */}
         <Button
+          asChild
           variant="ghost"
           size="icon"
           className="relative rounded-full text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15"
         >
-          <Bell className="h-5 w-5" />
-          <span className="sr-only">Notifications</span>
+          <Link href="/dashboard/notifications" aria-label={unread ? `Notifications (${unread} unread)` : "Notifications"}>
+            <Bell className="h-5 w-5" />
+            {unread ? (
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E84A27] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-[#030A14]">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            ) : null}
+          </Link>
         </Button>
 
         {/* Profile */}

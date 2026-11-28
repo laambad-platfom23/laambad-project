@@ -13,6 +13,8 @@ import { QuizPlayer } from "@/components/learning/quiz-player";
 import { QuizRow } from "@/components/learning/quiz-row";
 import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** Student quiz hub: every quiz of the courses the student has access to, with best score and status. */
 function QuizzesInner() {
@@ -27,6 +29,7 @@ function QuizzesInner() {
     enabled: !!userId,
   });
   const courses = (overview?.courses ?? []).filter((c) => c.payment_status === "paid");
+  const paged = usePaged(courses);
 
   if (openQuiz) {
     return (
@@ -60,7 +63,7 @@ function QuizzesInner() {
         </Card>
       ) : (
         <div className="space-y-3">
-          {courses.map((c) => (
+          {paged.slice.map((c) => (
             <CourseQuizzes
               key={c.course_id}
               courseId={c.course_id}
@@ -68,6 +71,7 @@ function QuizzesInner() {
               onOpen={(id) => router.push(`/dashboard/quizzes?quiz=${id}`)}
             />
           ))}
+          <PaginationBar className="pt-2" page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="courses" />
         </div>
       )}
     </div>
@@ -82,6 +86,7 @@ function CourseQuizzes({ courseId, title, onOpen }: { courseId: string; title: s
     staleTime: 60_000,
   });
   const list = data ?? [];
+  const paged = usePaged(list);
   if (!isLoading && list.length === 0) return null; // courses without quizzes are not listed
   const passed = list.filter((q) => q.passed).length;
   return (
@@ -96,11 +101,14 @@ function CourseQuizzes({ courseId, title, onOpen }: { courseId: string; title: s
         <ChevronDown className={cn("h-4 w-4 text-muted-foreground transition", open && "rotate-180")} />
       </button>
       {open ? (
-        <ul className="divide-y border-t">
-          {list.map((q) => (
-            <QuizRow key={q.id} q={q} onOpen={() => onOpen(q.id)} />
-          ))}
-        </ul>
+        <div className="border-t">
+          <ul className="divide-y">
+            {paged.slice.map((q) => (
+              <QuizRow key={q.id} q={q} onOpen={() => onOpen(q.id)} />
+            ))}
+          </ul>
+          <PaginationBar className="border-t px-4 py-3" page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="quizzes" />
+        </div>
       ) : null}
     </div>
   );

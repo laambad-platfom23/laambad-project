@@ -473,7 +473,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       requireRole(user, "admin");
       return json(await orders.pendingCount()); // A11: course + book orders
     }
-    // ── A11: one list of orders (courses + books), 10 per page ──
+    // ── A11: one list of orders (courses + books), 12 per page ──
     if (v1 === "admin/orders" && method === "GET") {
       const user = await requireAuth(req);
       requireRole(user, "admin");
@@ -482,7 +482,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
         await orders.adminOrders(
           { status: orders.parseStatus(url.searchParams.get("status")), kind: orders.parseKind(url.searchParams.get("type")), q: url.searchParams.get("q") },
           page,
-          url.searchParams.get("page_size") ? pageSize : 10
+          url.searchParams.get("page_size") ? pageSize : 12
         )
       );
     }
@@ -512,7 +512,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       const user = await requireAuth(req);
       requireRole(user, "admin");
       const { page } = pageParams(url);
-      return json(await coupons.adminList({ q: url.searchParams.get("q"), status: url.searchParams.get("status"), page: Math.max(1, page), pageSize: 10 }));
+      return json(await coupons.adminList({ q: url.searchParams.get("q"), status: url.searchParams.get("status"), page: Math.max(1, page), pageSize: 12 }));
     }
     if (v1 === "admin/coupons" && method === "POST") {
       const user = await requireAuth(req);
@@ -1096,7 +1096,19 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     // notifications
     if (v1 === "notifications" && method === "GET") {
       const user = await requireAuth(req);
-      return json(await misc.listNotifications(user.user_id));
+      if (!url.searchParams.get("page")) return json(await misc.listNotifications(user.user_id));
+      const { page, pageSize } = pageParams(url);
+      return json(
+        await misc.pagedNotifications(user.user_id, {
+          page,
+          pageSize: url.searchParams.get("page_size") ? pageSize : 12,
+          unreadOnly: url.searchParams.get("unread") === "1",
+        })
+      );
+    }
+    if (v1 === "notifications/unread-count" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await misc.unreadNotificationCount(user.user_id));
     }
     if (v1.match(/^notifications\/[^/]+\/read$/) && method === "PATCH") {
       const user = await requireAuth(req);
@@ -1372,12 +1384,12 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       if (kind === "bundles") return personalJson(await bundles.getBundle(user, slug));
       return personalJson(await learningPaths.getPath(user, slug));
     }
-    // ── A11: my orders (courses + books), 10 per page ──
+    // ── A11: my orders (courses + books), 12 per page ──
     if (v1 === "my/orders" && method === "GET") {
       const user = await requireAuth(req);
       const { page } = pageParams(url);
       return json(
-        await orders.myOrders(user.user_id, { status: orders.parseStatus(url.searchParams.get("status")), kind: orders.parseKind(url.searchParams.get("type")) }, page, 10)
+        await orders.myOrders(user.user_id, { status: orders.parseStatus(url.searchParams.get("status")), kind: orders.parseKind(url.searchParams.get("type")) }, page, 12)
       );
     }
     // ── A12: reading progress + bookmarks, reviews ──

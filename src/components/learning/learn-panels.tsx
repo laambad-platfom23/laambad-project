@@ -185,11 +185,13 @@ export function OverviewPanel({
       {lesson.description ? <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{lesson.description}</p> : null}
       {blocks?.length ? <CourseDescriptionBlocks blocks={blocks} /> : plainContent ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{plainContent}</p> : null}
       {!lesson.description && !blocks?.length && !plainContent && !hasItems ? (
-        <p className="text-sm text-muted-foreground">No notes for this lesson.</p>
+        <p className="text-sm text-muted-foreground">This lesson has no written content — watch the video above.</p>
       ) : null}
       {hasItems ? (
         <div className="overflow-hidden rounded-xl border">
-          <p className="border-b bg-muted/40 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">In this lesson</p>
+          <p className="border-b bg-muted/40 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {extras.files.length + extras.links.length ? "In this lesson" : "After this lesson"}
+          </p>
           <ul className="divide-y">
             {mergeByOrder(extras.quizzes, extras.assignments).map((x) =>
               x.kind === "quiz" ? (
@@ -206,6 +208,32 @@ export function OverviewPanel({
             ))}
           </ul>
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Phase 2 "Lesson resources": the files and links of the lesson being watched. */
+export function LessonResourcesPanel({ extras, totalResources, onShowAll }: { extras: LessonExtras; totalResources: number; onShowAll: () => void }) {
+  const n = extras.files.length + extras.links.length;
+  return (
+    <div className="space-y-3">
+      {n ? (
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
+          {extras.files.map((f) => (
+            <ResourceFileRow key={f.id} f={f} />
+          ))}
+          {extras.links.map((l, i) => (
+            <ResourceLinkRow key={`${l.id ?? l.url}-${i}`} l={l} />
+          ))}
+        </ul>
+      ) : (
+        <Empty icon={Paperclip} title="No resources for this lesson" text="Files and links your instructor adds to this lesson show here." />
+      )}
+      {totalResources > n ? (
+        <button type="button" onClick={onShowAll} className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+          <FolderOpen className="h-4 w-4" /> All resources of the course ({totalResources}) <ChevronRight className="h-3.5 w-3.5" />
+        </button>
       ) : null}
     </div>
   );

@@ -14,6 +14,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** A5 admin: courses instructors submitted for review → approve (publish) or send back with a note. */
 export default function CourseReviewsPage() {
@@ -39,6 +41,7 @@ export default function CourseReviewsPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not save the decision")),
   });
 
+  const paged = usePaged(data);
   if (!isAdminUser(user)) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
 
   return (
@@ -59,8 +62,9 @@ export default function CourseReviewsPage() {
           </CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="divide-y rounded-xl border bg-card">
-          {data.map((c) => (
+          {paged.slice.map((c) => (
             <div key={c.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{c.title}</p>
@@ -84,6 +88,8 @@ export default function CourseReviewsPage() {
               </div>
             </div>
           ))}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="courses" />
         </div>
       )}
 

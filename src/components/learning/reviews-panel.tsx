@@ -10,6 +10,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Stars, StarInput } from "@/components/learning/star-rating";
 import { courseReviewsApi, type MyReview, type ReviewSummary } from "@/services/api/course-extras";
 import { formatDateTime, getApiErrorMessage, getInitials, timeAgo } from "@/lib/utils";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /**
  * Learn page → Reviews: the rating summary (average + 5…1 bars), my review, and the students' reviews.
@@ -31,6 +33,7 @@ export function ReviewsPanel({ courseId, canModerate }: { courseId: string; canM
       toast.error(getApiErrorMessage(e, "Could not remove the review"));
     }
   };
+  const paged = usePaged(data?.reviews, { size: 9, resetKey: courseId });
   if (isLoading || !data) return <p className="text-sm text-muted-foreground">Loading…</p>;
   return (
     <div className="space-y-4">
@@ -38,11 +41,14 @@ export function ReviewsPanel({ courseId, canModerate }: { courseId: string; canM
       <RatingSummary s={data} />
       {data.can_review ? <MyReviewBox courseId={courseId} mine={data.mine} /> : null}
       {data.reviews.length ? (
-        <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
-          {data.reviews.map((r) => (
-            <ReviewItem key={r.id} r={r} onRemove={canModerate ? () => moderate(r.id, r.user.name) : undefined} />
-          ))}
-        </ul>
+        <div className="space-y-4">
+          <ul className="divide-y overflow-hidden rounded-2xl border bg-card">
+            {paged.slice.map((r) => (
+              <ReviewItem key={r.id} r={r} onRemove={canModerate ? () => moderate(r.id, r.user.name) : undefined} />
+            ))}
+          </ul>
+          <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="reviews" />
+        </div>
       ) : (
         <p className="rounded-2xl border border-dashed px-6 py-8 text-center text-sm text-muted-foreground">
           No reviews yet{data.can_review ? " — be the first to rate this course." : "."}

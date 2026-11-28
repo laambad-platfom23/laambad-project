@@ -42,6 +42,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { OrdersTable } from "@/components/dashboard/orders-table";
 import { isAdminUser } from "@/lib/auth-routing";
 import { enrollmentStatusClass, enrollmentStatusLabel, paymentMethodLabel } from "@/lib/payment-labels";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 function paymentBadgeClass(status: string | undefined) {
   switch (status) {
@@ -208,7 +210,7 @@ function CourseEnrollments() {
     enabled: !!user && !isAdmin && !!studentUserId,
   });
 
-  const ADMIN_PAGE_SIZE = 50;
+  const ADMIN_PAGE_SIZE = 12;
   const [adminPage, setAdminPage] = useState(1);
   const adminQuery = useQuery({
     queryKey: ["admin-enrollments", adminPage],
@@ -220,7 +222,7 @@ function CourseEnrollments() {
   const courses: EnrolledCourseDTO[] = studentQuery.data?.courses ?? [];
   const adminRows: AdminEnrollmentRow[] = adminQuery.data?.data ?? [];
   const adminTotal = adminQuery.data?.total ?? 0;
-  const adminPages = Math.max(1, Math.ceil(adminTotal / ADMIN_PAGE_SIZE));
+  const coursesPage = usePaged(courses);
 
   return (
     <>
@@ -494,29 +496,7 @@ function CourseEnrollments() {
                 ))}
               </TableBody>
             </Table>
-            <div className="flex items-center justify-between gap-3 border-t px-4 py-3 text-sm text-muted-foreground">
-              <span>
-                {adminTotal.toLocaleString()} enrollments · page {adminPage} of {adminPages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={adminPage <= 1 || adminQuery.isFetching}
-                  onClick={() => setAdminPage((p) => Math.max(1, p - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={adminPage >= adminPages || adminQuery.isFetching}
-                  onClick={() => setAdminPage((p) => Math.min(adminPages, p + 1))}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
+            <PaginationBar className="border-t px-4 py-3" page={adminPage} pageSize={ADMIN_PAGE_SIZE} total={adminTotal} onPage={setAdminPage} noun="enrollments" />
           </div>
         )
       ) : courses.length === 0 ? (
@@ -526,8 +506,9 @@ function CourseEnrollments() {
           <p className="text-sm text-muted-foreground mt-1">Enroll from the catalog to see courses here.</p>
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
-          {courses.map((row) => {
+          {coursesPage.slice.map((row) => {
             const progress = Math.round(row.completion_percent ?? 0);
             const done = progress >= 100 || row.status === "completed";
             return (
@@ -563,6 +544,8 @@ function CourseEnrollments() {
               </Card>
             );
           })}
+        </div>
+        <PaginationBar page={coursesPage.page} pageSize={coursesPage.size} total={coursesPage.total} onPage={coursesPage.setPage} noun="courses" />
         </div>
       )}
     </div>

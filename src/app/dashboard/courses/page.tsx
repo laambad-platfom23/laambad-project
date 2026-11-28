@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Loader2, Plus, Search, BookOpen } from "lucide-react";
+import { Loader2, Plus, Search, BookOpen } from "lucide-react";
 import { useStaffOnlyPage } from "@/hooks/use-staff-only";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
@@ -16,6 +16,7 @@ import { CreateCourseWizard } from "@/components/dashboard/create-course-wizard"
 import { CoursePricingDialog } from "@/components/dashboard/course-pricing-dialog";
 import { CourseManageList } from "@/components/dashboard/course-manage-list";
 import type { Course } from "@/types";
+import { PaginationBar } from "@/components/ui/pagination-bar";
 
 const STATUS_TABS: { value: string; label: string }[] = [
   { value: "all", label: "All" },
@@ -46,7 +47,7 @@ export default function CoursesPage() {
   const [status, setStatus] = useState("all");
   const [wizardOpen, setWizardOpen] = useState(false);
   const [pricingCourse, setPricingCourse] = useState<Course | null>(null);
-  const pageSize = 20;
+  const pageSize = 12;
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -177,21 +178,7 @@ export default function CoursesPage() {
         />
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
+      {totalPages > 1 ? <PaginationBar page={page} pageSize={pageSize} total={total} onPage={setPage} noun="courses" /> : null}
 
       <CreateCourseWizard open={wizardOpen} onOpenChange={setWizardOpen} />
       <CoursePricingDialog

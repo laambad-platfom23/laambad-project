@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notificationsApi } from "@/services/api/notifications";
@@ -11,19 +12,25 @@ import { Bell, CheckCheck, Circle } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import type { Notification } from "@/types";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { cn } from "@/lib/utils";
 
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [onlyUnread, setOnlyUnread] = useState(false);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => notificationsApi.list().then((r) => r.data),
+    queryKey: ["notifications", page, onlyUnread],
+    queryFn: () => notificationsApi.list(page, 12, onlyUnread).then((r) => r.data),
+    placeholderData: (prev) => prev,
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => notificationsApi.markAllRead(),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
       toast.success("All notifications marked as read");
     },
   });
@@ -32,11 +39,17 @@ export default function NotificationsPage() {
     mutationFn: (id: string) => notificationsApi.markRead(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
     },
   });
 
   const notifications: Notification[] = Array.isArray(data) ? data : (data?.data || []);
-  const unreadCount = notifications.filter((n) => !n.read_at && !n.read).length;
+  const unreadCount = data && !Array.isArray(data) && typeof data.unread === "number" ? data.unread : notifications.filter((n) => !n.read_at && !n.read).length;
+  const total = data && !Array.isArray(data) ? data.total : notifications.length;
+  const showFilter = (filter: boolean) => {
+    setOnlyUnread(filter);
+    setPage(1);
+  };
 
   return (
     <div className="space-y-6">
@@ -59,6 +72,24 @@ export default function NotificationsPage() {
         )}
       </div>
 
+      <div className="flex gap-2">
+        {(
+          [
+            [false, "All"],
+            [true, `Unread (${unreadCount})`],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={String(k)}
+            type="button"
+            onClick={() => showFilter(k)}
+            className={cn("rounded-full border px-3 py-1.5 text-sm font-medium transition", onlyUnread === k ? "border-brand bg-brand text-white" : "hover:bg-muted")}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
@@ -68,7 +99,7 @@ export default function NotificationsPage() {
       ) : notifications.length === 0 ? (
         <div className="text-center py-20">
           <Bell className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-          <p className="text-lg font-medium text-muted-foreground">No notifications</p>
+          <p className="text-lg font-medium text-muted-foreground">{onlyUnread ? "No unread notifications" : "No notifications"}</p>
           <p className="text-sm text-muted-foreground mt-1">
             You&apos;ll be notified when something happens.
           </p>
@@ -126,6 +157,7 @@ export default function NotificationsPage() {
             </Card>
             );
           })}
+          <PaginationBar className="pt-2" page={page} pageSize={12} total={total} onPage={setPage} noun="notifications" />
         </div>
       )}
     </div>

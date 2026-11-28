@@ -20,6 +20,8 @@ import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { MANUAL_PAYMENT_TEXT } from "@/lib/payment-info";
 import { toast } from "sonner";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 /** A5: diplomas (course bundles). Students buy one and get all its courses; admins build and approve. */
 export default function BundlesPage() {
@@ -44,6 +46,8 @@ export default function BundlesPage() {
     mutationFn: (id: string) => bundleApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["bundles"] }),
   });
+  const listPage = usePaged(list.data);
+  const ordersPage = usePaged(orders.data);
 
   return (
     <div className="space-y-6">
@@ -84,8 +88,9 @@ export default function BundlesPage() {
             <CardContent className="py-12 text-center text-sm text-muted-foreground">No diploma orders yet.</CardContent>
           </Card>
         ) : (
+          <div className="space-y-4">
           <div className="divide-y rounded-xl border bg-card">
-            {orders.data.map((o) => (
+            {ordersPage.slice.map((o) => (
               <div key={o.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{o.bundle_title}</p>
@@ -108,6 +113,8 @@ export default function BundlesPage() {
               </div>
             ))}
           </div>
+          <PaginationBar page={ordersPage.page} pageSize={ordersPage.size} total={ordersPage.total} onPage={ordersPage.setPage} noun="orders" />
+          </div>
         )
       ) : list.isLoading ? (
         <Skeleton className="h-64 rounded-xl" />
@@ -116,8 +123,9 @@ export default function BundlesPage() {
           <CardContent className="py-12 text-center text-sm text-muted-foreground">No diplomas yet.</CardContent>
         </Card>
       ) : (
+        <div className="space-y-4">
         <div className="grid gap-4 lg:grid-cols-2">
-          {list.data.map((b) => (
+          {listPage.slice.map((b) => (
             <Card key={b.id} className="overflow-hidden">
               {b.cover_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -179,6 +187,8 @@ export default function BundlesPage() {
               </CardContent>
             </Card>
           ))}
+        </div>
+        <PaginationBar page={listPage.page} pageSize={listPage.size} total={listPage.total} onPage={listPage.setPage} noun="diplomas" />
         </div>
       )}
 

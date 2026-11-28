@@ -125,7 +125,7 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
         className={cn(
           "flex w-full items-center justify-center rounded-xl border border-dashed text-center text-sm",
           fillHeight ? "h-full min-h-[10rem] flex-1" : "aspect-video",
-          "border-border bg-muted/40 text-muted-foreground",
+          "border-border bg-muted text-muted-foreground",
           "dark:border-white/30 dark:bg-[#061528]/80 dark:text-[#c4d4f4]",
           className,
         )}

@@ -344,23 +344,42 @@ export async function verifyCertificate(verificationId: string) {
 }
 
 // ── Notifications ──
+type NotificationRow = Awaited<ReturnType<typeof prisma.notification.findMany>>[number];
+const notificationView = (n: NotificationRow) => ({
+  id: n.id,
+  type: n.type,
+  title: n.title,
+  body: n.body,
+  meta: n.meta,
+  read_at: n.readAt?.toISOString() ?? null,
+  created_at: n.createdAt?.toISOString(),
+});
+
 export async function listNotifications(userId: string) {
   const rows = await prisma.notification.findMany({
     where: { userId, deletedAt: null },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  return ser(
-    rows.map((n) => ({
-      id: n.id,
-      type: n.type,
-      title: n.title,
-      body: n.body,
-      meta: n.meta,
-      read_at: n.readAt?.toISOString() ?? null,
-      created_at: n.createdAt?.toISOString(),
-    }))
-  );
+  return ser(rows.map(notificationView));
+}
+
+/** Phase 2: the notifications page — newest first, 12 per page, optionally only the unread ones. */
+export async function pagedNotifications(userId: string, opts: { page: number; pageSize: number; unreadOnly: boolean }) {
+  const page = Math.max(1, Math.floor(opts.page) || 1);
+  const size = Math.min(50, Math.max(1, Math.floor(opts.pageSize) || 12));
+  const where = { userId, deletedAt: null, ...(opts.unreadOnly ? { readAt: null } : {}) };
+  const [rows, total, unread] = await Promise.all([
+    prisma.notification.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * size, take: size }),
+    prisma.notification.count({ where }),
+    prisma.notification.count({ where: { userId, deletedAt: null, readAt: null } }),
+  ]);
+  return { data: ser(rows.map(notificationView)), total, page, page_size: size, unread };
+}
+
+/** The bell in the dashboard header. */
+export async function unreadNotificationCount(userId: string) {
+  return { unread: await prisma.notification.count({ where: { userId, deletedAt: null, readAt: null } }) };
 }
 
 export async function markNotificationRead(userId: string, id: string) {

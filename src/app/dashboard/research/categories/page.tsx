@@ -22,6 +22,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { ResearchCategory } from "@/types";
+import { PaginationBar } from "@/components/ui/pagination-bar";
+import { usePaged } from "@/hooks/use-paged";
 
 export default function ResearchCategoriesPage() {
   const qc = useQueryClient();
@@ -40,6 +42,7 @@ export default function ResearchCategoriesPage() {
   const filtered = search
     ? categories.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()) || c.slug.toLowerCase().includes(search.toLowerCase()))
     : categories;
+  const paged = usePaged(filtered, { resetKey: search });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => researchApi.deleteCategory(id),
@@ -91,8 +94,9 @@ export default function ResearchCategoriesPage() {
           {!search && <Button className="mt-4 gap-1.5" onClick={() => setAddSheet(true)}><Plus className="h-4 w-4" /> Add Category</Button>}
         </div>
       ) : (
+        <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((cat) => (
+          {paged.slice.map((cat) => (
             <div key={cat.id} className="group rounded-xl border bg-card p-4 transition-all hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
@@ -122,6 +126,8 @@ export default function ResearchCategoriesPage() {
               </div>
             </div>
           ))}
+        </div>
+        <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="categories" />
         </div>
       )}
 
