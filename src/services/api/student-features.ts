@@ -35,11 +35,18 @@ export type DiscussionMessage = {
   author: { id: string; name: string; avatar_url: string | null; badge: "Instructor" | "Admin" | null };
   reply_to: { id: string; author_name: string; mine: boolean; body: string; has_image: boolean; deleted: boolean } | null;
   can_delete: boolean;
+  /** A13: my messages only — how many members have seen it */
+  seen_count?: number;
 };
+export type DiscussionPerson = { id: string; name: string; avatar_url: string | null; badge: "Instructor" | "Admin" | null; me: boolean };
 export type DiscussionRoom = {
   course: { id: string; slug: string; title: string };
   member_count: number;
   is_moderator: boolean;
+  /** A13: members with the chat open right now */
+  online?: { count: number; people: DiscussionPerson[] };
+  /** A13: who has seen my last message */
+  seen_by?: { message_id: string; count: number; people: DiscussionPerson[] } | null;
   pinned: DiscussionMessage[];
   data: DiscussionMessage[];
   has_more_before: boolean;
@@ -50,6 +57,9 @@ export type DiscussionRoomSummary = {
   course_title: string;
   message_count: number;
   last_message_at: string | null;
+  /** A13 */
+  online_count?: number;
+  unread_count?: number;
 };
 
 export const discussionsApi = {

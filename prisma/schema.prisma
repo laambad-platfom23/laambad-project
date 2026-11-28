@@ -965,6 +965,18 @@ model CourseDiscussionMessage {
   @@map("course_discussion_messages")
 }
 
+/// A13 (Phase 2): who has the class chat open right now, and up to when each member has read it.
+model DiscussionPresence {
+  courseId   String    @map("course_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz()
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz()
+
+  @@id([courseId, userId])
+  @@index([courseId, lastSeenAt(sort: Desc)], map: "discussion_presence_course_seen_idx")
+  @@map("discussion_presence")
+}
+
 /// Learning path: an ordered list of courses.
 model LearningPath {
   id          String    @id @db.Uuid

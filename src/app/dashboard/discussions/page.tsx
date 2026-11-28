@@ -6,7 +6,7 @@ import { ChevronRight, MessagesSquare, Users } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { discussionsApi } from "@/services/api/student-features";
-import { timeAgo } from "@/lib/utils";
+import { cn, timeAgo } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
 
@@ -15,6 +15,7 @@ export default function DiscussionsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["discussion-rooms"],
     queryFn: () => discussionsApi.rooms().then((r) => r.data),
+    refetchInterval: 30_000,
   });
   const paged = usePaged(data);
 
@@ -53,16 +54,25 @@ export default function DiscussionsPage() {
               href={`/dashboard/discussions/${encodeURIComponent(r.course_slug)}`}
               className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-muted/50"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
                 <MessagesSquare className="h-5 w-5" aria-hidden />
+                {r.online_count ? (
+                  <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-success ring-2 ring-card" aria-hidden />
+                ) : null}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{r.course_title}</p>
+                <p className={cn("truncate", r.unread_count ? "font-semibold" : "font-medium")}>{r.course_title}</p>
                 <p className="text-xs text-muted-foreground">
                   {r.message_count} {r.message_count === 1 ? "message" : "messages"}
                   {r.last_message_at ? ` · last ${timeAgo(r.last_message_at)}` : ""}
+                  {r.online_count ? <span className="font-medium text-success"> · {r.online_count} online</span> : null}
                 </p>
               </div>
+              {r.unread_count ? (
+                <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-success px-1.5 text-xs font-bold text-white" aria-label={`${r.unread_count} unread`}>
+                  {r.unread_count > 99 ? "99+" : r.unread_count}
+                </span>
+              ) : null}
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           ))}

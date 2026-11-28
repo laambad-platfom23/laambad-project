@@ -15,6 +15,8 @@ import { notify } from "@/server/notify";
 
 const MAX_BODY = 2000;
 const PAGE = 60;
+/** A13: a member counts as "online" while their open chat checked in during the last 30 s (it polls every 8 s) */
+const ONLINE_MS = 30_000;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel functions accept ~4.5 MB request bodies; the browser shrinks photos first
 const IMAGE_PATH = /^\/uploads\/discussion\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/;
 
@@ -94,6 +96,40 @@ function view(m: Row, me: AuthUser, moderator: boolean, instructorId: string) {
   };
 }
 
+// ───────────── A13: presence ("online") and "seen" ─────────────
+
+/** The member's chat is open: they are online now, and every message up to `readUpTo` has been seen. */
+async function touchPresence(courseId: string, userId: string, readUpTo: Date | null) {
+  await prisma.$executeRaw`
+    INSERT INTO discussion_presence (course_id, user_id, last_seen_at, last_read_at)
+    VALUES (${courseId}::uuid, ${userId}::uuid, now(), ${readUpTo}::timestamptz)
+    ON CONFLICT (course_id, user_id) DO UPDATE
+      SET last_seen_at = now(),
+          last_read_at = GREATEST(discussion_presence.last_read_at, EXCLUDED.last_read_at)`;
+}
+
+type Person = { id: string; name: string; avatar_url: string | null; badge: "Instructor" | "Admin" | null; me: boolean };
+
+async function people(ids: string[], me: AuthUser, instructorId: string): Promise<Map<string, Person>> {
+  if (!ids.length) return new Map();
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, name: true, avatarUrl: true, role: { select: { slug: true } } },
+  });
+  return new Map(
+    users.map((u) => [
+      u.id,
+      {
+        id: u.id,
+        name: u.name,
+        avatar_url: userPhotoUrl(u.id, u.avatarUrl),
+        badge: u.id === instructorId ? "Instructor" : u.role.slug === "admin" ? "Admin" : null,
+        me: u.id === me.user_id,
+      },
+    ])
+  );
+}
+
 /**
  * The room as a chat: oldest → newest.
  *  - default: the newest 60 messages;
@@ -144,7 +180,11 @@ export async function listMessages(
     rows = desc.slice(0, PAGE).reverse();
   }
 
-  const [members, pinned] = await Promise.all([
+  // A13: the chat checking for new messages = the member is here and has seen everything up to the newest one
+  const latestCall = !opts.around && !opts.before;
+  if (latestCall) await touchPresence(course.id, user.user_id, rows.length ? rows[rows.length - 1].createdAt : null);
+
+  const [members, pinned, presence] = await Promise.all([
     prisma.enrollment.findMany({
       where: { courseId: course.id, deletedAt: null, status: { in: ["active", "completed"] } },
       select: { userId: true },
@@ -156,14 +196,53 @@ export async function listMessages(
       take: 5,
       select: SELECT,
     }),
+    prisma.discussionPresence.findMany({
+      where: { courseId: course.id },
+      select: { userId: true, lastSeenAt: true, lastReadAt: true },
+    }),
   ]);
+
+  // online now (the newest first, at most 50 shown)
+  const since = Date.now() - ONLINE_MS;
+  const online = presence.filter((x) => x.lastSeenAt.getTime() >= since).sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
+  // seen: a member (not the author) whose chat has shown everything up to the message's time
+  const seenBy = (m: { userId: string; createdAt: Date }) =>
+    presence.filter((x) => x.userId !== m.userId && x.lastReadAt && x.lastReadAt.getTime() >= m.createdAt.getTime());
+  const lastMine = [...rows].reverse().find((m) => m.userId === user.user_id && !m.deletedAt) ?? null;
+  const lastMineSeen = lastMine ? seenBy(lastMine).sort((a, b) => (a.lastReadAt?.getTime() ?? 0) - (b.lastReadAt?.getTime() ?? 0)) : [];
+  const who = await people(
+    [...new Set([...online.slice(0, 50).map((x) => x.userId), ...lastMineSeen.slice(0, 30).map((x) => x.userId)])],
+    user,
+    course.instructorId
+  );
 
   return {
     course: { id: course.id, slug: course.slug, title: decodeHtmlEntities(course.title) },
     member_count: members.length,
     is_moderator: moderator,
+    online: {
+      count: online.length,
+      people: online
+        .slice(0, 50)
+        .map((x) => who.get(x.userId))
+        .filter((x): x is Person => !!x),
+    },
+    seen_by: lastMine
+      ? {
+          message_id: lastMine.id,
+          count: lastMineSeen.length,
+          people: lastMineSeen
+            .slice(0, 30)
+            .map((x) => who.get(x.userId))
+            .filter((x): x is Person => !!x),
+        }
+      : null,
     pinned: pinned.map((m) => view(m, user, moderator, course.instructorId)),
-    data: rows.map((m) => view(m, user, moderator, course.instructorId)),
+    data: rows.map((m) => ({
+      ...view(m, user, moderator, course.instructorId),
+      // my messages: how many members have seen it
+      ...(m.userId === user.user_id && !m.deletedAt ? { seen_count: seenBy(m).length } : {}),
+    })),
     has_more_before: hasMoreBefore,
   };
 }
@@ -348,6 +427,27 @@ export async function myRooms(user: AuthUser) {
       })
     : [];
   const stat = new Map(latest.map((l) => [l.courseId, l]));
+  // A13: who is in each class right now, and the messages of others I have not seen yet
+  const [onlineRows, unreadRows] = ids.length
+    ? await Promise.all([
+        prisma.discussionPresence.groupBy({
+          by: ["courseId"],
+          where: { courseId: { in: ids }, lastSeenAt: { gte: new Date(Date.now() - ONLINE_MS) } },
+          _count: { _all: true },
+        }),
+        prisma.$queryRaw<{ course_id: string; unread: number }[]>`
+          SELECT m.course_id::text AS course_id, count(*)::int AS unread
+          FROM course_discussion_messages m
+          LEFT JOIN discussion_presence p ON p.course_id = m.course_id AND p.user_id = ${user.user_id}::uuid
+          WHERE m.course_id = ANY(${ids}::uuid[])
+            AND m.deleted_at IS NULL
+            AND m.user_id <> ${user.user_id}::uuid
+            AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)
+          GROUP BY m.course_id`,
+      ])
+    : [[], []];
+  const onlineBy = new Map(onlineRows.map((r) => [r.courseId, r._count._all]));
+  const unreadBy = new Map(unreadRows.map((r) => [r.course_id, Number(r.unread)]));
   return courses
     .map((c) => ({
       course_id: c.id,
@@ -355,6 +455,8 @@ export async function myRooms(user: AuthUser) {
       course_title: decodeHtmlEntities(c.title),
       message_count: stat.get(c.id)?._count._all ?? 0,
       last_message_at: stat.get(c.id)?._max.createdAt?.toISOString() ?? null,
+      online_count: onlineBy.get(c.id) ?? 0,
+      unread_count: unreadBy.get(c.id) ?? 0,
     }))
     .sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? "") || a.course_title.localeCompare(b.course_title));
 }

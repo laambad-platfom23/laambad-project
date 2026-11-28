@@ -8,6 +8,8 @@ import axios from "axios";
 import {
   ArrowDown,
   ArrowLeft,
+  Check,
+  CheckCheck,
   ChevronDown,
   Copy,
   ImagePlus,
@@ -29,9 +31,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { discussionsApi, type DiscussionMessage, type DiscussionRoom } from "@/services/api/student-features";
+import { discussionsApi, type DiscussionMessage, type DiscussionPerson, type DiscussionRoom } from "@/services/api/student-features";
 import { cn, getApiErrorMessage, getInitials } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -377,9 +380,12 @@ export default function DiscussionRoomPage() {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold leading-tight">{room?.course.title ?? "Class discussion"}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {room ? `${room.member_count} students` : "Loading…"}
-              </p>
+              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="truncate">
+                  {room ? `${room.member_count} ${room.member_count === 1 ? "student" : "students"}` : "Loading…"}
+                </span>
+                {room?.online ? <OnlineNow online={room.online} /> : null}
+              </div>
             </div>
             <button
               type="button"
@@ -487,8 +493,8 @@ export default function DiscussionRoomPage() {
                       </span>
                     </div>
                   ) : (
+                    <div key={r.key}>
                     <Bubble
-                      key={r.key}
                       m={r.m}
                       first={r.first}
                       highlighted={highlight === r.m.id}
@@ -503,6 +509,8 @@ export default function DiscussionRoomPage() {
                       onImage={(url) => setLightbox(url)}
                       onMediaLoad={onMediaLoad}
                     />
+                    {room?.seen_by && room.seen_by.message_id === r.m.id && room.seen_by.count > 0 ? <SeenBy seen={room.seen_by} /> : null}
+                    </div>
                   )
                 )}
               </div>
@@ -656,6 +664,86 @@ function Highlighted({ text, q }: { text: string; q: string }) {
   );
 }
 
+function PersonRow({ p }: { p: DiscussionPerson }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <Avatar className="h-7 w-7">
+        {p.avatar_url ? <AvatarImage src={p.avatar_url} alt="" className="object-cover" /> : null}
+        <AvatarFallback className="text-[10px]">{getInitials(p.name || "?")}</AvatarFallback>
+      </Avatar>
+      <span className="min-w-0 flex-1 truncate text-sm">
+        {p.me ? "You" : p.name}
+        {p.badge ? <span className="ml-1.5 rounded bg-brand-soft px-1 text-[10px] font-semibold uppercase text-brand">{p.badge}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/** A13 header: "● 3 online" — who has the class open right now. */
+function OnlineNow({ online }: { online: NonNullable<DiscussionRoom["online"]> }) {
+  const others = online.people.filter((p) => !p.me);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-medium text-success hover:bg-success-soft" aria-label={`${online.count} online`}>
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
+          </span>
+          {online.count} online
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">In the class now</DropdownMenuLabel>
+        {online.people.map((p) => (
+          <DropdownMenuItem key={p.id} className="cursor-default focus:bg-transparent" onSelect={(e) => e.preventDefault()}>
+            <PersonRow p={p} />
+          </DropdownMenuItem>
+        ))}
+        {!others.length ? <p className="px-2 pb-2 text-xs text-muted-foreground">Only you right now.</p> : null}
+        {online.count > online.people.length ? (
+          <p className="px-2 pb-2 text-xs text-muted-foreground">and {online.count - online.people.length} more</p>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** A13: under my last message — "Seen by Ahmed, Fadumo and 3 others" (the full list on click). */
+function SeenBy({ seen }: { seen: NonNullable<DiscussionRoom["seen_by"]> }) {
+  const names = seen.people.slice(0, 2).map((p) => p.name.split(" ")[0]);
+  const rest = seen.count - names.length;
+  const text = names.length ? `${names.join(", ")}${rest > 0 ? ` and ${rest} ${rest === 1 ? "other" : "others"}` : ""}` : `${seen.count}`;
+  return (
+    <div className="flex justify-end pr-1 pt-0.5">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="flex items-center gap-1.5 rounded-full px-1.5 py-0.5 text-[11px] text-[#667781] hover:bg-black/5 dark:text-[#8696a0] dark:hover:bg-white/5">
+            <span className="flex -space-x-1.5">
+              {seen.people.slice(0, 3).map((p) => (
+                <Avatar key={p.id} className="h-4 w-4 ring-1 ring-[#efeae2] dark:ring-[#0b141a]">
+                  {p.avatar_url ? <AvatarImage src={p.avatar_url} alt="" className="object-cover" /> : null}
+                  <AvatarFallback className="text-[7px]">{getInitials(p.name || "?")}</AvatarFallback>
+                </Avatar>
+              ))}
+            </span>
+            Seen by {text}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="max-h-80 w-64 overflow-y-auto">
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Seen by {seen.count}</DropdownMenuLabel>
+          {seen.people.map((p) => (
+            <DropdownMenuItem key={p.id} className="cursor-default focus:bg-transparent" onSelect={(e) => e.preventDefault()}>
+              <PersonRow p={p} />
+            </DropdownMenuItem>
+          ))}
+          {seen.count > seen.people.length ? <p className="px-2 pb-2 text-xs text-muted-foreground">and {seen.count - seen.people.length} more</p> : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 function Bubble({
   m,
   first,
@@ -778,7 +866,7 @@ function Bubble({
           <p className="italic text-[#667781] dark:text-[#8696a0]">
             <Ban className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />
             This message was deleted
-            <span aria-hidden className="inline-block w-[4.25rem]" />
+            <span aria-hidden className={cn("inline-block", mine ? "w-[5.5rem]" : "w-[4.25rem]")} />
           </p>
         ) : (
           <>
@@ -818,7 +906,7 @@ function Bubble({
             {m.body ? (
               <p className="whitespace-pre-wrap break-words leading-[1.35]">
                 {m.body}
-                <span aria-hidden className="inline-block w-[4.25rem]" />
+                <span aria-hidden className={cn("inline-block", mine ? "w-[5.5rem]" : "w-[4.25rem]")} />
               </p>
             ) : (
               <div className="h-3" />
@@ -829,6 +917,18 @@ function Bubble({
         <span className="absolute bottom-1 right-2 flex items-center gap-1 text-[11px] leading-none text-[#667781] dark:text-[#8696a0]">
           {m.is_pinned ? <Pin className="h-3 w-3" /> : null}
           {timeOf(m.created_at)}
+          {/* A13: my messages — one grey tick = sent, two blue ticks = seen */}
+          {mine && !m.deleted ? (
+            (m.seen_count ?? 0) > 0 ? (
+              <span title={`Seen by ${m.seen_count}`} className="inline-flex">
+                <CheckCheck className="h-3.5 w-3.5 text-[#53bdeb]" aria-label={`Seen by ${m.seen_count}`} />
+              </span>
+            ) : (
+              <span title="Sent" className="inline-flex">
+                <Check className="h-3.5 w-3.5" aria-label="Sent" />
+              </span>
+            )
+          ) : null}
         </span>
       </div>
     </div>
