@@ -476,6 +476,20 @@ function QuizResultView({
                 ))}
               </ul>
               {f.explanation ? <p className="mt-2 pl-7 text-sm text-muted-foreground">💡 {f.explanation}</p> : null}
+              {f.reference ? (
+                <p className="mt-1.5 pl-7 text-sm">
+                  📖 Read:{" "}
+                  <a
+                    href={`/books/${encodeURIComponent(f.reference.book_slug)}/read${f.reference.page ? `?page=${f.reference.page}` : ""}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-brand hover:underline"
+                  >
+                    {f.reference.book_title}
+                    {f.reference.page ? `, page ${f.reference.page}` : ""}
+                  </a>
+                </p>
+              ) : null}
             </div>
           ))}
         </div>

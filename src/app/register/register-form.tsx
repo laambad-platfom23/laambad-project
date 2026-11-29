@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth-store";
 import { authApi } from "@/services/api/auth";
@@ -145,6 +146,11 @@ export function RegisterForm() {
             <Logo size="lg" href="/" align="center" />
           </CardHeader>
           <CardContent className="p-5 sm:p-7">
+            {/* A17: one click, no password (the account is created with the Google e-mail, already verified) */}
+            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-4 rounded-full" />
+            <div className="mb-5 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" /> or with your e-mail <span className="h-px flex-1 bg-border" />
+            </div>
             <form
               onSubmit={handleSubmit}
               className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-5"

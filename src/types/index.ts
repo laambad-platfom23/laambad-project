@@ -151,6 +151,8 @@ export interface Section {
   course_id: string;
   title: string;
   sort_order: number;
+  /** A17: days a learner should spend on this topic (null = automatic) */
+  schedule_days?: number | null;
   lessons?: Lesson[];
 }
 

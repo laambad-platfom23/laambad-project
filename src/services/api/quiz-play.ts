@@ -74,6 +74,8 @@ export type QuizAttemptResult = {
         chosen: string[];
         options: { key: string; text: string; chosen: boolean; correct?: boolean }[];
         explanation: string | null;
+        /** A17 exam prep: read this book page */
+        reference?: { book_title: string; book_slug: string; page: number | null } | null;
       }[]
     | null;
 };

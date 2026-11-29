@@ -176,6 +176,9 @@ export type EditorQuestion = {
   explanation: string | null;
   points: number;
   options: { text: string; correct: boolean }[];
+  /** A17 exam prep: the book page that explains the answer */
+  reference_book_id?: string | null;
+  reference_page?: number | null;
 };
 export type StaffQuiz = {
   id: string;

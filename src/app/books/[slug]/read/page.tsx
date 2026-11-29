@@ -35,8 +35,8 @@ function ReadInner() {
     setHasToken(!!t);
   }, []);
   useEffect(() => {
-    if (hasToken === false) router.replace(`/login?next=${encodeURIComponent(`/books/${slug}/read`)}`);
-  }, [hasToken, router, slug]);
+    if (hasToken === false) router.replace(`/login?next=${encodeURIComponent(`/books/${slug}/read${search.get("page") ? `?page=${search.get("page")}` : ""}`)}`);
+  }, [hasToken, router, slug, search]);
 
   const { data: book, isError } = useQuery({
     queryKey: ["book", slug, user?.id ?? "guest"],
@@ -58,6 +58,7 @@ function ReadInner() {
       book={book}
       watermark={[user.name, user.email].filter(Boolean).join(" · ")}
       startListening={search.get("listen") === "1"}
+      startPage={Number(search.get("page")) || undefined}
       onClose={() => router.push(`/books/${encodeURIComponent(book.slug)}`)}
     />
   );

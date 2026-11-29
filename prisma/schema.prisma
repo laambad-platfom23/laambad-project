@@ -271,6 +271,8 @@ model Section {
   title      String    @db.VarChar(255)
   sortOrder  BigInt    @default(0) @map("sort_order")
   legacyWpId BigInt?   @unique @map("legacy_wp_id")
+  /// A17: days a learner should spend on this topic (null = automatic)
+  scheduleDays Int?    @map("schedule_days")
 
   course  Course   @relation(fields: [courseId], references: [id])
   lessons Lesson[]
@@ -767,6 +769,9 @@ model QuizQuestion {
   optionsJson       Json?     @map("options_json")
   correctAnswer     String?   @map("correct_answer") @db.Text
   legacyQuestionId  BigInt?   @unique @map("legacy_question_id")
+  /// A17 exam prep: the book page that explains the answer
+  referenceBookId   String?   @map("reference_book_id") @db.Uuid
+  referencePage     Int?      @map("reference_page")
 
   quiz    Quiz                 @relation(fields: [quizId], references: [id])
   answers QuizAttemptAnswer[]
@@ -1359,4 +1364,15 @@ model CourseAnnouncement {
 
   @@index([courseId, createdAt(sort: Desc)], map: "course_announcements_course_idx")
   @@map("course_announcements")
+}
+
+/// A17: when a learner restarted the study plan of a course (otherwise the plan starts at enrolment)
+model StudyPlan {
+  userId    String   @map("user_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  startedOn DateTime @map("started_on") @db.Date
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+
+  @@id([userId, courseId])
+  @@map("study_plans")
 }

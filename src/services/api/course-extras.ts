@@ -90,4 +90,43 @@ export const courseReviewsApi = {
   save: (courseId: string, data: { rating: number; comment: string }) => apiClient.post<MyReview>(`/api/v1/courses/${courseId}/reviews`, data),
   remove: (reviewId: string) => apiClient.delete(`/api/v1/reviews/${reviewId}`),
   myCourses: () => apiClient.get<{ data: MyCourseReview[] }>("/api/v1/my/reviews"),
+  /** A17 staff: every review of my courses (old + new) with an overview */
+  staff: (q: { course?: string; rating?: string; status?: string; q?: string; page?: number }) =>
+    apiClient.get<StaffReviews>("/api/v1/staff/reviews", {
+      params: Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined && v !== "" && v !== "all")),
+    }),
+  setApproved: (reviewId: string, approved: boolean) => apiClient.patch(`/api/v1/staff/reviews/${reviewId}`, { approved }),
+};
+
+export type StaffReview = {
+  id: string;
+  rating: number;
+  comment: string | null;
+  approved: boolean;
+  from_old_site: boolean;
+  created_at: string | null;
+  updated_at: string | null;
+  user: { id: string; name: string; email: string | null; avatar_url: string | null };
+  course: { id: string; title: string; slug: string };
+};
+export type StaffReviewCourse = {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  cover_image_url: string | null;
+  average: number;
+  count: number;
+  all_count: number;
+  hidden: number;
+  last_review_at: string | null;
+};
+export type StaffReviews = {
+  overview: { average: number; count: number; hidden: number; distribution: { stars: number; count: number }[] };
+  courses: StaffReviewCourse[];
+  can_moderate: boolean;
+  page: number;
+  page_size: number;
+  total: number;
+  data: StaffReview[];
 };

@@ -306,12 +306,21 @@ function SectionCard({
   onInvalidate: () => void;
 }) {
   const [title, setTitle] = useState(section.title);
+  // A17: course contents schedule — days for this topic ("" = automatic, about 2 lessons a day)
+  const savedDays = section.schedule_days ? String(section.schedule_days) : "";
+  const [days, setDays] = useState(savedDays);
+  const autoDays = Math.max(1, Math.ceil((section.lessons?.length ?? 0) / 2));
+  const daysValid = days === "" || (/^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 365);
+  const dirty = (!!title.trim() && title.trim() !== section.title) || days !== savedDays;
   const [moduleOpen, setModuleOpen] = useState(true);
   const [openLessonId, setOpenLessonId] = useState<string | null>(null);
 
   useEffect(() => {
     setTitle(section.title);
   }, [section.id, section.title]);
+  useEffect(() => {
+    setDays(section.schedule_days ? String(section.schedule_days) : "");
+  }, [section.id, section.schedule_days]);
 
   const queryClient = useQueryClient();
 
@@ -319,14 +328,15 @@ function SectionCard({
     mutationFn: async () => {
       const t = title.trim();
       if (!t) throw new Error("empty");
-      await coursesApi.updateSection(section.id, { title: t, sort_order: section.sort_order });
+      if (!daysValid) throw new Error("days");
+      await coursesApi.updateSection(section.id, { title: t, sort_order: section.sort_order, schedule_days: days === "" ? null : Number(days) });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["course", courseId] });
       queryClient.invalidateQueries({ queryKey: ["courses"] });
       toast.success("Section saved");
     },
-    onError: () => toast.error("Could not save section"),
+    onError: (e) => toast.error((e as Error)?.message === "days" ? "Days must be a whole number from 1 to 365" : "Could not save section"),
   });
 
   const deleteSectionMutation = useMutation({
@@ -371,7 +381,7 @@ function SectionCard({
   // an edited topic title counts as unsaved until "Save section" (or "Save all") is pressed
   useRegisterUnsaved(
     `section:${section.id}`,
-    !!title.trim() && title.trim() !== section.title,
+    !!title.trim() && dirty && daysValid,
     `Topic “${title.trim()}”`,
     () => saveSection.mutateAsync()
   );
@@ -397,11 +407,22 @@ function SectionCard({
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Section title"
         />
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title="Course contents schedule: how many days a learner should spend on this topic. Empty = automatic (about 2 lessons a day).">
+          <span className="whitespace-nowrap">Days</span>
+          <Input
+            className={cn("h-9 w-20", !daysValid && "border-destructive")}
+            inputMode="numeric"
+            value={days}
+            onChange={(e) => setDays(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+            placeholder={`auto ${autoDays}`}
+            aria-label="Days for this topic"
+          />
+        </label>
         <Button
           type="button"
           size="sm"
           variant="secondary"
-          disabled={!title.trim() || title.trim() === section.title || saveSection.isPending}
+          disabled={!title.trim() || !dirty || !daysValid || saveSection.isPending}
           onClick={() => saveSection.mutate()}
         >
           {saveSection.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save section"}

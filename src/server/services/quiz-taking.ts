@@ -297,6 +297,27 @@ export async function startAttempt(user: AuthUser, quizId: string, meta?: { ip?:
   };
 }
 
+/**
+ * A17 exam prep: a question can point to the book page that explains it; the result shows
+ * "Read: <book>, page N" (it never gives the answer away, so it is shown before the answers are revealed).
+ */
+async function withReferences<T extends { question_id: string }>(quiz: Awaited<ReturnType<typeof loadQuiz>>, feedback: T[]) {
+  const refs = new Map(
+    quiz.questions.filter((q) => q.referenceBookId).map((q) => [q.id, { bookId: q.referenceBookId as string, page: q.referencePage ?? null }])
+  );
+  if (!refs.size) return feedback.map((f) => ({ ...f, reference: null }));
+  const books = await prisma.book.findMany({
+    where: { id: { in: [...new Set([...refs.values()].map((r) => r.bookId))] }, deletedAt: null, status: "published" },
+    select: { id: true, title: true, slug: true },
+  });
+  const byId = new Map(books.map((b) => [b.id, b]));
+  return feedback.map((f) => {
+    const r = refs.get(f.question_id);
+    const b = r ? byId.get(r.bookId) : undefined;
+    return { ...f, reference: b ? { book_title: b.title, book_slug: b.slug, page: r!.page } : null };
+  });
+}
+
 function feedbackFor(
   quiz: Awaited<ReturnType<typeof loadQuiz>>,
   answers: Map<string, string[]>,
@@ -474,7 +495,7 @@ export async function attemptResult(user: AuthUser, attemptId: string) {
     answers_revealed: reveal,
     attempts_left: summary.attempts_left,
     // migrated attempts (from the old site) only have the score
-    feedback: detailed && a.answers.length ? feedbackFor(quiz, chosen, reveal) : null,
+    feedback: detailed && a.answers.length ? await withReferences(quiz, feedbackFor(quiz, chosen, reveal)) : null,
   };
 }
 

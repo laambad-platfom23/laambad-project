@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { passkeysApi } from "@/services/api/student-features";
+import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
 import {
   ArrowLeft,
   ArrowRight,
@@ -71,6 +72,20 @@ export function LoginForm() {
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
   useEffect(() => setPasskeySupported(browserSupportsWebAuthn()), []);
+  // A17: back from Google with an error
+  useEffect(() => {
+    const g = searchParams.get("google");
+    if (!g) return;
+    const msg =
+      g === "disabled"
+        ? "This account is disabled."
+        : g === "cancelled"
+          ? "Google sign-in was cancelled."
+          : g === "unavailable"
+            ? "Google sign-in is not available right now."
+            : "Google sign-in failed. Please try again.";
+    toast.error(msg);
+  }, [searchParams]);
 
   /** After the server returned tokens (password or passkey): load the profile and go on. */
   const finishLogin = async (data: { access_token?: string; token?: string; refresh_token: string }) => {
@@ -308,6 +323,9 @@ export function LoginForm() {
                   ) : null}
                 </Button>
               </form>
+
+              {/* A17: Google sign-in (an account with that e-mail, or a new student account) */}
+              <ContinueWithGoogleButton next={searchParams.get("next")} className="mt-3 h-[48px] rounded-full" />
 
               {passkeySupported ? (
                 <Button

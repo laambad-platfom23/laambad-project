@@ -8,6 +8,7 @@ import axios from "axios";
 import {
   ArrowLeft,
   Award,
+  CalendarCheck2,
   BookOpen,
   BrainCircuit,
   ChevronLeft,
@@ -31,6 +32,8 @@ import {
   X,
 } from "lucide-react";
 import { learningApi } from "@/services/api/student-features";
+import { SchedulePanel } from "@/components/learning/schedule-panel";
+import { progressApi, shortDay } from "@/services/api/progress";
 import { coursesApi } from "@/services/api/courses";
 import { dashboardApi } from "@/services/api/dashboard";
 import { enrollmentsApi } from "@/services/api/enrollments";
@@ -98,7 +101,7 @@ function formatDurationMinutes(min?: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-const TABS = ["content", "notes", "qa", "files", "quizzes", "assignments", "resources", "announcements", "reviews", "grades"] as const;
+const TABS = ["content", "notes", "qa", "files", "quizzes", "assignments", "resources", "announcements", "reviews", "grades", "schedule"] as const;
 type TabKey = (typeof TABS)[number];
 /** Phase 2: under the video only Content · Notes · Q&A · Lesson resources; these open from "More" (shown as one closable tab) */
 const MORE_TABS: Partial<Record<TabKey, { label: string; icon: React.ComponentType<{ className?: string }> }>> = {
@@ -108,6 +111,7 @@ const MORE_TABS: Partial<Record<TabKey, { label: string; icon: React.ComponentTy
   announcements: { label: "Announcements", icon: Megaphone },
   reviews: { label: "Reviews", icon: Star },
   grades: { label: "Gradebook", icon: Award },
+  schedule: { label: "Schedule", icon: CalendarCheck2 },
 };
 
 function LearnCoursePageInner() {
@@ -167,6 +171,32 @@ function LearnCoursePageInner() {
   const maps = useItemMaps(items);
 
   const flat = useMemo(() => flattenLessons(course), [course]);
+  // A17: the study plan gives every topic a due date (shown in the curriculum and the Schedule tab)
+  const { data: plan } = useQuery({
+    queryKey: ["study-plan", course?.id],
+    queryFn: () => progressApi.coursePlan(course!.id).then((r) => r.data),
+    enabled: !!course?.id && mayLearn,
+    retry: false,
+    staleTime: 30_000,
+  });
+  const scheduleMap = useMemo(() => {
+    const m = new Map<string, { label: string; tone: "done" | "late" | "now" | "later" }>();
+    if (!plan || plan.preview) return m;
+    for (const s of plan.sections) {
+      const due = shortDay(s.due_on, plan.today);
+      m.set(
+        s.id,
+        s.status === "done"
+          ? { label: "Done", tone: "done" }
+          : s.status === "late"
+            ? { label: `Late (${due})`, tone: "late" }
+            : s.status === "current"
+              ? { label: s.due_on === plan.today ? "Due today" : `Due ${due}`, tone: "now" }
+              : { label: `Due ${due}`, tone: "later" }
+      );
+    }
+    return m;
+  }, [plan]);
   const sectionGroups = useMemo(
     () => buildSectionGroups(course, (sid) => !!maps.bySection.get(sid)),
     [course, maps]
@@ -285,6 +315,7 @@ function LearnCoursePageInner() {
       }
       queryClient.invalidateQueries({ queryKey: ["certificate-requirements", course?.id] });
       queryClient.invalidateQueries({ queryKey: ["course-progress", course?.id] });
+      queryClient.invalidateQueries({ queryKey: ["study-plan", course?.id] });
       queryClient.invalidateQueries({ queryKey: ["learn-course", slug] });
       queryClient.invalidateQueries({ queryKey: ["learning-items", course?.id] });
       queryClient.invalidateQueries({ queryKey: ["course-enrollment-access"] });
@@ -318,6 +349,8 @@ function LearnCoursePageInner() {
       const { data } = await learningApi.watched(lessonId, percent);
       if (data?.completed) {
         queryClient.invalidateQueries({ queryKey: ["course-progress", course?.id] });
+        queryClient.invalidateQueries({ queryKey: ["study-plan", course?.id] });
+        queryClient.invalidateQueries({ queryKey: ["my-study-plan"] });
         queryClient.invalidateQueries({ queryKey: ["learn-course", slug] });
         queryClient.invalidateQueries({ queryKey: ["learning-items", course?.id] });
         queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
@@ -345,6 +378,7 @@ function LearnCoursePageInner() {
     onSuccess: () => {
       toast.success("Course restarted — your certificate is kept. Good luck!");
       queryClient.invalidateQueries({ queryKey: ["course-progress", course?.id] });
+      queryClient.invalidateQueries({ queryKey: ["study-plan", course?.id] });
       queryClient.invalidateQueries({ queryKey: ["learn-course", slug] });
       queryClient.invalidateQueries({ queryKey: ["learning-items", course?.id] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
@@ -499,6 +533,7 @@ function LearnCoursePageInner() {
       activeItem={activeItem}
       onOpenQuiz={openQuiz}
       onOpenAssignment={openAssignment}
+      schedule={scheduleMap}
       footer={
         withMore ? (
           <MoreMenu
@@ -775,6 +810,16 @@ function LearnCoursePageInner() {
                   {tab === "assignments" ? <AssignmentsPanel items={items} onOpen={openAssignment} /> : null}
                   {tab === "resources" ? <ResourcesPanel items={items} activeLessonId={activeLessonId} onSelectLesson={selectLesson} /> : null}
                   {tab === "qa" && selected ? <LessonQAPanel lessonId={selected.lesson.id} isInstructor={canAnswerLessonQA} /> : null}
+                  {tab === "schedule" ? (
+                    <SchedulePanel
+                      courseId={course.id}
+                      onOpenSection={(sid) => {
+                        const inSection = flat.filter((x) => x.section.id === sid);
+                        const next = inSection.find((x) => !x.lesson.locked && !progressByLesson.get(x.lesson.id)?.completed) ?? inSection[0];
+                        if (next) selectLesson(next.lesson.id);
+                      }}
+                    />
+                  ) : null}
                   {tab === "grades" ? <GradebookPanel items={items} onOpenQuiz={openQuiz} onOpenAssignment={openAssignment} courseId={course.id} /> : null}
                 </div>
               </div>
@@ -832,6 +877,9 @@ function MoreMenu({
         </DropdownMenuItem>
         <DropdownMenuItem className={item} onSelect={() => onTab("grades")}>
           <Award className="h-[18px] w-[18px] text-brand" /> Gradebook
+        </DropdownMenuItem>
+        <DropdownMenuItem className={item} onSelect={() => onTab("schedule")}>
+          <CalendarCheck2 className="h-[18px] w-[18px] text-brand" /> Schedule (study plan)
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className={item}>

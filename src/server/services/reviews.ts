@@ -178,3 +178,134 @@ export async function myCourses(user: AuthUser) {
       }),
   };
 }
+
+// ───────────────────────── A17: staff → Reviews (all of them, old and new) ─────────────────────────
+
+/**
+ * GET staff/reviews?course=&rating=&status=&q=&page= — every review of the courses I teach (admins: all),
+ * including the ones from the old site that were never approved ("previous" reviews), newest first.
+ * Also an overview (average, 5…1 bars, pending) and one line per course (average, count, newest review).
+ */
+export async function staffReviews(
+  user: AuthUser,
+  opts: { course?: string | null; rating?: string | null; status?: string | null; q?: string | null; page?: number }
+) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const admin = user.role === "admin";
+  const courseScope = { deletedAt: null, ...(admin ? {} : { instructorId: user.user_id }) };
+  const courseId = opts.course && /^[0-9a-f-]{36}$/i.test(opts.course) ? opts.course : null;
+  const rating = Number(opts.rating);
+  const status = opts.status === "approved" || opts.status === "hidden" ? opts.status : "all";
+  const q = (opts.q ?? "").trim().slice(0, 100);
+  const size = 10;
+  const page = Math.max(1, Math.min(500, Math.floor(Number(opts.page)) || 1));
+  const base = { deletedAt: null, course: courseScope, ...(courseId ? { courseId } : {}) };
+  const where = {
+    ...base,
+    ...(Number.isInteger(rating) && rating >= 1 && rating <= 5 ? { rating: BigInt(rating) } : {}),
+    ...(status === "approved" ? { isApproved: true } : status === "hidden" ? { isApproved: false } : {}),
+    ...(q
+      ? {
+          OR: [
+            { comment: { contains: q, mode: "insensitive" as const } },
+            { user: { name: { contains: q, mode: "insensitive" as const } } },
+          ],
+        }
+      : {}),
+  };
+  const [total, rows, groups, byCourse, courses] = await Promise.all([
+    prisma.courseReview.count({ where }),
+    prisma.courseReview.findMany({
+      where,
+      include: {
+        user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        course: { select: { id: true, title: true, slug: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * size,
+      take: size,
+    }),
+    prisma.courseReview.groupBy({ by: ["rating", "isApproved"], where: base, _count: { _all: true } }),
+    prisma.courseReview.groupBy({
+      by: ["courseId"],
+      where: { deletedAt: null, course: courseScope },
+      _count: { _all: true },
+      _avg: { rating: true },
+      _max: { createdAt: true },
+    }),
+    prisma.course.findMany({
+      where: courseScope,
+      select: { id: true, title: true, slug: true, status: true, coverUrl: true, legacyThumbnailId: true },
+      orderBy: { title: "asc" },
+      take: 500,
+    }),
+  ]);
+  const approved = groups.filter((g) => g.isApproved);
+  const count = approved.reduce((n, g) => n + g._count._all, 0);
+  const sum = approved.reduce((n, g) => n + Number(g.rating) * g._count._all, 0);
+  const hidden = groups.filter((g) => !g.isApproved).reduce((n, g) => n + g._count._all, 0);
+  // approved-only averages per course (what the public sees)
+  const approvedByCourse = await prisma.courseReview.groupBy({
+    by: ["courseId"],
+    where: { deletedAt: null, isApproved: true, course: courseScope },
+    _count: { _all: true },
+    _avg: { rating: true },
+  });
+  const pub = new Map(approvedByCourse.map((g) => [g.courseId, g]));
+  const all = new Map(byCourse.map((g) => [g.courseId, g]));
+  const courseRows = courses
+    .map((c) => {
+      const a = all.get(c.id);
+      const p = pub.get(c.id);
+      return {
+        id: c.id,
+        title: decodeHtmlEntities(c.title),
+        slug: c.slug,
+        status: c.status,
+        cover_image_url: courseCoverUrl(c),
+        average: p?._avg.rating ? Math.round(Number(p._avg.rating) * 10) / 10 : 0,
+        count: p?._count._all ?? 0,
+        all_count: a?._count._all ?? 0,
+        hidden: (a?._count._all ?? 0) - (p?._count._all ?? 0),
+        last_review_at: a?._max.createdAt?.toISOString() ?? null,
+      };
+    })
+    .sort((x, y) => y.all_count - x.all_count || x.title.localeCompare(y.title));
+  return {
+    overview: {
+      average: count ? Math.round((sum / count) * 10) / 10 : 0,
+      count,
+      hidden,
+      distribution: [5, 4, 3, 2, 1].map((stars) => ({
+        stars,
+        count: approved.filter((g) => Number(g.rating) === stars).reduce((n, g) => n + g._count._all, 0),
+      })),
+    },
+    courses: courseRows,
+    can_moderate: admin,
+    page,
+    page_size: size,
+    total,
+    data: rows.map((r) => ({
+      id: r.id,
+      rating: Number(r.rating),
+      comment: plain(r.comment) || null,
+      approved: r.isApproved,
+      from_old_site: r.legacyCommentId != null,
+      created_at: r.createdAt?.toISOString() ?? null,
+      updated_at: r.updatedAt?.toISOString() ?? null,
+      user: { id: r.user.id, name: r.user.name, email: admin ? r.user.email : null, avatar_url: userPhotoUrl(r.user.id, r.user.avatarUrl) },
+      course: { id: r.course.id, title: decodeHtmlEntities(r.course.title), slug: r.course.slug },
+    })),
+  };
+}
+
+/** PATCH staff/reviews/:id {approved} — admins show / hide a review on the course page. */
+export async function setApproved(user: AuthUser, id: string, approved: boolean) {
+  if (user.role !== "admin") throw Err.forbidden();
+  assertUuid(id, "review not found");
+  const r = await prisma.courseReview.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+  if (!r) throw Err.notFound("review not found");
+  await prisma.courseReview.update({ where: { id }, data: { isApproved: !!approved, updatedAt: now() } });
+  return { id, approved: !!approved };
+}

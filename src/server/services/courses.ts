@@ -17,6 +17,7 @@ import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
 // re-exported for older imports
 export { localLegacyUpload };
 import { blocksToText, htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
+import { cleanScheduleDays } from "./study-plan";
 
 /**
  * Migrated WordPress featured image → local copy under public/legacy-uploads/.
@@ -212,6 +213,7 @@ export async function mapCourse(
       courseId: string;
       title: string;
       sortOrder: bigint;
+      scheduleDays?: number | null;
       createdAt: Date | null;
       updatedAt: Date | null;
       lessons?: {
@@ -315,6 +317,8 @@ export async function mapCourse(
       course_id: s.courseId,
       title: decodeHtmlEntities(s.title),
       sort_order: Number(s.sortOrder),
+      // A17: course contents schedule (null = automatic)
+      schedule_days: s.scheduleDays ?? null,
       created_at: s.createdAt?.toISOString(),
       updated_at: s.updatedAt?.toISOString(),
       lessons: (s.lessons || []).map((l) => mapLesson(l, !!opts.redactLessons)),
@@ -832,9 +836,10 @@ export async function previewCoupon(courseId: string, code: string, userId: stri
 export async function addSection(
   user: AuthUser,
   courseId: string,
-  input: { title: string; sort_order?: number }
+  input: { title: string; sort_order?: number; schedule_days?: number | null }
 ) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
+  const scheduleDays = cleanScheduleDays(input.schedule_days);
   if (!course) throw Err.notFound("course not found");
   if (!canManage(user, course.instructorId)) throw Err.forbidden();
   const t = now();
@@ -845,6 +850,7 @@ export async function addSection(
       courseId,
       title: input.title.trim(),
       sortOrder: BigInt(input.sort_order ?? 0),
+      scheduleDays: scheduleDays ?? null,
       createdAt: t,
       updatedAt: t,
     },
@@ -854,6 +860,7 @@ export async function addSection(
     course_id: section.courseId,
     title: section.title,
     sort_order: Number(section.sortOrder),
+    schedule_days: section.scheduleDays ?? null,
     created_at: section.createdAt?.toISOString(),
     updated_at: section.updatedAt?.toISOString(),
   });
@@ -862,8 +869,9 @@ export async function addSection(
 export async function updateSection(
   user: AuthUser,
   sectionId: string,
-  input: { title?: string; sort_order?: number }
+  input: { title?: string; sort_order?: number; schedule_days?: number | null }
 ) {
+  const scheduleDays = cleanScheduleDays(input.schedule_days);
   const section = await prisma.section.findFirst({
     where: { id: sectionId, deletedAt: null },
     include: { course: true },
@@ -875,6 +883,7 @@ export async function updateSection(
     data: {
       title: input.title?.trim(),
       sortOrder: input.sort_order === undefined ? undefined : BigInt(input.sort_order),
+      scheduleDays,
       updatedAt: now(),
     },
   });
@@ -883,6 +892,7 @@ export async function updateSection(
     course_id: updated.courseId,
     title: updated.title,
     sort_order: Number(updated.sortOrder),
+    schedule_days: updated.scheduleDays ?? null,
     created_at: updated.createdAt?.toISOString(),
     updated_at: updated.updatedAt?.toISOString(),
   });

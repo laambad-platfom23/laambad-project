@@ -129,6 +129,7 @@ export function BookReader({
   watermark,
   onClose,
   startListening,
+  startPage,
 }: {
   book: ReaderBook;
   /** e.g. "Amina Ali · amina@example.com" */
@@ -136,6 +137,8 @@ export function BookReader({
   onClose: () => void;
   /** opened with "Listen": show the listen controls first */
   startListening?: boolean;
+  /** A17 exam prep: open at this page (a quiz answer reference) instead of the last page read */
+  startPage?: number;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const pdfRef = useRef<PDFDocumentProxy | null>(null);
@@ -225,7 +228,10 @@ export function BookReader({
             if (!cancelled) setOutline(rows);
           })
           .catch(() => setOutline([]));
-        if (start > 1 && start <= doc.numPages) {
+        if (startPage && startPage >= 1 && startPage <= doc.numPages) {
+          if (startPage > 1) pendingJump.current = startPage;
+          toast.message(`Opened at page ${startPage}`);
+        } else if (start > 1 && start <= doc.numPages) {
           pendingJump.current = start;
           toast.message(`Continuing from page ${start}`);
         }

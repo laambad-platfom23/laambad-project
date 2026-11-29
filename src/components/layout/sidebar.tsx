@@ -12,7 +12,6 @@ import {
   GraduationCap,
   ClipboardList,
   Bell,
-  Upload,
   Settings,
   ChevronLeft,
   ChevronDown,
@@ -37,6 +36,8 @@ import {
   Megaphone,
   Star,
   TicketPercent,
+  BarChart3,
+  Trophy,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { paymentsApi } from "@/services/api/payments";
@@ -68,6 +69,9 @@ const studentNavItems: NavItem[] = [
   // flat list (the former "My Learning" group's tabs are top-level items)
   { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
   { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
+  // A17: streak history + leaderboard
+  { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
+  { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
   // Phase 2: only the student's own paths / diplomas (all of them are on the website)
   { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route },
   { label: "My diplomas", href: "/dashboard/bundles", icon: Layers },
@@ -137,6 +141,8 @@ const staffNavItems: NavItem[] = [
   { label: "My students", href: "/dashboard/students", icon: Users, visible: (u) => !isAdminUser(u) },
   { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
   { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
+  { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
+  { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
   { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: (u) => isAdminUser(u) },
   { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
   // Phase 2: instructors add books like courses (an admin reviews them)
@@ -154,7 +160,7 @@ const staffNavItems: NavItem[] = [
     visible: (u) => isAdminUser(u),
   },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { label: "Files", href: "/dashboard/files", icon: Upload },
+  { label: "Course files", href: "/dashboard/files", icon: FolderOpen },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 

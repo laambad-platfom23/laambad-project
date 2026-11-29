@@ -44,6 +44,8 @@ type Props = {
   onOpenAssignment?: (id: string) => void;
   /** shown under the list (the "More" menu) */
   footer?: React.ReactNode;
+  /** A17: due date of each topic from the study plan */
+  schedule?: Map<string, { label: string; tone: "done" | "late" | "now" | "later" }>;
 };
 
 /** A quiz / assignment of the topic: a row like a lesson (after its lesson, or at the end of the topic). */
@@ -158,6 +160,7 @@ export function CourseCurriculumSidebar({
   onOpenQuiz,
   onOpenAssignment,
   footer,
+  schedule,
 }: Props) {
   const activeSectionId = useMemo(() => {
     if (activeItem && maps) {
@@ -289,6 +292,21 @@ export function CourseCurriculumSidebar({
                         return `${n} ${t?.quizzes.length && !t.assignments.length ? (n === 1 ? "quiz" : "quizzes") : n === 1 ? "activity" : "activities"}`;
                       })()
                     )}
+                    {(() => {
+                      const due = schedule?.get(section.id);
+                      if (!due || due.tone === "done") return null;
+                      return (
+                        <span
+                          className={cn(
+                            "font-medium",
+                            due.tone === "late" ? "text-destructive" : due.tone === "now" ? "text-brand" : "text-muted-foreground"
+                          )}
+                        >
+                          {" · "}
+                          {due.label}
+                        </span>
+                      );
+                    })()}
                   </span>
                 </span>
                 <ChevronDown

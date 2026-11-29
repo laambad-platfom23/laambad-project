@@ -177,3 +177,70 @@ export async function deleteMeetEvent(token: string, eventId: string) {
     headers: { Authorization: `Bearer ${token}` },
   }).catch(() => undefined);
 }
+
+// ───────────────────────── A17: "Continue with Google" (sign in / sign up) ─────────────────────────
+// Same OAuth client and the same registered redirect URI as the Meet connection; the signed state says
+// which flow it is ({k:"login"} — a Meet state carries {u: userId} instead, so neither can replace the other).
+// Scopes: openid email profile only (non-sensitive: no "unverified app" screen).
+
+function signPayload(payload: Record<string, unknown>) {
+  const body = Buffer.from(JSON.stringify({ ...payload, e: Date.now() + 10 * 60_000, n: randomBytes(8).toString("hex") })).toString("base64url");
+  const sig = createHmac("sha256", stateSecret()).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+
+/** the login state, or null (bad signature, expired, or a Meet state) */
+export function readLoginState(state: string): { next: string | null } | null {
+  const [body, sig] = String(state).split(".");
+  if (!body || !sig || !isGoogleConfigured()) return null;
+  const want = Buffer.from(createHmac("sha256", stateSecret()).update(body).digest("base64url"));
+  const got = Buffer.from(sig);
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+    if (p.k !== "login" || !(p.e > Date.now())) return null;
+    return { next: typeof p.next === "string" ? p.next : null };
+  } catch {
+    return null;
+  }
+}
+
+export function loginAuthUrl(next: string | null) {
+  if (!isGoogleConfigured()) throw new ApiError(503, "google_not_configured", "Google sign-in is not set up on the server yet.");
+  const q = new URLSearchParams({
+    client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
+    redirect_uri: redirectUri(),
+    response_type: "code",
+    scope: "openid email profile",
+    prompt: "select_account",
+    state: signPayload({ k: "login", next: next ?? null }),
+  });
+  return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
+}
+
+/**
+ * Exchange a sign-in code. The id_token comes straight from Google's token endpoint over TLS (authenticated
+ * with our client secret), so its claims are trusted after checking audience, issuer, expiry and that
+ * Google verified the e-mail address.
+ */
+export async function exchangeLoginCode(code: string) {
+  const t = await tokenRequest({ code, grant_type: "authorization_code", redirect_uri: redirectUri() });
+  let p: Record<string, unknown>;
+  try {
+    p = JSON.parse(Buffer.from(String(t.id_token).split(".")[1], "base64url").toString("utf8"));
+  } catch {
+    throw new ApiError(502, "google_token", "Google did not return an identity");
+  }
+  if (p.aud !== process.env.GOOGLE_CLIENT_ID!.trim()) throw new ApiError(401, "google_token", "wrong audience");
+  if (p.iss !== "https://accounts.google.com" && p.iss !== "accounts.google.com") throw new ApiError(401, "google_token", "wrong issuer");
+  if (typeof p.exp !== "number" || p.exp * 1000 < Date.now() - 60_000) throw new ApiError(401, "google_token", "expired");
+  const email = typeof p.email === "string" ? p.email.trim().toLowerCase() : "";
+  if (!email || (p.email_verified !== true && p.email_verified !== "true")) {
+    throw new ApiError(401, "google_unverified", "Your Google e-mail address is not verified.");
+  }
+  return {
+    email,
+    name: typeof p.name === "string" ? p.name.trim() : "",
+    picture: typeof p.picture === "string" && /^https:\/\//.test(p.picture) ? p.picture : null,
+  };
+}

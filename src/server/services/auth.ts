@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
@@ -371,4 +372,80 @@ export async function requireVerifiedEmail(user: { user_id: string; role?: strin
   if (user.role === "admin" || user.role === "instructor") return;
   if (await emailVerifiedAt(user.user_id)) return;
   throw new ApiError(403, "email_not_verified", "Please verify your e-mail address first.");
+}
+
+// ───────────────────────── A17: Continue with Google ─────────────────────────
+
+const GOOGLE_TICKET_TTL_MS = 2 * 60_000;
+
+/**
+ * Google proved the person owns this (verified) e-mail address: sign in to the account with that e-mail,
+ * or create a student account (e-mail already verified, random password — "Forgot password" sets one).
+ * Returns a single-use, 2-minute ticket; the browser trades it for tokens (POST auth/google/finish), so no
+ * token ever appears in a URL.
+ */
+export async function googleTicket(profile: { email: string; name: string; picture: string | null }, ip: string) {
+  const t = now();
+  let user = await prisma.user.findFirst({
+    where: { email: { equals: profile.email, mode: "insensitive" }, deletedAt: null },
+    select: { id: true, isActive: true, emailVerifiedAt: true, avatarUrl: true },
+  });
+  let created = false;
+  if (user) {
+    if (!user.isActive) throw Err.accountDisabled();
+    if (!user.emailVerifiedAt || !user.avatarUrl) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: t }),
+          ...(user.avatarUrl || !profile.picture ? {} : { avatarUrl: profile.picture.slice(0, 1024) }),
+          updatedAt: t,
+        },
+      });
+    }
+  } else {
+    const role = await findRoleBySlug("user");
+    if (!role) throw Err.notFound("role not found");
+    const id = newId();
+    await prisma.user.create({
+      data: {
+        id,
+        name: (profile.name || profile.email.split("@")[0]).slice(0, 255),
+        email: profile.email,
+        username: await uniqueUsername(profile.email),
+        password: await bcrypt.hash(randomBytes(24).toString("base64url"), BCRYPT_COST),
+        roleId: role.id,
+        isActive: true,
+        avatarUrl: profile.picture ? profile.picture.slice(0, 1024) : null,
+        emailVerifiedAt: t,
+        createdAt: t,
+        updatedAt: t,
+      },
+    });
+    user = { id, isActive: true, emailVerifiedAt: t, avatarUrl: profile.picture };
+    created = true;
+  }
+  const secret = randomBytes(24).toString("base64url");
+  const ticketId = newId();
+  await prisma.webauthnChallenge.create({
+    data: { id: ticketId, userId: user.id, purpose: "google", challenge: secret, expiresAt: new Date(t.getTime() + GOOGLE_TICKET_TTL_MS), createdAt: t },
+  });
+  console.info(`[auth] google ${created ? "sign-up" : "sign-in"} ip=${ip.slice(0, 64)}`);
+  return { ticket: `${ticketId}.${secret}`, created };
+}
+
+/** POST auth/google/finish {ticket} — single use (consumed atomically), then the normal session tokens. */
+export async function googleFinish(ticket: string, ip: string, userAgent: string) {
+  const [id, secret] = String(ticket ?? "").split(".");
+  const bad = () => new ApiError(400, "google_ticket", "This Google sign-in link expired. Please try again.");
+  if (!/^[0-9a-f-]{36}$/i.test(id ?? "") || !secret) throw bad();
+  const row = await prisma.webauthnChallenge.findFirst({ where: { id, purpose: "google" } });
+  const t = now();
+  if (!row || !row.userId || row.consumedAt || row.expiresAt < t) throw bad();
+  const a = Buffer.from(row.challenge);
+  const b = Buffer.from(secret);
+  if (a.length !== b.length || !timingSafeEqual(a, b)) throw bad();
+  const taken = await prisma.webauthnChallenge.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: t } });
+  if (taken.count !== 1) throw bad();
+  return loginVerifiedUser(row.userId, ip, userAgent);
 }

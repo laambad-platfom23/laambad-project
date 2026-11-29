@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { staffQuizApi, type EditorQuestion, type QuestionType } from "@/services/api/course-items";
+import { booksApi } from "@/services/api/student-features";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
 type Q = EditorQuestion & { key: string };
@@ -33,6 +34,8 @@ function newQuestion(type: QuestionType = "single_choice"): Q {
     type,
     text: "",
     explanation: null,
+    reference_book_id: null,
+    reference_page: null,
     points: 1,
     options:
       type === "short_answer"
@@ -90,6 +93,13 @@ export function QuizEditorDialog({
   topics: TopicOption[];
   onSaved: () => void;
 }) {
+  // A17 exam prep: published books a question can refer to
+  const { data: refBooks } = useQuery({
+    queryKey: ["reference-books"],
+    queryFn: () => booksApi.list().then((r) => r.data),
+    enabled: open,
+    staleTime: 5 * 60_000,
+  });
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["staff-quiz", quizId],
     queryFn: () => staffQuizApi.get(quizId!).then((r) => r.data),
@@ -199,6 +209,8 @@ export function QuizEditorDialog({
         ...q,
         text: q.text.trim(),
         explanation: q.explanation?.trim() || null,
+        reference_book_id: q.reference_book_id || null,
+        reference_page: q.reference_book_id && q.reference_page ? Number(q.reference_page) : null,
         options: q.options.map((o) => ({ text: o.text.trim(), correct: o.correct })),
       })),
     };
@@ -460,6 +472,35 @@ export function QuizEditorDialog({
                       placeholder="Explanation shown after the quiz (optional)"
                       className="mt-2 bg-background text-sm"
                     />
+                    {/* A17 exam prep: point to the book page that explains the answer */}
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <select
+                        value={q.reference_book_id ?? ""}
+                        onChange={(e) => update(q.key, { reference_book_id: e.target.value || null, ...(e.target.value ? {} : { reference_page: null }) })}
+                        className="h-9 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+                        aria-label="Book reference"
+                      >
+                        <option value="">📖 Book reference (exam prep, optional)</option>
+                        {(refBooks ?? []).map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.title}
+                          </option>
+                        ))}
+                      </select>
+                      {q.reference_book_id ? (
+                        <Input
+                          inputMode="numeric"
+                          value={q.reference_page ? String(q.reference_page) : ""}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/[^0-9]/g, "").slice(0, 6);
+                            update(q.key, { reference_page: v ? Number(v) : null });
+                          }}
+                          placeholder="Page"
+                          className="h-9 w-24 bg-background text-sm"
+                          aria-label="Page"
+                        />
+                      ) : null}
+                    </div>
                   </li>
                 ))}
               </ol>

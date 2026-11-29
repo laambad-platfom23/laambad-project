@@ -17,6 +17,7 @@ import { assertUuid, isUuid } from "@/lib/uuid";
 import { downloadLink } from "@/server/s3";
 import { courseContext, outline, type CourseCtx, type Outline } from "./curriculum";
 import { checkUploadedUrl, mimeFor } from "./uploads";
+import { decodeHtmlEntities as decodeHtml } from "@/lib/html-entities";
 
 type LegacyFile = { id: string; name: string; mime: string; size: number | null; url: string; course_id: string };
 type LegacyData = { courses: Record<string, LegacyFile[]>; lessons: Record<string, LegacyFile[]> };
@@ -264,4 +265,111 @@ export async function updateResource(user: AuthUser, id: string, input: { title?
 export async function deleteResource(user: AuthUser, id: string) {
   const r = await staffResource(user, id);
   await prisma.courseResource.update({ where: { id: r.id }, data: { deletedAt: now(), updatedAt: now() } });
+}
+
+// ───────────────────────────── A17: staff → Files (one library of all course files) ─────────────────────────────
+
+/**
+ * GET staff/files?course=&q=&page= — every file and link of the courses I teach (admins: every course): the
+ * Course Builder's files and the old site's files, with the course and lesson they belong to. New files are
+ * added in the Course Builder (a lesson or the whole course), so each file always has a place.
+ */
+export async function staffFiles(user: AuthUser, opts: { course?: string | null; q?: string | null; page?: number }) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const courseScope = { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) };
+  const courses = await prisma.course.findMany({ where: courseScope, select: { id: true, title: true, slug: true }, orderBy: { title: "asc" }, take: 500 });
+  const courseIds = new Set(courses.map((c) => c.id));
+  const courseId = opts.course && courseIds.has(opts.course) ? opts.course : null;
+  const ids = courseId ? [courseId] : [...courseIds];
+  const [rows, lessons] = await Promise.all([
+    prisma.courseResource.findMany({
+      where: { courseId: { in: ids }, deletedAt: null },
+      orderBy: [{ createdAt: "desc" }],
+    }),
+    prisma.lesson.findMany({
+      where: { deletedAt: null, section: { courseId: { in: ids }, deletedAt: null } },
+      select: { id: true, title: true, section: { select: { title: true } } },
+    }),
+  ]);
+  const lessonById = new Map(lessons.map((l) => [l.id, l]));
+  const courseById = new Map(courses.map((c) => [c.id, c]));
+  type Row = {
+    id: string;
+    name: string;
+    kind: "file" | "link";
+    mime: string | null;
+    size: number | null;
+    source: "builder" | "old_site";
+    course: { id: string; title: string; slug: string };
+    lesson_title: string | null;
+    section_title: string | null;
+    download: string | null;
+    url: string | null;
+    created_at: string | null;
+  };
+  const out: Row[] = [];
+  for (const r of rows) {
+    const c = courseById.get(r.courseId)!;
+    const l = r.lessonId ? lessonById.get(r.lessonId) : undefined;
+    out.push({
+      id: r.id,
+      name: r.title,
+      kind: r.kind === "link" ? "link" : "file",
+      mime: r.kind === "link" ? null : r.mime || mimeFor(r.fileName || r.url),
+      size: r.size == null ? null : Number(r.size),
+      source: "builder",
+      course: { id: c.id, title: decodeHtml(c.title), slug: c.slug },
+      lesson_title: l?.title ?? null,
+      section_title: l?.section.title ?? null,
+      download: r.kind === "link" ? null : `/api/v1/resources/${r.id}/link`,
+      url: r.kind === "link" ? r.url : null,
+      created_at: r.createdAt.toISOString(),
+    });
+  }
+  for (const id of ids) {
+    const c = courseById.get(id)!;
+    for (const f of DATA.courses[id] ?? []) {
+      out.push({ ...legacyRow(f), course: { id: c.id, title: decodeHtml(c.title), slug: c.slug }, lesson_title: null, section_title: null });
+    }
+  }
+  for (const [lessonId, files] of Object.entries(DATA.lessons)) {
+    const l = lessonById.get(lessonId);
+    if (!l) continue;
+    const f0 = files[0];
+    const c = f0 ? courseById.get(f0.course_id) : undefined;
+    if (!c) continue;
+    for (const f of files) out.push({ ...legacyRow(f), course: { id: c.id, title: decodeHtml(c.title), slug: c.slug }, lesson_title: l.title, section_title: l.section.title });
+  }
+  const q = (opts.q ?? "").trim().toLowerCase();
+  const filtered = q
+    ? out.filter((r) => r.name.toLowerCase().includes(q) || r.course.title.toLowerCase().includes(q) || (r.lesson_title ?? "").toLowerCase().includes(q))
+    : out;
+  const size = 15;
+  const page = Math.max(1, Math.floor(Number(opts.page)) || 1);
+  return {
+    courses: courses.map((c) => ({ id: c.id, title: decodeHtml(c.title) })),
+    totals: {
+      files: out.filter((r) => r.kind === "file").length,
+      links: out.filter((r) => r.kind === "link").length,
+      old_site: out.filter((r) => r.source === "old_site").length,
+    },
+    page,
+    page_size: size,
+    total: filtered.length,
+    data: filtered.slice((page - 1) * size, page * size),
+  };
+
+  function legacyRow(f: LegacyFile) {
+    return {
+      id: f.id,
+      name: f.name,
+      kind: "file" as const,
+      mime: f.mime,
+      size: f.size,
+      source: "old_site" as const,
+      download: `/api/v1/resources/${encodeURIComponent(f.id)}/link`,
+      url: null,
+      created_at: null,
+    };
+  }
 }

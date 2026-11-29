@@ -102,6 +102,9 @@ type EditorQuestion = {
   explanation: string | null;
   points: number;
   options: { text: string; correct: boolean }[];
+  /** A17 exam prep: the book page that explains the answer */
+  reference_book_id: string | null;
+  reference_page: number | null;
 };
 
 function editorQuestion(q: {
@@ -112,6 +115,8 @@ function editorQuestion(q: {
   points: unknown;
   optionsJson: unknown;
   correctAnswer: string | null;
+  referenceBookId?: string | null;
+  referencePage?: number | null;
 }): EditorQuestion {
   const type: QType = (TYPES as readonly string[]).includes(q.type) ? (q.type as QType) : "single_choice";
   return {
@@ -121,6 +126,8 @@ function editorQuestion(q: {
     explanation: plain(q.explanation) || null,
     points: Number(q.points),
     options: normalizeOptions(q).map((o) => ({ text: o.text, correct: o.correct })),
+    reference_book_id: q.referenceBookId ?? null,
+    reference_page: q.referencePage ?? null,
   };
 }
 
@@ -186,6 +193,10 @@ function cleanQuestion(raw: unknown, i: number): EditorQuestion {
   if (text.length > 5000) throw Err.invalidInput(`${where}: the question is too long`);
   const explanation = String(q.explanation ?? "").trim().slice(0, 5000) || null;
   const points = num(q.points, `${where}: points`, 0, 100, 1);
+  const refBook = typeof q.reference_book_id === "string" && q.reference_book_id ? q.reference_book_id : null;
+  if (refBook) assertUuid(refBook, `${where}: the reference book was not found`);
+  const refPage = refBook && q.reference_page != null && q.reference_page !== "" ? Math.round(num(q.reference_page, `${where}: page`, 1, 100000, 1)) : null;
+  const ref = { reference_book_id: refBook, reference_page: refPage };
   let options = (Array.isArray(q.options) ? q.options : []).map((o) => ({
     text: String((o as { text?: unknown })?.text ?? "").trim().slice(0, 1000),
     correct: (o as { correct?: unknown })?.correct === true,
@@ -205,7 +216,7 @@ function cleanQuestion(raw: unknown, i: number): EditorQuestion {
       .slice(0, 12);
     if (!accepted.length) throw Err.invalidInput(`${where}: write the accepted answer`);
     const id = typeof q.id === "string" && q.id ? q.id : undefined;
-    return { id, type, text, explanation, points, options: accepted.map((t) => ({ text: t, correct: true })) };
+    return { id, type, text, explanation, points, options: accepted.map((t) => ({ text: t, correct: true })), ...ref };
   }
   if (type === "true_false") {
     if (options.length !== 2) throw Err.invalidInput(`${where}: a true/false question has exactly 2 answers`);
@@ -221,12 +232,12 @@ function cleanQuestion(raw: unknown, i: number): EditorQuestion {
   if (correct === 0) throw Err.invalidInput(`${where}: mark the correct answer`);
   if (type !== "multiple_choice" && correct > 1) throw Err.invalidInput(`${where}: only one answer can be correct`);
   const id = typeof q.id === "string" && q.id ? q.id : undefined;
-  return { id, type, text, explanation, points, options };
+  return { id, type, text, explanation, points, options, ...ref };
 }
 
 const same = (a: EditorQuestion, b: EditorQuestion) =>
-  JSON.stringify([a.type, a.text, a.explanation ?? null, a.points, a.options]) ===
-  JSON.stringify([b.type, b.text, b.explanation ?? null, b.points, b.options]);
+  JSON.stringify([a.type, a.text, a.explanation ?? null, a.points, a.options, a.reference_book_id ?? null, a.reference_page ?? null]) ===
+  JSON.stringify([b.type, b.text, b.explanation ?? null, b.points, b.options, b.reference_book_id ?? null, b.reference_page ?? null]);
 
 function loadForSave(id: string) {
   return prisma.quiz.findFirst({
@@ -287,6 +298,11 @@ export async function saveQuiz(user: AuthUser, id: string | null, input: SaveQui
     questions = input.questions.map(cleanQuestion);
     const known = new Set(oldQuestions.map((q) => q.id));
     for (const q of questions) if (q.id && !known.has(q.id)) throw Err.invalidInput("a question does not belong to this quiz");
+    const refIds = [...new Set(questions.map((q) => q.reference_book_id).filter((x): x is string => !!x))];
+    if (refIds.length) {
+      const found = await prisma.book.count({ where: { id: { in: refIds }, deletedAt: null } });
+      if (found !== refIds.length) throw Err.invalidInput("a reference book was not found");
+    }
   }
   const questionCount = questions ? questions.length : oldQuestions.length;
   if (published && questionCount === 0) throw Err.invalidInput("add at least one question before publishing the quiz");
@@ -321,6 +337,8 @@ export async function saveQuiz(user: AuthUser, id: string | null, input: SaveQui
         sortOrder: BigInt(i),
         optionsJson: q.options.map((o, k) => ({ text: o.text, correct: o.correct, sort_order: k })),
         correctAnswer: null,
+        referenceBookId: q.reference_book_id,
+        referencePage: q.reference_page,
         updatedAt: t,
       };
       const old = q.id ? byId.get(q.id) : undefined;

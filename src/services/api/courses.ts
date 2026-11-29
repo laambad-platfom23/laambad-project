@@ -143,7 +143,7 @@ export const coursesApi = {
   addSection: (courseId: string, data: { title: string; sort_order?: number }) =>
     apiClient.post<Section>(`/api/v1/courses/${courseId}/sections`, data),
 
-  updateSection: (sectionId: string, data: { title?: string; sort_order?: number }) =>
+  updateSection: (sectionId: string, data: { title?: string; sort_order?: number; schedule_days?: number | null }) =>
     apiClient.patch<Section>(`/api/v1/sections/${sectionId}`, data),
 
   deleteSection: (sectionId: string) =>

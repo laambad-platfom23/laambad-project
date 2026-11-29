@@ -1,34 +1,42 @@
 "use client";
 
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 type Props = {
   className?: string;
-  /** `staff` — slightly tighter label for admin login card */
-  variant?: "student" | "staff";
+  /** where to go after signing in (same-site path) */
+  next?: string | null;
+  label?: string;
 };
 
-/** Placeholder until Google OAuth is wired (e.g. NextAuth / backend `/auth/google`). */
-export function ContinueWithGoogleButton({ className, variant = "student" }: Props) {
+/**
+ * A17: "Continue with Google" — signs in to the account with the same (Google-verified) e-mail, or creates a
+ * new student account. The server does the OAuth round trip (/api/auth/google/start → Google → callback).
+ */
+export function ContinueWithGoogleButton({ className, next, label = "Continue with Google" }: Props) {
+  const [busy, setBusy] = useState(false);
+  const safe = safeNextPath(next ?? null);
   return (
     <Button
       type="button"
       variant="outline"
+      disabled={busy}
       className={cn(
         "h-11 w-full gap-2 border border-[#0B1F3A]/25 bg-white font-semibold text-[#0B1F3A] shadow-sm",
         "hover:bg-[#F5F8FD] dark:border-white/40 dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/95",
-        className,
+        className
       )}
-      onClick={() =>
-        toast.message("Google sign-in is coming soon.", {
-          duration: 4000,
-        })
-      }
+      onClick={() => {
+        setBusy(true);
+        window.location.href = `/api/auth/google/start${safe ? `?next=${encodeURIComponent(safe)}` : ""}`;
+      }}
     >
-      <GoogleGlyph className="h-5 w-5 shrink-0" aria-hidden />
-      {variant === "staff" ? "Continue with Google (soon)" : "Continue with Google"}
+      {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <GoogleGlyph className="h-5 w-5 shrink-0" aria-hidden />}
+      {label}
     </Button>
   );
 }

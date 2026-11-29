@@ -46,6 +46,10 @@ import * as certificateRules from "@/server/services/certificate-rules";
 import * as coupons from "@/server/services/coupons";
 import * as whatsapp from "@/server/services/whatsapp";
 import * as passkeys from "@/server/services/passkeys";
+import * as studyPlan from "@/server/services/study-plan";
+import * as leaderboard from "@/server/services/leaderboard";
+import * as googleOAuth from "@/server/google";
+import { safeNextPath } from "@/lib/safe-redirect";
 
 function pageParams(url: URL) {
   const page = Number(url.searchParams.get("page") || 1);
@@ -214,9 +218,38 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return user ? personalJson(await bundles.getBundle(user, slug)) : publicJsonVary(await bundles.getBundle(null, slug), 300);
     }
     // ── A5: Google OAuth callback (redirect back to the live-sessions page) ──
+    // ── A17: Continue with Google (sign in / sign up) — same client + redirect URI as the Meet connection ──
+    if (path === "auth/google/start" && method === "GET") {
+      ipLimit(`google:${meta.ip}`, 30, 3_600_000);
+      const next = safeNextPath(url.searchParams.get("next"));
+      try {
+        return Response.redirect(googleOAuth.loginAuthUrl(next), 302);
+      } catch {
+        return Response.redirect(new URL("/login?google=unavailable", req.url), 302);
+      }
+    }
+    if (path === "auth/google/finish" && method === "POST") {
+      ipLimit(`google-finish:${meta.ip}`, 30, 600_000);
+      const body = await readJson<{ ticket?: string }>(req);
+      return json(await auth.googleFinish(body?.ticket ?? "", meta.ip, meta.userAgent));
+    }
     if (path === "google/oauth/callback" && method === "GET") {
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state") ?? "";
+      const login = googleOAuth.readLoginState(state);
+      if (login) {
+        try {
+          if (!code) throw new Error(url.searchParams.get("error") ?? "no code");
+          const profile = await googleOAuth.exchangeLoginCode(code);
+          const { ticket } = await auth.googleTicket(profile, meta.ip);
+          const q = new URLSearchParams({ ticket, ...(login.next ? { next: login.next } : {}) });
+          return Response.redirect(new URL(`/login/google?${q}`, req.url), 302);
+        } catch (e) {
+          const why = e instanceof ApiError && e.code === "account_disabled" ? "disabled" : url.searchParams.get("error") === "access_denied" ? "cancelled" : "failed";
+          console.error("[google] sign-in failed:", (e as Error)?.message);
+          return Response.redirect(new URL(`/login?google=${why}`, req.url), 302);
+        }
+      }
       let result = "connected";
       try {
         if (!code) throw new Error(url.searchParams.get("error") ?? "no code");
@@ -765,7 +798,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     }
     if (v1.match(/^courses\/[^/]+\/sections$/) && method === "POST") {
       const user = await requireAuth(req);
-      const body = await readJson<{ title: string; sort_order?: number }>(req);
+      const body = await readJson<{ title: string; sort_order?: number; schedule_days?: number | null }>(req);
       return json(await courses.addSection(user, v1.split("/")[1], body), 201);
     }
     // A6: staff get every assignment of the course, students the ones in the curriculum + their status
@@ -893,7 +926,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     }
     if (v1.match(/^sections\/[^/]+$/) && method === "PATCH") {
       const user = await requireAuth(req);
-      const body = await readJson<{ title?: string; sort_order?: number }>(req);
+      const body = await readJson<{ title?: string; sort_order?: number; schedule_days?: number | null }>(req);
       return json(await courses.updateSection(user, v1.split("/")[1], body));
     }
     if (v1.match(/^sections\/[^/]+$/) && method === "DELETE") {
@@ -1206,6 +1239,24 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return json(await misc.updateResearchPaper(user, v1.split("/")[2], body));
     }
 
+    // A17: staff → Reviews: every review of my courses (old + new), with an overview
+    if (v1 === "staff/reviews" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(
+        await reviews.staffReviews(user, {
+          course: url.searchParams.get("course"),
+          rating: url.searchParams.get("rating"),
+          status: url.searchParams.get("status"),
+          q: url.searchParams.get("q"),
+          page: Number(url.searchParams.get("page") || 1),
+        })
+      );
+    }
+    if (v1.match(/^staff\/reviews\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ approved?: boolean }>(req);
+      return json(await reviews.setApproved(user, v1.split("/")[2], body?.approved !== false));
+    }
     // reviews delete/update
     if (v1.match(/^reviews\/[^/]+$/) && method === "PATCH") {
       const user = await requireAuth(req);
@@ -1264,6 +1315,41 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return noContent();
     }
 
+    // ── A17: streak report, leaderboard, course contents schedule (study plan) ──
+    if (v1 === "me/streak-report" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await leaderboard.myStreakReport(user));
+    }
+    if (v1 === "me/study-plan" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await studyPlan.myPlans(user));
+    }
+    if (v1.match(/^courses\/[^/]+\/study-plan$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await studyPlan.coursePlan(user, v1.split("/")[1]));
+    }
+    if (v1.match(/^courses\/[^/]+\/study-plan\/restart$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await studyPlan.restartPlan(user, v1.split("/")[1]));
+    }
+    if (v1 === "leaderboard" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await leaderboard.leaderboard(user, { period: url.searchParams.get("period"), course: url.searchParams.get("course") }));
+    }
+    if (v1 === "staff/streaks" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page, pageSize } = pageParams(url);
+      return json(
+        await leaderboard.staffStreaks(user, {
+          course: url.searchParams.get("course"),
+          q: url.searchParams.get("q"),
+          sort: url.searchParams.get("sort"),
+          page,
+          pageSize: url.searchParams.get("page_size") ? pageSize : 12,
+        })
+      );
+    }
+
     // ── A2: streak, retake, WhatsApp consent, passkeys ──
     if (v1 === "me/streak" && method === "GET") {
       const user = await requireAuth(req);
@@ -1272,6 +1358,11 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     if (v1.match(/^courses\/[^/]+\/retake$/) && method === "POST") {
       const user = await requireAuth(req);
       return json(await learning.retakeCourse(user, v1.split("/")[1], meta));
+    }
+    // A17: staff → Files: every file / link of my courses (admins: all)
+    if (v1 === "staff/files" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await resources.staffFiles(user, { course: url.searchParams.get("course"), q: url.searchParams.get("q"), page: Number(url.searchParams.get("page") || 1) }));
     }
     // ── course resources (downloads) ──
     if (v1.match(/^courses\/[^/]+\/resources$/) && method === "GET") {
