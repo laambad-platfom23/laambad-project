@@ -422,7 +422,7 @@ function SidebarCover({ description, coverUrl }: { description: string | undefin
   }
   if (!src || failed || broken) {
     return (
-      <div className="flex aspect-video max-h-[200px] min-h-[120px] items-center justify-center rounded-t-xl bg-[#0B1F3A]">
+      <div className="flex aspect-video max-h-[200px] min-h-[120px] w-full items-center justify-center rounded-t-xl bg-[#0B1F3A]">
         <div className="flex flex-col items-center gap-2 text-white/90">
           <div className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 bg-white/10 shadow-lg backdrop-blur-sm transition-transform duration-300 hover:scale-105">
             <span className="absolute inset-0 rounded-full bg-[#E84A27]/25 opacity-75 blur-md transition group-hover:opacity-100" aria-hidden />
@@ -1255,7 +1255,7 @@ export default function PublicCourseDetailPage() {
       <div className="pointer-events-none absolute inset-0 z-30 hidden lg:block">
         <div className={cn(SHELL, "relative h-full")}>
           <div className="absolute bottom-6 right-4 top-9 w-[400px] xl:right-8">
-            <aside className="pointer-events-auto sticky top-[88px] max-h-[calc(100dvh-104px)] overflow-y-auto rounded-2xl [scrollbar-width:thin]">
+            <aside className="scroll-hidden pointer-events-auto sticky top-[88px] max-h-[calc(100dvh-104px)] overflow-y-auto rounded-2xl">
               {purchaseCard}
             </aside>
           </div>

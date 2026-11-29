@@ -50,6 +50,7 @@ import { paymentsApi } from "@/services/api/payments";
 import { reviewApi } from "@/services/api/course-features";
 import { booksApi } from "@/services/api/student-features";
 import { financeApi } from "@/services/api/finance";
+import apiClient from "@/services/api/client";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/ui/logo";
@@ -69,6 +70,8 @@ type NavItem = {
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
   badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals";
+  /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
+  needs?: "diplomas" | "books" | "paths";
 };
 
 /** Learners: My Learning first — no institute-wide admin stats or staff tools. */
@@ -80,11 +83,11 @@ const studentNavItems: NavItem[] = [
   { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
   { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
   // Phase 2: only the student's own paths / diplomas (all of them are on the website)
-  { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route },
-  { label: "My diplomas", href: "/dashboard/bundles", icon: Layers },
+  { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route, needs: "paths" },
+  { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
   { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
-  { label: "Books", href: "/dashboard/books", icon: BookMarked },
+  { label: "Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
   { label: "Browse catalog", href: "/courses", icon: Library },
   { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
   { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
@@ -164,7 +167,7 @@ const staffNavItems: NavItem[] = [
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
   { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: (u) => isAdminUser(u) },
   { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
-  { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
+  { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: (u) => !isAdminUser(u) },
   {
     label: "Users",
     href: "/dashboard/users",
@@ -173,7 +176,7 @@ const staffNavItems: NavItem[] = [
   },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: (u) => isAdminUser(u) },
-  { label: "Course files", href: "/dashboard/files", icon: FolderOpen },
+  { label: "Course files", href: "/dashboard/files", icon: FolderOpen, visible: (u) => !isAdminUser(u) },
   { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: (u) => isAdminUser(u) },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
@@ -244,6 +247,13 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     queryFn: () => booksApi.pendingCount().then((r) => r.data.total),
     enabled: showOrders,
     refetchInterval: 120_000,
+  });
+  // students: hide "My diplomas" / "Books" / "My learning paths" until they have one
+  const { data: myNav } = useQuery({
+    queryKey: ["student-nav", user?.id ?? ""],
+    queryFn: () => apiClient.get<{ diplomas: number; books: number; paths: number }>("/api/v1/me/nav").then((r) => r.data),
+    enabled: !!user && !isStaffUser(user),
+    staleTime: 60_000,
   });
   // A18: payout requests waiting for an admin
   const { data: pendingWithdrawals } = useQuery({
@@ -338,8 +348,8 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
 
       <Separator className="bg-white/10 dark:bg-white/10" />
 
-      <nav className="flex-1 space-y-1.5 overflow-y-auto overscroll-contain px-3 py-4">
-        {navItems.map((item) => {
+      <nav className="scroll-visible-dark flex-1 space-y-1.5 overflow-y-auto overscroll-contain py-4 pl-3 pr-2">
+        {navItems.filter((item) => !item.needs || (myNav?.[item.needs] ?? 0) > 0).map((item) => {
           const isParentActive = item.children
             ? item.children.some((ch) => pathMatchesChild(pathname, ch.href)) ||
               pathname.startsWith(`${item.href}/`)

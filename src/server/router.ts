@@ -53,6 +53,7 @@ import * as campaigns from "@/server/services/campaigns";
 import * as earnings from "@/server/services/earnings";
 import * as notificationRules from "@/server/notification-rules";
 import * as storageStatus from "@/server/services/storage-status";
+import * as studentNav from "@/server/services/student-nav";
 import { safeNextPath } from "@/lib/safe-redirect";
 
 function pageParams(url: URL) {
@@ -1432,6 +1433,11 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     }
 
     // ── A17: streak report, leaderboard, course contents schedule (study plan) ──
+    // student sidebar: which "my" tabs to show (diplomas / books / learning paths)
+    if (v1 === "me/nav" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await studentNav.myNav(user));
+    }
     if (v1 === "me/streak-report" && method === "GET") {
       const user = await requireAuth(req);
       return json(await leaderboard.myStreakReport(user));

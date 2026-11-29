@@ -488,7 +488,7 @@ export function BookReader({
 
       <div className="relative flex min-h-0 flex-1">
         {/* pages */}
-        <div ref={scroller} onScroll={onScrollFrame} className="min-h-0 flex-1 select-none overflow-auto overscroll-contain py-3" style={{ WebkitUserSelect: "none" }}>
+        <div ref={scroller} onScroll={onScrollFrame} className="scroll-visible min-h-0 flex-1 select-none overflow-auto overscroll-contain py-3" style={{ WebkitUserSelect: "none" }}>
           {!numPages ? (
             <div className="flex h-full items-center justify-center gap-2 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" /> Opening the book…
@@ -703,7 +703,7 @@ function ContentsPanel({
           Go
         </Button>
       </form>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="scroll-visible min-h-0 flex-1 overflow-y-auto p-2">
         {tab === "contents" ? (
           outline === null ? (
             <p className="p-3 text-sm text-muted-foreground">Loading…</p>
@@ -804,7 +804,7 @@ function SearchPanel({
           <Search className="h-4 w-4" />
         </Button>
       </form>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <div className="scroll-visible min-h-0 flex-1 overflow-y-auto p-2">
         {busy ? (
           <p className="flex items-center gap-2 p-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" /> Searching page {busy.at} of {numPages}…

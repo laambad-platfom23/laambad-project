@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn, getInitials } from "@/lib/utils";
@@ -91,7 +92,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
     );
   }
 
-  // Phase 2: "Sign in" comes first and is the main button; "Sign up" is a text link (on phones it is in the menu)
+  // "Sign in" (white) and "Get started" (orange, opens sign up); on phones sign up is in the menu
   return (
     <>
       <Button
@@ -107,19 +108,20 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
       >
         <Link href="/login">Sign in</Link>
       </Button>
+      {/* "Get started" (sign up): the orange call to action; on phones it is in the menu */}
       <Button
-        variant="ghost"
         size="sm"
         className={cn(
-          "hidden px-2 font-medium md:inline-flex",
-          gold && "text-[#0B1F3A] hover:bg-[#0B1F3A]/10 hover:text-[#0B1F3A]",
-          navBlue &&
-            "text-white/90 hover:bg-white/15 hover:text-white dark:hover:text-[#FF8A66]",
-          !gold && !navBlue && "text-gray-800 dark:text-gray-100"
+          "group hidden rounded-full border border-[#E84A27] bg-gradient-to-r from-[#E84A27] to-[#FF6B45] px-5 font-semibold text-white md:inline-flex",
+          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:from-[#D03F1F] hover:to-[#E84A27] hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
+          "focus-visible:ring-2 focus-visible:ring-[#FF8A66] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1F3A]"
         )}
         asChild
       >
-        <Link href="/register">Sign up</Link>
+        <Link href="/register">
+          Get started
+          <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+        </Link>
       </Button>
     </>
   );
