@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, GraduationCap, Layers, Route } from "lucide-react";
 import { money, type Bundle } from "@/services/api/course-features";
-import type { LearningPath } from "@/services/api/student-features";
 import { cn } from "@/lib/utils";
 
 /** Phase 2: diplomas and learning paths on the public website (home page, /diplomas, /learning-paths). */
@@ -113,73 +112,9 @@ export function DiplomaCard({ b }: { b: Bundle }) {
   );
 }
 
-/** A learning path: courses to take in order. */
-export function PathCard({ p }: { p: LearningPath }) {
-  const steps = p.courses.slice(0, 3);
-  const started = p.courses.some((c) => c.enrolled);
-  const level = levelLabel(p.level);
-  return (
-    <Link
-      href={`/learning-paths/${encodeURIComponent(p.slug)}`}
-      className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_10px_30px_-22px_rgba(11,31,58,0.45)] transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_18px_40px_-22px_rgba(11,31,58,0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <div className="relative">
-        <ProgramCover url={p.cover_url} kind="path" className="aspect-[16/9] w-full" />
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          <Tag>
-            <Route className="h-3.5 w-3.5" /> Learning path
-          </Tag>
-          {level ? <Tag tone="brand">{level}</Tag> : null}
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <h3 className="line-clamp-2 text-lg font-bold leading-snug text-foreground transition-colors group-hover:text-brand">{p.title}</h3>
-        {p.description ? <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{p.description}</p> : null}
-        <ol className="space-y-2 text-sm">
-          {steps.map((c, i) => (
-            <li key={c.id} className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                  c.finished ? "bg-success text-success-foreground" : "bg-[#0B1F3A]/8 text-[#0B1F3A] dark:bg-white/10 dark:text-white"
-                )}
-              >
-                {c.finished ? <CheckCircle2 className="h-3.5 w-3.5" /> : i + 1}
-              </span>
-              <span className="line-clamp-1 text-foreground/85">{c.title}</span>
-            </li>
-          ))}
-          {p.course_count > steps.length ? (
-            <li className="pl-8 text-xs font-medium text-muted-foreground">+ {p.course_count - steps.length} more steps</li>
-          ) : null}
-        </ol>
-        {started && p.progress_percent !== undefined ? (
-          <div className="space-y-1">
-            <div className="flex justify-between text-xs text-muted-foreground">
-              <span>
-                {p.finished_courses}/{p.course_count} courses finished
-              </span>
-              <span className="font-semibold text-foreground">{p.progress_percent}%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(p.progress_percent, 3)}%` }} />
-            </div>
-          </div>
-        ) : null}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-            <BookOpen className="h-3.5 w-3.5" /> {p.course_count} courses, step by step
-          </p>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-[#E84A27] dark:bg-white dark:text-[#0B1F3A] dark:group-hover:bg-[#E84A27] dark:group-hover:text-white">
-            {started ? "Continue" : "View path"} <ArrowRight className="h-4 w-4" />
-          </span>
-        </div>
-      </div>
-    </Link>
-  );
-}
+// the learning path card lives in ./path-parts (a route card, not a course card)
+export { PathCard } from "./path-parts";
 
-/** Loading placeholder for a row of cards. */
 export function ProgramCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card">

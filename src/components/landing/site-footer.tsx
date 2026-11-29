@@ -100,6 +100,21 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/learning-paths" className="transition-colors hover:text-[#FF8A66]">
+                  Learning paths
+                </Link>
+              </li>
+              <li>
+                <Link href="/diplomas" className="transition-colors hover:text-[#FF8A66]">
+                  Diplomas
+                </Link>
+              </li>
+              <li>
+                <Link href="/books" className="transition-colors hover:text-[#FF8A66]">
+                  Books
+                </Link>
+              </li>
+              <li>
                 <Link href="/about" className="transition-colors hover:text-[#FF8A66]">
                   About Us
                 </Link>

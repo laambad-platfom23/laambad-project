@@ -46,10 +46,8 @@ export function MarketingSiteHeader(_props: Props = {}) {
                   <Link href="/diplomas" className={cn(navLink, "hidden xl:inline")}>
                     Diplomas
                   </Link>
-                  <Link href="/learning-paths" className={cn(navLink, "hidden xl:inline")}>
-                    Learning paths
-                  </Link>
-                  <Link href="/about" className={cn(navLink, "hidden 2xl:inline")}>
+                  {/* learning paths have no header tab: they are reached from the home page, the footer and course pages */}
+                  <Link href="/about" className={cn(navLink, "hidden xl:inline")}>
                     About
                   </Link>
                   <Link href="/dashboard" className={cn(navLink, "hidden 2xl:inline")}>

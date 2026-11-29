@@ -3,135 +3,58 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
-import { BookMarked, BookOpen, Eye, EyeOff, GraduationCap, Info, Layers, LayoutDashboard, Loader2, LogOut, Menu, Route } from "lucide-react";
+import { useTheme } from "next-themes";
+import {
+  Award,
+  Bell,
+  BookMarked,
+  BookOpen,
+  ChevronRight,
+  GraduationCap,
+  Info,
+  Layers,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  ShoppingCart,
+  Sun,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Input } from "@/components/ui/input";
 import { Logo } from "@/components/ui/logo";
+import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
 import { authApi } from "@/services/api/auth";
 import { useAuthStore } from "@/store/auth-store";
+import { useCartStore } from "@/store/cart-store";
 import { defaultDashboardPathForUser, isStaffUser } from "@/lib/auth-routing";
-import { cn, getApiErrorMessage, getInitials } from "@/lib/utils";
+import { cn, getInitials } from "@/lib/utils";
 
+/** The website's main pages (learning paths are reached from the home page and the footer, not from the menu). */
 const LINKS = [
-  { href: "/courses", label: "Courses", icon: BookOpen },
-  { href: "/books", label: "Books", icon: BookMarked },
-  { href: "/diplomas", label: "Diplomas", icon: Layers },
-  { href: "/learning-paths", label: "Learning paths", icon: Route },
-  { href: "/about", label: "About", icon: Info },
+  { href: "/courses", label: "Courses", text: "All courses by category", icon: BookOpen },
+  { href: "/diplomas", label: "Diplomas", text: "Several courses, one price", icon: Layers },
+  { href: "/books", label: "Books", text: "Read and listen online", icon: BookMarked },
+  { href: "/about", label: "About Laambad", text: "Who we are", icon: Info },
 ];
 
-/** Signed out: sign in right here (students); same steps as the login page. */
-function QuickSignIn({ onDone }: { onDone: () => void }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const { login, setUser, logout } = useAuthStore();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !password) {
-      toast.error("Please fill in all fields");
-      return;
-    }
-    setBusy(true);
-    try {
-      const { data } = await authApi.login({ email: email.trim().toLowerCase(), password });
-      login(data.access_token || data.token, data.refresh_token);
-      let profile;
-      try {
-        profile = (await authApi.me()).data;
-        setUser(profile);
-      } catch {
-        logout();
-        toast.error("Signed in but could not load your profile. Try again.");
-        return;
-      }
-      if (isStaffUser(profile)) {
-        logout();
-        toast.error("Staff and instructors must sign in at the dashboard — not on the student page.");
-        onDone();
-        router.push("/dashboard");
-        return;
-      }
-      await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
-      toast.success("Welcome back!");
-      onDone();
-      const target = defaultDashboardPathForUser(profile);
-      router.push(profile.email_verified === false ? `/verify-email?next=${encodeURIComponent(target)}` : target);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, "Invalid credentials"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
-      <div>
-        <p className="font-bold text-foreground">Sign in</p>
-        <p className="text-xs text-muted-foreground">Continue your courses where you left off.</p>
-      </div>
-      <Input
-        type="text"
-        autoComplete="username"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="Email or username"
-        aria-label="Email or username"
-        className="h-11 rounded-xl bg-background"
-      />
-      <div className="relative">
-        <Input
-          type={show ? "text" : "password"}
-          autoComplete="current-password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          aria-label="Password"
-          className="h-11 rounded-xl bg-background pr-11"
-        />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-muted-foreground hover:bg-muted"
-          aria-label={show ? "Hide password" : "Show password"}
-        >
-          {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-      </div>
-      <button
-        type="submit"
-        disabled={busy}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#E84A27] text-sm font-semibold text-white shadow-sm transition hover:bg-[#D03F1F] disabled:opacity-70"
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Sign in
-      </button>
-      <div className="flex items-center justify-between text-xs">
-        <Link href="/forgot-password" onClick={onDone} className="font-medium text-brand hover:underline">
-          Forgot password?
-        </Link>
-        <Link href="/register" onClick={onDone} className="font-semibold text-foreground hover:underline">
-          No account? Sign up
-        </Link>
-      </div>
-    </form>
-  );
-}
-
-/** Phase 2: the phone menu of the website — every header link, sign in (or your account) and Be Instructor. */
+/**
+ * The phone menu of the website. The important actions come first and are buttons (sign in / sign up /
+ * Google, or my dashboard), then quick links, then the website pages; no form to fill inside the menu.
+ */
 export function MobileSiteMenu({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const { theme, setTheme } = useTheme();
   const user = useAuthStore((s) => s.user);
   const logoutStore = useAuthStore((s) => s.logout);
+  const cartCount = useCartStore((s) => s.items.length);
   const close = () => setOpen(false);
+  const staff = !!user && isStaffUser(user);
+  const home = user ? defaultDashboardPathForUser(user) : "/dashboard";
 
   const signOut = async () => {
     try {
@@ -144,6 +67,19 @@ export function MobileSiteMenu({ className }: { className?: string }) {
     toast.success("Signed out");
     router.push("/");
   };
+
+  const quick = user
+    ? [
+        ...(staff
+          ? [{ href: "/dashboard/courses", label: "My courses", icon: BookOpen }]
+          : [
+              { href: "/dashboard/my-courses", label: "My courses", icon: BookOpen },
+              { href: "/dashboard/certificates", label: "Certificates", icon: Award },
+            ]),
+        { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
+        { href: "/cart", label: "Cart", icon: ShoppingCart, count: cartCount },
+      ]
+    : [];
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -159,84 +95,157 @@ export function MobileSiteMenu({ className }: { className?: string }) {
           <Menu className="h-5 w-5" />
         </button>
       </SheetTrigger>
-      <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col gap-0 overflow-y-auto p-0">
+      <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col gap-0 p-0">
         <div className="flex items-center justify-between border-b border-border px-5 py-4 pr-12">
           <Logo size="sm" href="/" />
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Pages of the Laambad website and your account</SheetDescription>
         </div>
 
-        <div className="space-y-5 px-5 py-5">
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          {/* ── account: the most important buttons first ── */}
           {user ? (
-            <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
+            <div className="rounded-2xl bg-[#0B1F3A] p-4 text-white">
               <div className="flex items-center gap-3">
-                <Avatar className="h-11 w-11">
+                <Avatar className="h-11 w-11 ring-2 ring-white/20">
                   {user.avatar_url ? <AvatarImage src={user.avatar_url} alt="" className="object-cover" /> : null}
-                  <AvatarFallback className="bg-brand-soft text-sm font-bold text-brand">{getInitials(user.name || "?")}</AvatarFallback>
+                  <AvatarFallback className="bg-[#E84A27] text-sm font-bold text-white">{getInitials(user.name || "?")}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="truncate font-bold">{user.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  <p className="truncate text-xs text-white/65">{user.email}</p>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  href={defaultDashboardPathForUser(user)}
-                  onClick={close}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#0B1F3A] text-sm font-semibold text-white dark:bg-white dark:text-[#0B1F3A]"
-                >
-                  <LayoutDashboard className="h-4 w-4" /> My dashboard
-                </Link>
-                <button
-                  type="button"
-                  onClick={signOut}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border text-sm font-semibold hover:bg-muted"
-                >
-                  <LogOut className="h-4 w-4" /> Log out
-                </button>
-              </div>
+              <Link
+                href={home}
+                onClick={close}
+                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-[#E84A27] text-sm font-semibold text-white transition hover:bg-[#D03F1F]"
+              >
+                <GraduationCap className="h-4 w-4" /> {staff ? "Open the dashboard" : "Continue learning"}
+              </Link>
             </div>
           ) : (
-            <QuickSignIn onDone={close} />
+            <div className="space-y-2.5 rounded-2xl bg-[#0B1F3A] p-4 text-white">
+              <p className="font-bold">Welcome to Laambad</p>
+              <p className="-mt-1.5 text-xs text-white/70">Sign in to continue your courses, or create a free account.</p>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Link
+                  href="/login"
+                  onClick={close}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#E84A27] text-sm font-semibold text-white transition hover:bg-[#D03F1F]"
+                >
+                  <LogIn className="h-4 w-4" /> Sign in
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={close}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-semibold text-[#0B1F3A] transition hover:bg-white/90"
+                >
+                  <UserPlus className="h-4 w-4" /> Sign up
+                </Link>
+              </div>
+              <ContinueWithGoogleButton className="h-11 rounded-full border-white/20" />
+            </div>
           )}
 
+          {/* ── quick links (signed in) ── */}
+          {quick.length ? (
+            <div className="grid grid-cols-2 gap-2">
+              {quick.map((q) => (
+                <Link
+                  key={q.href + q.label}
+                  href={q.href}
+                  onClick={close}
+                  className="relative flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold transition hover:bg-muted"
+                >
+                  <q.icon className="h-4 w-4 text-brand" /> {q.label}
+                  {"count" in q && q.count ? (
+                    <span className="ml-auto rounded-full bg-[#E84A27] px-1.5 text-[11px] font-bold text-white">{q.count}</span>
+                  ) : null}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+
+          {/* ── website pages ── */}
           <nav aria-label="Website pages">
-            <ul className="space-y-1">
-              {LINKS.map(({ href, label, icon: Icon }) => {
+            <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Explore</p>
+            <ul className="overflow-hidden rounded-2xl border border-border bg-card">
+              {LINKS.map(({ href, label, text, icon: Icon }) => {
                 const active = pathname === href || pathname.startsWith(`${href}/`);
                 return (
-                  <li key={href}>
+                  <li key={href} className="border-b border-border last:border-b-0">
                     <Link
                       href={href}
                       onClick={close}
-                      className={cn(
-                        "flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-semibold transition",
-                        active ? "bg-brand-soft text-brand" : "text-foreground hover:bg-muted"
-                      )}
+                      className={cn("flex items-center gap-3 px-3 py-3 transition", active ? "bg-brand-soft" : "hover:bg-muted")}
                     >
-                      <Icon className={cn("h-5 w-5", active ? "text-brand" : "text-muted-foreground")} />
-                      {label}
+                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", active ? "bg-brand text-white" : "bg-muted text-foreground")}>
+                        <Icon className="h-[18px] w-[18px]" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className={cn("block text-[15px] font-semibold", active ? "text-brand" : "text-foreground")}>{label}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{text}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
                     </Link>
                   </li>
                 );
               })}
-              {user ? (
-                <li>
-                  <Link href={defaultDashboardPathForUser(user)} onClick={close} className="flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-semibold hover:bg-muted">
-                    <GraduationCap className="h-5 w-5 text-muted-foreground" /> My learning
-                  </Link>
-                </li>
-              ) : null}
             </ul>
           </nav>
 
-          <Link
-            href="/instructor"
-            onClick={close}
-            className="flex items-center justify-center gap-2 rounded-full border-2 border-[#E84A27] px-4 py-3 text-sm font-semibold text-[#E84A27] transition hover:bg-[#E84A27] hover:text-white"
-          >
-            <GraduationCap className="h-4 w-4" /> Be Instructor
-          </Link>
+          {!user ? (
+            <Link
+              href="/cart"
+              onClick={close}
+              className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-[15px] font-semibold hover:bg-muted"
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted">
+                <ShoppingCart className="h-[18px] w-[18px]" />
+              </span>
+              Cart
+              {cartCount ? <span className="ml-auto rounded-full bg-[#E84A27] px-2 text-xs font-bold text-white">{cartCount}</span> : null}
+            </Link>
+          ) : null}
+        </div>
+
+        {/* ── bottom bar: always visible ── */}
+        <div className="space-y-2 border-t border-border bg-background px-5 py-4">
+          {!staff ? (
+            <Link
+              href="/instructor"
+              onClick={close}
+              className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-[#E84A27] text-sm font-semibold text-[#E84A27] transition hover:bg-[#E84A27] hover:text-white"
+            >
+              <GraduationCap className="h-4 w-4" /> Be Instructor
+            </Link>
+          ) : null}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              className="flex h-10 items-center justify-center gap-2 rounded-full border border-border text-sm font-semibold hover:bg-muted"
+            >
+              <Sun className="h-4 w-4 dark:hidden" />
+              <Moon className="hidden h-4 w-4 dark:block" />
+              <span className="dark:hidden">Dark mode</span>
+              <span className="hidden dark:inline">Light mode</span>
+            </button>
+            {user ? (
+              <button
+                type="button"
+                onClick={signOut}
+                className="flex h-10 items-center justify-center gap-2 rounded-full border border-border text-sm font-semibold hover:bg-muted"
+              >
+                <LogOut className="h-4 w-4" /> Log out
+              </button>
+            ) : (
+              <Link href="/forgot-password" onClick={close} className="flex h-10 items-center justify-center rounded-full border border-border text-sm font-semibold hover:bg-muted">
+                Forgot password?
+              </Link>
+            )}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

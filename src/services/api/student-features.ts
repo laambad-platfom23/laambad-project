@@ -106,6 +106,9 @@ export type LearningPathCourse = {
   instructor_name: string | null;
   cover_url: string | null;
   sort_order: number;
+  /** size of the course: lessons and video minutes */
+  lesson_count?: number;
+  minutes?: number;
   enrolled?: boolean;
   finished?: boolean;
   lessons_done?: number;
@@ -121,6 +124,9 @@ export type LearningPath = {
   status: string;
   sort_order: number;
   course_count: number;
+  lesson_count?: number;
+  minutes?: number;
+  instructors?: string[];
   courses: LearningPathCourse[];
   finished_courses?: number;
   progress_percent?: number;

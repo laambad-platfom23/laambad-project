@@ -63,8 +63,19 @@ async function loadPath(where: { id?: string; slug?: string }) {
 
 async function coverMap(courseIds: string[]) {
   // course covers: uploaded thumbnail (site setting style) is not modelled; use the legacy cover
-  const rows = await prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, legacyThumbnailId: true, coverUrl: true } });
-  return new Map(rows.map((r) => [r.id, courseCoverUrl(r)]));
+  const [rows, lessons] = await Promise.all([
+    prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, legacyThumbnailId: true, coverUrl: true } }),
+    // the size of each course (lessons + video minutes) for the path overview
+    courseIds.length
+      ? prisma.$queryRaw<{ course_id: string; lessons: number; minutes: number }[]>`
+          SELECT s.course_id::text, count(l.id)::int AS lessons, COALESCE(round(sum(l.duration_seconds) / 60.0), 0)::int AS minutes
+          FROM sections s JOIN lessons l ON l.section_id = s.id AND l.deleted_at IS NULL
+          WHERE s.deleted_at IS NULL AND s.course_id = ANY(${courseIds}::uuid[])
+          GROUP BY s.course_id`
+      : Promise.resolve([] as { course_id: string; lessons: number; minutes: number }[]),
+  ]);
+  const size = new Map(lessons.map((l) => [l.course_id, { lessons: l.lessons, minutes: l.minutes }]));
+  return Object.assign(new Map(rows.map((r) => [r.id, courseCoverUrl(r)])), { sizes: size });
 }
 
 /** Student progress per course of a path (lessons done / total, finished, has access). */
@@ -102,7 +113,10 @@ async function progressFor(userId: string, courseIds: string[]) {
   return out;
 }
 
-function pathView(p: NonNullable<PathRow>, opts: { admin: boolean; covers: Map<string, string | null> }) {
+function pathView(
+  p: NonNullable<PathRow>,
+  opts: { admin: boolean; covers: Map<string, string | null> & { sizes?: Map<string, { lessons: number; minutes: number }> } }
+) {
   const courses = p.courses
     .filter((pc) => pc.course && !pc.course.deletedAt && (opts.admin || pc.course.status === "published"))
     .map((pc) => ({
@@ -115,6 +129,8 @@ function pathView(p: NonNullable<PathRow>, opts: { admin: boolean; covers: Map<s
       instructor_name: pc.course.instructor?.name ?? null,
       cover_url: opts.covers.get(pc.course.id) ?? null,
       sort_order: pc.sortOrder,
+      lesson_count: opts.covers.sizes?.get(pc.course.id)?.lessons ?? 0,
+      minutes: opts.covers.sizes?.get(pc.course.id)?.minutes ?? 0,
     }));
   return {
     id: p.id,
@@ -126,6 +142,9 @@ function pathView(p: NonNullable<PathRow>, opts: { admin: boolean; covers: Map<s
     status: p.status,
     sort_order: p.sortOrder,
     course_count: courses.length,
+    lesson_count: courses.reduce((n, c) => n + c.lesson_count, 0),
+    minutes: courses.reduce((n, c) => n + c.minutes, 0),
+    instructors: [...new Set(courses.map((c) => c.instructor_name).filter((x): x is string => !!x))],
     courses,
     created_at: p.createdAt.toISOString(),
     updated_at: p.updatedAt.toISOString(),
