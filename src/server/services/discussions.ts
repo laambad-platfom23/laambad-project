@@ -13,6 +13,7 @@ import { assertUuid, isUuid } from "@/lib/uuid";
 import { savePublicUpload } from "@/lib/local-storage";
 import { notify, siteUrl } from "@/server/notify";
 import { activeCounts, activeInCourse } from "@/server/services/presence";
+import { channelOn } from "@/server/notification-rules";
 import { noticeMail, sendEmailBatch } from "@/server/email";
 
 const MAX_BODY = 2000;
@@ -429,7 +430,7 @@ async function tellClass(
   if (!students.length) return;
   const t = now();
   const title = `${teacher} wrote in ${className}`;
-  await prisma.notification.createMany({
+  if (await channelOn("discussion_instructor", "in_app")) await prisma.notification.createMany({
     data: students.map((uid) => ({
       id: newId(),
       userId: uid,
@@ -441,7 +442,8 @@ async function tellClass(
       updatedAt: t,
     })),
   });
-  // e-mail: the students of this class discussion who are not in it right now
+  // e-mail: the students of this class discussion who are not in it right now (A18: unless turned off)
+  if (!(await channelOn("discussion_instructor", "email"))) return;
   const since = new Date(Date.now() - ONLINE_MS);
   const participants = await prisma.discussionPresence.findMany({
     where: { courseId: course.id, userId: { in: students }, lastSeenAt: { lt: since } },

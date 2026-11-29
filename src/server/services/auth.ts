@@ -6,6 +6,7 @@ import { consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } 
 import { resetPasswordMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
+import { notify } from "@/server/notify";
 
 const BCRYPT_COST = 12;
 
@@ -162,6 +163,8 @@ export async function register(input: {
 
   const full = await findUserWithRole(id);
   if (!full) throw Err.notFound("user not found");
+  // A18: welcome message in the bell (an admin can turn it off)
+  notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
   // first verification code; a failure here must not block the sign-up (the user can resend)
   await sendVerificationCode(id, input.ip).catch((e) => console.error("[auth] verification e-mail failed:", e?.code ?? e?.message));
   return issueTokens(full, input.ip, input.userAgent);
@@ -423,6 +426,7 @@ export async function googleTicket(profile: { email: string; name: string; pictu
       },
     });
     user = { id, isActive: true, emailVerifiedAt: t, avatarUrl: profile.picture };
+    notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
     created = true;
   }
   const secret = randomBytes(24).toString("base64url");

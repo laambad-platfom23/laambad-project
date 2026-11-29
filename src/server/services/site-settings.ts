@@ -34,6 +34,8 @@ function isImageUploadKey(key: string) {
   }
   if (key.startsWith("team_") && key.endsWith("_image")) return true;
   if (key.startsWith("partner_") && key.endsWith("_image")) return true;
+  // A18: campaign slide / pop-up image (kept on the campaign, not as a site setting)
+  if (key === "campaign_image") return true;
   return false;
 }
 
@@ -80,7 +82,7 @@ export async function uploadSiteImage(
     throw Err.invalidInput("key does not accept image upload");
   }
   const saved = await savePublicUpload("website", filename, data, contentType);
-  await upsertImages({ [settingKey]: saved.url });
+  if (settingKey !== "campaign_image") await upsertImages({ [settingKey]: saved.url });
   return saved.url;
 }
 

@@ -21,6 +21,7 @@ import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { notify, notifyBook, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
+import { applyPercent, campaignPercent } from "./campaigns";
 import * as coupons from "@/server/services/coupons";
 
 const MAX_PDF_BYTES = 200 * 1024 * 1024;
@@ -40,8 +41,9 @@ async function uniqueBookSlug(base: string, exceptId?: string) {
   return `${slugify(base)}-${newId().slice(0, 6)}`;
 }
 
-function priceMinor(b: Pick<BookRow, "isFree" | "price">) {
-  return b.isFree ? 0 : toMinor(b.price);
+function priceMinor(b: Pick<BookRow, "id" | "isFree" | "price">) {
+  // A18: a running discount campaign lowers the price (the same price is shown and charged)
+  return b.isFree ? 0 : applyPercent(toMinor(b.price), campaignPercent("book", b.id));
 }
 
 /** Has this user paid for / may read this book? */

@@ -10,6 +10,7 @@ import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status"
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { normalizeMeetUrl } from "@/lib/meet-url";
+import { channelOn } from "@/server/notification-rules";
 import * as google from "@/server/google";
 
 async function courseOf(courseId: string) {
@@ -200,7 +201,7 @@ async function announce(c: { id: string; title: string; slug: string }, s: Row, 
     distinct: ["userId"],
   });
   const ids = students.filter((e) => hasCourseAccess(e)).map((e) => e.userId);
-  if (!ids.length) return;
+  if (!ids.length || !(await channelOn("live_session", "in_app"))) return;
   const when = s.startsAt.toLocaleString("en-GB", { timeZone: "Africa/Mogadishu", dateStyle: "medium", timeStyle: "short" });
   const title =
     what === "cancelled" ? `Live session cancelled: ${s.title}` : what === "moved" ? `Live session moved: ${s.title}` : `Live session: ${s.title}`;

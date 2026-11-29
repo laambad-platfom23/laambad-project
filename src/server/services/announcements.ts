@@ -10,6 +10,7 @@ import { assertUuid } from "@/lib/uuid";
 import { hasCourseAccess, isCancelledStatus } from "@/server/enrollment-status";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { channelOn } from "@/server/notification-rules";
 import { courseContext } from "./curriculum";
 
 type Row = Awaited<ReturnType<typeof load>>[number];
@@ -88,7 +89,7 @@ export async function create(user: AuthUser, courseId: string, input: { title?: 
   const students = [
     ...new Set(enrollments.filter((e) => !isCancelledStatus(e.status) && hasCourseAccess(e)).map((e) => e.userId)),
   ].filter((uid) => uid !== user.user_id);
-  if (students.length) {
+  if (students.length && (await channelOn("announcement", "in_app"))) {
     await prisma.notification.createMany({
       data: students.map((uid) => ({
         id: newId(),

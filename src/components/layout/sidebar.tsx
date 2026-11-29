@@ -38,11 +38,18 @@ import {
   TicketPercent,
   BarChart3,
   Trophy,
+  BadgePercent,
+  TrendingUp,
+  Banknote,
+  Wallet,
+  BellRing,
+  Cloud,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { paymentsApi } from "@/services/api/payments";
 import { reviewApi } from "@/services/api/course-features";
 import { booksApi } from "@/services/api/student-features";
+import { financeApi } from "@/services/api/finance";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/ui/logo";
@@ -61,7 +68,7 @@ type NavItem = {
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals";
 };
 
 /** Learners: My Learning first — no institute-wide admin stats or staff tools. */
@@ -110,6 +117,11 @@ const staffNavItems: NavItem[] = [
     // Instructors may open the page but see only their own; admin sees institute list.
   },
   { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: (u) => isAdminUser(u) },
+  // A18: discounts, commission and payouts
+  { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: (u) => isAdminUser(u) },
+  { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: (u) => isAdminUser(u) },
+  { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: (u) => isAdminUser(u), badge: "pendingWithdrawals" },
+  { label: "My earnings", href: "/dashboard/earnings", icon: Wallet, visible: (u) => !isAdminUser(u) },
   { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
   {
     label: "Course reviews",
@@ -160,7 +172,9 @@ const staffNavItems: NavItem[] = [
     visible: (u) => isAdminUser(u),
   },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+  { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: (u) => isAdminUser(u) },
   { label: "Course files", href: "/dashboard/files", icon: FolderOpen },
+  { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: (u) => isAdminUser(u) },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
@@ -231,6 +245,13 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 120_000,
   });
+  // A18: payout requests waiting for an admin
+  const { data: pendingWithdrawals } = useQuery({
+    queryKey: ["admin-pending-withdrawals"],
+    queryFn: () => financeApi.adminWithdrawals({ status: "pending" }).then((r) => r.data.total),
+    enabled: showOrders,
+    refetchInterval: 300_000,
+  });
   const badgeValue = (b?: NavItem["badge"]) =>
     b === "pendingOrders" && pending
       ? pending
@@ -238,7 +259,9 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
         ? pendingReviews
         : b === "pendingBooks" && pendingBooks
           ? pendingBooks
-          : 0;
+          : b === "pendingWithdrawals" && pendingWithdrawals
+            ? pendingWithdrawals
+            : 0;
 
   // The drawer on mobile is always full width; the icon rail only exists on desktop.
   const [isDesktop, setIsDesktop] = useState(true);

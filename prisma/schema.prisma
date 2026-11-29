@@ -624,6 +624,12 @@ model InstructorEarning {
   deductFeesName    String?   @map("deduct_fees_name") @db.VarChar(250)
   deductFeesType    String?   @map("deduct_fees_type") @db.VarChar(20)
   processBy         String?   @map("process_by") @db.VarChar(20)
+  /// A18: a sale made in this app (Tutor rows keep these NULL)
+  paymentId         String?   @map("payment_id") @db.Uuid
+  bookOrderId       String?   @map("book_order_id") @db.Uuid
+  bookId            String?   @map("book_id") @db.Uuid
+  paidAt            DateTime? @map("paid_at") @db.Timestamptz()
+  updatedAt         DateTime? @map("updated_at") @db.Timestamptz()
 
   user   User?   @relation("EarningInstructor", fields: [userId], references: [id])
   course Course? @relation(fields: [courseId], references: [id])
@@ -644,6 +650,15 @@ model InstructorWithdrawal {
   methodData       String?   @map("method_data") @db.Text
   status           String?   @db.VarChar(50)
   legacyWithdrawId BigInt?   @unique @map("legacy_withdraw_id")
+  /// A18: requests made in this app
+  method           String?   @db.VarChar(32)
+  account          String?   @db.VarChar(255)
+  accountName      String?   @map("account_name") @db.VarChar(255)
+  note             String?   @db.Text
+  adminNote        String?   @map("admin_note") @db.Text
+  reference        String?   @db.VarChar(255)
+  processedAt      DateTime? @map("processed_at") @db.Timestamptz()
+  processedBy      String?   @map("processed_by") @db.Uuid
 
   user User? @relation(fields: [userId], references: [id])
 
@@ -1375,4 +1390,64 @@ model StudyPlan {
 
   @@id([userId, courseId])
   @@map("study_plans")
+}
+
+/// A18: the instructor share (%) from a date on; userId null = platform default
+model CommissionRate {
+  id             String   @id @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  instructorRate Decimal  @map("instructor_rate") @db.Decimal(5, 2)
+  effectiveFrom  DateTime @map("effective_from") @db.Timestamptz()
+  note           String?  @db.Text
+  createdBy      String?  @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, effectiveFrom(sort: Desc)], map: "commission_rates_user_idx")
+  @@map("commission_rates")
+}
+
+/// A18: one row
+model PayoutSettings {
+  id            Int      @id @default(1) @db.SmallInt
+  minWithdrawal Decimal  @default(10) @map("min_withdrawal") @db.Decimal(16, 2)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  updatedBy     String?  @map("updated_by") @db.Uuid
+
+  @@map("payout_settings")
+}
+
+/// A18: global discount campaign (+ homepage slider / pop-up)
+model Campaign {
+  id         String    @id @db.Uuid
+  title      String    @db.VarChar(160)
+  percentOff Int       @default(0) @map("percent_off")
+  appliesTo  String    @default("all") @map("applies_to") @db.VarChar(16)
+  courseIds  String[]  @default([]) @map("course_ids") @db.Uuid
+  startsAt   DateTime  @map("starts_at") @db.Timestamptz()
+  endsAt     DateTime  @map("ends_at") @db.Timestamptz()
+  isActive   Boolean   @default(true) @map("is_active")
+  showSlider Boolean   @default(true) @map("show_slider")
+  showPopup  Boolean   @default(false) @map("show_popup")
+  headline   String?   @db.VarChar(200)
+  message    String?   @db.Text
+  imageUrl   String?   @map("image_url") @db.VarChar(1024)
+  ctaLabel   String?   @map("cta_label") @db.VarChar(60)
+  ctaLink    String?   @map("cta_link") @db.VarChar(500)
+  createdBy  String?   @map("created_by") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz()
+
+  @@map("campaigns")
+}
+
+/// A18: an admin turns a kind of notification on / off
+model NotificationRule {
+  kind      String   @id @db.VarChar(40)
+  inApp     Boolean  @default(true) @map("in_app")
+  email     Boolean  @default(true)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("notification_rules")
 }

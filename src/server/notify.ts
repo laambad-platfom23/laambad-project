@@ -9,6 +9,7 @@
 import { after } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
+import { channelOn } from "@/server/notification-rules";
 import { noticeMail, sendEmail } from "@/server/email";
 
 export function siteUrl() {
@@ -35,7 +36,10 @@ export type NotifyEvent = {
     | "book_approved"
     | "book_changes"
     | "discussion_instructor"
-    | "order_status";
+    | "order_status"
+    | "withdrawal"
+    | "welcome"
+    | "broadcast";
   ref: string;
   title: string;
   body: string;
@@ -61,7 +65,9 @@ export function checkUnsubscribeToken(userId: string, token: string) {
 
 async function deliver(ev: NotifyEvent) {
   const t = now();
-  try {
+  // A18: an admin can turn each kind off (in-app and / or e-mail)
+  const [inAppOn, emailOn] = await Promise.all([channelOn(ev.kind, "in_app"), ev.email ? channelOn(ev.kind, "email") : Promise.resolve(false)]);
+  if (inAppOn) try {
     await prisma.notification.create({
       data: {
         id: newId(),
@@ -77,7 +83,7 @@ async function deliver(ev: NotifyEvent) {
   } catch (e) {
     console.error("[notify] in-app failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
   }
-  if (!ev.email) return;
+  if (!ev.email || !emailOn) return;
   try {
     const user = await prisma.user.findFirst({
       where: { id: ev.userId, deletedAt: null, isActive: true },

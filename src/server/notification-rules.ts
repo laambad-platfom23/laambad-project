@@ -1,0 +1,139 @@
+/**
+ * A18 — Notification management: an admin turns each kind of notification on or off, separately for the
+ * in-app bell and for e-mail (table notification_rules; a missing row = on). Rules are cached for 60 s.
+ * Every place that writes notifications asks `channelOn(kind, channel)` first.
+ */
+import { prisma, now, newId } from "@/lib/db";
+
+export type Audience = "students" | "instructors" | "admins" | "new_users";
+
+/** every kind the platform sends, who gets it, and whether it can also go by e-mail */
+export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audience; email: boolean }[] = [
+  { kind: "welcome", label: "Welcome message after signing up", audience: "new_users", email: false },
+  { kind: "enrolled", label: "Enrolled in a course", audience: "students", email: true },
+  { kind: "payment_rejected", label: "Payment not approved", audience: "students", email: true },
+  { kind: "order_status", label: "Order status changed (refund, cancel…)", audience: "students", email: true },
+  { kind: "book", label: "Book bought", audience: "students", email: true },
+  { kind: "bundle", label: "Diploma bought", audience: "students", email: true },
+  { kind: "certificate", label: "Certificate ready", audience: "students", email: true },
+  { kind: "quiz_passed", label: "Quiz passed", audience: "students", email: true },
+  { kind: "assignment_graded", label: "Assignment graded", audience: "students", email: true },
+  { kind: "announcement", label: "Course announcement", audience: "students", email: false },
+  { kind: "live_session", label: "Live session scheduled / moved / cancelled", audience: "students", email: false },
+  { kind: "discussion_reply", label: "Reply in the class discussion", audience: "students", email: true },
+  { kind: "discussion_instructor", label: "Instructor wrote in the class discussion", audience: "students", email: true },
+  { kind: "reminder", label: "Learning reminder (not studied for a while)", audience: "students", email: true },
+  { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },
+  { kind: "course_approved", label: "Course approved", audience: "instructors", email: true },
+  { kind: "course_changes", label: "Course sent back with changes", audience: "instructors", email: true },
+  { kind: "book_approved", label: "Book approved", audience: "instructors", email: true },
+  { kind: "book_changes", label: "Book sent back with changes", audience: "instructors", email: true },
+  { kind: "book_review", label: "New review of my book", audience: "instructors", email: true },
+  { kind: "withdrawal", label: "Withdrawal paid / not approved", audience: "instructors", email: true },
+  { kind: "course_review", label: "Course submitted for review", audience: "admins", email: false },
+];
+
+let cache: { at: number; rules: Map<string, { inApp: boolean; email: boolean }> } | null = null;
+
+export async function loadRules(force = false) {
+  if (!force && cache && Date.now() - cache.at < 60_000) return cache.rules;
+  try {
+    const rows = await prisma.notificationRule.findMany();
+    cache = { at: Date.now(), rules: new Map(rows.map((r) => [r.kind, { inApp: r.inApp, email: r.email }])) };
+  } catch (e) {
+    // the table is missing (SQL not applied yet) or the DB hiccuped: everything stays on
+    console.error("[notify] rules unavailable:", (e as { code?: string })?.code ?? (e as Error)?.message);
+    cache = { at: Date.now(), rules: new Map() };
+  }
+  return cache.rules;
+}
+
+/** is this kind of notification on for this channel? (unknown kinds: on) */
+export async function channelOn(kind: string, channel: "in_app" | "email") {
+  const r = (await loadRules()).get(kind);
+  if (!r) return true;
+  return channel === "in_app" ? r.inApp : r.email;
+}
+
+export async function listRules() {
+  const rules = await loadRules(true);
+  return NOTIFICATION_KINDS.map((k) => {
+    const r = rules.get(k.kind);
+    return { ...k, in_app: r ? r.inApp : true, email_on: k.email ? (r ? r.email : true) : false };
+  });
+}
+
+export async function saveRule(kind: string, input: { in_app?: boolean; email?: boolean }, by: string) {
+  const known = NOTIFICATION_KINDS.find((k) => k.kind === kind);
+  if (!known) return null;
+  const cur = (await loadRules(true)).get(kind) ?? { inApp: true, email: true };
+  const inApp = input.in_app === undefined ? cur.inApp : !!input.in_app;
+  const email = input.email === undefined ? cur.email : !!input.email;
+  await prisma.notificationRule.upsert({
+    where: { kind },
+    create: { kind, inApp, email, updatedBy: by },
+    update: { inApp, email, updatedAt: now(), updatedBy: by },
+  });
+  cache = null;
+  return { kind, in_app: inApp, email_on: known.email ? email : false };
+}
+
+/**
+ * A18 broadcast: an admin sends one in-app message to everyone in an audience (in-app only — e-mail to
+ * thousands would use up the e-mail quota needed for sign-in codes).
+ */
+export async function broadcast(
+  by: string,
+  input: { audience?: unknown; course_id?: unknown; title?: unknown; body?: unknown; link?: unknown }
+): Promise<{ sent: number } | { error: string }> {
+  const audience = String(input.audience ?? "");
+  const title = String(input.title ?? "").trim().slice(0, 200);
+  const body = String(input.body ?? "").trim().slice(0, 2000);
+  const linkRaw = String(input.link ?? "").trim();
+  const link = linkRaw && linkRaw.startsWith("/") && !linkRaw.startsWith("//") ? linkRaw.slice(0, 500) : null;
+  if (!title) return { error: "write a title" };
+  if (!body) return { error: "write the message" };
+  let ids: string[] = [];
+  if (audience === "students" || audience === "instructors" || audience === "everyone") {
+    const roles = audience === "students" ? ["user"] : audience === "instructors" ? ["instructor"] : ["user", "instructor"];
+    ids = (
+      await prisma.user.findMany({ where: { deletedAt: null, isActive: true, role: { slug: { in: roles } } }, select: { id: true } })
+    ).map((u) => u.id);
+  } else if (audience === "course") {
+    const courseId = String(input.course_id ?? "");
+    if (!/^[0-9a-f-]{36}$/i.test(courseId)) return { error: "choose a course" };
+    const rows = await prisma.enrollment.findMany({
+      where: {
+        courseId,
+        deletedAt: null,
+        status: { in: ["active", "completed"] },
+        paymentStatus: { in: ["paid", "not_required", "free"] },
+      },
+      select: { userId: true },
+    });
+    ids = [...new Set(rows.map((r) => r.userId))];
+  } else return { error: "choose who gets the message" };
+  const t = now();
+  for (let i = 0; i < ids.length; i += 1000) {
+    await prisma.notification.createMany({
+      data: ids.slice(i, i + 1000).map((userId) => ({
+        id: newId(),
+        userId,
+        type: "broadcast",
+        title: `📣 ${title}`.slice(0, 512),
+        body,
+        meta: { ...(link ? { link } : {}), by },
+        createdAt: t,
+        updatedAt: t,
+      })),
+    });
+  }
+  try {
+    await prisma.auditLog.create({
+      data: { id: newId(), createdAt: t, userId: by, roleSlug: "admin", method: "POST", path: "admin/notifications/broadcast", statusCode: BigInt(200), metadata: { audience, title, recipients: ids.length } },
+    });
+  } catch {
+    /* best effort */
+  }
+  return { sent: ids.length };
+}

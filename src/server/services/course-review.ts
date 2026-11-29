@@ -8,6 +8,7 @@ import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { channelOn } from "@/server/notification-rules";
 import { notify } from "@/server/notify";
 
 export const REVIEW_STATUSES = ["pending", "pending_review"];
@@ -25,7 +26,7 @@ export async function onSubmitted(courseId: string) {
     select: { id: true },
     take: 50,
   });
-  if (admins.length) {
+  if (admins.length && (await channelOn("course_review", "in_app"))) {
     await prisma.notification.createMany({
       data: admins.map((a) => ({
         id: newId(),

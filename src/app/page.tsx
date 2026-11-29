@@ -17,6 +17,7 @@ import { ClientsPartnersSection } from "@/components/landing/clients-partners-se
 import { AboutTeaserSection } from "@/components/landing/about-teaser-section";
 import { HomeSocialDock } from "@/components/landing/home-social-dock";
 import { SiteFooter } from "@/components/landing/site-footer";
+import { CampaignPopup, CampaignSlider } from "@/components/landing/campaign-banners";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { SODEMY_HERO_DESCRIPTION } from "@/lib/sodemy-categories";
@@ -37,6 +38,9 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white dark:bg-background">
       <MarketingSiteHeader />
+      {/* A18: running discount campaigns (slide on top + a pop-up once per visitor) */}
+      <CampaignSlider />
+      <CampaignPopup />
       <HomeSocialDock />
 
       {/* ─── Hero ─── */}

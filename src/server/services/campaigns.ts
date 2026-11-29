@@ -1,0 +1,196 @@
+/**
+ * A18 — Global discount campaigns: "20 % off every course from 1 to 7 December", with an optional homepage
+ * slide and pop-up. A campaign can also be an announcement only (0 %).
+ *
+ * Prices: every course price goes through withLegacyPrice() and every book price through books.priceMinor();
+ * both apply the best running campaign from a small in-memory list, refreshed at most once a minute
+ * (warmCampaigns() runs at the start of every API request), so the card, the checkout, WaafiPay and the
+ * manual EVC order all use the same price. A campaign never raises a price: the lower of the course's own
+ * sale price and the campaign price wins.
+ */
+import { prisma, newId, now } from "@/lib/db";
+import { Err } from "@/lib/api/errors";
+import type { AuthUser } from "@/lib/auth/request";
+import { assertUuid } from "@/lib/uuid";
+
+type Active = { id: string; percentOff: number; appliesTo: string; courseIds: string[]; startsAt: Date; endsAt: Date };
+let cache: { at: number; list: Active[] } = { at: 0, list: [] };
+
+/** refresh the running campaigns (at most once a minute; never throws) */
+export async function warmCampaigns(force = false) {
+  if (!force && Date.now() - cache.at < 60_000) return;
+  try {
+    const t = now();
+    const rows = await prisma.campaign.findMany({
+      where: { deletedAt: null, isActive: true, percentOff: { gt: 0 }, endsAt: { gt: t }, startsAt: { lt: new Date(t.getTime() + 120_000) } },
+      select: { id: true, percentOff: true, appliesTo: true, courseIds: true, startsAt: true, endsAt: true },
+    });
+    cache = { at: Date.now(), list: rows };
+  } catch (e) {
+    // table missing (SQL not applied yet) or a DB hiccup: no campaign discount, prices stay as they are
+    cache = { at: Date.now(), list: [] };
+    console.error("[campaigns] load failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
+  }
+}
+
+/** the best % off running now for this course / book (0 = none) */
+export function campaignPercent(kind: "course" | "book", id: string, at = Date.now()): number {
+  let best = 0;
+  for (const c of cache.list) {
+    if (c.startsAt.getTime() > at || c.endsAt.getTime() <= at) continue;
+    if (kind === "course" && c.appliesTo === "books") continue;
+    if (kind === "book" && c.appliesTo === "courses") continue;
+    // a campaign limited to some courses never covers books
+    if (c.courseIds.length && (kind === "book" || !c.courseIds.includes(id))) continue;
+    best = Math.max(best, c.percentOff);
+  }
+  return best;
+}
+
+/** cents after the campaign (never below 0, rounded to the cent) */
+export function applyPercent(cents: number, percent: number) {
+  if (!percent || cents <= 0) return cents;
+  return Math.max(0, Math.round((cents * (100 - percent)) / 100));
+}
+
+// ───────────────────────── admin ─────────────────────────
+
+type Input = {
+  title?: unknown;
+  percent_off?: unknown;
+  applies_to?: unknown;
+  course_ids?: unknown;
+  starts_at?: unknown;
+  ends_at?: unknown;
+  is_active?: unknown;
+  show_slider?: unknown;
+  show_popup?: unknown;
+  headline?: unknown;
+  message?: unknown;
+  image_url?: unknown;
+  cta_label?: unknown;
+  cta_link?: unknown;
+};
+
+function clean(input: Input, current?: { startsAt: Date; endsAt: Date }) {
+  const title = String(input.title ?? "").trim();
+  if (!title) throw Err.invalidInput("give the campaign a name");
+  const percent = Number(input.percent_off ?? 0);
+  if (!Number.isInteger(percent) || percent < 0 || percent > 90) throw Err.invalidInput("the discount must be a whole number from 0 to 90 %");
+  const appliesTo = ["all", "courses", "books"].includes(String(input.applies_to)) ? String(input.applies_to) : "all";
+  const courseIds = Array.isArray(input.course_ids) ? [...new Set(input.course_ids.map(String))] : [];
+  for (const c of courseIds) assertUuid(c, "a course was not found");
+  const startsAt = input.starts_at ? new Date(String(input.starts_at)) : current?.startsAt;
+  const endsAt = input.ends_at ? new Date(String(input.ends_at)) : current?.endsAt;
+  if (!startsAt || Number.isNaN(startsAt.getTime())) throw Err.invalidInput("choose when the campaign starts");
+  if (!endsAt || Number.isNaN(endsAt.getTime())) throw Err.invalidInput("choose when the campaign ends");
+  if (endsAt <= startsAt) throw Err.invalidInput("the campaign must end after it starts");
+  const link = String(input.cta_link ?? "").trim();
+  if (link && !(link.startsWith("/") && !link.startsWith("//")) && !/^https:\/\//i.test(link)) throw Err.invalidInput("the button link must start with / or https://");
+  const image = String(input.image_url ?? "").trim();
+  if (image && !/^https:\/\//i.test(image) && !image.startsWith("/")) throw Err.invalidInput("the image must be an uploaded image");
+  return {
+    title: title.slice(0, 160),
+    percentOff: percent,
+    appliesTo,
+    courseIds: appliesTo === "books" ? [] : courseIds,
+    startsAt,
+    endsAt,
+    isActive: input.is_active === undefined ? true : !!input.is_active,
+    showSlider: input.show_slider === undefined ? true : !!input.show_slider,
+    showPopup: !!input.show_popup,
+    headline: String(input.headline ?? "").trim().slice(0, 200) || null,
+    message: String(input.message ?? "").trim().slice(0, 2000) || null,
+    imageUrl: image.slice(0, 1024) || null,
+    ctaLabel: String(input.cta_label ?? "").trim().slice(0, 60) || null,
+    ctaLink: link.slice(0, 500) || null,
+  };
+}
+
+type Row = Awaited<ReturnType<typeof prisma.campaign.findMany>>[number];
+function view(c: Row) {
+  const t = Date.now();
+  const state = !c.isActive ? "off" : c.endsAt.getTime() <= t ? "ended" : c.startsAt.getTime() > t ? "scheduled" : "running";
+  return {
+    id: c.id,
+    title: c.title,
+    percent_off: c.percentOff,
+    applies_to: c.appliesTo,
+    course_ids: c.courseIds,
+    starts_at: c.startsAt.toISOString(),
+    ends_at: c.endsAt.toISOString(),
+    is_active: c.isActive,
+    show_slider: c.showSlider,
+    show_popup: c.showPopup,
+    headline: c.headline,
+    message: c.message,
+    image_url: c.imageUrl,
+    cta_label: c.ctaLabel,
+    cta_link: c.ctaLink,
+    state,
+  };
+}
+
+const requireAdmin = (u: AuthUser) => {
+  if (u.role !== "admin") throw Err.forbidden();
+};
+
+export async function list(user: AuthUser) {
+  requireAdmin(user);
+  const rows = await prisma.campaign.findMany({ where: { deletedAt: null }, orderBy: [{ startsAt: "desc" }] });
+  return { data: rows.map(view) };
+}
+
+export async function create(user: AuthUser, input: Input) {
+  requireAdmin(user);
+  const data = clean(input);
+  const t = now();
+  const row = await prisma.campaign.create({ data: { id: newId(), ...data, createdBy: user.user_id, createdAt: t, updatedAt: t } });
+  await warmCampaigns(true);
+  return view(row);
+}
+
+export async function update(user: AuthUser, id: string, input: Input) {
+  requireAdmin(user);
+  assertUuid(id, "campaign not found");
+  const cur = await prisma.campaign.findFirst({ where: { id, deletedAt: null } });
+  if (!cur) throw Err.notFound("campaign not found");
+  const data = clean({ ...view(cur), ...input }, cur);
+  const row = await prisma.campaign.update({ where: { id }, data: { ...data, updatedAt: now() } });
+  await warmCampaigns(true);
+  return view(row);
+}
+
+export async function remove(user: AuthUser, id: string) {
+  requireAdmin(user);
+  assertUuid(id, "campaign not found");
+  await prisma.campaign.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: now(), isActive: false } });
+  await warmCampaigns(true);
+  return { ok: true };
+}
+
+/** public: the running campaigns for the homepage slider / pop-up */
+export async function publicActive() {
+  const t = now();
+  const rows = await prisma.campaign.findMany({
+    where: { deletedAt: null, isActive: true, startsAt: { lte: t }, endsAt: { gt: t }, OR: [{ showSlider: true }, { showPopup: true }] },
+    orderBy: [{ percentOff: "desc" }, { startsAt: "desc" }],
+    take: 8,
+  });
+  return {
+    data: rows.map((c) => ({
+      id: c.id,
+      title: c.title,
+      percent_off: c.percentOff,
+      applies_to: c.appliesTo,
+      ends_at: c.endsAt.toISOString(),
+      show_slider: c.showSlider,
+      show_popup: c.showPopup,
+      headline: c.headline || c.title,
+      message: c.message,
+      image_url: c.imageUrl,
+      cta_label: c.ctaLabel || (c.appliesTo === "books" ? "See the books" : "Browse courses"),
+      cta_link: c.ctaLink || (c.appliesTo === "books" ? "/books" : "/courses"),
+    })),
+  };
+}

@@ -49,6 +49,10 @@ import * as passkeys from "@/server/services/passkeys";
 import * as studyPlan from "@/server/services/study-plan";
 import * as leaderboard from "@/server/services/leaderboard";
 import * as googleOAuth from "@/server/google";
+import * as campaigns from "@/server/services/campaigns";
+import * as earnings from "@/server/services/earnings";
+import * as notificationRules from "@/server/notification-rules";
+import * as storageStatus from "@/server/services/storage-status";
 import { safeNextPath } from "@/lib/safe-redirect";
 
 function pageParams(url: URL) {
@@ -87,6 +91,8 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     const path = pathParts.join("/");
     const url = new URL(req.url);
     const meta = clientMeta(req);
+    // A18: running discount campaigns (cached; at most one small query a minute) before any price is computed
+    await campaigns.warmCampaigns();
 
     // ── Auth ──
     if (path === "auth/register" && method === "POST") {
@@ -218,6 +224,11 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return user ? personalJson(await bundles.getBundle(user, slug)) : publicJsonVary(await bundles.getBundle(null, slug), 300);
     }
     // ── A5: Google OAuth callback (redirect back to the live-sessions page) ──
+    // ── A18: running campaigns for the homepage slider / pop-up ──
+    if (path === "campaigns/active" && method === "GET") {
+      return publicJson(await campaigns.publicActive(), 60);
+    }
+
     // ── A17: Continue with Google (sign in / sign up) — same client + redirect URI as the Meet connection ──
     if (path === "auth/google/start" && method === "GET") {
       ipLimit(`google:${meta.ip}`, 30, 3_600_000);
@@ -265,7 +276,10 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     if (path === "cron/reminders" && method === "GET") {
       const secret = process.env.CRON_SECRET?.trim();
       if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) throw Err.unauthorized();
-      return json(await reminders.runReminders({ dryRun: url.searchParams.get("dry") === "1" }));
+      const dryRun = url.searchParams.get("dry") === "1";
+      // A18: keep instructor earnings in step with payments even when nobody opens the earnings pages
+      const earningsSync = dryRun ? null : await earnings.syncEarnings(true).catch(() => null);
+      return json({ ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync });
     }
     // ── A4: one-click "stop reminders" link from the e-mail (signed, no sign-in needed) ──
     if (path === "email/unsubscribe" && method === "GET") {
@@ -1313,6 +1327,104 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       const user = await requireAuth(req);
       await notes.deleteNote(user, v1.split("/")[1]);
       return noContent();
+    }
+
+    // ── A18: commission, earnings, withdrawals ──
+    if (v1 === "admin/earnings" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await earnings.adminOverview(user, { q: url.searchParams.get("q"), page: Number(url.searchParams.get("page") || 1) }));
+    }
+    if (v1.match(/^admin\/earnings\/instructors\/[^/]+$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await earnings.adminInstructor(user, v1.split("/")[3], Number(url.searchParams.get("page") || 1)));
+    }
+    if (v1 === "admin/earnings/rates" && method === "PUT") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ user_id?: string | null; rate?: unknown; note?: unknown }>(req);
+      return json(await earnings.setRate(user, body ?? {}));
+    }
+    if (v1.match(/^admin\/earnings\/rates\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await earnings.useDefaultRate(user, v1.split("/")[3]));
+    }
+    if (v1 === "admin/earnings/settings" && method === "PUT") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ min_withdrawal?: unknown }>(req);
+      return json(await earnings.saveSettings(user, body ?? {}));
+    }
+    if (v1 === "admin/withdrawals" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(
+        await earnings.adminWithdrawals(user, {
+          status: url.searchParams.get("status"),
+          q: url.searchParams.get("q"),
+          page: Number(url.searchParams.get("page") || 1),
+        })
+      );
+    }
+    if (v1.match(/^admin\/withdrawals\/[^/]+$/) && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ action?: unknown; reference?: unknown; note?: unknown }>(req);
+      return json(await earnings.processWithdrawal(user, v1.split("/")[2], body ?? {}));
+    }
+    if (v1 === "my/earnings" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await earnings.myEarnings(user, Number(url.searchParams.get("page") || 1)));
+    }
+    if (v1 === "my/withdrawals" && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<Record<string, unknown>>(req);
+      return json(await earnings.requestWithdrawal(user, body ?? {}), 201);
+    }
+    if (v1.match(/^my\/withdrawals\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await earnings.cancelWithdrawal(user, v1.split("/")[2]));
+    }
+
+    // ── A18: global discount campaigns (admin) ──
+    if (v1 === "admin/campaigns" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await campaigns.list(user));
+    }
+    if (v1 === "admin/campaigns" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await campaigns.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1.match(/^admin\/campaigns\/[^/]+$/) && method === "PUT") {
+      const user = await requireAuth(req);
+      return json(await campaigns.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^admin\/campaigns\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await campaigns.remove(user, v1.split("/")[2]));
+    }
+
+    // ── A18: notification management (admin) ──
+    if (v1 === "admin/notification-rules" && method === "GET") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      return json({ data: await notificationRules.listRules() });
+    }
+    if (v1.match(/^admin\/notification-rules\/[a-z_]+$/) && method === "PUT") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      const body = await readJson<{ in_app?: boolean; email?: boolean }>(req);
+      const r = await notificationRules.saveRule(v1.split("/")[2], body ?? {}, user.user_id);
+      if (!r) throw Err.notFound("unknown notification");
+      return json(r);
+    }
+    if (v1 === "admin/notifications/broadcast" && method === "POST") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      const r = await notificationRules.broadcast(user.user_id, (await readJson<Record<string, unknown>>(req)) ?? {});
+      if ("error" in r) throw Err.invalidInput(r.error);
+      return json(r);
+    }
+
+    // ── A18: AWS / storage status (admin) ──
+    if (v1 === "admin/storage" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await storageStatus.storageStatus(user));
     }
 
     // ── A17: streak report, leaderboard, course contents schedule (study plan) ──

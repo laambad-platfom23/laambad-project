@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import legacyPrices from "@/server/data/legacy-course-prices.json";
-import { isZero } from "@/server/money";
+import { isZero, toMinor } from "@/server/money";
+import { applyPercent, campaignPercent } from "@/server/services/campaigns";
 
 /**
  * Data gap G2 (display fallback): the first migration loaded every course_pricing.price as 0 because
@@ -39,8 +40,24 @@ type PricingRow = {
   discountPrice: Prisma.Decimal | null;
 };
 
-/** Returns the row with the WooCommerce price (Decimal dollars) filled in when the migrated row has price 0. */
+/**
+ * The price to show and to charge: the WooCommerce price when the migrated row still says 0 (below), then
+ * A18: a running discount campaign (the lower of the course sale price and the campaign price wins).
+ */
 export function withLegacyPrice<T extends PricingRow>(row: T | null): T | null {
+  const base = legacyFill(row);
+  if (!base || base.isFree) return base;
+  const pct = campaignPercent("course", base.courseId);
+  if (!pct) return base;
+  const list = toMinor(base.price);
+  const campaign = applyPercent(list, pct);
+  const own = base.discountPrice != null ? toMinor(base.discountPrice) : null;
+  const best = own != null && own < campaign ? own : campaign;
+  return { ...base, discountPrice: new Prisma.Decimal(best).div(100) };
+}
+
+/** Returns the row with the WooCommerce price (Decimal dollars) filled in when the migrated row has price 0. */
+function legacyFill<T extends PricingRow>(row: T | null): T | null {
   if (!row || row.isFree || !isZero(row.price)) return row;
   const p = PRICES[row.courseId];
   if (!p) return row;
