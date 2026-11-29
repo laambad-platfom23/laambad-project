@@ -409,3 +409,50 @@ export async function staffStreaks(user: AuthUser, opts: { course?: string | nul
     })),
   };
 }
+
+// ───────────────────────── Home page: the 5 longest running streaks ─────────────────────────
+
+/**
+ * GET public/top-streaks — the students with the longest CURRENT streak (alive today or yesterday), for the
+ * home page. Public, so only a first name + initial and the profile photo are shown (no e-mail, no id).
+ */
+export async function publicTopStreaks(limit = 5) {
+  const n = Math.min(10, Math.max(1, Math.floor(limit) || 5));
+  return cached(`top-streaks:${n}`, 300_000, async () => {
+    const today = learningDayKey(now());
+    const rows = await prisma.$queryRaw<{ id: string; name: string | null; avatar_url: string | null; streak: number; longest: number; last_day: Date }[]>`
+      WITH students AS (
+        SELECT u.id, u.name, u.avatar_url
+        FROM users u JOIN roles r ON r.id = u.role_id
+        WHERE u.deleted_at IS NULL AND u.is_active AND r.slug = 'user'
+      ),
+      sd AS (
+        SELECT ld.user_id, ld.day, ld.day - (row_number() OVER (PARTITION BY ld.user_id ORDER BY ld.day))::int AS grp
+        FROM learning_days ld JOIN students s ON s.id = ld.user_id
+        WHERE ld.day >= ${today}::date - 400
+      ),
+      runs AS (SELECT user_id, count(*)::int AS len, max(day) AS last_day FROM sd GROUP BY user_id, grp),
+      agg AS (
+        SELECT user_id,
+          max(len) FILTER (WHERE last_day >= ${today}::date - 1)::int AS streak,
+          max(len)::int AS longest,
+          max(last_day) AS last_day
+        FROM runs GROUP BY user_id
+      )
+      SELECT s.id, s.name, s.avatar_url, a.streak, a.longest, a.last_day
+      FROM agg a JOIN students s ON s.id = a.user_id
+      WHERE a.streak > 0
+      ORDER BY a.streak DESC, a.longest DESC, a.last_day DESC, s.name
+      LIMIT ${n}`;
+    return {
+      data: rows.map((r, i) => ({
+        rank: i + 1,
+        name: shortName(r.name),
+        avatar_url: userPhotoUrl(r.id, r.avatar_url),
+        streak: r.streak,
+        best: r.longest,
+        active_today: new Date(r.last_day).toISOString().slice(0, 10) === today,
+      })),
+    };
+  });
+}

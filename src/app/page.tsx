@@ -18,6 +18,7 @@ import { AboutTeaserSection } from "@/components/landing/about-teaser-section";
 import { HomeSocialDock } from "@/components/landing/home-social-dock";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { CampaignPopup, CampaignSlider } from "@/components/landing/campaign-banners";
+import { TopStreaksSection } from "@/components/landing/top-streaks-section";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { SODEMY_HERO_DESCRIPTION } from "@/lib/sodemy-categories";
@@ -105,6 +106,9 @@ export default function LandingPage() {
       </section>
 
       <PlatformStatsSection />
+
+      {/* the five learners with the longest running daily streak */}
+      <TopStreaksSection />
 
       <CategoryPillarsSection />
 

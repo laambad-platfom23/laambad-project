@@ -145,6 +145,10 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       const { page, pageSize } = pageParams(url);
       return publicJson(await publicStats.publicInstructors(page, url.searchParams.get("page_size") ? pageSize : 6), 600);
     }
+    // home page: the 5 longest running learning streaks (first name + photo only; CDN 5 min)
+    if (path === "public/top-streaks" && method === "GET") {
+      return publicJson(await leaderboard.publicTopStreaks(5), 300);
+    }
     if (path === "public/stats" && method === "GET") {
       return publicJson(await publicStats.publicStats(), 600);
     }
