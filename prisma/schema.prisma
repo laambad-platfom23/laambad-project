@@ -965,6 +965,16 @@ model CourseDiscussionMessage {
   @@map("course_discussion_messages")
 }
 
+/// A15 (Phase 2): the user's last check-in from any open page (learning, dashboard, live, chat) — "active now".
+model UserPresence {
+  userId     String   @id @map("user_id") @db.Uuid
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+  place      String?  @db.VarChar(24)
+
+  @@index([lastSeenAt(sort: Desc)], map: "user_presence_seen_idx")
+  @@map("user_presence")
+}
+
 /// A13 (Phase 2): who has the class chat open right now, and up to when each member has read it.
 model DiscussionPresence {
   courseId   String    @map("course_id") @db.Uuid

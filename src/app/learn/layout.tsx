@@ -3,6 +3,7 @@ import { GraduationCap, Home, Library } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { LearnHeaderActions } from "./learn-header-actions";
 import { cn } from "@/lib/utils";
+import { PresenceBeacon } from "@/components/layout/presence-beacon";
 
 export default function LearnLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -66,6 +67,8 @@ export default function LearnLayout({ children }: { children: React.ReactNode })
           <LearnHeaderActions />
         </div>
       </header>
+      {/* A15: a student watching a lesson is "active now" in their class discussion */}
+      <PresenceBeacon place="learning" />
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
     </div>
   );

@@ -10,6 +10,7 @@ import { authApi } from "@/services/api/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { isStaffUser } from "@/lib/auth-routing";
+import { PresenceBeacon } from "@/components/layout/presence-beacon";
 
 export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, setUser, setLoading, logout } =
@@ -111,6 +112,10 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         )}
       >
         <Navbar user={user} onLogout={handleLogout} onOpenMenu={() => setMobileNavOpen(true)} />
+        {/* A15: "active now" for the class discussions */}
+        <PresenceBeacon
+          place={pathname.startsWith("/dashboard/discussions/") ? "chat" : pathname.startsWith("/dashboard/live-sessions") ? "live" : "dashboard"}
+        />
         <main className="min-h-[calc(100dvh-4rem)] p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>

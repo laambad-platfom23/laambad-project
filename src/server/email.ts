@@ -64,6 +64,55 @@ export async function sendEmail(mail: Mail): Promise<{ ok: boolean }> {
   }
 }
 
+/**
+ * Several e-mails in ONE Resend request (POST /emails/batch, at most 100): Resend counts requests against its
+ * rate limit, so a class notice to many students does not get throttled (and never blocks the sign-in codes).
+ */
+export async function sendEmailBatch(mails: Mail[]): Promise<{ ok: boolean }> {
+  if (!mails.length) return { ok: true };
+  const key = process.env.RESEND_API_KEY?.trim();
+  if (!key) {
+    if (process.env.NODE_ENV !== "production") {
+      console.info(`\n[email:dev] RESEND_API_KEY not set — ${mails.length} messages NOT sent (first: ${mails[0].subject}).\n`);
+      return { ok: true };
+    }
+    console.error("[email] RESEND_API_KEY not set; cannot send");
+    return { ok: false };
+  }
+  const from = process.env.EMAIL_FROM?.trim() || DEFAULT_FROM;
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim();
+  const body = mails.slice(0, 100).map((m) => ({
+    from,
+    to: [m.to],
+    subject: m.subject,
+    html: m.html,
+    text: m.text,
+    ...(replyTo ? { reply_to: replyTo } : {}),
+  }));
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20_000);
+  try {
+    const res = await fetch(`${RESEND_URL}/batch`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const msg = (await res.text().catch(() => "")).slice(0, 200);
+      console.error(`[email] resend batch http ${res.status}: ${msg}`);
+      return { ok: false };
+    }
+    return { ok: true };
+  } catch (e) {
+    console.error(`[email] resend batch failed: ${(e as { name?: string })?.name ?? "error"}`);
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ── templates ──
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);

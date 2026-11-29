@@ -5,13 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { dashboardApi } from "@/services/api/dashboard";
 import { Button } from "@/components/ui/button";
 import { useAuthStore } from "@/store/auth-store";
-import {
-  EnrolledCourseCard,
-  EnrolledCourseCardSkeleton,
-} from "@/components/dashboard/enrolled-course-card";
+import { EnrolledCourseCardSkeleton } from "@/components/dashboard/enrolled-course-card";
 import { BookOpen } from "lucide-react";
-import { PaginationBar } from "@/components/ui/pagination-bar";
-import { usePaged } from "@/hooks/use-paged";
+import { EnrolledCoursesList } from "@/components/dashboard/enrolled-courses-list";
 
 export default function MyCoursesPage() {
   const userId = useAuthStore((s) => s.user?.id ?? "");
@@ -23,7 +19,6 @@ export default function MyCoursesPage() {
     },
     enabled: !!userId,
   });
-  const coursesPage = usePaged(overview?.courses);
 
   if (isLoading) {
     return (
@@ -77,14 +72,7 @@ export default function MyCoursesPage() {
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {coursesPage.slice.map((course) => (
-                <EnrolledCourseCard key={course.course_id} course={course} />
-              ))}
-            </div>
-            <PaginationBar page={coursesPage.page} pageSize={coursesPage.size} total={coursesPage.total} onPage={coursesPage.setPage} noun="courses" />
-          </div>
+          <EnrolledCoursesList courses={overview.courses} />
         )}
       </section>
     </div>

@@ -39,6 +39,7 @@ import * as discussions from "@/server/services/discussions";
 import * as learningPaths from "@/server/services/learning-paths";
 import * as books from "@/server/services/books";
 import * as instructor from "@/server/services/instructor";
+import * as presence from "@/server/services/presence";
 import * as orders from "@/server/services/orders";
 import * as bookReading from "@/server/services/book-reading";
 import * as certificateRules from "@/server/services/certificate-rules";
@@ -1343,6 +1344,13 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
           pageSize: url.searchParams.get("page_size") ? pageSize : 12,
         })
       );
+    }
+
+    // ── A15: "active now" — every open signed-in page checks in about once a minute ──
+    if (v1 === "me/presence" && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ place?: string }>(req).catch(() => ({}) as { place?: string });
+      return json(await presence.heartbeat(user, body?.place));
     }
 
     // ── A2: group discussion (one class room per course) ──

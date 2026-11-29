@@ -23,7 +23,7 @@ import { useAuthenticatedImageSrc } from "@/hooks/use-authenticated-image-src";
 import type { EnrolledCourseDTO } from "@/types";
 
 /** Same resolution as catalog: public file URL when possible, else JWT blob fetch for /api/v1/files/:id */
-function EnrolledCourseCoverImage({ description, coverUrl }: { description?: string; coverUrl?: string | null }) {
+export function EnrolledCourseCoverImage({ description, coverUrl }: { description?: string; coverUrl?: string | null }) {
   const raw = coverUrl?.trim() || extractCoverImageUrl(description);
   const publicUrl = publicCourseCoverImageUrlFromRaw(raw);
   const { displaySrc, loading, failed } = useAuthenticatedImageSrc(publicUrl ? null : raw);

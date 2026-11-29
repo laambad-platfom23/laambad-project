@@ -38,7 +38,15 @@ export type DiscussionMessage = {
   /** A13: my messages only — how many members have seen it */
   seen_count?: number;
 };
-export type DiscussionPerson = { id: string; name: string; avatar_url: string | null; badge: "Instructor" | "Admin" | null; me: boolean };
+export type DiscussionPerson = {
+  id: string;
+  name: string;
+  avatar_url: string | null;
+  badge: "Instructor" | "Admin" | null;
+  me: boolean;
+  /** A15 (online list): where they are right now — chat | learning | live | dashboard */
+  place?: string;
+};
 export type DiscussionRoom = {
   course: { id: string; slug: string; title: string };
   member_count: number;

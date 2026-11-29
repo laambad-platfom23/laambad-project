@@ -33,7 +33,8 @@ export type NotifyEvent = {
     | "assignment_graded"
     | "book_review"
     | "book_approved"
-    | "book_changes";
+    | "book_changes"
+    | "discussion_instructor";
   ref: string;
   title: string;
   body: string;

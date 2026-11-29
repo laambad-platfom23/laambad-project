@@ -19,7 +19,12 @@ export async function overview(userId: string, courseSlug?: string | null) {
     where: { userId, deletedAt: null, ...(courseSlug ? { course: { slug: courseSlug } } : {}) },
     include: {
       course: {
-        include: { instructor: { select: { id: true, name: true, avatarUrl: true } } },
+        include: {
+          instructor: { select: { id: true, name: true, avatarUrl: true } },
+          // Phase 2: the category line of the "My courses" list
+          category: { select: { name: true } },
+          categoryLinks: { select: { category: { select: { name: true } } } },
+        },
       },
     },
     orderBy: { enrolledAt: "desc" },
@@ -89,6 +94,13 @@ export async function overview(userId: string, courseSlug?: string | null) {
       status: apiEnrollmentStatus(e),
       payment_status: apiPaymentStatus(e),
       completed_at: e.completedAt?.toISOString() ?? null,
+      category_names: [
+        ...new Set(
+          [e.course.category?.name, ...(e.course.categoryLinks ?? []).map((l) => l.category?.name)]
+            .filter((n): n is string => !!n)
+            .map((n) => decodeHtmlEntities(n))
+        ),
+      ].slice(0, 3),
       total_lessons: totalLessons,
       completed_lessons: completedLessons,
       completion_percent: totalLessons ? (completedLessons / totalLessons) * 100 : 0,

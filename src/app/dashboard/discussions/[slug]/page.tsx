@@ -664,6 +664,8 @@ function Highlighted({ text, q }: { text: string; q: string }) {
   );
 }
 
+const PLACE_LABEL: Record<string, string> = { chat: "In this chat", learning: "Learning now", live: "In a live session", dashboard: "On Laambad" };
+
 function PersonRow({ p }: { p: DiscussionPerson }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
@@ -671,9 +673,16 @@ function PersonRow({ p }: { p: DiscussionPerson }) {
         {p.avatar_url ? <AvatarImage src={p.avatar_url} alt="" className="object-cover" /> : null}
         <AvatarFallback className="text-[10px]">{getInitials(p.name || "?")}</AvatarFallback>
       </Avatar>
-      <span className="min-w-0 flex-1 truncate text-sm">
-        {p.me ? "You" : p.name}
-        {p.badge ? <span className="ml-1.5 rounded bg-brand-soft px-1 text-[10px] font-semibold uppercase text-brand">{p.badge}</span> : null}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">
+          {p.me ? "You" : p.name}
+          {p.badge ? <span className="ml-1.5 rounded bg-brand-soft px-1 text-[10px] font-semibold uppercase text-brand">{p.badge}</span> : null}
+        </span>
+        {p.place ? (
+          <span className={cn("block text-[11px]", p.place === "chat" ? "font-medium text-success" : "text-muted-foreground")}>
+            {PLACE_LABEL[p.place] ?? "On Laambad"}
+          </span>
+        ) : null}
       </span>
     </span>
   );
@@ -694,7 +703,7 @@ function OnlineNow({ online }: { online: NonNullable<DiscussionRoom["online"]> }
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">In the class now</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Active now — in this chat or learning on Laambad</DropdownMenuLabel>
         {online.people.map((p) => (
           <DropdownMenuItem key={p.id} className="cursor-default focus:bg-transparent" onSelect={(e) => e.preventDefault()}>
             <PersonRow p={p} />

@@ -6,7 +6,6 @@ import { dashboardApi } from "@/services/api/dashboard";
 import { certificatesApi } from "@/services/api/certificates";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EnrolledCourseCard } from "@/components/dashboard/enrolled-course-card";
 import { StreakCard } from "@/components/dashboard/streak-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,8 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { DashboardOverview, Certificate } from "@/types";
-import { PaginationBar } from "@/components/ui/pagination-bar";
-import { usePaged } from "@/hooks/use-paged";
+import { EnrolledCoursesList } from "@/components/dashboard/enrolled-courses-list";
 
 export default function MyLearningPage() {
   const userId = useAuthStore((s) => s.user?.id ?? "");
@@ -34,7 +32,6 @@ export default function MyLearningPage() {
     },
     enabled: !!userId,
   });
-  const coursesPage = usePaged(overview?.courses);
 
   const { data: certificates } = useQuery<Certificate[]>({
     queryKey: ["my-certificates"],
@@ -148,14 +145,7 @@ export default function MyLearningPage() {
               </Link>
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {coursesPage.slice.map((course) => (
-                  <EnrolledCourseCard key={course.course_id} course={course} />
-                ))}
-              </div>
-              <PaginationBar page={coursesPage.page} pageSize={coursesPage.size} total={coursesPage.total} onPage={coursesPage.setPage} noun="courses" />
-            </div>
+            <EnrolledCoursesList courses={overview.courses} />
           )}
         </CardContent>
       </Card>

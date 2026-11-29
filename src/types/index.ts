@@ -474,6 +474,8 @@ export interface EnrolledCourseDTO {
   course_id: string;
   course_title: string;
   course_slug: string;
+  /** Phase 2: the course's categories (the "My courses" list) */
+  category_names?: string[];
   /** Migrated featured image; preferred over the description image. */
   cover_image_url?: string;
   /** Markdown body; first `![...](url)` is treated as cover image (see course-cover helpers). */

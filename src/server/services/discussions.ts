@@ -11,7 +11,9 @@ import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { savePublicUpload } from "@/lib/local-storage";
-import { notify } from "@/server/notify";
+import { notify, siteUrl } from "@/server/notify";
+import { activeCounts, activeInCourse } from "@/server/services/presence";
+import { noticeMail, sendEmailBatch } from "@/server/email";
 
 const MAX_BODY = 2000;
 const PAGE = 60;
@@ -202,9 +204,19 @@ export async function listMessages(
     }),
   ]);
 
-  // online now (the newest first, at most 50 shown)
+  // online now: members with the chat open, and (A15) members active anywhere on Laambad — newest first
   const since = Date.now() - ONLINE_MS;
-  const online = presence.filter((x) => x.lastSeenAt.getTime() >= since).sort((a, b) => b.lastSeenAt.getTime() - a.lastSeenAt.getTime());
+  const inChat = presence.filter((x) => x.lastSeenAt.getTime() >= since);
+  const placeOf = new Map<string, string>(inChat.map((x) => [x.userId, "chat"]));
+  const seenAt = new Map<string, number>(inChat.map((x) => [x.userId, x.lastSeenAt.getTime()]));
+  for (const a of await activeInCourse(course.id, course.instructorId)) {
+    if (!placeOf.has(a.user_id)) placeOf.set(a.user_id, a.place ?? "dashboard");
+    seenAt.set(a.user_id, Math.max(seenAt.get(a.user_id) ?? 0, new Date(a.last_seen_at).getTime()));
+  }
+  const online = [...placeOf.keys()]
+    .map((userId) => ({ userId, place: placeOf.get(userId)!, at: seenAt.get(userId) ?? 0 }))
+    // the chat first, then the most recent
+    .sort((a, b) => Number(b.place === "chat") - Number(a.place === "chat") || b.at - a.at);
   // seen: a member (not the author) whose chat has shown everything up to the message's time
   const seenBy = (m: { userId: string; createdAt: Date }) =>
     presence.filter((x) => x.userId !== m.userId && x.lastReadAt && x.lastReadAt.getTime() >= m.createdAt.getTime());
@@ -224,8 +236,11 @@ export async function listMessages(
       count: online.length,
       people: online
         .slice(0, 50)
-        .map((x) => who.get(x.userId))
-        .filter((x): x is Person => !!x),
+        .map((x) => {
+          const person = who.get(x.userId);
+          return person ? { ...person, place: x.place } : null;
+        })
+        .filter((x): x is Person & { place: string } => !!x),
     },
     seen_by: lastMine
       ? {
@@ -349,17 +364,122 @@ export async function postMessage(
     data: { id: newId(), courseId: course.id, userId: user.user_id, parentId, body, imageUrl, createdAt: t, updatedAt: t },
     select: SELECT,
   });
+  const link = `/dashboard/discussions/${encodeURIComponent(course.slug)}`;
+  const className = decodeHtmlEntities(course.title);
+  const preview = body ? (body.length > 200 ? `${body.slice(0, 197)}…` : body) : "📷 Photo";
   if (row.parent && row.parent.user.id !== user.user_id) {
+    const away = !(await inChatNow(course.id, row.parent.user.id));
     notify({
       userId: row.parent.user.id,
       kind: "discussion_reply",
       ref: row.id,
-      title: `${row.user.name} replied to you in ${decodeHtmlEntities(course.title)}`,
-      body: body ? body.slice(0, 200) : "📷 Photo",
-      link: `/dashboard/discussions/${encodeURIComponent(course.slug)}`,
+      title: `${row.user.name} replied to you in ${className}`,
+      body: preview,
+      link,
+      // Phase 2: an e-mail too, when they are not looking at the chat right now
+      ...(away
+        ? {
+            email: {
+              subject: `${row.user.name} replied to you in ${className}`,
+              lines: [`${row.user.name} replied to your message in the class discussion of ${className}:`, `“${preview}”`],
+              cta: "Open the class",
+            },
+          }
+        : {}),
     });
   }
+  // Phase 2: the instructor writes → the class hears about it (at most once per half hour of the instructor's messages)
+  if (moderator && course.instructorId === user.user_id) {
+    const earlier = await prisma.courseDiscussionMessage.count({
+      where: { courseId: course.id, userId: user.user_id, id: { not: row.id }, createdAt: { gte: new Date(t.getTime() - 30 * 60_000) } },
+    });
+    if (!earlier) await tellClass(course, row.user.name, preview, link, row.parent?.user.id ?? null);
+  }
   return view(row, user, moderator, course.instructorId);
+}
+
+async function inChatNow(courseId: string, userId: string) {
+  const p = await prisma.discussionPresence.findFirst({ where: { courseId, userId }, select: { lastSeenAt: true } });
+  return !!p && p.lastSeenAt.getTime() >= Date.now() - ONLINE_MS;
+}
+
+/** daily cap of class e-mails per instructor message (the rest of the class gets the in-app notification) */
+const CLASS_EMAIL_CAP = 100;
+
+/**
+ * The instructor wrote in the class: every student with access gets an in-app notification; the students who
+ * take part in the class discussion (they opened it before) and are not in it right now also get an e-mail —
+ * at most one such e-mail per student and class per day, sent in one Resend batch request.
+ */
+async function tellClass(
+  course: { id: string; slug: string; title: string; instructorId: string },
+  teacher: string,
+  preview: string,
+  link: string,
+  skipUserId: string | null
+) {
+  const className = decodeHtmlEntities(course.title);
+  const enrollments = await prisma.enrollment.findMany({
+    where: { courseId: course.id, deletedAt: null },
+    select: { userId: true, status: true, paymentStatus: true, completedAt: true },
+  });
+  const students = [...new Set(enrollments.filter((e) => hasCourseAccess(e)).map((e) => e.userId))].filter(
+    (id) => id !== course.instructorId && id !== skipUserId
+  );
+  if (!students.length) return;
+  const t = now();
+  const title = `${teacher} wrote in ${className}`;
+  await prisma.notification.createMany({
+    data: students.map((uid) => ({
+      id: newId(),
+      userId: uid,
+      type: "discussion_instructor",
+      title: title.slice(0, 512),
+      body: preview,
+      meta: { link },
+      createdAt: t,
+      updatedAt: t,
+    })),
+  });
+  // e-mail: the students of this class discussion who are not in it right now
+  const since = new Date(Date.now() - ONLINE_MS);
+  const participants = await prisma.discussionPresence.findMany({
+    where: { courseId: course.id, userId: { in: students }, lastSeenAt: { lt: since } },
+    orderBy: { lastSeenAt: "desc" },
+    select: { userId: true },
+    take: CLASS_EMAIL_CAP * 2,
+  });
+  if (!participants.length) return;
+  const users = await prisma.user.findMany({
+    where: { id: { in: participants.map((x) => x.userId) }, deletedAt: null, isActive: true, emailVerifiedAt: { not: null } },
+    select: { id: true, name: true, email: true },
+  });
+  const day = t.toISOString().slice(0, 10);
+  const ref = `class:${course.id}:${day}`.slice(0, 120);
+  const mails = [];
+  for (const u of users) {
+    if (mails.length >= CLASS_EMAIL_CAP || !u.email) break;
+    try {
+      // one class e-mail per student per day (the unique index refuses a second one)
+      await prisma.emailLog.create({ data: { id: newId(), userId: u.id, kind: "discussion_instructor", refKey: ref, createdAt: t } });
+    } catch {
+      continue;
+    }
+    const url = `${siteUrl()}${link}`;
+    mails.push(
+      noticeMail({
+        to: u.email,
+        name: u.name,
+        subject: title,
+        title,
+        lines: [`Your instructor ${teacher} wrote in the class discussion of ${className}:`, `“${preview}”`],
+        cta: { label: "Open the class", url },
+      })
+    );
+  }
+  if (!mails.length) return;
+  const sent = await sendEmailBatch(mails);
+  await prisma.emailLog.updateMany({ where: { kind: "discussion_instructor", refKey: ref, userId: { in: users.map((u) => u.id) } }, data: { ok: sent.ok } });
 }
 
 /** Soft delete: the author or a moderator. */
@@ -428,13 +548,9 @@ export async function myRooms(user: AuthUser) {
     : [];
   const stat = new Map(latest.map((l) => [l.courseId, l]));
   // A13: who is in each class right now, and the messages of others I have not seen yet
-  const [onlineRows, unreadRows] = ids.length
+  const [onlineBy, unreadRows] = ids.length
     ? await Promise.all([
-        prisma.discussionPresence.groupBy({
-          by: ["courseId"],
-          where: { courseId: { in: ids }, lastSeenAt: { gte: new Date(Date.now() - ONLINE_MS) } },
-          _count: { _all: true },
-        }),
+        activeCounts(ids),
         prisma.$queryRaw<{ course_id: string; unread: number }[]>`
           SELECT m.course_id::text AS course_id, count(*)::int AS unread
           FROM course_discussion_messages m
@@ -445,8 +561,7 @@ export async function myRooms(user: AuthUser) {
             AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)
           GROUP BY m.course_id`,
       ])
-    : [[], []];
-  const onlineBy = new Map(onlineRows.map((r) => [r.courseId, r._count._all]));
+    : [new Map<string, number>(), []];
   const unreadBy = new Map(unreadRows.map((r) => [r.course_id, Number(r.unread)]));
   return courses
     .map((c) => ({
