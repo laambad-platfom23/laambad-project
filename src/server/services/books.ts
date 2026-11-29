@@ -20,7 +20,7 @@ import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/se
 import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
-import { notify, notifyBook, notifyPaymentRejected } from "@/server/notify";
+import { notify, notifyBook, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
 import * as coupons from "@/server/services/coupons";
 
 const MAX_PDF_BYTES = 200 * 1024 * 1024;
@@ -555,20 +555,20 @@ async function buyable(user: AuthUser, bookId: string) {
 }
 
 /** Price after an optional coupon (A11). A code that does not apply is an error, never a silent full price. */
-async function priceWithCoupon(b: BookRow, couponCode?: string | null) {
+async function priceWithCoupon(b: BookRow, couponCode: string | null | undefined, userId: string) {
   const list = priceMinor(b);
   if (!couponCode?.trim()) return { amount: list, couponId: null as string | null };
-  const r = await coupons.evaluate(couponCode, "book", list);
+  const r = await coupons.evaluate(couponCode, "book", list, { bookId: b.id, userId });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   return { amount: r.amount_minor, couponId: r.coupon_id };
 }
 
 /** Checkout preview of a coupon on a book (signed in). */
-export async function previewCoupon(bookId: string, code: string) {
+export async function previewCoupon(bookId: string, code: string, userId: string) {
   assertUuid(bookId, "book not found");
   const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null, status: "published" } });
   if (!b) throw Err.notFound("book not found");
-  return coupons.previewView(await coupons.evaluate(code, "book", priceMinor(b)), b.currency);
+  return coupons.previewView(await coupons.evaluate(code, "book", priceMinor(b), { bookId: b.id, userId }), b.currency);
 }
 
 /** A coupon brought the price to 0: the order is settled at once. */
@@ -586,7 +586,7 @@ async function settleFree(user: AuthUser, b: BookRow, couponId: string | null) {
 export async function payWithWaafi(user: AuthUser, bookId: string, input: { phone?: string; coupon_code?: string }) {
   const b = await buyable(user, bookId);
   if (priceMinor(b) === 0) throw Err.conflict("free_book", "this book is free");
-  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code);
+  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code, user.user_id);
   if (amount === 0) {
     const row = await settleFree(user, b, couponId);
     return { ...orderView(row), outcome: "approved" as const, message: "Your book is ready." };
@@ -662,7 +662,7 @@ export async function payWithWaafi(user: AuthUser, bookId: string, input: { phon
 export async function requestManual(user: AuthUser, bookId: string, input: { sender_phone?: string; reference?: string; coupon_code?: string }) {
   const b = await buyable(user, bookId);
   if (priceMinor(b) === 0) throw Err.conflict("free_book", "this book is free");
-  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code);
+  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code, user.user_id);
   if (amount === 0) return orderView(await settleFree(user, b, couponId));
   const reference = (input.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64) || null;
   const senderRaw = String(input.sender_phone ?? "").trim();
@@ -739,6 +739,53 @@ export async function adminApproveOrder(id: string, reference?: string) {
   return { ok: true };
 }
 
+/**
+ * Admin (Phase 2): put a book order in another status by hand. Completed opens the book; Pending /
+ * Cancelled / Refunded of a paid order closes it (a book is open only while a paid order exists) and gives
+ * the coupon use back. Nothing is sent to WaafiPay.
+ */
+export async function adminSetOrderStatus(
+  id: string,
+  to: "paid" | "pending" | "cancelled" | "refunded",
+  input: { reference?: string; note?: string } = {}
+) {
+  assertUuid(id, "order not found");
+  const o = await prisma.bookOrder.findFirst({ where: { id }, include: { book: { select: { title: true } } } });
+  if (!o) throw Err.notFound("order not found");
+  const from = o.status;
+  const wasPaid = from === "paid";
+  const t = now();
+  const ref = (input.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
+  const note = (input.note ?? "").trim().slice(0, 500);
+  const title = o.book?.title ?? "your book";
+  if (to === "paid") {
+    if (wasPaid) return { ok: true, already: true, from, status: from };
+    const owned = await prisma.bookOrder.findFirst({ where: { bookId: o.bookId, userId: o.userId, status: "paid", id: { not: o.id } }, select: { id: true } });
+    if (owned) throw Err.conflict("already_owned", "the student already has this book (another paid order)");
+    await prisma.bookOrder.update({
+      where: { id },
+      data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}), ...(note ? { note } : {}) },
+    });
+    await coupons.countUse(o.couponId);
+    notifyBook(o.userId, o.id, title);
+    return { ok: true, from, status: "paid" };
+  }
+  if (from === to) return { ok: true, already: true, from, status: from };
+  await prisma.bookOrder.update({
+    where: { id },
+    data: {
+      status: to,
+      ...(to === "pending" ? { paidAt: null } : {}),
+      ...(ref ? { transactionId: ref } : {}),
+      ...(note ? { note } : {}),
+      updatedAt: t,
+    },
+  });
+  if (wasPaid) await coupons.releaseUse(o.couponId);
+  if (to !== "pending" || wasPaid) notifyOrderStatus(o.userId, o.id, title, to, { kind: "book", note: note || undefined, closed: wasPaid });
+  return { ok: true, from, status: to, access_closed: wasPaid };
+}
+
 export async function adminRejectOrder(id: string, reason?: string) {
   assertUuid(id, "order not found");
   const o = await prisma.bookOrder.findFirst({ where: { id } });
@@ -762,7 +809,7 @@ export async function adminApplyCoupon(id: string, code: string) {
   const o = await prisma.bookOrder.findFirst({ where: { id }, include: { book: true } });
   if (!o || !o.book) throw Err.notFound("order not found");
   if (o.status !== "pending") throw Err.conflict("not_pending", "only pending orders can get a coupon");
-  const r = await coupons.evaluate(code, "book", priceMinor(o.book));
+  const r = await coupons.evaluate(code, "book", priceMinor(o.book), { bookId: o.bookId, userId: o.userId, excludeOrderId: o.id });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
   if (r.amount_minor === 0) {

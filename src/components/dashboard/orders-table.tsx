@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BookOpen, CheckCircle2, Clock, GraduationCap, Loader2, Phone, RefreshCw, RotateCcw, Search, Tag, XCircle } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, Clock, GraduationCap, Loader2, Phone, RefreshCw, RotateCcw, Search, Tag, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
-import { ordersApi, type Order, type OrderKind, type OrderList, type OrderStatusGroup } from "@/services/api/orders";
+import { ordersApi, type AdminOrderStatus, type Order, type OrderKind, type OrderList, type OrderStatusGroup } from "@/services/api/orders";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 import { cn, getApiErrorMessage, getInitials } from "@/lib/utils";
 
@@ -263,7 +263,140 @@ function Row({ label, value, mono }: { label: string; value: React.ReactNode; mo
   );
 }
 
-/** Review an order: details, approve / reject, a coupon (free or discounted), WhatsApp the student. */
+const STATUS_CHOICES: { value: AdminOrderStatus; label: string }[] = [
+  { value: "paid", label: "Completed (paid)" },
+  { value: "pending", label: "Pending" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "refunded", label: "Refunded" },
+];
+
+/** The order's status as one of the choices (a failed / rejected order is none of them). */
+function currentChoice(o: Order): AdminOrderStatus | null {
+  if (o.status_group === "completed") return "paid";
+  if (o.status_group === "pending") return "pending";
+  if (o.status_group === "refunded") return "refunded";
+  return o.status === "cancelled" || o.status === "canceled" ? "cancelled" : null;
+}
+
+/**
+ * Phase 2: change an order's status by hand — e.g. WaafiPay took the money but the order failed (→ Completed),
+ * or the money was given back (→ Refunded). Two steps: choose, then confirm.
+ */
+function StatusEditor({ o, busy, onDone }: { o: Order; busy: boolean; onDone: () => Promise<void> }) {
+  const [to, setTo] = useState<AdminOrderStatus | "">("");
+  const [note, setNote] = useState("");
+  const [reference, setReference] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    setTo("");
+    setNote("");
+    setReference("");
+    setConfirm(false);
+  }, [o.id]);
+  const what = o.kind === "book" ? "book" : "course";
+  const now = currentChoice(o);
+  const paidNow = o.status_group === "completed";
+  const label = STATUS_CHOICES.find((c) => c.value === to)?.label.replace(" (paid)", "") ?? "";
+  const change = useMutation({
+    mutationFn: () =>
+      ordersApi
+        .setStatus(o, to as AdminOrderStatus, { note: note.trim() || undefined, reference: to === "paid" ? reference.trim() || undefined : undefined })
+        .then((r) => r.data),
+    onSuccess: async (r) => {
+      toast.success(
+        r.already
+          ? "Nothing changed — the order already has this status."
+          : r.status === "paid"
+            ? `Completed — the ${what} is open for the student.`
+            : r.access_closed
+              ? `Saved: ${label}. The ${what} is closed for the student.`
+              : `Saved: ${label}.`
+      );
+      await onDone();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not change the status")),
+  });
+  const working = busy || change.isPending;
+  const warning =
+    to === "paid"
+      ? `The ${what} opens for the student now${o.coupon_code ? " and the coupon use is counted" : ""}.`
+      : paidNow && to
+        ? `The student loses access to the ${what} (unless they paid for it another way). Their progress is kept.${to === "refunded" ? " Laambad does not send money back — refund it yourself first (EVC Plus / WaafiPay / bank)." : ""}`
+        : to === "refunded"
+          ? "Mark it refunded only after you have sent the money back yourself."
+          : to
+            ? "Only the order's status changes."
+            : "";
+
+  return (
+    <div className="space-y-2.5 rounded-xl border p-3">
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold">
+        <RefreshCw className="h-4 w-4 text-brand" /> Change status
+      </p>
+      <div className="flex gap-2">
+        <Select
+          value={to}
+          onValueChange={(v) => {
+            setTo(v as AdminOrderStatus);
+            setConfirm(false);
+          }}
+        >
+          <SelectTrigger className="h-9 flex-1" aria-label="New status">
+            <SelectValue placeholder="Choose a new status…" />
+          </SelectTrigger>
+          <SelectContent>
+            {STATUS_CHOICES.map((c) => (
+              <SelectItem key={c.value} value={c.value} disabled={c.value === now}>
+                {c.label}
+                {c.value === now ? " — now" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      {to ? (
+        <>
+          {to === "paid" && !o.transaction_id ? (
+            <Input placeholder="Transaction ID / reference (optional)" maxLength={64} value={reference} onChange={(e) => setReference(e.target.value)} className="h-9" />
+          ) : null}
+          <Input
+            placeholder={to === "paid" ? "Note (optional)" : "Reason — the student sees it (optional)"}
+            maxLength={500}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="h-9"
+          />
+          {warning ? (
+            <p className={cn("flex items-start gap-1.5 text-[12px]", paidNow && to !== "paid" ? "text-destructive" : "text-muted-foreground")}>
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {warning}
+            </p>
+          ) : null}
+          {confirm ? (
+            <div className="flex gap-2">
+              <Button
+                className={cn("flex-1", to === "paid" ? "bg-success text-white hover:bg-success/90" : "")}
+                variant={to === "paid" ? "default" : "destructive"}
+                disabled={working}
+                onClick={() => change.mutate()}
+              >
+                {change.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Yes, set to {label}
+              </Button>
+              <Button variant="ghost" disabled={working} onClick={() => setConfirm(false)}>
+                Back
+              </Button>
+            </div>
+          ) : (
+            <Button variant="secondary" className="w-full" disabled={working} onClick={() => setConfirm(true)}>
+              Set to {label}
+            </Button>
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Review an order: details, approve / reject, a coupon (free or discounted), change the status, WhatsApp the student. */
 function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [reference, setReference] = useState("");
@@ -324,7 +457,7 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
 
   return (
     <Dialog open={!!o} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         {o ? (
           <>
             <DialogHeader>
@@ -402,6 +535,14 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
                 </form>
               </div>
             ) : null}
+            <StatusEditor
+              o={o}
+              busy={busy}
+              onDone={async () => {
+                await refresh();
+                onClose();
+              }}
+            />
             {wa ? (
               <a
                 href={`https://wa.me/${wa}?text=${waText}`}

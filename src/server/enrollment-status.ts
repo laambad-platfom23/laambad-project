@@ -47,7 +47,7 @@ export function apiEnrollmentStatus(e: EnrollmentLike): string {
 export function apiPaymentStatus(e: EnrollmentLike): string {
   if (hasCourseAccess(e)) return "paid";
   const p = e.paymentStatus.toLowerCase();
-  if (p === "cancelled" || p === "canceled" || p === "failed") return "failed";
+  if (p === "cancelled" || p === "canceled" || p === "failed" || p === "refunded") return "failed";
   return "pending";
 }
 

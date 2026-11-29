@@ -57,6 +57,7 @@ import {
 import type { Course } from "@/types";
 import { AssetUploadButton } from "@/components/dashboard/asset-upload-button";
 import { useRegisterUnsaved } from "@/components/dashboard/course-builder/unsaved";
+import { parseVdoCipherEmbed } from "@/lib/vdocipher-embed";
 
 /** Phase 2: topics with their lessons, in order, for the "topic and position" picker. */
 function topicOptionsOf(course: Course | undefined): TopicOption[] {
@@ -490,7 +491,10 @@ function LessonCard({
     return p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : "__none__";
   });
   const [videoUrl, setVideoUrl] = useState(lesson.video_url ?? "");
-  const [vdoId, setVdoId] = useState(lesson.vdocipher_video_id ?? "");
+  // Phase 2: the VdoCipher embed code (iframe / player link) — or, for old lessons, the 32-character video ID
+  const [vdoId, setVdoId] = useState(
+    (lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? ""
+  );
   const [durationMin, setDurationMin] = useState(
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : ""
   );
@@ -506,7 +510,7 @@ function LessonCard({
     const p = (lesson.video_provider ?? "").toLowerCase();
     setVideoProvider(p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : "__none__");
     setVideoUrl(lesson.video_url ?? "");
-    setVdoId(lesson.vdocipher_video_id ?? "");
+    setVdoId((lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "");
     setDurationMin(lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "");
     setIsPreview(!!lesson.is_preview);
     setAttachmentRows(attachmentsToRows(parseLessonAttachments(lesson.attachments_json)));
@@ -519,16 +523,19 @@ function LessonCard({
       const t = title.trim();
       if (!t) throw new Error("empty");
       const isVdo = videoProvider === "vdocipher";
-      if (isVdo && !/^[0-9a-f]{32}$/i.test(vdoId.trim())) throw new Error("vdo");
-      const vp = videoProvider === "__none__" || isVdo ? "" : videoProvider;
+      const vdoEmbed = isVdo ? parseVdoCipherEmbed(vdoId) : null;
+      const vdoIdOk = isVdo && /^[0-9a-f]{32}$/i.test(vdoId.trim());
+      if (isVdo && !vdoEmbed && !vdoIdOk) throw new Error("vdo");
+      // an embed link plays as provider "vdocipher" + its player link; a video ID uses the server token
+      const vp = videoProvider === "__none__" ? "" : isVdo ? (vdoEmbed ? "vdocipher" : "") : videoProvider;
       const mins = durationMin.trim() === "" ? null : Number(durationMin);
       await coursesApi.updateLesson(lesson.id, {
         title: t,
         description: description.trim(),
         content,
         video_provider: vp,
-        video_url: isVdo ? "" : videoUrl.trim(),
-        vdocipher_video_id: isVdo ? vdoId.trim() : null,
+        video_url: isVdo ? vdoEmbed ?? "" : videoUrl.trim(),
+        vdocipher_video_id: isVdo && !vdoEmbed ? vdoId.trim() : null,
         duration_seconds: mins == null || Number.isNaN(mins) ? null : Math.round(mins * 60),
         is_preview: isPreview,
         attachments: rowsToPayload(attachmentRows),
@@ -544,7 +551,7 @@ function LessonCard({
     onError: (e) =>
       toast.error(
         e instanceof Error && e.message === "vdo"
-          ? "VdoCipher video ID must be 32 characters (0-9, a-f)"
+          ? "Paste the VdoCipher embed code (the <iframe> from VdoCipher) or its 32-character video ID"
           : "Could not save lesson"
       ),
   });
@@ -561,12 +568,13 @@ function LessonCard({
   });
 
   const serverSnap = lessonSnapshot(lesson);
+  const vdoEmbedLocal = videoProvider === "vdocipher" ? parseVdoCipherEmbed(vdoId) : null;
   const localSnap = JSON.stringify({
     title: title.trim(),
     description: description.trim(),
     content,
     video_provider: videoProvider === "__none__" ? "" : videoProvider,
-    video_url: videoUrl.trim(),
+    video_url: videoProvider === "vdocipher" ? vdoEmbedLocal ?? "" : videoUrl.trim(),
     attachments: rowsToPayload(attachmentRows),
     sort_order: lesson.sort_order,
   });
@@ -575,7 +583,7 @@ function LessonCard({
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "",
     !!lesson.is_preview,
   ]);
-  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" ? vdoId.trim() : "", durationMin.trim(), isPreview]);
+  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" && !vdoEmbedLocal ? vdoId.trim() : "", durationMin.trim(), isPreview]);
   const dirty = localSnap !== serverSnap || extrasLocal !== extrasServer;
   // the builder lists unsaved lessons, saves them with "Save all" and before changing step
   useRegisterUnsaved(`lesson:${lesson.id}`, dirty && !!title.trim(), `Lesson “${title.trim()}”`, () => saveLesson.mutateAsync());
@@ -704,16 +712,23 @@ function LessonCard({
         </div>
         {videoProvider === "vdocipher" ? (
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor={`lvdo-${lesson.id}`}>VdoCipher video ID</Label>
-            <Input
+            <Label htmlFor={`lvdo-${lesson.id}`}>VdoCipher embed code</Label>
+            <Textarea
               id={`lvdo-${lesson.id}`}
               value={vdoId}
               onChange={(e) => setVdoId(e.target.value)}
-              placeholder="32-character ID from the VdoCipher dashboard"
-              className="font-mono text-sm"
+              placeholder={'Paste the embed code from VdoCipher: <iframe src="https://player.vdocipher.com/v2/?otp=…&playbackInfo=…"></iframe>'}
+              rows={3}
+              className="font-mono text-xs"
             />
-            <p className="text-xs text-muted-foreground">
-              Secure DRM playback: enrolled students get a one-time token from the server.
+            <p className={cn("text-xs", !vdoId.trim() || parseVdoCipherEmbed(vdoId) || /^[0-9a-f]{32}$/i.test(vdoId.trim()) ? "text-muted-foreground" : "text-destructive")}>
+              {!vdoId.trim()
+                ? "VdoCipher dashboard → the video → Embed → copy the code. Only the player link is kept; nothing else of the code is stored."
+                : parseVdoCipherEmbed(vdoId)
+                  ? "✓ VdoCipher player found — it plays for enrolled students."
+                  : /^[0-9a-f]{32}$/i.test(vdoId.trim())
+                    ? "A video ID: it plays only when the VdoCipher API key is set on the server. The embed code works without it."
+                    : "This is not a VdoCipher embed code (it must contain player.vdocipher.com with otp and playbackInfo)."}
             </p>
           </div>
         ) : (

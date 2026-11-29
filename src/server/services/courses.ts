@@ -13,6 +13,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import legacyThumbnails from "@/server/data/legacy-course-thumbnails.json";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { localLegacyUpload, userPhotoUrl } from "@/server/legacy-uploads";
+import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
 // re-exported for older imports
 export { localLegacyUpload };
 import { blocksToText, htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
@@ -818,11 +819,14 @@ export async function updatePricing(
 }
 
 /** Price of a course after a coupon (A11: shared rules with books — scope, expiry, usage limit). */
-export async function previewCoupon(courseId: string, code: string) {
+export async function previewCoupon(courseId: string, code: string, userId: string) {
   const pricing = await activePricing(courseId);
   if (!pricing) throw Err.notFound("pricing not found");
   const original = pricing.isFree ? 0 : toMinor(pricing.discountPrice ?? pricing.price);
-  return coupons.previewView(await coupons.evaluate(code, "course", original), pricing.currency);
+  return coupons.previewView(
+    await coupons.evaluate(code, "course", original, { courseId, userId, onSale: coupons.courseOnSale(pricing) }),
+    pricing.currency
+  );
 }
 
 export async function addSection(
@@ -926,7 +930,7 @@ export async function addLesson(
       description: input.description || null,
       content: input.content || null,
       videoProvider: input.video_provider || null,
-      videoUrl: input.video_url || null,
+      videoUrl: cleanVideoUrl(input.video_provider, input.video_url),
       attachmentsJson: input.attachments ? JSON.stringify(input.attachments) : null,
       sortOrder: BigInt(input.sort_order ?? 0),
       createdAt: t,
@@ -934,6 +938,24 @@ export async function addLesson(
     },
   });
   return mapLesson(lesson);
+}
+
+/**
+ * Phase 2: the video link of a lesson, checked before it is stored. VdoCipher: the embed code (iframe) or the
+ * player link, rebuilt as https://player.vdocipher.com/v2/?otp=…&playbackInfo=…; anything else: an http(s) link.
+ * (A "javascript:" link would run in the students' browsers when it is put into the player's <iframe>.)
+ */
+function cleanVideoUrl(provider: string | null | undefined, url: string | null | undefined): string | null {
+  const raw = String(url ?? "").trim();
+  if (!raw) return null;
+  if (String(provider ?? "").toLowerCase() === "vdocipher") {
+    const clean = parseVdoCipherEmbed(raw);
+    if (!clean) throw Err.invalidInput("paste the VdoCipher embed code (the <iframe> from VdoCipher) or its player link");
+    return clean;
+  }
+  const ok = safeHttpUrl(raw);
+  if (!ok) throw Err.invalidInput("the video link must be a web address (https://…)");
+  return ok;
 }
 
 export async function updateLesson(
@@ -961,6 +983,8 @@ export async function updateLesson(
   });
   if (!lesson) throw Err.notFound("lesson not found");
   if (!canManage(user, lesson.section.course.instructorId)) throw Err.forbidden();
+  const videoUrl =
+    input.video_url === undefined ? undefined : cleanVideoUrl(input.video_provider ?? lesson.videoProvider, input.video_url);
   const updated = await prisma.lesson.update({
     where: { id: lessonId },
     data: {
@@ -968,7 +992,7 @@ export async function updateLesson(
       description: input.description,
       content: input.content,
       videoProvider: input.video_provider,
-      videoUrl: input.video_url,
+      videoUrl,
       attachmentsJson:
         input.attachments === undefined ? undefined : JSON.stringify(input.attachments),
       sortOrder: input.sort_order === undefined ? undefined : BigInt(input.sort_order),

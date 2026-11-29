@@ -488,6 +488,24 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
         )
       );
     }
+    if (v1.match(/^admin\/orders\/(course|book)\/[^/]+\/status$/) && method === "POST") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      const [, , kind, id] = v1.split("/"); // admin / orders / <kind> / <id> / status
+      const body = (await readJson<{ status?: string; reference?: string; note?: string }>(req).catch(() => ({}))) as {
+        status?: string;
+        reference?: string;
+        note?: string;
+      };
+      return json(
+        await orders.setStatus(user, kind as orders.OrderKind, id, body.status, {
+          reference: body.reference,
+          note: body.note,
+          ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
+          userAgent: req.headers.get("user-agent"),
+        })
+      );
+    }
     if (v1.match(/^admin\/orders\/(course|book)\/[^/]+\/(approve|reject|coupon)$/) && method === "POST") {
       const user = await requireAuth(req);
       requireRole(user, "admin");
@@ -581,10 +599,10 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return json(await enrollments.enroll(user, courseId, coupon), 201);
     }
     if (v1.match(/^courses\/[^/]+\/coupon-preview$/) && method === "POST") {
-      await requireAuth(req);
+      const user = await requireAuth(req);
       const courseId = v1.split("/")[1];
       const body = await readJson<{ code: string }>(req);
-      return json(await courses.previewCoupon(courseId, body.code));
+      return json(await courses.previewCoupon(courseId, body.code, user.user_id));
     }
     if (v1.match(/^courses\/[^/]+\/pricing$/) && method === "GET") {
       await requireAuth(req);
@@ -1451,9 +1469,9 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return json(await bookReading.deleteReview(user, v1.split("/")[1]));
     }
     if (v1.match(/^books\/[^/]+\/coupon-preview$/) && method === "POST") {
-      await requireAuth(req);
+      const user = await requireAuth(req);
       const body = await readJson<{ code?: string }>(req);
-      return json(await books.previewCoupon(v1.split("/")[1], String(body?.code ?? "")));
+      return json(await books.previewCoupon(v1.split("/")[1], String(body?.code ?? ""), user.user_id));
     }
     // ── A2: books ──
     if (v1 === "my-books" && method === "GET") {

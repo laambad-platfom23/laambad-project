@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { VdoCipherPlayer } from "@/components/learning/vdocipher-player";
 import { WatchTracker } from "@/components/learning/watch-tracker";
+import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
 
 function youtubeVideoId(raw: string): string | null {
   const input = raw.trim();
@@ -105,6 +106,22 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
   const url = (videoUrl ?? "").trim();
   const provider = (videoProvider ?? "").toLowerCase().trim();
 
+  // Phase 2: a VdoCipher video given as its embed code / player link plays straight in VdoCipher's player
+  const vdoEmbed = provider === "vdocipher" ? parseVdoCipherEmbed(url) : null;
+  if (vdoEmbed) {
+    return (
+      <VideoShell fillHeight={fillHeight} className={className}>
+        <iframe
+          title={title || "Lesson video"}
+          src={vdoEmbed}
+          className={fillHeight ? "absolute inset-0 h-full w-full border-0" : "h-full w-full border-0"}
+          allow="encrypted-media; fullscreen; autoplay; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      </VideoShell>
+    );
+  }
   if (provider === "vdocipher" && lessonId) {
     return (
       <VdoCipherPlayer
@@ -167,7 +184,7 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
   }
 
   if (provider === "loom") {
-    const embed = loomEmbedUrl(url) || (url.includes("loom.com/embed") ? url : null);
+    const embed = loomEmbedUrl(url) || (url.includes("loom.com/embed") ? safeHttpUrl(url) : null);
     if (!embed) return <UnsupportedVideo fillHeight={fillHeight} className={className} />;
     return (
       <VideoShell fillHeight={fillHeight} className={className}>
@@ -177,9 +194,12 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
   }
 
   if (provider === "embed") {
+    // only a web address may be framed (never "javascript:" / "data:")
+    const safe = safeHttpUrl(url);
+    if (!safe) return <UnsupportedVideo fillHeight={fillHeight} className={className} />;
     return (
       <VideoShell fillHeight={fillHeight} className={className}>
-        <iframe title={title || "Lesson"} src={url} className={iframeClass} allowFullScreen />
+        <iframe title={title || "Lesson"} src={safe} className={iframeClass} allowFullScreen />
       </VideoShell>
     );
   }

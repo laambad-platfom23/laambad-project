@@ -57,7 +57,15 @@ export const ordersApi = {
     apiClient.post(`/api/v1/admin/orders/${o.kind}/${o.id}/reject`, reason ? { reason } : {}),
   coupon: (o: Pick<Order, "kind" | "id">, code: string) =>
     apiClient.post<{ ok: boolean; status: string; amount: number }>(`/api/v1/admin/orders/${o.kind}/${o.id}/coupon`, { code }),
+  /** Phase 2: Completed / Pending / Cancelled / Refunded, by hand */
+  setStatus: (o: Pick<Order, "kind" | "id">, status: AdminOrderStatus, extra?: { reference?: string; note?: string }) =>
+    apiClient.post<{ ok: boolean; already?: boolean; from: string; status: string; access_closed?: boolean }>(
+      `/api/v1/admin/orders/${o.kind}/${o.id}/status`,
+      { status, ...extra }
+    ),
 };
+
+export type AdminOrderStatus = "paid" | "pending" | "cancelled" | "refunded";
 
 export type CouponScope = "all" | "courses" | "books";
 export type Coupon = {
@@ -75,6 +83,16 @@ export type Coupon = {
   expired: boolean;
   used_up: boolean;
   created_at: string | null;
+  // A16 rules
+  included_courses: { id: string; title: string }[];
+  excluded_courses: { id: string; title: string }[];
+  usage_limit_per_user: number | null;
+  starts_at: string | null;
+  not_started: boolean;
+  /** cents */
+  min_amount: number | null;
+  exclude_sale_items: boolean;
+  allowed_emails: string[];
 };
 export type CouponInput = {
   code: string;
@@ -85,6 +103,14 @@ export type CouponInput = {
   expires_at: string | null;
   usage_limit: number | null;
   is_active: boolean;
+  included_course_ids: string[];
+  excluded_course_ids: string[];
+  usage_limit_per_user: number | null;
+  starts_at: string | null;
+  /** cents */
+  min_amount: number | null;
+  exclude_sale_items: boolean;
+  allowed_emails: string[];
 };
 
 export const couponsApi = {

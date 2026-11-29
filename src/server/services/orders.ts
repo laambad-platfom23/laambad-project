@@ -6,7 +6,8 @@
  * `book_orders`; one UNION ALL query sorts and pages both together.
  */
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { prisma, newId, now } from "@/lib/db";
+import type { AuthUser } from "@/lib/auth/request";
 import { Err } from "@/lib/api/errors";
 import { toMinor } from "@/server/money";
 import { decodeHtmlEntities } from "@/lib/html-entities";
@@ -181,6 +182,46 @@ export async function reject(kind: OrderKind, id: string, reason?: string) {
   assertUuid(id, "order not found");
   return kind === "book" ? books.adminRejectOrder(id, reason) : misc.rejectPayment(id, reason);
 }
+/** Statuses an admin can choose by hand (Phase 2 feedback: "complete, or Cancel / Pending / Refunded"). */
+export const ADMIN_STATUSES = ["paid", "pending", "cancelled", "refunded"] as const;
+export type AdminStatus = (typeof ADMIN_STATUSES)[number];
+
+export async function setStatus(
+  admin: AuthUser,
+  kind: OrderKind,
+  id: string,
+  status: unknown,
+  input: { reference?: string; note?: string; ip?: string | null; userAgent?: string | null } = {}
+) {
+  assertUuid(id, "order not found");
+  const to = String(status ?? "") as AdminStatus;
+  if (!(ADMIN_STATUSES as readonly string[]).includes(to)) throw Err.invalidInput("choose Completed, Pending, Cancelled or Refunded");
+  const r =
+    kind === "book"
+      ? await books.adminSetOrderStatus(id, to, { reference: input.reference, note: input.note })
+      : await misc.adminSetPaymentStatus(id, to, { reference: input.reference, note: input.note });
+  if (!r.already) {
+    const t = now();
+    await prisma.auditLog
+      .create({
+        data: {
+          id: newId(),
+          createdAt: t,
+          userId: admin.user_id,
+          roleSlug: admin.role,
+          method: "POST",
+          path: `/api/v1/admin/orders/${kind}/${id}/status`,
+          statusCode: BigInt(200),
+          clientIp: input.ip?.slice(0, 128) || null,
+          userAgent: input.userAgent?.slice(0, 512) || null,
+          metadata: { event: "order_status", kind, order_id: id, from: r.from, to, note: input.note?.trim().slice(0, 500) || null },
+        },
+      })
+      .catch(() => undefined);
+  }
+  return r;
+}
+
 export async function applyCoupon(kind: OrderKind, id: string, code?: string) {
   assertUuid(id, "order not found");
   if (!String(code ?? "").trim()) throw Err.invalidInput("enter a coupon code");

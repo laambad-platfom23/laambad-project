@@ -481,6 +481,19 @@ model Coupon {
   legacyWpId      BigInt?   @unique @map("legacy_wp_id")
   /// A11: all | courses | books
   appliesTo       String    @default("all") @map("applies_to") @db.VarChar(16)
+  /// A16: only these courses (empty = every course) / never these courses
+  includedCourseIds String[]  @default([]) @map("included_course_ids") @db.Uuid
+  excludedCourseIds String[]  @default([]) @map("excluded_course_ids") @db.Uuid
+  /// A16: how many times one learner may use it (null = no limit)
+  usageLimitPerUser Int?      @map("usage_limit_per_user")
+  /// A16: the coupon works from this moment (null = at once)
+  startsAt          DateTime? @map("starts_at") @db.Timestamptz()
+  /// A16: the item must cost at least this much (dollars; null = any price)
+  minAmount         Decimal?  @map("min_amount") @db.Decimal(16, 2)
+  /// A16: not for courses that already have a sale price
+  excludeSaleItems  Boolean   @default(false) @map("exclude_sale_items")
+  /// A16: only learners with these e-mails (empty = everyone)
+  allowedEmails     String[]  @default([]) @map("allowed_emails")
 
   payments   Payment[]
   orderItems OrderItem[]

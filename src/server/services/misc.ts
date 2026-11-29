@@ -1,5 +1,5 @@
 import * as prerequisites from "./prerequisites";
-import { notifyCertificate, notifyEnrolled, notifyPaymentRejected } from "@/server/notify";
+import { notifyCertificate, notifyEnrolled, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
 import { plain } from "@/lib/plain-text";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
@@ -622,7 +622,7 @@ export async function addResearchReview(
 const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
-async function checkoutAmount(courseId: string, couponCode?: string) {
+async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
   const course = await prisma.course.findFirst({
     where: { id: courseId, status: "published", deletedAt: null },
     select: { id: true, title: true, slug: true },
@@ -642,7 +642,7 @@ async function checkoutAmount(courseId: string, couponCode?: string) {
   if (couponCode?.trim()) {
     // A11: the same rules as the preview (percent / fixed, scope, expiry, usage limit). A code that no
     // longer applies is an error: never take the full price while the student expects the discount.
-    const r = await coupons.evaluate(couponCode, "course", amount);
+    const r = await coupons.evaluate(couponCode, "course", amount, { courseId, userId, onSale: coupons.courseOnSale(pricing) });
     if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
     amount = r.amount_minor;
     couponId = r.coupon_id;
@@ -707,7 +707,7 @@ export async function createPayment(
   courseId: string,
   input?: { coupon_code?: string; provider?: string; sender_phone?: string; reference?: string }
 ) {
-  const { amount, currency, couponId } = await checkoutAmount(courseId, input?.coupon_code);
+  const { amount, currency, couponId } = await checkoutAmount(courseId, input?.coupon_code, user.user_id);
   const existing = await findBestEnrollment(user.user_id, courseId);
   if (existing && hasCourseAccess(existing)) throw Err.alreadyEnrolled();
   await prerequisites.assertMet(user, courseId); // A5
@@ -779,7 +779,7 @@ export async function payWithWaafi(
   courseId: string,
   input: { phone?: string; coupon_code?: string }
 ) {
-  const { course, amount, currency, couponId } = await checkoutAmount(courseId, input.coupon_code);
+  const { course, amount, currency, couponId } = await checkoutAmount(courseId, input.coupon_code, user.user_id);
   const existing = await findBestEnrollment(user.user_id, courseId);
   if (existing && hasCourseAccess(existing)) throw Err.alreadyEnrolled();
   await prerequisites.assertMet(user, courseId); // A5
@@ -907,7 +907,12 @@ export async function adminApplyCouponToPayment(paymentId: string, code: string)
   );
   if (!pricing) throw Err.notFound("pricing not found");
   const list = pricing.isFree ? 0 : toMinor(pricing.discountPrice ?? pricing.price);
-  const r = await coupons.evaluate(code, "course", list);
+  const r = await coupons.evaluate(code, "course", list, {
+    courseId: p.courseId,
+    userId: p.userId,
+    excludeOrderId: p.id,
+    onSale: coupons.courseOnSale(pricing),
+  });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
   if (r.amount_minor === 0) {
@@ -937,6 +942,77 @@ export async function rejectPayment(paymentId: string, reason?: string) {
     notifyPaymentRejected(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), reason?.trim() || undefined);
   }
   return { ok: true };
+}
+
+/**
+ * Phase 2: a paid course order was cancelled / refunded / set back to pending by an admin → the course closes
+ * for the student, unless they also have it another way (another paid order, a paid diploma). Progress,
+ * notes and certificates stay; completing the order again re-opens the same enrolment.
+ */
+async function closeCourseAccess(userId: string, courseId: string, exceptPaymentId: string, to: "pending" | "cancelled" | "refunded") {
+  const [otherPaid, diploma] = await Promise.all([
+    prisma.payment.count({ where: { userId, courseId, deletedAt: null, status: { in: PAYMENT_DONE }, id: { not: exceptPaymentId } } }),
+    prisma.bundleOrder.count({ where: { userId, status: { in: PAYMENT_DONE }, bundle: { courses: { some: { courseId } } } } }),
+  ]);
+  if (otherPaid || diploma) return false;
+  const r = await prisma.enrollment.updateMany({
+    where: { userId, courseId, deletedAt: null, paymentStatus: { equals: "paid", mode: "insensitive" } },
+    data: { paymentStatus: to, updatedAt: now() },
+  });
+  return r.count > 0;
+}
+
+/**
+ * Admin (Phase 2): put a course order in another status by hand — e.g. WaafiPay took the money but the order
+ * failed, or the money was given back. Completed opens the course; Pending / Cancelled / Refunded of a PAID
+ * order closes it again (see closeCourseAccess) and gives the coupon use back.
+ * Nothing is sent to WaafiPay: giving money back is done outside Laambad.
+ */
+export async function adminSetPaymentStatus(
+  paymentId: string,
+  to: "paid" | "pending" | "cancelled" | "refunded",
+  input: { reference?: string; note?: string } = {}
+) {
+  const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
+  if (!p) throw Err.notFound("payment not found");
+  const from = p.status;
+  const wasPaid = PAYMENT_DONE.includes(from);
+  const t = now();
+  const ref = (input.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
+  const note = (input.note ?? "").trim().slice(0, 500);
+  if (to === "paid") {
+    if (wasPaid) return { ok: true, already: true, from, status: from };
+    await prisma.payment.update({
+      where: { id: p.id },
+      data: { status: "paid", paidAt: t, refundedAt: null, updatedAt: t, ...(ref ? { transactionId: ref } : {}), ...(note ? { refundReason: note } : {}) },
+    });
+    await coupons.countUse(p.couponId);
+    // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
+    if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
+    return { ok: true, from, status: "paid" };
+  }
+  if (from === to) return { ok: true, already: true, from, status: from };
+  await prisma.payment.update({
+    where: { id: p.id },
+    data: {
+      status: to,
+      refundedAt: to === "refunded" ? t : null,
+      ...(to === "pending" ? { paidAt: null } : {}),
+      ...(ref ? { transactionId: ref } : {}),
+      ...(note ? { refundReason: note } : {}),
+      updatedAt: t,
+    },
+  });
+  let closed = false;
+  if (wasPaid) {
+    await coupons.releaseUse(p.couponId);
+    if (p.userId) closed = await closeCourseAccess(p.userId, p.courseId, p.id, to);
+  }
+  if (p.userId && (to !== "pending" || closed)) {
+    const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } });
+    notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed });
+  }
+  return { ok: true, from, status: to, access_closed: closed };
 }
 
 export async function refundPayment(paymentId: string, reason?: string) {

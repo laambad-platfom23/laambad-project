@@ -34,7 +34,8 @@ export type NotifyEvent = {
     | "book_review"
     | "book_approved"
     | "book_changes"
-    | "discussion_instructor";
+    | "discussion_instructor"
+    | "order_status";
   ref: string;
   title: string;
   body: string;
@@ -184,6 +185,43 @@ export function notifyCertificate(userId: string, certificateId: string, courseT
       lines: [`Congratulations — you completed "${courseTitle}".`, "Your certificate is ready. You can download it and share its verification link."],
       cta: "View certificate",
     },
+  });
+}
+
+/** Phase 2: an admin set an order to cancelled / refunded / back to pending (by hand). */
+export function notifyOrderStatus(
+  userId: string,
+  orderId: string,
+  itemTitle: string,
+  to: "pending" | "cancelled" | "refunded",
+  opts: { kind: "course" | "book"; note?: string; closed?: boolean }
+) {
+  const what = opts.kind === "book" ? "book" : "course";
+  const title =
+    to === "refunded"
+      ? `Payment refunded: ${itemTitle}`
+      : to === "cancelled"
+        ? `Order cancelled: ${itemTitle}`
+        : `Order waiting for confirmation: ${itemTitle}`;
+  const first =
+    to === "refunded"
+      ? `Your payment for "${itemTitle}" was refunded.`
+      : to === "cancelled"
+        ? `Your order for "${itemTitle}" was cancelled.`
+        : `Your order for "${itemTitle}" is waiting for payment confirmation again.`;
+  const more = [
+    ...(opts.closed ? [`The ${what} is closed for now.`] : []),
+    ...(opts.note ? [`Note: ${opts.note}`] : []),
+  ];
+  notify({
+    userId,
+    kind: "order_status",
+    ref: `${orderId}:${to}`,
+    title,
+    body: [first, ...more].join(" "),
+    link: "/dashboard/payments",
+    // e-mail only for a final change (cancelled / refunded)
+    email: to === "pending" ? undefined : { subject: title, lines: [first, ...more, "Questions? Message us on WhatsApp and we will help."], cta: "See my orders" },
   });
 }
 

@@ -16,6 +16,8 @@ import {
   ArrowLeft,
   Bookmark,
   BookmarkCheck,
+  ChevronLeft,
+  ChevronRight,
   Headphones,
   List,
   Loader2,
@@ -25,6 +27,8 @@ import {
   Play,
   Plus,
   Search,
+  SkipBack,
+  SkipForward,
   Square,
   Type,
   X,
@@ -90,10 +94,27 @@ async function pageText(pdf: PDFDocumentProxy, n: number, cache: Map<number, str
 /** Speech engines cut long texts: read a page in sentence-sized pieces. */
 function chunks(text: string) {
   const parts = text.replace(/\n+/g, " ").match(/[^.!?؟]+[.!?؟]*\s*/g) ?? [text];
+  // a sentence longer than ~180 characters is cut at its commas, then at spaces
+  const short: string[] = [];
+  for (const part of parts) {
+    if (part.length <= 180) {
+      short.push(part);
+      continue;
+    }
+    let rest = part;
+    while (rest.length > 180) {
+      const head = rest.slice(0, 180);
+      const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf("، "), head.lastIndexOf("; "));
+      const at = cut > 60 ? cut + 1 : head.lastIndexOf(" ") > 60 ? head.lastIndexOf(" ") : 180;
+      short.push(rest.slice(0, at));
+      rest = rest.slice(at);
+    }
+    if (rest.trim()) short.push(rest);
+  }
   const out: string[] = [];
   let cur = "";
-  for (const p of parts) {
-    if ((cur + p).length > 220 && cur) {
+  for (const p of short) {
+    if ((cur + p).length > 200 && cur) {
       out.push(cur.trim());
       cur = "";
     }
@@ -241,8 +262,8 @@ export function BookReader({
     const top = el.scrollTop;
     const current = Math.min(numPages, Math.max(1, Math.floor((top + el.clientHeight / 3) / slot) + 1));
     setPage(current);
-    const from = Math.max(1, Math.floor(top / slot) + 1 - 1);
-    const to = Math.min(numPages, Math.ceil((top + el.clientHeight) / slot) + 1);
+    const from = Math.max(1, Math.floor(top / slot) + 1 - 2);
+    const to = Math.min(numPages, Math.ceil((top + el.clientHeight) / slot) + 2);
     setVisible((prev) => {
       const next = new Set<number>();
       for (let i = from; i <= to; i++) next.add(i);
@@ -253,6 +274,16 @@ export function BookReader({
   useEffect(() => {
     onScroll();
   }, [onScroll, zoom, width]);
+  // the scroll event fires many times a frame on phones: handle it once per frame
+  const frame = useRef(0);
+  const onScrollFrame = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      onScroll();
+    });
+  }, [onScroll]);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   const jumpTo = useCallback(
     (n: number, smooth = true) => {
@@ -368,10 +399,21 @@ export function BookReader({
         toast.message("Books are read here — saving and printing are turned off.");
       }
       if (e.key === "Escape" && panel) setPanel(null);
+      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select");
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const { page: pg, numPages: total } = live.current;
+        if ((e.key === "ArrowRight" || e.key === "PageDown") && pg < total) {
+          e.preventDefault();
+          jumpTo(pg + 1);
+        } else if ((e.key === "ArrowLeft" || e.key === "PageUp") && pg > 1) {
+          e.preventDefault();
+          jumpTo(pg - 1);
+        }
+      }
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [panel]);
+  }, [panel, jumpTo]);
 
   const marked = bookmarks.includes(page);
   const toggleMark = () => {
@@ -440,7 +482,7 @@ export function BookReader({
 
       <div className="relative flex min-h-0 flex-1">
         {/* pages */}
-        <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 select-none overflow-auto py-3" style={{ WebkitUserSelect: "none" }}>
+        <div ref={scroller} onScroll={onScrollFrame} className="min-h-0 flex-1 select-none overflow-auto overscroll-contain py-3" style={{ WebkitUserSelect: "none" }}>
           {!numPages ? (
             <div className="flex h-full items-center justify-center gap-2 text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" /> Opening the book…
@@ -467,6 +509,8 @@ export function BookReader({
             </div>
           )}
         </div>
+
+        {numPages ? <PageNav page={page} numPages={numPages} onJump={(n) => jumpTo(n)} /> : null}
 
         {/* side panel */}
         {panel && panel !== "listen" ? (
@@ -508,6 +552,56 @@ export function BookReader({
           onClose={() => setPanel(null)}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** ‹ 12 / 206 › — the page before / after; tap the number to type a page. */
+function PageNav({ page, numPages, onJump }: { page: number; numPages: number; onJump: (n: number) => void }) {
+  const [typing, setTyping] = useState(false);
+  const [value, setValue] = useState(String(page));
+  useEffect(() => {
+    if (!typing) setValue(String(page));
+  }, [page, typing]);
+  const go = () => {
+    const n = Math.round(Number(value));
+    if (Number.isFinite(n) && n >= 1 && n <= numPages) onJump(n);
+    setTyping(false);
+  };
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[5] flex justify-center">
+      <div className="pointer-events-auto flex items-center gap-1 rounded-full border bg-background/95 px-1.5 py-1 shadow-lg backdrop-blur">
+        <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full" disabled={page <= 1} onClick={() => onJump(page - 1)} aria-label="Previous page">
+          <ChevronLeft className="h-4 w-4" />
+        </Button>
+        {typing ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              go();
+            }}
+            className="flex items-center gap-1 text-sm"
+          >
+            <input
+              autoFocus
+              inputMode="numeric"
+              value={value}
+              onChange={(e) => setValue(e.target.value.replace(/\D/g, "").slice(0, 5))}
+              onBlur={go}
+              className="h-7 w-14 rounded-md border bg-background text-center text-sm tabular-nums"
+              aria-label="Go to page"
+            />
+            <span className="text-muted-foreground">/ {numPages}</span>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setTyping(true)} className="rounded-full px-2 py-1 text-sm font-semibold tabular-nums hover:bg-muted" title="Go to a page">
+            {page} <span className="font-normal text-muted-foreground">/ {numPages}</span>
+          </button>
+        )}
+        <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full" disabled={page >= numPages} onClick={() => onJump(page + 1)} aria-label="Next page">
+          <ChevronRight className="h-4 w-4" />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -731,7 +825,11 @@ function SearchPanel({
   );
 }
 
-/** Listen: the device's voice reads the current page, then the next ones. */
+/**
+ * Listen: the device's voice reads the book aloud, sentence by sentence, page after page.
+ * Our own position (page + sentence) drives it — pause / resume, speed and voice changes and skipping work
+ * the same on every phone (the browser's own pause / resume is unreliable, and on Android it stops the voice).
+ */
 function ListenBar({
   pdf,
   page,
@@ -756,12 +854,42 @@ function ListenBar({
       return "";
     }
   });
-  const [rate, setRate] = useState(1);
+  const [rate, setRate] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem("laambad-tts-rate")) || 1;
+    } catch {
+      return 1;
+    }
+  });
   const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
-  const [reading, setReading] = useState(0);
-  const stop = useRef(false);
+  const [pos, setPos] = useState<{ page: number; index: number; total: number; text: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  /** a new number stops the reading loop that is running */
+  const run = useRef(0);
+  /** where the voice is: page + sentence */
+  const cursor = useRef({ page, index: 0 });
+  const settings = useRef({ rate, voice });
+  settings.current = { rate, voice };
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  voicesRef.current = voices;
   const pageRef = useRef(page);
   pageRef.current = page;
+  const wake = useRef<{ release: () => Promise<void> } | null>(null);
+
+  const releaseWake = () => {
+    void wake.current?.release().catch(() => undefined);
+    wake.current = null;
+  };
+  // keep the screen on while listening (a sleeping phone stops the voice)
+  const keepAwake = async () => {
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+    if (!wl || wake.current) return;
+    try {
+      wake.current = await wl.request("screen");
+    } catch {
+      wake.current = null;
+    }
+  };
 
   useEffect(() => {
     if (!supported) return;
@@ -770,8 +898,9 @@ function ListenBar({
     window.speechSynthesis.addEventListener?.("voiceschanged", load);
     return () => {
       window.speechSynthesis.removeEventListener?.("voiceschanged", load);
-      stop.current = true;
+      run.current++;
       window.speechSynthesis.cancel();
+      releaseWake();
     };
   }, [supported]);
 
@@ -780,51 +909,112 @@ function ListenBar({
     [voices]
   );
 
-  const speakPage = async (n: number) => {
-    if (!pdf || stop.current) return;
-    setReading(n);
-    if (n !== pageRef.current) onPage(n);
-    const text = await pageText(pdf, n, texts).catch(() => "");
-    const parts = chunks(text);
-    for (const part of parts) {
-      if (stop.current) return;
-      await new Promise<void>((resolve) => {
-        const u = new SpeechSynthesisUtterance(part);
-        const v = voices.find((x) => x.voiceURI === voice);
-        if (v) {
-          u.voice = v;
-          u.lang = v.lang;
+  /** one sentence; true = finished, false = interrupted (pause / stop / skip) */
+  const speak = (text: string) =>
+    new Promise<boolean>((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice);
+      if (v) {
+        u.voice = v;
+        u.lang = v.lang;
+      }
+      u.rate = settings.current.rate;
+      u.onend = () => resolve(true);
+      u.onerror = (e) => resolve(!(e.error === "interrupted" || e.error === "canceled"));
+      window.speechSynthesis.speak(u);
+    });
+
+  const loop = async (my: number) => {
+    let empty = 0;
+    while (run.current === my && pdf) {
+      const n = cursor.current.page;
+      if (n > numPages) {
+        setState("idle");
+        setPos(null);
+        releaseWake();
+        return;
+      }
+      if (n !== pageRef.current) onPage(n);
+      const parts = chunks(await pageText(pdf, n, texts).catch(() => ""));
+      if (run.current !== my) return;
+      if (!parts.length) {
+        // scanned pages are pictures: nothing to read
+        if (++empty >= 3) {
+          setNotice("These pages are pictures (scanned), so there is no text to read aloud.");
+          setState("idle");
+          setPos(null);
+          releaseWake();
+          return;
         }
-        u.rate = rate;
-        u.onend = () => resolve();
-        u.onerror = () => resolve();
-        window.speechSynthesis.speak(u);
-      });
+        cursor.current = { page: n + 1, index: 0 };
+        continue;
+      }
+      empty = 0;
+      while (run.current === my && cursor.current.page === n && cursor.current.index < parts.length) {
+        const i = Math.max(0, cursor.current.index);
+        setPos({ page: n, index: i, total: parts.length, text: parts[i] });
+        const done = await speak(parts[i]);
+        if (run.current !== my) return;
+        if (done) cursor.current = { page: n, index: i + 1 };
+      }
+      if (run.current !== my) return;
+      if (cursor.current.page === n) cursor.current = { page: n + 1, index: 0 };
     }
-    if (!stop.current && n < numPages) await speakPage(n + 1);
-    else if (!stop.current) setState("idle");
   };
 
-  const play = () => {
-    if (!supported) return;
-    if (state === "paused") {
-      window.speechSynthesis.resume();
-      setState("playing");
-      return;
-    }
-    stop.current = false;
+  const start = () => {
+    const my = ++run.current;
     window.speechSynthesis.cancel();
+    setNotice(null);
     setState("playing");
-    void speakPage(pageRef.current);
+    void keepAwake();
+    void loop(my);
+  };
+  const play = () => {
+    if (!supported || !pdf) return;
+    // from the page on the screen, or (paused) from the same sentence
+    if (state === "idle" || (cursor.current.page !== pageRef.current && state !== "paused")) cursor.current = { page: pageRef.current, index: 0 };
+    start();
   };
   const pause = () => {
-    window.speechSynthesis.pause();
+    run.current++;
+    window.speechSynthesis.cancel();
     setState("paused");
+    releaseWake();
   };
   const halt = () => {
-    stop.current = true;
+    run.current++;
     window.speechSynthesis.cancel();
     setState("idle");
+    setPos(null);
+    releaseWake();
+  };
+  /** one sentence back / forward (back from the first sentence = the start of the page before) */
+  const skip = (d: 1 | -1) => {
+    const c = cursor.current;
+    cursor.current = c.index + d < 0 ? { page: Math.max(1, c.page - 1), index: 0 } : { page: c.page, index: c.index + d };
+    if (state === "playing") start();
+  };
+  // a new speed or voice applies at once (the sentence starts again)
+  const changeRate = (r: number) => {
+    setRate(r);
+    settings.current = { ...settings.current, rate: r };
+    try {
+      localStorage.setItem("laambad-tts-rate", String(r));
+    } catch {
+      /* private mode */
+    }
+    if (state === "playing") start();
+  };
+  const changeVoice = (v: string) => {
+    setVoice(v);
+    settings.current = { ...settings.current, voice: v };
+    try {
+      localStorage.setItem("laambad-tts-voice", v);
+    } catch {
+      /* private mode */
+    }
+    if (state === "playing") start();
   };
 
   return (
@@ -837,58 +1027,63 @@ function ListenBar({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {state === "playing" ? (
-            <Button className="h-11 w-11 rounded-full" size="icon" onClick={pause} aria-label="Pause">
-              <Pause className="h-5 w-5" />
+        <div className="space-y-2">
+          {/* what is being read */}
+          <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
+            <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+            <p className="line-clamp-2 min-w-0 flex-1 text-foreground/90">
+              {notice ??
+                (pos
+                  ? pos.text
+                  : state === "idle"
+                    ? `The device voice reads the book aloud from page ${page}.`
+                    : "…")}
+            </p>
+            {pos ? (
+              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+                p. {pos.page} · {pos.index + 1}/{pos.total}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => skip(-1)} disabled={!pdf || state === "idle"} aria-label="Previous sentence" title="Previous sentence">
+              <SkipBack className="h-4 w-4" />
             </Button>
-          ) : (
-            <Button className="h-11 rounded-full px-5" onClick={play} disabled={!pdf}>
-              <Play className="h-5 w-5" /> {state === "paused" ? "Resume" : `Listen from page ${page}`}
+            {state === "playing" ? (
+              <Button className="h-11 w-11 rounded-full" size="icon" onClick={pause} aria-label="Pause">
+                <Pause className="h-5 w-5" />
+              </Button>
+            ) : (
+              <Button className="h-11 rounded-full px-5" onClick={play} disabled={!pdf}>
+                <Play className="h-5 w-5" /> {state === "paused" ? "Resume" : `Listen from page ${page}`}
+              </Button>
+            )}
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => skip(1)} disabled={!pdf || state === "idle"} aria-label="Next sentence" title="Next sentence">
+              <SkipForward className="h-4 w-4" />
             </Button>
-          )}
-          <Button variant="outline" size="icon" className="h-11 w-11 rounded-full" onClick={halt} disabled={state === "idle"} aria-label="Stop">
-            <Square className="h-4 w-4" />
-          </Button>
-          <p className="min-w-[110px] text-sm text-muted-foreground">{state === "idle" ? "The device voice reads the page aloud." : `Reading page ${reading}…`}</p>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <select
-              value={rate}
-              onChange={(e) => setRate(Number(e.target.value))}
-              className="h-9 rounded-md border bg-background px-2 text-sm"
-              aria-label="Speed"
-              disabled={state === "playing"}
-            >
-              {[0.75, 1, 1.25, 1.5].map((r) => (
-                <option key={r} value={r}>
-                  {r}×
-                </option>
-              ))}
-            </select>
-            <select
-              value={voice}
-              onChange={(e) => {
-                setVoice(e.target.value);
-                try {
-                  localStorage.setItem("laambad-tts-voice", e.target.value);
-                } catch {
-                  /* private mode */
-                }
-              }}
-              className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm"
-              aria-label="Voice"
-              disabled={state === "playing"}
-            >
-              <option value="">Device voice</option>
-              {sortedVoices.map((v) => (
-                <option key={v.voiceURI} value={v.voiceURI}>
-                  {v.name} ({v.lang})
-                </option>
-              ))}
-            </select>
-            <Button variant="ghost" size="icon" onClick={() => (halt(), onClose())} aria-label="Close">
-              <X className="h-4 w-4" />
+            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={halt} disabled={state === "idle"} aria-label="Stop" title="Stop">
+              <Square className="h-4 w-4" />
             </Button>
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <select value={rate} onChange={(e) => changeRate(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Speed">
+                {[0.75, 1, 1.25, 1.5, 1.75].map((r) => (
+                  <option key={r} value={r}>
+                    {r}×
+                  </option>
+                ))}
+              </select>
+              <select value={voice} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                <option value="">Device voice</option>
+                {sortedVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name} ({v.lang})
+                  </option>
+                ))}
+              </select>
+              <Button variant="ghost" size="icon" onClick={() => (halt(), onClose())} aria-label="Close">
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
           </div>
         </div>
       )}

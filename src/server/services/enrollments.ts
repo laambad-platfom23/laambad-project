@@ -24,7 +24,7 @@ import {
   sourceStatuses,
 } from "@/server/enrollment-status";
 
-async function activePricingAmount(courseId: string, couponCode?: string) {
+async function activePricingAmount(courseId: string, couponCode: string | undefined, userId: string) {
   const pricing = withLegacyPrice(
     await prisma.coursePricing.findFirst({
       where: { courseId, isActive: true, deletedAt: null },
@@ -35,7 +35,7 @@ async function activePricingAmount(courseId: string, couponCode?: string) {
   let couponId: string | null = null;
   if (couponCode?.trim() && amount > 0) {
     // A11: shared coupon rules; the coupon is kept on the payment and its use counted
-    const r = await coupons.evaluate(couponCode, "course", amount);
+    const r = await coupons.evaluate(couponCode, "course", amount, { courseId, userId, onSale: coupons.courseOnSale(pricing) });
     if (r.valid) {
       amount = r.amount_minor;
       couponId = r.coupon_id;
@@ -58,7 +58,7 @@ export async function enroll(
   if (existing && hasCourseAccess(existing)) throw Err.alreadyEnrolled();
   await prerequisites.assertMet(user, courseId); // A5
 
-  const { amount, currency, couponId } = await activePricingAmount(courseId, couponCode);
+  const { amount, currency, couponId } = await activePricingAmount(courseId, couponCode, user.user_id);
   if (amount > 0) throw Err.paymentRequired();
 
   const t = now();
