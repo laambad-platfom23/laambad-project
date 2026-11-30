@@ -1,52 +1,86 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "What personal data Laambad keeps and why." };
+export const metadata: Metadata = { title: "Privacy Policy", description: "How Laambad collects, uses, shares and protects personal information." };
 
-/** A19 — Privacy policy (accepted when creating an account; also needed for Google sign-in). */
+/** Laambad Privacy Policy (read when creating an account; also needed for Google sign-in) — text supplied by Laambad. */
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy Policy"
-      intro="This policy explains what personal data Laambad collects, why, and what choices you have."
-      updated="30 November 2026"
+      intro="How Laambad collects, uses, shares and protects personal information of students, instructors and visitors."
+      dateLabel="Effective date"
+      updated="November 24, 2026"
       sections={[
         {
-          title: "What we collect",
+          title: "Purpose and scope",
           body: [
-            "Account data: your name, e-mail address, phone number and, if you add one, your profile photo. If you sign in with Google we receive your name, e-mail address and Google profile photo — nothing else from your Google account.",
-            "Learning data: the courses you enroll in, lessons watched, quiz answers, assignments, notes, certificates, learning days (streak) and messages in class discussions.",
-            "Payment data: what you bought, the amount, the payment method and the phone number or reference you paid with. We do not see your mobile-money PIN.",
+            "This Privacy Policy explains how Laambad collects, uses, shares and protects personal information when students, instructors and visitors use laambad.com and related services. It applies to platform accounts, learning activities, communications and transactions.",
           ],
         },
         {
-          title: "Why we use it",
+          title: "Information we collect",
           body: [
-            "To run your account and your courses, issue certificates, process payments, answer your questions, and send messages about your learning (for example reminders, which you can turn off).",
-            "To keep Laambad safe — for example to stop shared accounts and fraud — and to improve the platform with overall statistics.",
+            "Depending on the services used, we may collect account details (name, email, phone number and login information); enrollment, course progress, assessments, certificates and community contributions; instructor profiles, qualifications and payout details; transaction records; support communications; and technical information such as IP address, device, browser, session activity and cookies. Payment providers may collect additional information directly to process transactions.",
           ],
         },
         {
-          title: "Who can see it",
+          title: "How we use information",
           body: [
-            "Your instructors see your progress, quiz and assignment results in their courses. Other learners see your name and photo in class discussions and, as a first name and initial, on the leaderboard.",
-            "We use trusted services to run the site: hosting (Vercel), database (Neon), e-mail (Resend), video protection (VdoCipher), file storage (Amazon S3), payments (WaafiPay) and Google sign-in / Google Meet. They only process data for us.",
-            "We never sell your personal data.",
+            "We use personal information to operate accounts, deliver courses, maintain lifetime enrollment records, track learning progress, issue certificates, manage instructor services and payments, provide support, improve platform performance, prevent fraud and unauthorized access, and meet legal obligations. Promotional communications are subject to applicable consent requirements and opt-out choices.",
           ],
         },
         {
-          title: "How long we keep it",
-          body: ["We keep your account data while your account is open, and certificates as long as they can be verified. Payment records are kept as long as the law requires."],
-        },
-        {
-          title: "Your choices",
+          title: "Legal grounds for processing",
           body: [
-            "You can change your profile in Settings, turn off reminder e-mails, and remove your passkeys. To get a copy of your data or to delete your account, write to Laambad99@gmail.com.",
+            "Where required by applicable law, we process information to perform our agreement with users, comply with legal obligations, pursue legitimate interests such as platform security and improvement, or obtain consent when necessary. Users may withdraw consent without affecting processing lawfully carried out before withdrawal.",
           ],
         },
         {
-          title: "Contact",
-          body: ["Laambad, Taleh Hodon, Mogadishu, Somalia. E-mail Laambad99@gmail.com, phone +252 61 0887755."],
+          title: "Cookies and tracking technologies",
+          body: [
+            "Laambad may use essential cookies for authentication, security and platform functionality, and optional cookies for analytics or preferences. Where required, optional cookies are subject to consent. Users can manage cookies through available platform controls or browser settings; disabling essential cookies may affect functionality.",
+          ],
+        },
+        {
+          title: "Information sharing and third-party services",
+          body: [
+            "We may share relevant information with instructors to support enrolled learners, and with authorized providers for hosting, payments, analytics, email, messaging or live classes where these services are enabled. Public profiles, reviews and discussion posts may be visible to other users. Information may also be disclosed when legally required or necessary to protect rights and safety, or in connection with a business transfer subject to applicable safeguards. Third-party services may apply their own privacy policies.",
+          ],
+        },
+        {
+          title: "Data retention and lifetime course access",
+          body: [
+            "We retain personal information only as long as reasonably necessary for the purposes described in this policy, including maintaining lifetime course entitlements, resolving disputes, preventing fraud and fulfilling legal or accounting requirements. Lifetime course access does not mean all personal data is retained indefinitely. Account deletion may affect access to purchased courses; users should contact support before requesting deletion. Information no longer required should be deleted or anonymized, subject to lawful retention obligations.",
+          ],
+        },
+        {
+          title: "Data security and international transfers",
+          body: [
+            "Laambad uses reasonable administrative, technical and organizational safeguards to protect personal information against unauthorized access, loss or misuse. No online service can guarantee absolute security. Where service providers process information outside the user’s country, applicable transfer requirements and appropriate safeguards will be followed. Users should protect their login credentials and report suspected security incidents.",
+          ],
+        },
+        {
+          title: "User privacy rights and choices",
+          body: [
+            "Subject to applicable law, users may request access to, correction or deletion of their personal information; restriction of or objection to processing; data portability; and withdrawal of consent. Users may opt out of promotional messages while continuing to receive essential account and service notices. Requests may require identity verification. Users may also lodge a complaint with a competent data protection authority where applicable.",
+          ],
+        },
+        {
+          title: "Children and minors",
+          body: [
+            "Laambad is intended for users aged 16 or older, subject to applicable legal requirements. Younger users may participate only under the supervision of a parent or legal guardian and with any legally required consent. Parents or guardians may contact Laambad to request review or deletion of a child’s information, subject to applicable law.",
+          ],
+        },
+        {
+          title: "Updates to this policy",
+          body: [
+            "Laambad may update this policy to reflect changes in services, data practices or legal requirements. Material changes will be communicated through appropriate platform channels. The effective date will be revised when changes take effect, and additional consent will be sought where legally required.",
+          ],
+        },
+        {
+          title: "Contact and privacy requests",
+          body: ["For questions, concerns or requests concerning personal information, contact Laambad through the official support channels available at https://laambad.com."],
         },
       ]}
     />
