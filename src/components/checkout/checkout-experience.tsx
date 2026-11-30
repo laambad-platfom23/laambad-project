@@ -4,11 +4,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { ChevronLeft, Loader2, Lock, ShieldCheck, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { coursesApi, type CouponPreviewResponse } from "@/services/api/courses";
 import { paymentsApi, type InitiatePaymentBody, type WaafiPayResult } from "@/services/api/payments";
 import { enrollmentsApi } from "@/services/api/enrollments";
+import { money, walletApi } from "@/services/api/wallet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -159,6 +160,30 @@ function CheckoutInner() {
     onError: (err: unknown) => {
       setWaafiDialog({ phase: "error", message: getApiErrorMessage(err, "Could not start the payment. Please try again.") });
     },
+  });
+
+  // A20: Laambad balance (refunds) can pay for the course
+  const { data: wallet } = useQuery({
+    queryKey: ["my-wallet"],
+    queryFn: () => walletApi.mine().then((r) => r.data),
+    enabled: authed,
+    staleTime: 30_000,
+  });
+  const payBalance = useMutation({
+    mutationFn: async (coupon_code?: string) => {
+      if (!course?.id) throw new Error("missing course");
+      return (await walletApi.buyCourse(course.id, coupon_code)).data;
+    },
+    onSuccess: async () => {
+      removeFromCart("course", course!.id);
+      await queryClient.invalidateQueries({ queryKey: ["my-wallet"] });
+      await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
+      await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
+      await queryClient.invalidateQueries({ queryKey: ["course-enrollment-access"] });
+      toast.success("Paid with your balance. You're enrolled!");
+      router.push(`/learn/${encodeURIComponent(course!.slug)}`);
+    },
+    onError: (err: unknown) => toast.error(getApiErrorMessage(err, "Could not pay with your balance")),
   });
 
   const freeEnroll = useMutation({
@@ -536,14 +561,32 @@ function CheckoutInner() {
                       : "Submit payment request"}
                 </Button>
               )}
+              {authed && wallet && wallet.balance > 0 && totalMinor > 0 ? (
+                wallet.balance >= totalMinor ? (
+                  <Button
+                    variant="outline"
+                    className="mt-2.5 h-11 w-full rounded-xl border-2 border-[#E84A27]/50 text-[15px] font-bold text-[#E84A27] hover:bg-[#E84A27]/5"
+                    disabled={payBalance.isPending || initiate.isPending || waafi.isPending}
+                    onClick={() => payBalance.mutate(couponPreview?.valid && couponPreview.code ? couponPreview.code : undefined)}
+                  >
+                    {payBalance.isPending ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />}
+                    Pay with my balance ({money(wallet.balance)})
+                  </Button>
+                ) : (
+                  <p className="mt-2.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <Wallet className="h-3.5 w-3.5" /> Your balance ({money(wallet.balance)}) is not enough for this course.
+                  </p>
+                )
+              ) : null}
 
               <div className="mt-5 border-t border-border pt-4">
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" />
-                  5-day refund window
+                  14-day refund to balance
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                  Ask for a refund within 5 calendar days of your payment (see the Terms of Use).
+                  Changed your mind? Within 14 days, and if you watched no more than 25% of the course, refund it to your Laambad balance
+                  and use it for another course.
                 </p>
               </div>
             </div>

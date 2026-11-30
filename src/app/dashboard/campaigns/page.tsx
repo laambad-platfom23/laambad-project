@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgePercent, CalendarRange, Loader2, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,12 +13,68 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { SiteImageUploadButton } from "@/components/dashboard/site-image-upload-button";
-import { financeApi, type Campaign } from "@/services/api/finance";
+import { financeApi, type Campaign, type PopupStyle, type PublicCampaign, type SliderStyle } from "@/services/api/finance";
+import { CampaignPopupBody, CampaignSlide } from "@/components/landing/campaign-banners";
 import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+
+/** A20: designs for the home page slide and the pop-up */
+const SLIDER_STYLES: { id: SliderStyle; label: string; hint: string }[] = [
+  { id: "gradient", label: "Gradient", hint: "Navy to orange banner" },
+  { id: "light", label: "Light", hint: "Soft cream banner, orange button" },
+  { id: "image", label: "Big image", hint: "Your image fills the banner (needs an image)" },
+  { id: "strip", label: "Thin strip", hint: "One orange line at the top" },
+];
+const POPUP_STYLES: { id: PopupStyle; label: string; hint: string }[] = [
+  { id: "classic", label: "Classic", hint: "Image on top, text below" },
+  { id: "split", label: "Side by side", hint: "Image left, text right" },
+  { id: "dark", label: "Dark", hint: "Navy card with a big %" },
+  { id: "coupon", label: "Coupon", hint: "Looks like a cut-out coupon" },
+];
+
+function previewOf(c: Partial<Campaign>): PublicCampaign {
+  const books = c.applies_to === "books";
+  return {
+    id: c.id ?? "preview",
+    title: c.title || "Campaign",
+    percent_off: c.percent_off ?? 0,
+    applies_to: c.applies_to ?? "all",
+    ends_at: c.ends_at ?? new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    show_slider: true,
+    show_popup: true,
+    headline: c.headline || c.title || "Your headline",
+    message: c.message ?? null,
+    image_url: c.image_url ?? null,
+    cta_label: c.cta_label || (books ? "See the books" : "Browse courses"),
+    cta_link: "#",
+    slider_style: c.slider_style ?? "gradient",
+    popup_style: c.popup_style ?? "classic",
+  };
+}
+
+function StylePicker<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: string; hint: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          onClick={() => onChange(o.id)}
+          className={cn(
+            "rounded-lg border px-2.5 py-2 text-left transition",
+            value === o.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted"
+          )}
+        >
+          <span className="block text-sm font-semibold">{o.label}</span>
+          <span className="block text-[11px] leading-snug text-muted-foreground">{o.hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const STATE: Record<Campaign["state"], { label: string; tone: string }> = {
   running: { label: "Running now", tone: "bg-success-soft text-success" },
@@ -161,15 +217,22 @@ function CampaignDialog({ initial, onClose, onSaved }: { initial: Partial<Campai
   const [c, setC] = useState<Partial<Campaign>>(initial);
   const [courseFilter, setCourseFilter] = useState("");
   const set = (p: Partial<Campaign>) => setC((cur) => ({ ...cur, ...p }));
-  const { data: courses } = useQuery({
-    queryKey: ["campaign-courses"],
-    queryFn: () => coursesApi.list(1, 200, false).then((r) => r.data.data),
+  // A20: search the whole catalogue on the server (the list used to stop at the first 100 courses)
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQ(courseFilter.trim()), 300);
+    return () => clearTimeout(t);
+  }, [courseFilter]);
+  const { data: courses, isFetching: coursesLoading } = useQuery({
+    queryKey: ["campaign-courses", q],
+    queryFn: () => coursesApi.list(1, 100, false, { q }).then((r) => r.data.data),
     staleTime: 5 * 60_000,
   });
-  const list = useMemo(
-    () => (courses ?? []).filter((x) => !courseFilter.trim() || x.title.toLowerCase().includes(courseFilter.trim().toLowerCase())),
-    [courses, courseFilter]
-  );
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (courses?.length) setTitles((cur) => ({ ...cur, ...Object.fromEntries(courses.map((x) => [x.id, x.title])) }));
+  }, [courses]);
+  const list = useMemo(() => courses ?? [], [courses]);
   const save = useMutation({
     mutationFn: () => (c.id ? financeApi.updateCampaign(c.id, c) : financeApi.createCampaign(c)),
     onSuccess: () => {
@@ -216,7 +279,24 @@ function CampaignDialog({ initial, onClose, onSaved }: { initial: Partial<Campai
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Only these courses (leave empty for every course)</Label>
               <Input value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)} placeholder="Find a course" className="h-9" />
-              <div className="max-h-40 overflow-y-auto rounded-md border p-1.5">
+              {ids.size ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {[...ids].map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => set({ course_ids: [...ids].filter((x) => x !== id) })}
+                      className="max-w-full truncate rounded-full border bg-muted px-2.5 py-0.5 text-xs hover:bg-muted/70"
+                      title="Remove"
+                    >
+                      {titles[id] ? decodeHtmlEntities(titles[id]) : "Selected course"} ×
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              <div className="max-h-48 overflow-y-auto rounded-md border p-1.5">
+                {coursesLoading && !list.length ? <p className="px-2 py-1 text-xs text-muted-foreground">Searching…</p> : null}
+                {!coursesLoading && !list.length ? <p className="px-2 py-1 text-xs text-muted-foreground">No course found</p> : null}
                 {list.map((x) => (
                   <label key={x.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted">
                     <input
@@ -242,12 +322,30 @@ function CampaignDialog({ initial, onClose, onSaved }: { initial: Partial<Campai
             </span>
             <Switch checked={!!c.show_slider} onCheckedChange={(v) => set({ show_slider: v })} />
           </div>
+          {c.show_slider ? (
+            <div className="min-w-0 space-y-2 sm:col-span-2">
+              <Label>Slide design</Label>
+              <StylePicker value={c.slider_style ?? "gradient"} options={SLIDER_STYLES} onChange={(v) => set({ slider_style: v })} />
+              <div className="pointer-events-none overflow-hidden rounded-lg border" aria-hidden>
+                <CampaignSlide c={previewOf(c)} />
+              </div>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between rounded-lg border px-3 py-2 sm:col-span-2">
             <span className="text-sm">
               <b>Pop-up</b> — shown once to each visitor of the home page
             </span>
             <Switch checked={!!c.show_popup} onCheckedChange={(v) => set({ show_popup: v })} />
           </div>
+          {c.show_popup ? (
+            <div className="min-w-0 space-y-2 sm:col-span-2">
+              <Label>Pop-up design</Label>
+              <StylePicker value={c.popup_style ?? "classic"} options={POPUP_STYLES} onChange={(v) => set({ popup_style: v })} />
+              <div className="pointer-events-none mx-auto max-w-md overflow-hidden rounded-xl border shadow-sm" aria-hidden>
+                <CampaignPopupBody c={previewOf(c)} preview />
+              </div>
+            </div>
+          ) : null}
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Headline (slide / pop-up)</Label>
             <Input value={c.headline ?? ""} onChange={(e) => set({ headline: e.target.value })} placeholder="20% off every course this week" />

@@ -47,7 +47,7 @@ export default function TermsPage() {
         {
           title: "Refunds and fraudulent transactions",
           body: [
-            "Refund requests may be submitted within five calendar days of the original payment. After this period, payments are non-refundable except where required by law. Subscription payments for the current billing cycle are non-refundable, subject to applicable law. Laambad may investigate payment fraud, abusive chargebacks or refund manipulation and suspend accounts involved in such activity.",
+            "Refund requests may be submitted within fourteen calendar days of the original payment. After this period, payments are non-refundable except where required by law. Subscription payments for the current billing cycle are non-refundable, subject to applicable law. Laambad may investigate payment fraud, abusive chargebacks or refund manipulation and suspend accounts involved in such activity.",
           ],
         },
         {

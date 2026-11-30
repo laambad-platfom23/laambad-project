@@ -9,6 +9,8 @@ import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
+import { isVdoCipherConfigured } from "@/server/vdocipher";
+import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
 
 export type LessonAccess = { staff: boolean; access: boolean; sequential: boolean; locked: Set<string> };
 
@@ -60,6 +62,19 @@ export async function assertLessonOpen(user: AuthUser, lessonId: string) {
 type MappedLesson = Record<string, unknown> & { id: string; is_preview?: boolean };
 type MappedCourse = { sections?: { lessons?: MappedLesson[] }[] } & Record<string, unknown>;
 
+/**
+ * A20: a learner never receives a VdoCipher embed link (it could be copied and played anywhere): the lesson
+ * plays through a fresh per-viewer OTP (e-mail watermark + domain lock) from lessons/:id/vdocipher instead.
+ */
+function secureVdo(l: MappedLesson): MappedLesson {
+  const out = { ...l, vdocipher_video_id: undefined };
+  const url = typeof l.video_url === "string" ? l.video_url : "";
+  if (String(l.video_provider ?? "").toLowerCase() === "vdocipher" && url && isVdoCipherConfigured() && vdoVideoIdFromEmbed(url)) {
+    return { ...out, video_url: undefined, has_vdocipher: true };
+  }
+  return out;
+}
+
 /** Remove the content of lessons the user may not open, and mark them. */
 export function applyLessonAccess<T extends MappedCourse>(course: T, acc: LessonAccess): T {
   if (acc.staff) return course;
@@ -67,7 +82,7 @@ export function applyLessonAccess<T extends MappedCourse>(course: T, acc: Lesson
     s.lessons = (s.lessons ?? []).map((l) => {
       const noAccess = !acc.access && !l.is_preview;
       const locked = acc.locked.has(l.id);
-      if (!noAccess && !locked) return l;
+      if (!noAccess && !locked) return secureVdo(l);
       return {
         ...l,
         content: undefined,

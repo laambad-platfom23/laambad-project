@@ -15,6 +15,8 @@ import * as dashboard from "@/server/services/dashboard";
 import * as siteSettings from "@/server/services/site-settings";
 import * as uploads from "@/server/services/uploads";
 import * as misc from "@/server/services/misc";
+import * as wallet from "@/server/services/wallet";
+import * as examPrep from "@/server/services/exam-prep";
 import * as quizzes from "@/server/services/quizzes";
 import * as quizTaking from "@/server/services/quiz-taking";
 import * as reminders from "@/server/services/reminders";
@@ -219,6 +221,17 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       const user = await optionalAuth(req);
       const slug = decodeURIComponent(path.split("/")[1]);
       return user ? personalJson(await books.getBook(user, slug)) : publicJsonVary(await books.getBook(null, slug), 300);
+    }
+
+    // ── A20: Exam Prep catalogue (public; owned flags when signed in) ──
+    if (path === "exam-preps" && method === "GET") {
+      const user = await optionalAuth(req);
+      return user ? personalJson(await examPrep.listPublic(user)) : publicJsonVary(await examPrep.listPublic(null), 300);
+    }
+    if (path.match(/^exam-preps\/[^/]+$/) && method === "GET") {
+      const user = await optionalAuth(req);
+      const slug = decodeURIComponent(path.split("/")[1]);
+      return user ? personalJson(await examPrep.getPublic(user, slug)) : publicJsonVary(await examPrep.getPublic(null, slug), 300);
     }
 
     // ── A5: bundles (public list; owned flags when signed in) ──
@@ -913,6 +926,100 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     if (v1.match(/^courses\/[^/]+\/certificate$/) && method === "POST") {
       const user = await requireAuth(req);
       return json(await misc.issueCertificate(user, v1.split("/")[1]), 201);
+    }
+    // A20: Exam Prep — students
+    if (v1 === "me/exam-preps" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.mine(user));
+    }
+    if (v1.match(/^exam-preps\/[^/]+\/buy$/) && method === "POST") {
+      const user = await requireAuth(req);
+      await auth.requireVerifiedEmail(user);
+      return json(await examPrep.buy(user, v1.split("/")[1], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^exam-preps\/[^/]+\/attempts$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.start(user, v1.split("/")[1]), 201);
+    }
+    if (v1.match(/^exam-prep-attempts\/[^/]+\/submit$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.submit(user, v1.split("/")[1], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^exam-prep-attempts\/[^/]+$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.review(user, v1.split("/")[1]));
+    }
+    // A20: Exam Prep — staff
+    if (v1 === "staff/exam-preps" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.staffList(user));
+    }
+    if (v1 === "staff/exam-preps/pending-count" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.pendingCount(user));
+    }
+    if (v1 === "staff/exam-preps" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1 === "staff/exam-prep-payments" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.pendingPayments(user));
+    }
+    if (v1.match(/^staff\/exam-prep-payments\/[^/]+$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.settlePayment(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await examPrep.staffGet(user, v1.split("/")[2]));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await examPrep.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await examPrep.remove(user, v1.split("/")[2]));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+\/status$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.setStatus(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+\/questions$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.addQuestion(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1.match(/^staff\/exam-prep-questions\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await examPrep.updateQuestion(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^staff\/exam-prep-questions\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await examPrep.deleteQuestion(user, v1.split("/")[2]));
+    }
+    // A20: account balance + refund to balance
+    if (v1 === "me/wallet" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await wallet.myWallet(user));
+    }
+    if (v1 === "me/refunds" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await wallet.requestRefund(user, await readJson<Record<string, unknown>>(req)));
+    }
+    if (v1.match(/^courses\/[^/]+\/payments\/wallet$/) && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ coupon_code?: string }>(req).catch(() => ({}) as { coupon_code?: string });
+      await auth.requireVerifiedEmail(user);
+      return json(await wallet.buyCourse(user, v1.split("/")[1], body ?? {}));
+    }
+    if (v1 === "admin/wallet" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await wallet.adminOverview(user));
+    }
+    if (v1 === "admin/wallet/adjust" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await wallet.adminAdjust(user, await readJson<Record<string, unknown>>(req)));
     }
     if (v1.match(/^courses\/[^/]+\/payments$/) && method === "POST") {
       const user = await requireAuth(req);

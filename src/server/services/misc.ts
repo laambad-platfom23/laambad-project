@@ -622,7 +622,7 @@ export async function addResearchReview(
 const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
-async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
+export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
   const course = await prisma.course.findFirst({
     where: { id: courseId, status: "published", deletedAt: null },
     select: { id: true, title: true, slug: true },
@@ -651,7 +651,7 @@ async function checkoutAmount(courseId: string, couponCode: string | undefined, 
 }
 
 /** Give the user access after a settled payment (reuses the best existing enrollment row). */
-async function activateEnrollment(userId: string, courseId: string, t: Date) {
+export async function activateEnrollment(userId: string, courseId: string, t: Date) {
   const existing = await findBestEnrollment(userId, courseId);
   if (existing && hasCourseAccess(existing)) return;
   notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course

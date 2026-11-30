@@ -1,0 +1,187 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CheckCircle2, Clock, Loader2, ListChecks, Lock, Play, Target, Wallet, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ExamCover } from "@/components/exam-prep/exam-cover";
+import { examPrepApi, examPrice, QUESTION_TYPE_LABEL, type QuestionType } from "@/services/api/exam-prep";
+import { money, walletApi } from "@/services/api/wallet";
+import { useAuthStore } from "@/store/auth-store";
+import { cn, getApiErrorMessage } from "@/lib/utils";
+
+const isMobile = (v: string) => /^(?:\+?252)?0?6\d{8}$/.test(v.replace(/[\s-]/g, ""));
+
+/** A20: one exam prep — what is in it, buy it (WaafiPay / balance), start it, past results. */
+export default function ExamPrepPage() {
+  const { slug } = useParams<{ slug: string }>();
+  const user = useAuthStore((s) => s.user);
+  const router = useRouter();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: ["exam-prep", slug, user?.id ?? "guest"],
+    queryFn: () => examPrepApi.get(slug).then((r) => r.data),
+  });
+  const wallet = useQuery({ queryKey: ["my-wallet"], queryFn: () => walletApi.mine().then((r) => r.data), enabled: !!user, staleTime: 30_000 });
+  const [phone, setPhone] = useState("");
+  const e = q.data;
+  const buy = useMutation({
+    mutationFn: (method: "wallet" | "waafi") => examPrepApi.buy(e!.id, { method, phone: method === "waafi" ? phone.trim() : undefined }).then((r) => r.data),
+    onSuccess: (r) => {
+      if (r.outcome === "approved") toast.success(r.message);
+      else if (r.outcome === "declined") toast.error(r.message);
+      else toast.message(r.message);
+      qc.invalidateQueries({ queryKey: ["exam-prep", slug] });
+      qc.invalidateQueries({ queryKey: ["my-wallet"] });
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "The payment could not be made")),
+  });
+
+  if (q.isLoading) {
+    return (
+      <div className="mx-auto max-w-5xl px-4 py-10">
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+    );
+  }
+  if (!e) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-20 text-center text-muted-foreground">
+        This exam prep was not found. <Link href="/exam-prep" className="text-brand underline">See all exam preps</Link>
+      </div>
+    );
+  }
+  const types = Object.entries(e.question_types) as [QuestionType, number][];
+  const best = e.attempts.reduce((m, a) => Math.max(m, a.percent), 0);
+  const nextHref = `/exam-prep/${encodeURIComponent(e.slug)}`;
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:py-12">
+      <Link href="/exam-prep" className="text-sm text-muted-foreground hover:text-foreground">
+        ← All exam preps
+      </Link>
+      <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_340px]">
+        <div className="min-w-0 space-y-5">
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white">{e.title}</h1>
+            {e.instructor_name ? <p className="mt-1 text-sm text-muted-foreground">by {e.instructor_name}</p> : null}
+          </div>
+          <div className="flex flex-wrap gap-2 text-sm">
+            <Fact icon={ListChecks} text={`${e.question_count} questions`} />
+            <Fact icon={Clock} text={e.time_limit_minutes ? `${e.time_limit_minutes} minutes` : "No time limit"} />
+            <Fact icon={Target} text={`Pass mark ${e.pass_percent}%`} />
+          </div>
+          {types.length ? (
+            <div className="flex flex-wrap gap-1.5">
+              {types.map(([t, n]) => (
+                <span key={t} className="rounded-full border px-2.5 py-1 text-xs">
+                  {QUESTION_TYPE_LABEL[t]} · {n}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {e.description ? <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{e.description}</p> : null}
+
+          {e.attempts.length ? (
+            <section className="space-y-2">
+              <h2 className="text-lg font-semibold">Your results {best ? <span className="text-sm font-normal text-muted-foreground">· best {best}%</span> : null}</h2>
+              <div className="divide-y rounded-xl border">
+                {e.attempts.map((a) => (
+                  <Link key={a.id} href={`/exam-prep/result/${a.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50">
+                    {a.passed ? <CheckCircle2 className="h-5 w-5 text-success" /> : <XCircle className="h-5 w-5 text-destructive" />}
+                    <span className="flex-1">{a.submitted_at ? new Date(a.submitted_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</span>
+                    <span className="font-semibold tabular-nums">
+                      {a.percent}% <span className="font-normal text-muted-foreground">({a.score}/{a.max_score})</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="h-fit overflow-hidden rounded-2xl border bg-card shadow-sm lg:sticky lg:top-24">
+          <ExamCover url={e.cover_url} title={e.title} className="h-44 w-full object-cover" />
+          <div className="space-y-4 p-5">
+            {e.has_access ? (
+              <>
+                <p className="flex items-center gap-2 text-sm font-semibold text-success">
+                  <CheckCircle2 className="h-4 w-4" /> {e.effective_price === 0 ? "Free exam prep" : "You have this exam prep"}
+                </p>
+                {user ? (
+                  <Button className="h-11 w-full bg-brand text-base font-bold text-white hover:bg-brand-hover" onClick={() => router.push(`${nextHref}/take`)}>
+                    <Play className="mr-2 h-4 w-4" /> {e.attempts.length ? "Try again" : "Start the exam"}
+                  </Button>
+                ) : (
+                  <Button asChild className="h-11 w-full bg-brand font-bold text-white hover:bg-brand-hover">
+                    <Link href={`/login?next=${encodeURIComponent(nextHref)}`}>Sign in to start</Link>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-black text-[#0B1F3A] dark:text-white">{examPrice(e.effective_price)}</span>
+                  {e.sale_price != null && e.effective_price < e.price ? <span className="text-muted-foreground line-through">{examPrice(e.price)}</span> : null}
+                </div>
+                {!user ? (
+                  <Button asChild className="h-11 w-full bg-brand font-bold text-white hover:bg-brand-hover">
+                    <Link href={`/login?next=${encodeURIComponent(nextHref)}`}>
+                      <Lock className="mr-2 h-4 w-4" /> Sign in to buy
+                    </Link>
+                  </Button>
+                ) : (
+                  <>
+                    {e.payment_pending ? (
+                      <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        A payment is waiting to be confirmed. The exam opens as soon as it is.
+                      </p>
+                    ) : null}
+                    {wallet.data && wallet.data.balance >= e.effective_price ? (
+                      <Button
+                        variant="outline"
+                        className="h-11 w-full border-2 border-brand/50 font-bold text-brand"
+                        disabled={buy.isPending}
+                        onClick={() => buy.mutate("wallet")}
+                      >
+                        {buy.isPending && buy.variables === "wallet" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Wallet className="mr-2 h-4 w-4" />}
+                        Pay with my balance ({money(wallet.data.balance)})
+                      </Button>
+                    ) : null}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ep-phone">EVC Plus / Zaad / Sahal number</Label>
+                      <Input id="ep-phone" inputMode="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} placeholder="61 234 5678" />
+                    </div>
+                    <Button
+                      className="h-11 w-full bg-[#0B1F3A] font-bold text-white hover:bg-[#123252] dark:bg-brand"
+                      disabled={buy.isPending || !isMobile(phone)}
+                      onClick={() => buy.mutate("waafi")}
+                    >
+                      {buy.isPending && buy.variables === "waafi" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      {buy.isPending && buy.variables === "waafi" ? "Confirm with your PIN on the phone…" : `Pay ${examPrice(e.effective_price)}`}
+                    </Button>
+                    <p className="text-[11px] text-muted-foreground">You get a prompt on your phone; enter your PIN to pay.</p>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function Fact({ icon: Icon, text }: { icon: React.ComponentType<{ className?: string }>; text: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-lg bg-muted px-3 py-1.5")}>
+      <Icon className="h-4 w-4 text-brand" /> {text}
+    </span>
+  );
+}

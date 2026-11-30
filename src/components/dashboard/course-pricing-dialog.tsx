@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { useSalePrice } from "@/components/dashboard/sale-price-fields";
 import { Loader2 } from "lucide-react";
 
 type Props = {
@@ -51,6 +52,7 @@ export function CoursePricingDialog({ courseId, courseTitle, open, onOpenChange 
   const [priceFree, setPriceFree] = useState(true);
   const [priceMajor, setPriceMajor] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const salePrice = useSalePrice(pricing);
 
   useEffect(() => {
     if (!pricing) {
@@ -81,6 +83,7 @@ export function CoursePricingDialog({ courseId, courseTitle, open, onOpenChange 
         is_free: priceFree,
         price: priceFree ? 0 : cents,
         currency: currency.trim() || "USD",
+        ...(priceFree ? { discount_price: null, start_date: null, end_date: null } : salePrice.payload(cents)),
       });
     },
     onSuccess: () => {
@@ -92,6 +95,10 @@ export function CoursePricingDialog({ courseId, courseTitle, open, onOpenChange 
       onOpenChange(false);
     },
     onError: (err) => {
+      if (err instanceof Error && err.message === "invalid_sale") {
+        toast.error("The sale price must be a number lower than the price");
+        return;
+      }
       if (err instanceof Error && err.message === "invalid_price") {
         toast.error("Enter a valid price greater than zero, or enable Free course");
         return;
@@ -163,6 +170,7 @@ export function CoursePricingDialog({ courseId, courseTitle, open, onOpenChange 
                     maxLength={8}
                   />
                 </div>
+                {salePrice.fields("cp")}
               </div>
             )}
           </div>

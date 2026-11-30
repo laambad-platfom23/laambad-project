@@ -2,6 +2,7 @@ import * as prerequisites from "./prerequisites";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isVdoCipherConfigured, requestVdoCipherOtp, VdoCipherNotConfiguredError } from "@/server/vdocipher";
+import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
 import { ser } from "@/server/serialize";
 import { mapCourseList } from "./courses";
 import type { AuthUser } from "@/lib/auth/request";
@@ -281,7 +282,11 @@ export async function vdocipherPlayback(user: AuthUser, lessonId: string, playba
     where: { id: lessonId, deletedAt: null },
     include: { section: { include: { course: { select: { id: true, instructorId: true } } } } },
   });
-  if (!lesson || !lesson.vdocipherVideoId) throw Err.notFound("lesson video not found");
+  // A20: a lesson saved as a VdoCipher embed also gets a fresh per-viewer OTP (watermark + domain lock)
+  const videoId =
+    lesson?.vdocipherVideoId ||
+    (String(lesson?.videoProvider ?? "").toLowerCase() === "vdocipher" ? vdoVideoIdFromEmbed(lesson?.videoUrl) : null);
+  if (!lesson || !videoId) throw Err.notFound("lesson video not found");
   const course = lesson.section.course;
   const staff = user.role === "admin" || (user.role === "instructor" && course.instructorId === user.user_id);
   if (!staff && !lesson.isPreview) {
@@ -293,7 +298,7 @@ export async function vdocipherPlayback(user: AuthUser, lessonId: string, playba
   }
   const viewer = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true, email: true } });
   try {
-    const r = await requestVdoCipherOtp(lesson.vdocipherVideoId, viewer ?? undefined, playbackHost);
+    const r = await requestVdoCipherOtp(videoId, viewer ?? undefined, playbackHost);
     return { provider: "vdocipher", otp: r.otp, playback_info: r.playbackInfo };
   } catch (err) {
     if (err instanceof VdoCipherNotConfiguredError) {

@@ -64,3 +64,24 @@ export function parseVdoCipherEmbed(input: string | null | undefined): string | 
 
 /** true when the lesson's VdoCipher video is an embed link (no API key needed) rather than a video ID */
 export const isVdoCipherEmbedUrl = (url: string | null | undefined) => !!parseVdoCipherEmbed(url);
+
+/**
+ * A20: the VdoCipher video ID inside an embed link. The embed's playbackInfo is base64 of a small JSON
+ * ({"videoId":"…"}), so lessons saved as an embed can be played with a fresh per-viewer OTP (watermark +
+ * domain lock) without re-entering the lesson. null when it cannot be read.
+ */
+export function vdoVideoIdFromEmbed(input: string | null | undefined): string | null {
+  const clean = parseVdoCipherEmbed(input);
+  if (!clean) return null;
+  const m = clean.match(/[?&]playbackInfo=([^&]+)/);
+  if (!m) return null;
+  try {
+    let b64 = decodeURIComponent(m[1]).replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "+");
+    while (b64.length % 4) b64 += "=";
+    const json = typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary");
+    const id = String((JSON.parse(json) as { videoId?: unknown }).videoId ?? "");
+    return /^[0-9a-f]{32}$/i.test(id) ? id.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}

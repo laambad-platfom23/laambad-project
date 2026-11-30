@@ -27,6 +27,7 @@ import { ChevronLeft, ChevronRight, Layers, Loader2, Plus } from "lucide-react";
 import { cn, slugFromTitle } from "@/lib/utils";
 import { applyCoverUrlToDescription, extractCoverImageUrl } from "@/lib/course-cover";
 import { CourseCoverField } from "@/components/dashboard/course-cover-field";
+import { useSalePrice } from "@/components/dashboard/sale-price-fields";
 import {
   Select,
   SelectContent,
@@ -109,6 +110,7 @@ export function EditCourseDialog({ courseId, open, onOpenChange }: Props) {
   const [priceFree, setPriceFree] = useState(true);
   const [priceMajor, setPriceMajor] = useState("");
   const [currency, setCurrency] = useState("USD");
+  const salePrice = useSalePrice(pricing);
   /** When false, slug updates from title; true if slug was customized vs API or user-edited. */
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
 
@@ -227,6 +229,7 @@ export function EditCourseDialog({ courseId, open, onOpenChange }: Props) {
         is_free: priceFree,
         price: priceFree ? 0 : cents,
         currency: currency.trim() || "USD",
+        ...(priceFree ? { discount_price: null, start_date: null, end_date: null } : salePrice.payload(cents)),
       });
       const wasPub = course.is_published ?? course.published ?? false;
       if (published && !wasPub) {
@@ -244,6 +247,10 @@ export function EditCourseDialog({ courseId, open, onOpenChange }: Props) {
       onOpenChange(false);
     },
     onError: (err) => {
+      if (err instanceof Error && err.message === "invalid_sale") {
+        toast.error("The sale price must be a number lower than the price");
+        return;
+      }
       if (err instanceof Error && err.message === "invalid_price") {
         toast.error("Enter a valid price greater than zero, or enable Free course");
         return;
@@ -540,6 +547,7 @@ export function EditCourseDialog({ courseId, open, onOpenChange }: Props) {
                             maxLength={8}
                           />
                         </div>
+                {salePrice.fields("ec")}
                       </div>
                     )}
                   </div>

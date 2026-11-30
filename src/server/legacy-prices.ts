@@ -38,14 +38,26 @@ type PricingRow = {
   price: Prisma.Decimal;
   isFree: boolean;
   discountPrice: Prisma.Decimal | null;
+  /** A20: the course sale price only counts between these dates (when set) */
+  startDate?: Date | null;
+  endDate?: Date | null;
 };
+
+/** A20: drops the course's own sale price outside its dates */
+function saleWindow<T extends PricingRow>(row: T | null, at = Date.now()): T | null {
+  if (!row || row.discountPrice == null) return row;
+  if ((row.startDate && row.startDate.getTime() > at) || (row.endDate && row.endDate.getTime() <= at)) {
+    return { ...row, discountPrice: null };
+  }
+  return row;
+}
 
 /**
  * The price to show and to charge: the WooCommerce price when the migrated row still says 0 (below), then
  * A18: a running discount campaign (the lower of the course sale price and the campaign price wins).
  */
 export function withLegacyPrice<T extends PricingRow>(row: T | null): T | null {
-  const base = legacyFill(row);
+  const base = legacyFill(saleWindow(row));
   if (!base || base.isFree) return base;
   const pct = campaignPercent("course", base.courseId);
   if (!pct) return base;
@@ -54,6 +66,14 @@ export function withLegacyPrice<T extends PricingRow>(row: T | null): T | null {
   const own = base.discountPrice != null ? toMinor(base.discountPrice) : null;
   const best = own != null && own < campaign ? own : campaign;
   return { ...base, discountPrice: new Prisma.Decimal(best).div(100) };
+}
+
+/**
+ * A20: the stored pricing for the pricing editor — only the WooCommerce price fill, no campaign and no sale
+ * window (otherwise a save during a campaign stored the campaign price as the course's own sale price).
+ */
+export function storedPrice<T extends PricingRow>(row: T | null): T | null {
+  return legacyFill(row);
 }
 
 /** Returns the row with the WooCommerce price (Decimal dollars) filled in when the migrated row has price 0. */

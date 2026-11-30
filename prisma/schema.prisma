@@ -75,6 +75,7 @@ model User {
   @@index([passwordScheme])
   bookProgress BookProgress[]
   bookReviews  BookReview[]
+  examPreps    ExamPrep[] @relation("ExamPrepInstructor")
 
   @@map("users")
 }
@@ -1442,6 +1443,9 @@ model Campaign {
   imageUrl   String?   @map("image_url") @db.VarChar(1024)
   ctaLabel   String?   @map("cta_label") @db.VarChar(60)
   ctaLink    String?   @map("cta_link") @db.VarChar(500)
+  /// A20: design of the home page slide / pop-up
+  sliderStyle String   @default("gradient") @map("slider_style") @db.VarChar(16)
+  popupStyle  String   @default("classic") @map("popup_style") @db.VarChar(16)
   createdBy  String?   @map("created_by") @db.Uuid
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
@@ -1492,4 +1496,111 @@ model InstructorApplication {
   reviewedBy      String?   @map("reviewed_by") @db.Uuid
 
   @@map("instructor_applications")
+}
+
+/// A20: account balance — every change is one row (balance = sum of amount)
+model WalletTransaction {
+  id                 String   @id @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  amount             Decimal  @db.Decimal(16, 2)
+  kind               String   @db.VarChar(24)
+  paymentId          String?  @map("payment_id") @db.Uuid
+  courseId           String?  @map("course_id") @db.Uuid
+  examPrepPurchaseId String?  @map("exam_prep_purchase_id") @db.Uuid
+  reason             String?  @db.Text
+  watchedPercent     Int?     @map("watched_percent")
+  createdBy          String?  @map("created_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@index([userId, createdAt])
+  @@map("wallet_transactions")
+}
+
+/// A20: Exam Prep — a practice exam sold like a course / a book
+model ExamPrep {
+  id               String    @id @db.Uuid
+  title            String    @db.VarChar(200)
+  slug             String    @unique @db.VarChar(220)
+  description      String?   @db.Text
+  coverUrl         String?   @map("cover_url") @db.VarChar(1024)
+  instructorId     String    @map("instructor_id") @db.Uuid
+  courseId         String?   @map("course_id") @db.Uuid
+  isFree           Boolean   @default(false) @map("is_free")
+  price            Decimal   @default(0) @db.Decimal(16, 2)
+  salePrice        Decimal?  @map("sale_price") @db.Decimal(16, 2)
+  currency         String    @default("USD") @db.VarChar(8)
+  timeLimitMinutes Int?      @map("time_limit_minutes")
+  passPercent      Int       @default(50) @map("pass_percent")
+  shuffleQuestions Boolean   @default(true) @map("shuffle_questions")
+  status           String    @default("draft") @db.VarChar(16)
+  reviewNote       String?   @map("review_note") @db.Text
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz()
+
+  instructor User               @relation("ExamPrepInstructor", fields: [instructorId], references: [id])
+  questions  ExamPrepQuestion[]
+  purchases  ExamPrepPurchase[]
+  attempts   ExamPrepAttempt[]
+
+  @@map("exam_preps")
+}
+
+/// A20: an Exam Prep question (mcq | true_false | fill_blank | matching); the answer key is in data
+model ExamPrepQuestion {
+  id          String    @id @db.Uuid
+  examId      String    @map("exam_id") @db.Uuid
+  type        String    @db.VarChar(16)
+  prompt      String    @db.Text
+  data        Json      @default("{}")
+  explanation String?   @db.Text
+  points      Int       @default(1)
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+
+  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, sortOrder])
+  @@map("exam_prep_questions")
+}
+
+/// A20: who bought an Exam Prep
+model ExamPrepPurchase {
+  id          String    @id @db.Uuid
+  examId      String    @map("exam_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  amount      Decimal   @default(0) @db.Decimal(16, 2)
+  currency    String    @default("USD") @db.VarChar(8)
+  status      String    @default("pending") @db.VarChar(16)
+  provider    String    @db.VarChar(16)
+  providerRef String?   @map("provider_ref") @db.VarChar(255)
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+
+  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([userId, examId])
+  @@map("exam_prep_purchases")
+}
+
+/// A20: one try at an Exam Prep
+model ExamPrepAttempt {
+  id          String    @id @db.Uuid
+  examId      String    @map("exam_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  questionIds String[]  @default([]) @map("question_ids") @db.Uuid
+  answers     Json?
+  score       Int       @default(0)
+  maxScore    Int       @default(0) @map("max_score")
+  percent     Int       @default(0)
+  passed      Boolean   @default(false)
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz()
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz()
+
+  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([userId, examId, startedAt])
+  @@map("exam_prep_attempts")
 }

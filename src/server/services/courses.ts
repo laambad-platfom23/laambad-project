@@ -11,7 +11,7 @@ import { ser, toSlug } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import legacyThumbnails from "@/server/data/legacy-course-thumbnails.json";
-import { withLegacyPrice } from "@/server/legacy-prices";
+import { storedPrice, withLegacyPrice } from "@/server/legacy-prices";
 import { localLegacyUpload, userPhotoUrl } from "@/server/legacy-uploads";
 import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
 // re-exported for older imports
@@ -833,7 +833,10 @@ export async function remove(user: AuthUser, courseId: string) {
 }
 
 export async function getPricing(courseId: string) {
-  const pricing = await activePricing(courseId);
+  // the editor reads what is stored (A20): no campaign price, an ended sale still shows with its dates
+  const pricing = storedPrice(
+    await prisma.coursePricing.findFirst({ where: { courseId, isActive: true, deletedAt: null }, orderBy: { updatedAt: "desc" } })
+  );
   if (!pricing) throw Err.notFound("pricing not found");
   return mapPricing(pricing);
 }
@@ -854,6 +857,32 @@ export async function updatePricing(
   if (!course) throw Err.notFound("course not found");
   if (!canManage(user, course.instructorId)) throw Err.forbidden();
   const t = now();
+  // A20: a save that does not send the sale price keeps the current one (before, every save wiped it)
+  const current = await prisma.coursePricing.findFirst({
+    where: { courseId, deletedAt: null, isActive: true },
+    orderBy: { createdAt: "desc" },
+    select: { discountPrice: true, startDate: true, endDate: true },
+  });
+  const price = input.is_free ? 0 : Math.max(0, Math.floor(Number(input.price) || 0));
+  let discount: number | null =
+    input.discount_price === undefined
+      ? current?.discountPrice != null
+        ? toMinor(current.discountPrice)
+        : null
+      : input.discount_price == null || Number(input.discount_price) <= 0
+        ? null
+        : Math.floor(Number(input.discount_price));
+  if (input.is_free) discount = null;
+  if (discount != null && (!Number.isFinite(discount) || discount >= price)) {
+    throw Err.invalidInput("the sale price must be lower than the price");
+  }
+  const keepDates = input.discount_price === undefined && input.start_date === undefined && input.end_date === undefined;
+  const startDate = keepDates ? (current?.startDate ?? null) : input.start_date ? new Date(input.start_date) : null;
+  const endDate = keepDates ? (current?.endDate ?? null) : input.end_date ? new Date(input.end_date) : null;
+  if ((startDate && Number.isNaN(startDate.getTime())) || (endDate && Number.isNaN(endDate.getTime()))) {
+    throw Err.invalidInput("the sale dates are not valid");
+  }
+  if (startDate && endDate && endDate <= startDate) throw Err.invalidInput("the sale must end after it starts");
   await prisma.coursePricing.updateMany({
     where: { courseId, deletedAt: null },
     data: { isActive: false, updatedAt: t },
@@ -865,12 +894,11 @@ export async function updatePricing(
       courseId,
       isFree: !!input.is_free,
       // API sends cents; the database stores Decimal dollars (G1)
-      price: fromMinor(input.is_free ? 0 : Math.max(0, Math.floor(input.price))),
+      price: fromMinor(price),
       currency: input.currency || "USD",
-      discountPrice:
-        input.discount_price == null ? null : fromMinor(Math.floor(input.discount_price)),
-      startDate: input.start_date ? new Date(input.start_date) : null,
-      endDate: input.end_date ? new Date(input.end_date) : null,
+      discountPrice: discount == null ? null : fromMinor(discount),
+      startDate: discount == null ? null : startDate,
+      endDate: discount == null ? null : endDate,
       isActive: true,
       createdAt: t,
       updatedAt: t,

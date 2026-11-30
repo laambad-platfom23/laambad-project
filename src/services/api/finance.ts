@@ -101,8 +101,12 @@ export type Campaign = {
   image_url: string | null;
   cta_label: string | null;
   cta_link: string | null;
+  slider_style?: SliderStyle;
+  popup_style?: PopupStyle;
   state: "running" | "scheduled" | "ended" | "off";
 };
+export type SliderStyle = "gradient" | "light" | "image" | "strip";
+export type PopupStyle = "classic" | "split" | "dark" | "coupon";
 export type PublicCampaign = {
   id: string;
   title: string;
@@ -116,6 +120,8 @@ export type PublicCampaign = {
   image_url: string | null;
   cta_label: string;
   cta_link: string;
+  slider_style?: SliderStyle;
+  popup_style?: PopupStyle;
 };
 
 export type NotificationRule = {

@@ -42,6 +42,8 @@ import {
   TrendingUp,
   Banknote,
   Wallet,
+  FileQuestion,
+  Undo2,
   BellRing,
   Cloud,
 } from "lucide-react";
@@ -69,7 +71,7 @@ type NavItem = {
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
   needs?: "diplomas" | "books" | "paths";
 };
@@ -90,12 +92,16 @@ const studentNavItems: NavItem[] = [
   { label: "Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
   { label: "Browse catalog", href: "/courses", icon: Library },
   { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
+  // A20: practice exams (bought like a course / a book)
+  { label: "Exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
   { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
   { label: "Resources", href: "/dashboard/resources", icon: FolderOpen },
   { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
   { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
   { label: "Certificates", href: "/dashboard/certificates", icon: Award },
   { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+  // A20: refund to balance + the balance itself
+  { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
@@ -113,6 +119,7 @@ const staffNavItems: NavItem[] = [
     visible: (u) => isAdminUser(u),
     badge: "pendingOrders",
   },
+  { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: (u) => isAdminUser(u) },
   { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: (u) => isAdminUser(u) },
   // A18: discounts, commission and payouts
   { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: (u) => isAdminUser(u) },
@@ -156,6 +163,8 @@ const staffNavItems: NavItem[] = [
   { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
   // Phase 2: instructors add books like courses (an admin reviews them)
   { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => !isAdminUser(u) },
+  // A20: practice exams (instructors build them, an admin reviews and publishes)
+  { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
   { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: (u) => isAdminUser(u) },
   { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: (u) => isAdminUser(u) },
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
@@ -171,7 +180,6 @@ const staffNavItems: NavItem[] = [
   },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: (u) => isAdminUser(u) },
-  { label: "Course files", href: "/dashboard/files", icon: FolderOpen, visible: (u) => !isAdminUser(u) },
   { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: (u) => isAdminUser(u) },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
@@ -264,8 +272,17 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 300_000,
   });
+  // A20: exam preps instructors sent for review
+  const { data: pendingExamPreps } = useQuery({
+    queryKey: ["admin-pending-exam-preps"],
+    queryFn: () => apiClient.get<{ total: number }>("/api/v1/staff/exam-preps/pending-count").then((r) => r.data.total),
+    enabled: showOrders,
+    refetchInterval: 300_000,
+  });
   const badgeValue = (b?: NavItem["badge"]) =>
-    b === "pendingOrders" && pending
+    b === "pendingExamPreps" && pendingExamPreps
+      ? pendingExamPreps
+      : b === "pendingOrders" && pending
       ? pending
       : b === "pendingReviews" && pendingReviews
         ? pendingReviews

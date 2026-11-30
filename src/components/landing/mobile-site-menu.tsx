@@ -8,6 +8,7 @@ import {
   Award,
   Bell,
   BookMarked,
+  FileQuestion,
   BookOpen,
   ChevronRight,
   GraduationCap,
@@ -37,6 +38,7 @@ const LINKS = [
   { href: "/courses", label: "Courses", text: "All courses by category", icon: BookOpen },
   { href: "/diplomas", label: "Diplomas", text: "Several courses, one price", icon: Layers },
   { href: "/books", label: "Books", text: "Read and listen online", icon: BookMarked },
+  { href: "/exam-prep", label: "Exam prep", text: "Practice exams with answers", icon: FileQuestion },
   { href: "/about", label: "About Laambad", text: "Who we are", icon: Info },
 ];
 

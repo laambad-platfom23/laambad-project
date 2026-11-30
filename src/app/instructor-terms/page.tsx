@@ -57,7 +57,7 @@ export default function InstructorTermsPage() {
         {
           title: "Withdrawals, refunds and taxes",
           body: [
-            "Instructors may request payment of eligible earnings through approved channels, subject to identity verification and the agreed payout schedule, minimum balance and settlement requirements. Refund requests follow the Laambad Terms of Use, including the five-calendar-day request window and applicable legal exceptions. Related earnings may be reversed or offset. Each party is responsible for its own taxes, subject to legally required withholding.",
+            "Instructors may request payment of eligible earnings through approved channels, subject to identity verification and the agreed payout schedule, minimum balance and settlement requirements. Refund requests follow the Laambad Terms of Use, including the fourteen-calendar-day request window and applicable legal exceptions. Related earnings may be reversed or offset. Each party is responsible for its own taxes, subject to legally required withholding.",
           ],
         },
         {

@@ -21,6 +21,10 @@ export function paymentMethodLabel(raw: string | null | undefined): string {
       return "Free / coupon";
     case "waiver":
       return "Admin waiver (free)";
+    case "wallet":
+      return "Laambad balance";
+    case "manual":
+      return "Added by admin";
     case "unknown":
       return "Unknown (migrated)";
     default:

@@ -39,7 +39,7 @@ export function rateAt(rows: RateRow[], userId: string, at: Date): number {
     list.filter((r) => r.effectiveFrom <= at).sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime())[0];
   const own = pick(rows.filter((r) => r.userId === userId));
   const def = pick(rows.filter((r) => r.userId === null));
-  return Number((own ?? def)?.instructorRate ?? 60);
+  return Number((own ?? def)?.instructorRate ?? 50);
 }
 
 /** status of the earning from the payment's status */
@@ -285,7 +285,7 @@ export async function adminOverview(user: AuthUser, opts: { q?: string | null; p
 
   const def = rates.filter((r) => r.userId === null && r.effectiveFrom <= t)[0];
   return {
-    default_rate: def ? Number(def.instructorRate) : 60,
+    default_rate: def ? Number(def.instructorRate) : 50,
     min_withdrawal: cfg.min_withdrawal,
     pending_withdrawals: pendingWd,
     totals: {
@@ -339,7 +339,7 @@ export async function useDefaultRate(user: AuthUser, instructorId: string) {
   const t = now();
   const def = rates.filter((r) => r.userId === null && r.effectiveFrom <= t)[0];
   await prisma.commissionRate.create({
-    data: { id: newId(), userId: instructorId, instructorRate: def?.instructorRate ?? new Prisma.Decimal(60), effectiveFrom: t, note: "Platform default", createdBy: user.user_id, createdAt: t },
+    data: { id: newId(), userId: instructorId, instructorRate: def?.instructorRate ?? new Prisma.Decimal(50), effectiveFrom: t, note: "Platform default", createdBy: user.user_id, createdAt: t },
   });
   return { ok: true };
 }

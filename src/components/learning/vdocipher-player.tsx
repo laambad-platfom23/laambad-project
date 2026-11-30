@@ -37,11 +37,14 @@ export function VdoCipherPlayer({
   const q = useQuery({
     queryKey: ["vdocipher-otp", lessonId],
     queryFn: () => apiClient.get<Playback>(`/api/v1/lessons/${lessonId}/vdocipher`).then((r) => r.data),
-    // OTPs expire (5 min): never reuse a cached one for a new view
-    staleTime: 0,
+    // OTPs expire (5 min): a new view (mount) always gets a new one, but while the video is open the OTP is
+    // never refetched — a new OTP changes the iframe address and the player would reload mid-lesson (A20)
+    staleTime: Infinity,
     gcTime: 0,
     retry: (count, err) => errorCode(err) !== "vdocipher_not_configured" && count < 1,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: false,
   });
 
   useVdoEnded(

@@ -70,7 +70,15 @@ type Input = {
   image_url?: unknown;
   cta_label?: unknown;
   cta_link?: unknown;
+  slider_style?: unknown;
+  popup_style?: unknown;
 };
+
+/** A20: the designs an admin can pick for the home page slide and the pop-up */
+export const SLIDER_STYLES = ["gradient", "light", "image", "strip"] as const;
+export const POPUP_STYLES = ["classic", "split", "dark", "coupon"] as const;
+const pick = <T extends readonly string[]>(list: T, v: unknown, fallback: T[number]): T[number] =>
+  (list as readonly string[]).includes(String(v)) ? (String(v) as T[number]) : fallback;
 
 function clean(input: Input, current?: { startsAt: Date; endsAt: Date }) {
   const title = String(input.title ?? "").trim();
@@ -104,6 +112,8 @@ function clean(input: Input, current?: { startsAt: Date; endsAt: Date }) {
     imageUrl: image.slice(0, 1024) || null,
     ctaLabel: String(input.cta_label ?? "").trim().slice(0, 60) || null,
     ctaLink: link.slice(0, 500) || null,
+    sliderStyle: pick(SLIDER_STYLES, input.slider_style, "gradient"),
+    popupStyle: pick(POPUP_STYLES, input.popup_style, "classic"),
   };
 }
 
@@ -127,6 +137,8 @@ function view(c: Row) {
     image_url: c.imageUrl,
     cta_label: c.ctaLabel,
     cta_link: c.ctaLink,
+    slider_style: c.sliderStyle,
+    popup_style: c.popupStyle,
     state,
   };
 }
@@ -191,6 +203,8 @@ export async function publicActive() {
       image_url: c.imageUrl,
       cta_label: c.ctaLabel || (c.appliesTo === "books" ? "See the books" : "Browse courses"),
       cta_link: c.ctaLink || (c.appliesTo === "books" ? "/books" : "/courses"),
+      slider_style: c.sliderStyle,
+      popup_style: c.popupStyle,
     })),
   };
 }
