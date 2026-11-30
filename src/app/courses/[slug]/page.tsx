@@ -362,7 +362,7 @@ function PurchasePlanPanel({
       <ul className="space-y-2 border-t border-gray-100 pt-3 dark:border-border">
         <li className="flex gap-2 text-[12px] leading-snug text-gray-700 dark:text-foreground/85">
           <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" strokeWidth={2} />
-          30-day money-back
+          5-day refund window
         </li>
         <li className="flex gap-2 text-[12px] leading-snug text-gray-700 dark:text-foreground/85">
           <Infinity className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-500 dark:text-muted-foreground" strokeWidth={2} />

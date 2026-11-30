@@ -540,10 +540,10 @@ function CheckoutInner() {
               <div className="mt-5 border-t border-border pt-4">
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
                   <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" />
-                  30-day money-back
+                  5-day refund window
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                  Full refund within 30 days if you are not satisfied.
+                  Ask for a refund within 5 calendar days of your payment (see the Terms of Use).
                 </p>
               </div>
             </div>
