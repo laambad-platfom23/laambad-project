@@ -1,52 +1,88 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 
-export const metadata: Metadata = { title: "Instructor Terms", description: "The agreement for teaching on Laambad." };
+export const metadata: Metadata = { title: "Instructor Terms and Conditions", description: "The terms for instructors who teach on Laambad." };
 
-/** A19 — Instructor terms (accepted when applying to teach). */
+/** Laambad Instructor Terms and Conditions (accepted when applying to teach) — text supplied by Laambad. */
 export default function InstructorTermsPage() {
   return (
     <LegalPage
-      title="Instructor Terms"
-      intro="These terms apply to everyone who teaches on Laambad. You accept them when you apply to become an instructor."
-      updated="30 November 2026"
+      title="Instructor Terms and Conditions"
+      intro="The terms for instructors who create, publish or deliver educational content on Laambad. Accepting them is required to apply as an instructor."
+      dateLabel="Effective date"
+      updated="November 24, 2026"
       sections={[
         {
-          title: "Becoming an instructor",
+          title: "Scope and acceptance",
           body: [
-            "You apply on Laambad with true information about yourself and what you teach. An admin reviews every application and may approve or decline it. Instructors sign in at laambad.online/instructor.",
+            "These Terms govern instructors who create, publish or deliver educational content through laambad.com. By accepting these Terms or publishing content, instructors agree to comply with the Terms of Use, Community Guidelines, Privacy Policy and their individual instructor agreement. The signed agreement governs specific commercial terms; applicable law prevails.",
           ],
         },
         {
-          title: "Your content",
+          title: "Instructor eligibility and accounts",
           body: [
-            "You keep the rights to the courses, books and materials you create. You give Laambad the right to host, show, protect and sell them to learners on the platform for as long as they are published.",
-            "You confirm that your content is your own or that you have permission to use it, that it is accurate, and that it does not copy other people's work.",
-            "New courses and books are checked by an admin before they are published. Laambad may ask for changes or unpublish content that breaks these terms.",
+            "Instructors must have legal capacity to contract, provide accurate identity, qualifications and payment information, and maintain secure accounts. Laambad may verify credentials and request relevant documentation. Instructors must promptly report unauthorized access and update their information.",
           ],
         },
         {
-          title: "Commission and payouts",
+          title: "Course standards and responsibilities",
           body: [
-            "For every sale of your course or book you earn your agreed share (your contract rate; otherwise the platform default). The share of each sale is fixed when the sale is paid.",
-            "Refunded or cancelled orders are removed from your earnings. You can request a payout once your balance reaches the minimum shown in My earnings; an admin sends the money (EVC Plus, Zaad, Sahal, eDahab or bank) and records the reference.",
+            "Instructors shall record courses through Laambad, update course content, respond to questions from enrolled students and publish relevant announcements. Instructors may be required to contribute to Laambad’s monthly seminars. Courses must be accurate, original, professionally structured and compliant with applicable laws and platform policies.",
           ],
         },
         {
-          title: "Working with learners",
+          title: "Intellectual property and content protection",
           body: [
-            "Answer questions, grade assignments and run live sessions in a respectful and timely way. Use learners' data only to teach them on Laambad — never for other purposes or to contact them outside the platform for sales.",
+            "Intellectual property rights in educational content created for Laambad belong to Laambad, as stipulated in the signed instructor agreement and subject to applicable law. Instructors must record courses through Laambad and must not transfer or republish contracted course content elsewhere without written authorization. Laambad is responsible for safeguarding the intellectual property rights in the course. Instructors must obtain permission for any third-party materials used.",
           ],
         },
         {
-          title: "Ending the agreement",
+          title: "Lifetime access and course withdrawal",
           body: [
-            "You may stop teaching by telling us; your published courses stay available to the learners who bought them. Laambad may suspend instructors who break these terms.",
+            "Students who enroll in a course retain lifetime access to its content, subject to the Terms of Use. Following termination and completion of the six-month notice period, Laambad shall stop new sales of the course while preserving access for existing students. Lifetime access does not include indefinite live instructor support.",
           ],
         },
         {
-          title: "Contact",
-          body: ["Laambad, Taleh Hodon, Mogadishu, Somalia. E-mail Laambad99@gmail.com, phone +252 61 0887755."],
+          title: "Pricing, promotions and enrollment",
+          body: [
+            "Laambad manages platform discounts, including monthly and annual promotions, seminar offers, holidays, events and special offers. Instructors may propose improvements or provide advice on promotional activities. Course pricing and the financial treatment of discounts remain subject to the signed instructor agreement.",
+          ],
+        },
+        {
+          title: "Commission and earnings",
+          body: [
+            "Under the supplied contract model, course revenue is shared equally: 50% to the instructor and 50% to Laambad. Any different rate must be expressly agreed in the individual written instructor agreement. The agreement should specify the revenue calculation basis and treatment of discounts, refunds, taxes and fees.",
+          ],
+        },
+        {
+          title: "Withdrawals, refunds and taxes",
+          body: [
+            "Instructors may request payment of eligible earnings through approved channels, subject to identity verification and the agreed payout schedule, minimum balance and settlement requirements. Refund requests follow the Laambad Terms of Use, including the five-calendar-day request window and applicable legal exceptions. Related earnings may be reversed or offset. Each party is responsible for its own taxes, subject to legally required withholding.",
+          ],
+        },
+        {
+          title: "Learner privacy and professional conduct",
+          body: [
+            "Instructors may use learner information only to deliver authorized educational services. They must protect confidentiality, avoid unauthorized marketing or disclosure, and promptly report suspected data breaches. Harassment, discrimination, plagiarism, fabricated reviews, misleading credentials and exploitation of learners are prohibited. Any external communication or group activity must respect privacy and platform rules.",
+          ],
+        },
+        {
+          title: "Review, enforcement and termination",
+          body: [
+            "Instructor agreements are open-ended unless otherwise agreed in writing. Either party may propose amendments in writing or terminate the agreement by giving the other party six months’ written notice, starting on the date the notice is submitted. New course sales shall cease upon expiry of that period; existing students retain lifetime access. Laambad may restrict unlawful or harmful content in accordance with platform policies and applicable law.",
+          ],
+        },
+        {
+          title: "Relationship, liability and disputes",
+          body: [
+            "Instructors act independently; these Terms do not establish employment, agency or partnership. Instructors are responsible for their content and conduct. To the extent permitted by law, Laambad does not guarantee enrollment, revenue or uninterrupted service. Parties should first seek resolution through official support, followed by the dispute process and applicable law specified in their instructor agreement. Mandatory legal rights remain unaffected.",
+          ],
+        },
+        {
+          title: "Updates and contact",
+          body: [
+            "Laambad may update these Terms and communicate material changes through official channels. Updates do not unilaterally amend signed contractual terms. For instructor support or contractual inquiries, contact laambad99@gmail.com or visit https://laambad.com.",
+          ],
         },
       ]}
     />
