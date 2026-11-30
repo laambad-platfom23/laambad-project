@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 
-export const metadata: Metadata = { title: "Instructor terms", description: "The agreement for teaching on Laambad." };
+export const metadata: Metadata = { title: "Instructor Terms", description: "The agreement for teaching on Laambad." };
 
 /** A19 — Instructor terms (accepted when applying to teach). */
 export default function InstructorTermsPage() {
   return (
     <LegalPage
-      title="Instructor terms"
+      title="Instructor Terms"
       intro="These terms apply to everyone who teaches on Laambad. You accept them when you apply to become an instructor."
       updated="30 November 2026"
       sections={[

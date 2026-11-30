@@ -37,7 +37,7 @@ export async function apply(input: ApplyInput) {
   if (!EMAIL_RE.test(email)) throw Err.invalidInput("write a valid e-mail address");
   if (!expertise) throw Err.invalidInput("write what you teach");
   if (bio.length < 40) throw Err.invalidInput("tell us a little more about yourself (at least 40 characters)");
-  if (input.accept_terms !== true) throw Err.invalidInput("you must accept the Instructor terms");
+  if (input.accept_terms !== true) throw Err.invalidInput("you must accept the Instructor Terms");
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
     select: { id: true, role: { select: { slug: true } } },

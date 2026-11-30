@@ -147,7 +147,7 @@ export function CourseCheckoutAuthModal({
     }
 
     if (!accepted) {
-      toast.error("Please accept the Terms of service and the Privacy policy");
+      toast.error("Please accept the Terms of Use and the Community Guidelines");
       return;
     }
     setSignUpLoading(true);
@@ -409,9 +409,9 @@ export function CourseCheckoutAuthModal({
                   <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]" />
                   <span>
                     I agree to the{" "}
-                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Terms of service</a>{" "}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Terms of Use</a>{" "}
                     and the{" "}
-                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Privacy policy</a>.
+                    <a href="/community-guidelines" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Community Guidelines</a>.
                   </span>
                 </label>
                 <Button

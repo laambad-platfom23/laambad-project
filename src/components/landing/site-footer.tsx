@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { SODEMY_HERO_DESCRIPTION } from "@/lib/sodemy-categories";
 import { usePublicCategories } from "@/hooks/use-public-categories";
 import { subjectCategories } from "@/lib/category-display";
+import { LEGAL_LINKS } from "@/components/landing/legal-page";
 import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
 
 function TikTokIcon({ className }: { className?: string }) {
@@ -139,21 +140,13 @@ export function SiteFooter() {
                   Help Center
                 </Link>
               </li>
-              <li>
-                <Link href="/terms" className="transition-colors hover:text-[#FF8A66]">
-                  Terms of Service
-                </Link>
-              </li>
-              <li>
-                <Link href="/privacy" className="transition-colors hover:text-[#FF8A66]">
-                  Privacy Policy
-                </Link>
-              </li>
-              <li>
-                <Link href="/instructor-terms" className="transition-colors hover:text-[#FF8A66]">
-                  Instructor terms
-                </Link>
-              </li>
+              {LEGAL_LINKS.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="transition-colors hover:text-[#FF8A66]">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
               <li>
                 <Link href="#" className="transition-colors hover:text-[#FF8A66]">
                   FAQ

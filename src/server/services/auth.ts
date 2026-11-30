@@ -121,7 +121,7 @@ export async function register(input: {
   if (!email) throw Err.invalidInput("invalid email");
   if (!name) throw Err.invalidInput();
   // A19: the Terms and the Privacy policy must be accepted to create an account
-  if (input.accept_terms !== true) throw Err.invalidInput("please accept the Terms and the Privacy policy");
+  if (input.accept_terms !== true) throw Err.invalidInput("please accept the Terms of Use and the Community Guidelines");
   if (input.password.trim().length < 8) throw Err.weakPassword();
 
   const taken = await prisma.user.findFirst({

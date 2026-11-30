@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 
-export const metadata: Metadata = { title: "Privacy policy", description: "What personal data Laambad keeps and why." };
+export const metadata: Metadata = { title: "Privacy Policy", description: "What personal data Laambad keeps and why." };
 
 /** A19 — Privacy policy (accepted when creating an account; also needed for Google sign-in). */
 export default function PrivacyPage() {
   return (
     <LegalPage
-      title="Privacy policy"
+      title="Privacy Policy"
       intro="This policy explains what personal data Laambad collects, why, and what choices you have."
       updated="30 November 2026"
       sections={[

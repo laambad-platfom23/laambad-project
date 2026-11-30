@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/legal-page";
 
-export const metadata: Metadata = { title: "Terms of service", description: "The rules for using Laambad as a student." };
+export const metadata: Metadata = { title: "Terms of Use", description: "The rules for using Laambad as a student." };
 
 /** A19 — Terms of service for students (accepted when creating an account). */
 export default function TermsPage() {
   return (
     <LegalPage
-      title="Terms of service"
+      title="Terms of Use"
       intro="These terms explain how you may use Laambad as a learner. By creating an account or using the site you agree to them."
       updated="30 November 2026"
       sections={[

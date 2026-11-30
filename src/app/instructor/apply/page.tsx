@@ -25,7 +25,7 @@ export default function InstructorApplyPage() {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF((cur) => ({ ...cur, [k]: e.target.value }));
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!accepted) return toast.error("Please accept the Instructor terms");
+    if (!accepted) return toast.error("Please accept the Instructor Terms");
     setBusy(true);
     try {
       await apiClient.post("/api/instructor-applications", { ...f, accept_terms: true });
@@ -134,11 +134,11 @@ export default function InstructorApplyPage() {
                 <span>
                   I agree to the{" "}
                   <Link href="/instructor-terms" target="_blank" className="font-semibold text-brand hover:underline">
-                    Instructor terms
+                    Instructor Terms
                   </Link>{" "}
                   and the{" "}
                   <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">
-                    Privacy policy
+                    Privacy Policy
                   </Link>
                   .
                 </span>

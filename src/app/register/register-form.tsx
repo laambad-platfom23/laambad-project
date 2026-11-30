@@ -102,7 +102,7 @@ export function RegisterForm() {
       return;
     }
     if (!accepted) {
-      toast.error("Please accept the Terms of service and the Privacy policy");
+      toast.error("Please accept the Terms of Use and the Community Guidelines");
       return;
     }
 
@@ -157,8 +157,8 @@ export function RegisterForm() {
             <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-2 rounded-full" />
             <p className="mb-4 text-center text-[11px] text-muted-foreground">
               By continuing with Google you agree to the{" "}
-              <Link href="/terms" className="underline hover:text-brand">Terms</Link> and the{" "}
-              <Link href="/privacy" className="underline hover:text-brand">Privacy policy</Link>.
+              <Link href="/terms" className="underline hover:text-brand">Terms of Use</Link> and the{" "}
+              <Link href="/community-guidelines" className="underline hover:text-brand">Community Guidelines</Link>.
             </p>
             <div className="mb-5 flex items-center gap-3 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" /> or with your e-mail <span className="h-px flex-1 bg-border" />
@@ -269,11 +269,15 @@ export function RegisterForm() {
                 <span>
                   I agree to the{" "}
                   <Link href="/terms" target="_blank" className="font-semibold text-brand hover:underline">
-                    Terms of service
+                    Terms of Use
                   </Link>{" "}
                   and the{" "}
+                  <Link href="/community-guidelines" target="_blank" className="font-semibold text-brand hover:underline">
+                    Community Guidelines
+                  </Link>
+                  , and I have read the{" "}
                   <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">
-                    Privacy policy
+                    Privacy Policy
                   </Link>
                   .
                 </span>
