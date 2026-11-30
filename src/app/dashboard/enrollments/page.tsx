@@ -34,7 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CheckCircle2, GraduationCap, Loader2, MoreHorizontal, RotateCcw, Trash2, Ban } from "lucide-react";
+import { CheckCircle2, GraduationCap, Loader2, MoreHorizontal, RotateCcw, Trash2, Ban, BookMarked } from "lucide-react";
 import { formatDate, getApiErrorMessage } from "@/lib/utils";
 import type { AdminEnrollmentRow, EnrolledCourseDTO } from "@/types";
 import { cn } from "@/lib/utils";
@@ -45,6 +45,7 @@ import { isAdminUser } from "@/lib/auth-routing";
 import { enrollmentStatusClass, enrollmentStatusLabel, paymentMethodLabel } from "@/lib/payment-labels";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 function paymentBadgeClass(status: string | undefined) {
   switch (status) {
@@ -126,7 +127,7 @@ export default function EnrollmentsPage() {
       ) : (
         <div className="space-y-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Book enrollments</h1>
+            <PageTitle icon={BookMarked}>Book enrollments</PageTitle>
             <p className="text-muted-foreground">
               Students who bought a book (Completed), who wait for approval (Pending) or were rejected — approve, reject or give a coupon like a course order.
             </p>

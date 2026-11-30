@@ -9,6 +9,7 @@ import { discussionsApi } from "@/services/api/student-features";
 import { cn, timeAgo } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A2: the class rooms (one per course) the user belongs to. */
 export default function DiscussionsPage() {
@@ -22,10 +23,7 @@ export default function DiscussionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <MessagesSquare className="h-7 w-7 text-primary" />
-          Group discussion
-        </h1>
+        <PageTitle icon={MessagesSquare}>Group discussion</PageTitle>
         <p className="mt-1 text-muted-foreground">
           Every course has its own class. Ask questions, share notes and help each other.
         </p>

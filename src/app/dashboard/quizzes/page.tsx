@@ -15,6 +15,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** Student quiz hub: every quiz of the courses the student has access to, with best score and status. */
 function QuizzesInner() {
@@ -45,10 +46,7 @@ function QuizzesInner() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <BrainCircuit className="h-7 w-7 text-primary" />
-          Quizzes
-        </h1>
+        <PageTitle icon={BrainCircuit}>Quizzes</PageTitle>
         <p className="mt-1 text-muted-foreground">Test your knowledge. Your score and feedback appear right after you submit.</p>
       </div>
       {isLoading ? (

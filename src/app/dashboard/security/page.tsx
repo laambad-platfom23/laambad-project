@@ -13,6 +13,7 @@ import { fmtWhen, systemApi } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 type Tab = "activity" | "signins" | "sessions";
 
@@ -24,9 +25,7 @@ export default function SecurityPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <ShieldCheck className="h-7 w-7 text-primary" /> Security & audit
-        </h1>
+        <PageTitle icon={ShieldCheck}>Security & audit</PageTitle>
         <p className="mt-1 text-muted-foreground">Every change made by admins and instructors, every sign-in (and failed attempt), and the devices still signed in.</p>
       </div>
       <div className="flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1">

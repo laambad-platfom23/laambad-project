@@ -14,6 +14,7 @@ import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** Staff: post and manage course announcements. Students: the announcements of their courses. */
 export default function AnnouncementsPage() {
@@ -39,9 +40,7 @@ export default function AnnouncementsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Megaphone className="h-7 w-7 text-primary" /> Announcements
-        </h1>
+        <PageTitle icon={Megaphone}>Announcements</PageTitle>
         <p className="mt-1 text-muted-foreground">
           {staff
             ? "Send news to the students of a course. They see it on the course's Announcements tab and get a notification."

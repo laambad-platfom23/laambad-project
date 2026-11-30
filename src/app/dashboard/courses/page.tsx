@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2, Plus, Search, BookOpen } from "lucide-react";
+import { Loader2, Search, BookOpen } from "lucide-react";
 import { useStaffOnlyPage } from "@/hooks/use-staff-only";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
@@ -17,6 +17,7 @@ import { CoursePricingDialog } from "@/components/dashboard/course-pricing-dialo
 import { CourseManageList } from "@/components/dashboard/course-manage-list";
 import type { Course } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 
 const STATUS_TABS: { value: string; label: string }[] = [
   { value: "all", label: "All" },
@@ -93,22 +94,18 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">
-            {isAdmin ? "Courses" : "My courses"}
-          </h1>
+          <PageTitle icon={BookOpen}>{isAdmin ? "Courses" : "My courses"}</PageTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin
               ? "Every course on the platform. Change the status from the pill; open a course to edit it in the Course Builder."
               : "Your courses. Open one to edit it step by step in the Course Builder, then submit it for review."}
           </p>
         </div>
-        <Button
+        <CreateButton
           size="lg"
           className="shrink-0 gap-2 bg-brand font-semibold text-brand-foreground hover:bg-brand-hover"
           onClick={() => setWizardOpen(true)}
-        >
-          <Plus className="h-5 w-5" /> New course
-        </Button>
+        >New course</CreateButton>
       </div>
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">

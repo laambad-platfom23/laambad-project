@@ -4,7 +4,7 @@ import { Suspense, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, ExternalLink, FileUp, Loader2, MessageSquareWarning, Pencil, Plus, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink, FileUp, Loader2, MessageSquareWarning, Pencil, Send, Trash2, X, BookMarked } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,6 +23,7 @@ import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 
 function money(cents: number, currency = "USD") {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
@@ -128,7 +129,7 @@ function ManageBooksInner() {
               <ArrowLeft className="h-4 w-4" /> Books
             </Link>
           ) : null}
-          <h1 className="mt-1 text-2xl font-bold tracking-tight">{admin ? "Manage books" : "My books"}</h1>
+          <PageTitle icon={BookMarked} className="mt-1">{admin ? "Manage books" : "My books"}</PageTitle>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {admin
               ? "Every book, who added it and its state. Books from instructors wait for your review before students see them."
@@ -136,9 +137,7 @@ function ManageBooksInner() {
           </p>
         </div>
         {tab === "books" ? (
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" /> New book
-          </Button>
+          <CreateButton onClick={() => setEditing("new")}>New book</CreateButton>
         ) : null}
       </div>
 

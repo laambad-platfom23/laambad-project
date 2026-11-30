@@ -14,6 +14,7 @@ import apiClient from "@/services/api/client";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, formatDate, getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 type Application = {
   id: string;
@@ -53,9 +54,7 @@ export default function InstructorApplicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <GraduationCap className="h-7 w-7 text-primary" /> Instructor applications
-        </h1>
+        <PageTitle icon={GraduationCap}>Instructor applications</PageTitle>
         <p className="mt-1 text-muted-foreground">
           People who applied on “Become an instructor”. Approving makes their account an instructor (a new account is created when the e-mail has none) and e-mails
           them how to sign in at /instructor.

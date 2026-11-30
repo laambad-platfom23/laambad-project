@@ -13,11 +13,12 @@ import { authApi } from "@/services/api/auth";
 import { uploadsApi } from "@/services/api/uploads";
 import { getInitials, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
-import { Loader2, Camera } from "lucide-react";
+import { Loader2, Camera, Settings } from "lucide-react";
 import { isStaffUser } from "@/lib/auth-routing";
 import { EmailPrefsCard } from "@/components/dashboard/email-prefs-card";
 import { PasskeysCard } from "@/components/dashboard/passkeys-card";
 import { WhatsappConsentCard } from "@/components/dashboard/whatsapp-consent-card";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 export default function SettingsPage() {
   const { user, setUser } = useAuthStore();
@@ -65,7 +66,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+        <PageTitle icon={Settings}>Settings</PageTitle>
         <p className="text-muted-foreground">Manage your account settings and preferences.</p>
       </div>
 

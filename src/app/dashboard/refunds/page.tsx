@@ -14,6 +14,7 @@ import { money, walletApi } from "@/services/api/wallet";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const fmt = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
@@ -41,9 +42,7 @@ export default function RefundsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Undo2 className="h-7 w-7 text-primary" /> Refunds & balances
-        </h1>
+        <PageTitle icon={Undo2}>Refunds & balances</PageTitle>
         <p className="mt-1 text-muted-foreground">
           {d
             ? `Students refund a course themselves within ${d.rules.days} days when they watched at most ${d.rules.maxWatched}% and never refunded it before. The money becomes Laambad balance (no cash back); the course closes and the instructor earning is reversed.`

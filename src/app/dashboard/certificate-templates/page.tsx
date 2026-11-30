@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Award, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Award, Loader2, Pencil, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import type { Certificate } from "@/types";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 const SAMPLE: Certificate = {
   id: "preview",
@@ -80,14 +81,10 @@ export default function CertificateTemplatesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Award className="h-7 w-7 text-primary" /> Certificate templates
-          </h1>
+          <PageTitle icon={Award}>Certificate templates</PageTitle>
           <p className="mt-1 text-muted-foreground">Design certificates and pick one per course (course builder → Additional).</p>
         </div>
-        <Button onClick={() => setEditing("new")}>
-          <Plus className="h-4 w-4" /> New template
-        </Button>
+        <CreateButton onClick={() => setEditing("new")}>New template</CreateButton>
       </div>
       <Card>
         <CardContent className="flex items-center gap-3 p-4">

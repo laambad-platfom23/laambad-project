@@ -8,6 +8,7 @@ import { financeApi } from "@/services/api/finance";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const PROVIDER: Record<string, string> = {
   vdocipher: "VdoCipher (DRM)",
@@ -40,9 +41,7 @@ export default function StoragePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Cloud className="h-7 w-7 text-primary" /> Storage &amp; secure links
-        </h1>
+        <PageTitle icon={Cloud}>Storage &amp; secure links</PageTitle>
         <p className="mt-1 text-muted-foreground">How course videos and files are protected.</p>
       </div>
       {isLoading || !data ? (

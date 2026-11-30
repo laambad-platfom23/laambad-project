@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { progressApi, type LeaderRow } from "@/services/api/progress";
 import { cn, getInitials } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const PERIODS = [
   { key: "week", label: "This week" },
@@ -35,9 +36,7 @@ export default function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Trophy className="h-7 w-7 text-amber-500" /> Leaderboard
-        </h1>
+        <PageTitle icon={Trophy}>Leaderboard</PageTitle>
         <p className="mt-1 text-muted-foreground">
           The most active learners. Points come from lessons, minutes watched, finished courses, learning days and your streak.
         </p>

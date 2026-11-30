@@ -18,11 +18,12 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
-import { Loader2, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Tags, Trash2 } from "lucide-react";
 import type { CourseCategory } from "@/types";
 import { categorySlugFromName } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 
 export default function CourseCategoriesPage() {
   const { ready } = useStaffOnlyPage();
@@ -64,7 +65,7 @@ export default function CourseCategoriesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Course categories</h1>
+          <PageTitle icon={Tags}>Course categories</PageTitle>
           <p className="text-muted-foreground">
             Subjects shown when creating or editing a course.{" "}
             <Link href="/dashboard/courses" className="font-medium text-primary underline-offset-4 hover:underline">
@@ -72,10 +73,7 @@ export default function CourseCategoriesPage() {
             </Link>
           </p>
         </div>
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add category
-        </Button>
+        <CreateButton type="button" onClick={() => setCreateOpen(true)}>Add category</CreateButton>
       </div>
 
       <Card>

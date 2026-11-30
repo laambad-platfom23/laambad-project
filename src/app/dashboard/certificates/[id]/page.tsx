@@ -8,6 +8,7 @@ import { certificatesApi } from "@/services/api/certificates";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CertificateWithToolbar } from "@/components/certificates/certificate-page";
 import { getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 export default function CertificateDetailPage() {
   const id = String(useParams().id ?? "");
@@ -20,9 +21,7 @@ export default function CertificateDetailPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Award className="h-7 w-7 text-brand" /> Certificate
-        </h1>
+        <PageTitle icon={Award}>Certificate</PageTitle>
         <Link href="/dashboard/certificates" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All certificates
         </Link>

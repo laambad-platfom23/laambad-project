@@ -11,6 +11,7 @@ export type Report = {
   summary: { label: string; value: number; format?: "money" | "percent" | "number" | "duration"; hint?: string }[];
   series?: { title: string; keys: { key: string; label: string; format?: "money" | "number" }[]; data: Record<string, number | string>[] };
   breakdowns?: { title: string; columns: ReportColumn[]; rows: Record<string, unknown>[] }[];
+  pies?: { title: string; format?: "money" | "number"; data: { name: string; value: number }[] }[];
   table: { title: string; columns: ReportColumn[]; rows: Record<string, unknown>[]; total: number };
 };
 export type ReportFilters = { from?: string; to?: string; course_id?: string; instructor_id?: string; category_id?: string };

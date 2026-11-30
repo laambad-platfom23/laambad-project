@@ -14,6 +14,7 @@ import { paymentMethodLabel } from "@/lib/payment-labels";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /**
  * Payments (A11): admins see every course AND book order (same table as Orders, all statuses) with
@@ -47,9 +48,7 @@ function MyPayments() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <CreditCard className="h-7 w-7 text-primary" /> My payments
-        </h1>
+        <PageTitle icon={CreditCard}>My payments</PageTitle>
         <p className="mt-1 text-muted-foreground">Your course and book payments.</p>
       </div>
       {q.isLoading ? (

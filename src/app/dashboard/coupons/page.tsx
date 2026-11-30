@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, Loader2, Pencil, Plus, Search, ShieldCheck, TicketPercent, Trash2, X } from "lucide-react";
+import { CalendarClock, Loader2, Pencil, Search, ShieldCheck, TicketPercent, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 const SCOPE_LABEL: Record<CouponScope, string> = { all: "Courses & books", courses: "Courses", books: "Books" };
 
@@ -99,14 +100,10 @@ export default function CouponsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <TicketPercent className="h-7 w-7 text-brand" /> Coupons
-          </h1>
+          <PageTitle icon={TicketPercent}>Coupons</PageTitle>
           <p className="mt-1 text-muted-foreground">Discount codes for courses and books. Students type them at checkout; you can also give one on an order.</p>
         </div>
-        <Button onClick={() => setEditing("new")}>
-          <Plus className="h-4 w-4" /> New coupon
-        </Button>
+        <CreateButton onClick={() => setEditing("new")}>New coupon</CreateButton>
       </div>
 
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">

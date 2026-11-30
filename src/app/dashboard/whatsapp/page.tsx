@@ -13,6 +13,7 @@ import { isAdminUser } from "@/lib/auth-routing";
 import { cn } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const SEGMENTS = [
   { id: "inactive", label: "Inactive learners", hint: "Enrolled, but no learning for N days" },
@@ -44,10 +45,7 @@ export default function WhatsappPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <MessageCircle className="h-7 w-7 text-[#25D366]" />
-          WhatsApp reminders
-        </h1>
+        <PageTitle icon={MessageCircle}>WhatsApp reminders</PageTitle>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
           <ShieldCheck className="h-4 w-4 text-success" />
           Only students who gave consent are listed. Students can withdraw consent at any time in Settings.

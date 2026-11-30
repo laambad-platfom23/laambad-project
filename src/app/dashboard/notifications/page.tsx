@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import type { Notification } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { cn } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
@@ -55,7 +56,7 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
+          <PageTitle icon={Bell}>Notifications</PageTitle>
           <p className="text-muted-foreground">
             {unreadCount > 0 ? `${unreadCount} unread` : "All caught up!"}
           </p>

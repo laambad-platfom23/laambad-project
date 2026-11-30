@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Check, ExternalLink, GraduationCap, Loader2, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ExternalLink, GraduationCap, Loader2, Pencil, Search, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +20,7 @@ import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 
 /**
  * A5: diplomas (course bundles). Admins build them and approve the payments.
@@ -55,17 +56,13 @@ export default function BundlesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <GraduationCap className="h-7 w-7 text-primary" /> {admin ? "Diplomas" : "My diplomas"}
-          </h1>
+          <PageTitle icon={GraduationCap}>{admin ? "Diplomas" : "My diplomas"}</PageTitle>
           <p className="mt-1 text-muted-foreground">
             {admin ? "Several courses together at one price — one payment opens them all." : "The diplomas you bought. Every course of a diploma is in My courses."}
           </p>
         </div>
         {admin ? (
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" /> New diploma
-          </Button>
+          <CreateButton onClick={() => setEditing("new")}>New diploma</CreateButton>
         ) : (
           <Button asChild variant="outline">
             <Link href="/diplomas">

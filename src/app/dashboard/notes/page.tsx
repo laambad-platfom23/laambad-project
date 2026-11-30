@@ -12,6 +12,7 @@ import { notesApi, type Note } from "@/services/api/course-extras";
 import { cn } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** The student's notebook: every note written under a lesson video, course by course. */
 export default function NotebookPage() {
@@ -56,9 +57,7 @@ export default function NotebookPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <NotebookPen className="h-7 w-7 text-primary" /> My notebook
-        </h1>
+        <PageTitle icon={NotebookPen}>My notebook</PageTitle>
         <p className="mt-1 text-muted-foreground">
           Every note you wrote under a lesson video, with the video time. Write new ones in the <strong>Notes</strong> tab of a lesson.
         </p>

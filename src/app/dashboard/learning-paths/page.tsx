@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Loader2, Map as MapIcon, Pencil, Plus, Route, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Loader2, Map as MapIcon, Pencil, Route, Search, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,6 +21,7 @@ import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 
 /** A2: learning paths — students follow them; admins create / order / publish them. */
 export default function LearningPathsPage() {
@@ -51,18 +52,13 @@ export default function LearningPathsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Route className="h-7 w-7 text-primary" />
-            {admin ? "Learning paths" : "My learning paths"}
-          </h1>
+          <PageTitle icon={Route}>{admin ? "Learning paths" : "My learning paths"}</PageTitle>
           <p className="mt-1 text-muted-foreground">
             {admin ? "Step-by-step programs: take the courses in order to master a skill." : "The paths you are on, with your progress through their courses."}
           </p>
         </div>
         {admin ? (
-          <Button onClick={() => setEditing("new")}>
-            <Plus className="h-4 w-4" /> New path
-          </Button>
+          <CreateButton onClick={() => setEditing("new")}>New path</CreateButton>
         ) : (
           <Button asChild variant="outline">
             <Link href="/learning-paths">Browse learning paths</Link>

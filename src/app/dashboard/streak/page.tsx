@@ -13,6 +13,7 @@ import { progressApi, shortDay, type StaffStreakRow, type StreakReport } from "@
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getInitials } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A17: Streak report — students see their own history; instructors the students of their courses (admins: all). */
 export default function StreakReportPage() {
@@ -53,9 +54,7 @@ function MyReport() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <BarChart3 className="h-7 w-7 text-primary" /> Streak report
-          </h1>
+          <PageTitle icon={BarChart3}>Streak report</PageTitle>
           <p className="mt-1 text-muted-foreground">
             A learning day is any day you watch or complete a lesson. {data.active_today ? "You already learned today. 🔥" : "Study one lesson today to keep the fire going."}
           </p>
@@ -237,9 +236,7 @@ function StaffReport({ admin }: { admin: boolean }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <BarChart3 className="h-7 w-7 text-primary" /> Streak report
-          </h1>
+          <PageTitle icon={BarChart3}>Streak report</PageTitle>
           <p className="mt-1 text-muted-foreground">
             Who studies every day in {admin ? "all courses" : "your courses"}. A learning day is a day with saved lesson progress (Mogadishu time).
           </p>

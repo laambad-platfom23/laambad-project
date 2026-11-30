@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExamCover } from "@/components/exam-prep/exam-cover";
 import { examPrepApi } from "@/services/api/exam-prep";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A20 (students): my exam preps — the ones bought or already tried. */
 export default function MyExamPrepPage() {
@@ -16,9 +17,7 @@ export default function MyExamPrepPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <FileQuestion className="h-7 w-7 text-primary" /> Exam prep
-          </h1>
+          <PageTitle icon={FileQuestion}>Exam prep</PageTitle>
           <p className="mt-1 text-muted-foreground">Practice exams you have. Try them as often as you like.</p>
         </div>
         <Button asChild variant="outline">

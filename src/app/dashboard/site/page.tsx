@@ -23,10 +23,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { ImageIcon, Loader2, RotateCcw, Save } from "lucide-react";
+import { ImageIcon, Loader2, RotateCcw, Save, LayoutTemplate } from "lucide-react";
 import { getApiErrorMessage } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { resolveSiteVideoEmbed } from "@/lib/site-video";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 function emptyDraft(): Record<string, string> {
   return Object.fromEntries(SITE_SETTING_KEYS.map((k) => [k, ""]));
@@ -365,7 +366,7 @@ export default function SiteCmsPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Site CMS</h1>
+          <PageTitle icon={LayoutTemplate}>Site CMS</PageTitle>
           <p className="text-muted-foreground">
             Manage logo, hero, about, team names and photos, and partner logos. Changes appear on
             the public site after you save.

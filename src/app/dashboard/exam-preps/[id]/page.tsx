@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Loader2, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Loader2, Pencil, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,6 +24,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { CreateButton } from "@/components/dashboard/page-header";
 
 const major = (cents: number | null | undefined) => (cents == null ? "" : (cents / 100).toFixed(2));
 const cents = (v: string) => (v.trim() ? Math.round(parseFloat(v) * 100) : null);
@@ -150,14 +151,12 @@ export default function EditExamPrepPage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Questions ({qs.length})</h2>
-          <Button
+          <CreateButton
             onClick={() => {
               setEditing(null);
               setAdding(true);
             }}
-          >
-            <Plus className="mr-1.5 h-4 w-4" /> Add question
-          </Button>
+          >Add question</CreateButton>
         </div>
         {!qs.length ? (
           <Card>

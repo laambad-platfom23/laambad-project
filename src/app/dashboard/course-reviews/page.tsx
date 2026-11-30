@@ -16,6 +16,7 @@ import { formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A5 admin: courses instructors submitted for review → approve (publish) or send back with a note. */
 export default function CourseReviewsPage() {
@@ -47,9 +48,7 @@ export default function CourseReviewsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <ClipboardCheck className="h-7 w-7 text-primary" /> Course reviews
-        </h1>
+        <PageTitle icon={ClipboardCheck}>Course reviews</PageTitle>
         <p className="mt-1 text-muted-foreground">Courses instructors submitted. Approve to publish, or send back with what to change.</p>
       </div>
 

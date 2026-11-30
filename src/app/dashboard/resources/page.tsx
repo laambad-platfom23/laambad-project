@@ -13,6 +13,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** Student → Resources: the files and links of every course they can open, course by course. */
 export default function ResourcesPage() {
@@ -28,9 +29,7 @@ export default function ResourcesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <FolderOpen className="h-7 w-7 text-primary" /> Resources
-        </h1>
+        <PageTitle icon={FolderOpen}>Resources</PageTitle>
         <p className="mt-1 text-muted-foreground">Slides, PDFs, data files and links from your courses. Open a course to see its files.</p>
       </div>
       {isLoading ? (

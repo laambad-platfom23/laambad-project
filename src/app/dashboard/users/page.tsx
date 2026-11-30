@@ -31,6 +31,7 @@ import {
 import { cn, getInitials, formatDate, getApiErrorMessage } from "@/lib/utils";
 import type { User } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 type RoleSlug = "admin" | "instructor" | "student";
 
@@ -214,7 +215,7 @@ export default function UsersPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-foreground md:text-3xl">Users</h1>
+          <PageTitle icon={Users}>Users</PageTitle>
           <p className="mt-1 text-sm text-muted-foreground">
             {isAdmin ? "Manage roles and activate or deactivate accounts." : "Platform users."}
           </p>

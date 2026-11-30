@@ -14,6 +14,7 @@ import { quizPlayApi } from "@/services/api/quiz-play";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage, getInitials } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** Phase 2: every quiz the students of my courses took — score, pass / fail, and each answer. */
 export default function QuizAttemptsPage() {
@@ -48,9 +49,7 @@ export default function QuizAttemptsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <BrainCircuit className="h-7 w-7 text-primary" /> Quiz attempts
-        </h1>
+        <PageTitle icon={BrainCircuit}>Quiz attempts</PageTitle>
         <p className="mt-1 text-muted-foreground">
           {admin ? "Every quiz the students took, newest first." : "Every quiz your students took in your courses, newest first."} Open one to see the answers.
         </p>

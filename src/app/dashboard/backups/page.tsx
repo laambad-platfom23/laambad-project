@@ -8,6 +8,7 @@ import { fmtWhen, systemApi } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const size = (b: number | null) => (b == null ? "—" : b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6).toFixed(1)} MB`);
 
@@ -21,9 +22,7 @@ export default function BackupsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <DatabaseBackup className="h-7 w-7 text-primary" /> Backup & recovery
-        </h1>
+        <PageTitle icon={DatabaseBackup}>Backup & recovery</PageTitle>
         <p className="mt-1 max-w-3xl text-muted-foreground">
           Every night the whole database is copied (encrypted) and the copy is restored into an empty test database to prove it works. Copies are kept 30 days.
           The database provider also keeps its own restore history.

@@ -17,6 +17,7 @@ import { cartCheckoutHref, useCartStore } from "@/store/cart-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const PAGE = 12;
 
@@ -82,10 +83,7 @@ function BooksInner() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <BookOpen className="h-7 w-7 text-primary" />
-            Books
-          </h1>
+          <PageTitle icon={BookOpen}>Books</PageTitle>
           <p className="mt-1 text-muted-foreground">Read and listen here and in the app. Books are not downloaded.</p>
         </div>
         {admin ? (

@@ -19,6 +19,7 @@ import { isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 function AssignmentsInner() {
   const user = useAuthStore((s) => s.user);
@@ -65,9 +66,7 @@ function StudentAssignments() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <ClipboardList className="h-7 w-7 text-primary" /> Assignments
-        </h1>
+        <PageTitle icon={ClipboardList}>Assignments</PageTitle>
         <p className="mt-1 text-muted-foreground">Every assignment of your courses: hand in your work and see your grades and feedback.</p>
       </div>
 
@@ -190,9 +189,7 @@ function StaffAssignments() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <ClipboardList className="h-7 w-7 text-primary" /> Assignments
-          </h1>
+          <PageTitle icon={ClipboardList}>Assignments</PageTitle>
           <p className="mt-1 text-muted-foreground">
             Grade your students&apos; work.{" "}
             {toGrade ? <span className="font-semibold text-warning">{toGrade} submissions are waiting for a grade.</span> : "Everything is graded."} New

@@ -17,6 +17,7 @@ import { systemApi, type Faq } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
+import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 /** A21 (admin): the questions and answers shown on /faq (Help Center). */
 export default function AdminFaqsPage() {
@@ -45,9 +46,7 @@ export default function AdminFaqsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <HelpCircle className="h-7 w-7 text-primary" /> FAQ
-          </h1>
+          <PageTitle icon={HelpCircle}>FAQ</PageTitle>
           <p className="mt-1 text-muted-foreground">Questions and answers on the Help Center page (linked in the footer).</p>
         </div>
         <div className="flex gap-2">
@@ -56,9 +55,7 @@ export default function AdminFaqsPage() {
               <ExternalLink className="mr-1.5 h-4 w-4" /> View page
             </Link>
           </Button>
-          <Button onClick={() => setEdit({ category: cats[0] ?? "General", is_published: true, sort_order: (q.data?.length ?? 0) + 1 })}>
-            <Plus className="mr-1.5 h-4 w-4" /> Add question
-          </Button>
+          <CreateButton onClick={() => setEdit({ category: cats[0] ?? "General", is_published: true, sort_order: (q.data?.length ?? 0) + 1 })}>Add question</CreateButton>
         </div>
       </div>
       {q.isLoading ? (

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgePercent, CalendarRange, Loader2, Megaphone, Pencil, Plus, Trash2 } from "lucide-react";
+import { BadgePercent, CalendarRange, Loader2, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -20,6 +20,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 /** A20: designs for the home page slide and the pop-up */
 const SLIDER_STYLES: { id: SliderStyle; label: string; hint: string }[] = [
@@ -115,23 +116,19 @@ export default function CampaignsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <BadgePercent className="h-7 w-7 text-primary" /> Campaigns &amp; discounts
-          </h1>
+          <PageTitle icon={BadgePercent}>Campaigns &amp; discounts</PageTitle>
           <p className="mt-1 max-w-3xl text-muted-foreground">
             A campaign lowers prices on its own between two dates (every course, some courses, or books) and can show a slide and a pop-up on the home page.
             Use 0 % for an announcement only. Coupons still work on top unless a coupon refuses sale items.
           </p>
         </div>
-        <Button
+        <CreateButton
           onClick={() => {
             const start = new Date();
             const end = new Date(Date.now() + 7 * 86_400_000);
             setEditing({ title: "", percent_off: 20, applies_to: "all", course_ids: [], starts_at: start.toISOString(), ends_at: end.toISOString(), is_active: true, show_slider: true, show_popup: false });
           }}
-        >
-          <Plus className="h-4 w-4" /> New campaign
-        </Button>
+        >New campaign</CreateButton>
       </div>
 
       {isLoading ? (

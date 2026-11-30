@@ -5,6 +5,7 @@ import { ShoppingBag } from "lucide-react";
 import { OrdersSummary } from "@/components/dashboard/orders-summary";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /**
  * Admin: orders of courses AND books (A11). Opens on the pending ones — check the money arrived,
@@ -18,9 +19,7 @@ export default function OrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight">
-          <ShoppingBag className="h-7 w-7 text-brand" /> Orders &amp; payments
-        </h1>
+        <PageTitle icon={ShoppingBag}>Orders &amp; payments</PageTitle>
         <p className="mt-1 text-muted-foreground">
           Course and book orders. Check the money arrived, then approve to open the course or book for the student — or give a coupon.
         </p>

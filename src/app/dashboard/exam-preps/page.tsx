@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileQuestion, Loader2, Plus } from "lucide-react";
+import { FileQuestion, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { STATUS_LOOK } from "@/components/exam-prep/status";
+import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 /** A20 (staff): exam preps — instructors build theirs and send them for review; admins publish. */
 export default function StaffExamPrepsPage() {
@@ -51,17 +52,13 @@ export default function StaffExamPrepsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <FileQuestion className="h-7 w-7 text-primary" /> Exam prep
-          </h1>
+          <PageTitle icon={FileQuestion}>Exam prep</PageTitle>
           <p className="mt-1 max-w-2xl text-muted-foreground">
             Practice exams sold like courses and books: multiple choice, true / false, fill in the blank and matching questions.
             {admin ? " Instructors send theirs for review; you publish them." : " Send yours for review when it is ready; the team publishes it."}
           </p>
         </div>
-        <Button onClick={() => setOpen(true)}>
-          <Plus className="mr-1.5 h-4 w-4" /> New exam prep
-        </Button>
+        <CreateButton onClick={() => setOpen(true)}>New exam prep</CreateButton>
       </div>
 
       {admin && pending.length ? (

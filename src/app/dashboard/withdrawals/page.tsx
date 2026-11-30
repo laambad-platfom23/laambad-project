@@ -19,6 +19,7 @@ import { financeApi, usd, type AdminWithdrawal } from "@/services/api/finance";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, formatDate, getApiErrorMessage, getInitials } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const TABS = [
   { key: "pending", label: "Waiting" },
@@ -57,9 +58,7 @@ export default function WithdrawalsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Banknote className="h-7 w-7 text-primary" /> Withdrawal requests
-          </h1>
+          <PageTitle icon={Banknote}>Withdrawal requests</PageTitle>
           <p className="mt-1 text-muted-foreground">Send the money first, then mark the request as paid with the transfer reference. The instructor is told by e-mail.</p>
         </div>
         <Link href="/dashboard/earnings" className="text-sm font-semibold text-brand hover:underline">

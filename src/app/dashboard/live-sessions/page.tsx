@@ -3,7 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, CheckCircle2, ExternalLink, Info, Loader2, Video } from "lucide-react";
+import { CalendarClock, CalendarPlus, CheckCircle2, ExternalLink, Info, Loader2, Video } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { CreateButton, PageHeader } from "@/components/dashboard/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -47,22 +49,42 @@ function LiveSessionsInner() {
   });
 
   const paged = usePaged(mine.data);
+  const [creating, setCreating] = useState(false);
   return (
     <div className="space-y-6">
+      <PageHeader
+        icon={Video}
+        title="Live sessions"
+        description="Live classes on Google Meet. The join button appears 15 minutes before the start."
+        actions={
+          staff ? (
+            <CreateButton icon={CalendarPlus} onClick={() => setCreating(true)}>
+              Schedule a live session
+            </CreateButton>
+          ) : null
+        }
+      />
+      {staff ? <InstructorTools open={creating} onClose={() => setCreating(false)} /> : null}
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Video className="h-7 w-7 text-primary" /> Live sessions
-        </h1>
-        <p className="mt-1 text-muted-foreground">Live classes on Google Meet. The join button appears 15 minutes before the start.</p>
-      </div>
-      {staff ? <InstructorTools /> : null}
-      <div>
-        <p className="mb-2 text-sm font-semibold">Upcoming</p>
+        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] dark:text-white">
+          <CalendarClock className="h-4 w-4 text-[#E84A27]" /> Upcoming
+          {mine.data?.length ? <span className="rounded-full bg-[#E84A27]/10 px-2 py-0.5 text-[11px] text-[#E84A27]">{mine.data.length}</span> : null}
+        </p>
         {mine.isLoading ? (
           <Skeleton className="h-24 rounded-xl" />
         ) : !mine.data?.length ? (
-          <Card className="border-dashed">
-            <CardContent className="py-10 text-center text-sm text-muted-foreground">No live sessions scheduled.</CardContent>
+          <Card className="rounded-2xl border-dashed">
+            <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E84A27]/10 text-[#E84A27]">
+                <Video className="h-7 w-7" />
+              </span>
+              <p className="text-sm text-muted-foreground">No live sessions scheduled.</p>
+              {staff ? (
+                <CreateButton icon={CalendarPlus} onClick={() => setCreating(true)}>
+                  Schedule the first session
+                </CreateButton>
+              ) : null}
+            </CardContent>
           </Card>
         ) : (
           <div className="space-y-4">
@@ -87,7 +109,7 @@ function LiveSessionsInner() {
   );
 }
 
-function InstructorTools() {
+function InstructorTools({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const status = useQuery({ queryKey: ["google-status"], queryFn: () => liveApi.googleStatus().then((r) => r.data) });
@@ -136,14 +158,15 @@ function InstructorTools() {
       setStart("");
       setManualUrl("");
       qc.invalidateQueries({ queryKey: ["live-mine"] });
+      onClose();
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not schedule the session")),
   });
 
   return (
-    <Card>
-      <CardContent className="space-y-4 p-5">
-        <div className="space-y-3 rounded-xl border px-4 py-3">
+    <>
+      {/* the Google connection stays visible on the page */}
+      <div className="space-y-3 rounded-2xl border bg-card px-4 py-3.5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">Google account</p>
@@ -179,7 +202,18 @@ function InstructorTools() {
               </p>
             </div>
           ) : null}
-        </div>
+      </div>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#E84A27] to-[#FF8A66] text-white">
+                <CalendarPlus className="h-5 w-5" />
+              </span>
+              Schedule a live session
+            </DialogTitle>
+            <DialogDescription>The students of the course are told right away, and again before it starts.</DialogDescription>
+          </DialogHeader>
         <form
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={(e) => {
@@ -189,7 +223,7 @@ function InstructorTools() {
         >
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Course</Label>
-            <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            <select value={courseId} onChange={(e) => setCourseId(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm">
               <option value="">Choose a course…</option>
               {(courses.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
@@ -212,7 +246,7 @@ function InstructorTools() {
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Repeat</Label>
-            <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm">
               <option value="1">Only once</option>
               {[2, 3, 4, 6, 8, 10, 12].map((n) => (
                 <option key={n} value={n}>
@@ -253,19 +287,27 @@ function InstructorTools() {
               )}
             </div>
           ) : null}
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <Button type="submit" disabled={!courseId || !title.trim() || !start || create.isPending || (needsLink && !meetUrl)}>
-              {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarPlus className="h-4 w-4" />} Schedule session
-            </Button>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t pt-3 sm:col-span-2">
             {needsLink && !meetUrl && g ? (
-              <span className="text-xs text-muted-foreground">
+              <span className="w-full text-xs text-muted-foreground">
                 {g.configured ? "Connect Google or paste a Meet link to schedule." : "Paste a Meet link to schedule."}
               </span>
             ) : null}
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              className="bg-[#E84A27] text-white hover:bg-[#d63f1e]"
+              disabled={!courseId || !title.trim() || !start || create.isPending || (needsLink && !meetUrl)}
+            >
+              {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarPlus className="h-4 w-4" />} Schedule session
+            </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

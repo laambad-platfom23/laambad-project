@@ -8,7 +8,7 @@ import { isStaffUser } from "@/lib/auth-routing";
 import { dashboardApi } from "@/services/api/dashboard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { Users, BookOpen, FlaskConical, ClipboardList, TrendingUp, Activity, Loader2, BrainCircuit, ArrowRight } from "lucide-react";
+import { Users, BookOpen, FlaskConical, ClipboardList, TrendingUp, Activity, Loader2, BrainCircuit, ArrowRight, LayoutDashboard } from "lucide-react";
 import { instructorApi } from "@/services/api/instructor";
 import { cn, formatDateTime } from "@/lib/utils";
 import {
@@ -22,6 +22,7 @@ import {
   BarChart,
   Bar,
 } from "recharts";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 function formatCount(n: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(n);
@@ -152,9 +153,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white">
-          Dashboard
-        </h1>
+        <PageTitle icon={LayoutDashboard}>Dashboard</PageTitle>
         <p className="mt-1 text-muted-foreground">
           {instructorScope ? "Your courses and your students at a glance." : "Your learning and platform activity at a glance."}
         </p>

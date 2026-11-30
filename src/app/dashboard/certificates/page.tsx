@@ -10,6 +10,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { certificatesApi } from "@/services/api/certificates";
 import { cn } from "@/lib/utils";
 import type { Certificate } from "@/types";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const PAGE = 12;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -50,10 +51,8 @@ export default function CertificatesPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Award className="h-7 w-7 text-[#0B1F3A] dark:text-[#FF8A66]" /> Certificates
-          {list.length ? <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold text-muted-foreground">{list.length}</span> : null}
-        </h1>
+        <PageTitle icon={Award}>Certificates {list.length ? <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm font-semibold text-muted-foreground">{list.length}</span> : null}
+</PageTitle>
         <p className="mt-1 text-muted-foreground">A certificate comes when every lesson is done and every quiz and assignment of the course is passed.</p>
       </div>
 

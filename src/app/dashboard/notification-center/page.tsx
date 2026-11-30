@@ -12,6 +12,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { fmtWhen, systemApi } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A21 (admin): one place for every message the platform sends — e-mail, in-app (bell) and WhatsApp. */
 export default function NotificationCenterPage() {
@@ -31,9 +32,7 @@ export default function NotificationCenterPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Inbox className="h-7 w-7 text-primary" /> Notification center
-          </h1>
+          <PageTitle icon={Inbox}>Notification center</PageTitle>
           <p className="mt-1 text-muted-foreground">E-mails, in-app notifications and WhatsApp in one place (last 30 days).</p>
         </div>
         <div className="flex flex-wrap gap-2">

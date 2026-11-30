@@ -19,6 +19,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { WithdrawalStatus } from "@/components/dashboard/withdrawal-status";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDate, getApiErrorMessage, getInitials } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A18: admins — commission + earnings of every instructor; instructors — their own earnings and withdrawals. */
 export default function EarningsPage() {
@@ -75,9 +76,7 @@ function AdminEarnings() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <TrendingUp className="h-7 w-7 text-primary" /> Earnings &amp; commission
-          </h1>
+          <PageTitle icon={TrendingUp}>Earnings &amp; commission</PageTitle>
           <p className="mt-1 max-w-3xl text-muted-foreground">
             Each instructor gets their share of every sale (their contract rate). Refunded or cancelled orders leave their earnings automatically. Sales from
             the old site are included.
@@ -366,9 +365,7 @@ function MyEarnings() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Wallet className="h-7 w-7 text-primary" /> My earnings
-          </h1>
+          <PageTitle icon={Wallet}>My earnings</PageTitle>
           <p className="mt-1 text-muted-foreground">
             You receive <b>{data.rate}%</b> of each sale of your courses and books. Refunded orders are taken off automatically.
           </p>

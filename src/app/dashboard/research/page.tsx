@@ -28,6 +28,7 @@ import {
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ResearchPaper, ResearchCategory } from "@/types";
+import { CreateButton } from "@/components/dashboard/page-header";
 
 /* ── status config ── */
 const STATUS_CFG: Record<string, { label: string; variant: "success" | "warning" | "outline" | "secondary" | "destructive"; dot: string }> = {
@@ -118,9 +119,7 @@ export default function ResearchPage() {
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCatSheet(true)}>
             <Tag className="h-4 w-4" /> Add Category
           </Button>
-          <Button size="sm" className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white dark:hover:bg-[#123252]" onClick={() => setPaperSheet(true)}>
-            <Plus className="h-4 w-4" /> New Paper
-          </Button>
+          <CreateButton className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white dark:hover:bg-[#123252]" onClick={() => setPaperSheet(true)}>New Paper</CreateButton>
         </div>
       </div>
 
@@ -163,7 +162,7 @@ export default function ResearchPage() {
               <FlaskConical className="h-12 w-12 text-muted-foreground/30 mb-3" />
               <p className="font-semibold text-muted-foreground">No papers found</p>
               <p className="mt-1 text-sm text-muted-foreground/70">Create your first paper to get started.</p>
-              <Button className="mt-4 gap-1.5" onClick={() => setPaperSheet(true)}><Plus className="h-4 w-4" /> New Paper</Button>
+              <CreateButton className="mt-4 gap-1.5" onClick={() => setPaperSheet(true)}>New Paper</CreateButton>
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border">

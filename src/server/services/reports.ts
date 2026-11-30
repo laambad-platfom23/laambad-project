@@ -99,6 +99,19 @@ function fill(f: Filters, rows: { d: string }[], keys: string[]) {
 }
 
 type Column = { key: string; label: string };
+export type Pie = { title: string; format?: "money" | "number"; data: { name: string; value: number }[] };
+
+/** biggest slices first; past `max` they are added up as "Other"; empty slices dropped */
+function pie(title: string, items: { name: unknown; value: unknown }[], format: Pie["format"] = "number", max = 6): Pie {
+  const list = items
+    .map((i) => ({ name: String(i.name ?? "—") || "—", value: Math.round(n(i.value) * 100) / 100 }))
+    .filter((i) => i.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const head = list.slice(0, max);
+  const rest = list.slice(max).reduce((t, i) => t + i.value, 0);
+  if (rest > 0) head.push({ name: "Other", value: Math.round(rest * 100) / 100 });
+  return { title, format, data: head };
+}
 export type Report = {
   name: ReportName;
   title: string;
@@ -107,6 +120,8 @@ export type Report = {
   summary: { label: string; value: number; format?: "money" | "percent" | "number" | "duration"; hint?: string }[];
   series?: { title: string; keys: { key: string; label: string; format?: "money" | "number" }[]; data: Record<string, number | string>[] };
   breakdowns?: { title: string; columns: Column[]; rows: Record<string, unknown>[] }[];
+  /** donut charts (label → value) */
+  pies?: Pie[];
   table: { title: string; columns: Column[]; rows: Record<string, unknown>[]; total: number };
 };
 
@@ -185,9 +200,15 @@ async function sales(f: Filters): Promise<Report> {
       { label: "Failed / cancelled", value: n(s.failed) },
     ],
     series: { title: f.byMonth ? "Revenue per month" : "Revenue per day", keys: [{ key: "revenue", label: "Revenue", format: "money" }, { key: "refunds", label: "Refunds", format: "money" }, { key: "orders", label: "Paid orders" }], data: fill(f, series, ["revenue", "refunds", "orders"]) },
-    breakdowns: [
-      { title: "By product", columns: [{ key: "kind", label: "Product" }, { key: "orders", label: "Paid orders" }, { key: "revenue", label: "Revenue" }], rows: byKind.map((r) => ({ ...r, kind: kindLabel(r.kind) })) },
-      { title: "By payment method", columns: [{ key: "provider", label: "Method" }, { key: "orders", label: "Orders" }, { key: "revenue", label: "Revenue" }], rows: mergeMethods(byProvider) },
+    pies: [
+      pie("Orders by status", [
+        { name: "Paid", value: s.paid },
+        { name: "Pending", value: s.pending },
+        { name: "Refunded", value: s.refunded },
+        { name: "Failed / cancelled", value: s.failed },
+      ]),
+      pie("Revenue by product", byKind.map((r) => ({ name: kindLabel(r.kind), value: r.revenue })), "money"),
+      pie("Revenue by payment method", mergeMethods(byProvider).map((r) => ({ name: r.provider, value: r.revenue })), "money"),
     ],
     table: {
       title: "Orders",
@@ -538,6 +559,8 @@ async function traffic(f: Filters): Promise<Report> {
   ]);
   const t = tot ?? {};
   const c = conv[0] ?? {};
+  const attributedSignups = bySource.reduce((x, r) => x + n(r.signups), 0);
+  const attributedBuyers = bySource.reduce((x, r) => x + n(r.buyers), 0);
   const visitors = n(t.visitors);
   return {
     name: "traffic",
@@ -550,7 +573,8 @@ async function traffic(f: Filters): Promise<Report> {
       { label: "Page views", value: n(t.pages) },
       { label: "Average visit", value: Math.round(n(t.avg_seconds)), format: "duration" },
       { label: "Bounce rate", value: n(t.visits) ? Math.round((1000 * n(t.bounces)) / n(t.visits)) / 10 : 0, format: "percent", hint: "visits with one page" },
-      { label: "Sign-up conversion", value: visitors ? Math.round((1000 * n(c.signups)) / visitors) / 10 : 0, format: "percent", hint: `${n(c.signups)} sign-ups · ${n(c.buyers)} buyers` },
+      // only the sign-ups that came through a counted visit (a sign-up from before tracking has no visit)
+      { label: "Sign-up conversion", value: visitors ? Math.min(100, Math.round((1000 * attributedSignups) / visitors) / 10) : 0, format: "percent", hint: `${attributedSignups} of ${n(c.signups)} sign-ups came from a visit · ${attributedBuyers} buyers` },
     ],
     series: {
       title: f.byMonth ? "Visitors per month" : "Visitors per day",
@@ -724,7 +748,107 @@ const RUN: Record<ReportName, (f: Filters) => Promise<Report>> = { sales, course
 export async function run(user: AuthUser, name: string, q: URLSearchParams): Promise<Report> {
   if (user.role !== "admin") throw Err.forbidden();
   if (!(REPORTS as readonly string[]).includes(name)) throw Err.notFound("report not found");
-  return RUN[name as ReportName](parseFilters(q));
+  const r = await RUN[name as ReportName](parseFilters(q));
+  return withPies(r);
+}
+
+/** donuts for the reports whose numbers are already in the table / breakdowns */
+function withPies(r: Report): Report {
+  const rows = r.table.rows;
+  const sumBy = (key: string, val: string) => {
+    const m = new Map<string, number>();
+    for (const x of rows) m.set(String(x[key] ?? "—") || "—", (m.get(String(x[key] ?? "—") || "—") ?? 0) + n(x[val]));
+    return [...m].map(([name, value]) => ({ name, value }));
+  };
+  const bd = (title: string) => r.breakdowns?.find((b) => b.title === title)?.rows ?? [];
+  const keepBreakdowns = (titles: string[]) => r.breakdowns?.filter((b) => titles.includes(b.title));
+  if (r.name === "courses") {
+    return {
+      ...r,
+      pies: [
+        pie("Revenue by course", rows.map((x) => ({ name: x.title, value: x.revenue })), "money", 5),
+        pie("New enrollments by category", sumBy("category", "new_enrollments"), "number", 5),
+        pie("Courses by status", sumBy("status", "learners").map((x) => ({ ...x, value: rows.filter((y) => (String(y.status ?? "—") || "—") === x.name).length }))),
+      ],
+    };
+  }
+  if (r.name === "learning") {
+    const completed = rows.reduce((t, x) => t + n(x.completed), 0);
+    const notStarted = rows.reduce((t, x) => t + n(x.not_started), 0);
+    const learners = rows.reduce((t, x) => t + n(x.learners), 0);
+    return {
+      ...r,
+      pies: [
+        pie("Where learners are", [
+          { name: "Completed", value: completed },
+          { name: "In progress", value: Math.max(0, learners - completed - notStarted) },
+          { name: "Not started", value: notStarted },
+        ]),
+        pie("Activity in the dates", (r.series?.keys ?? []).map((k) => ({ name: k.label, value: (r.series?.data ?? []).reduce((t, d) => t + n(d[k.key]), 0) }))),
+        pie("Learners by course", rows.map((x) => ({ name: x.title, value: x.learners })), "number", 5),
+      ],
+    };
+  }
+  if (r.name === "users") {
+    const students = n(r.summary[0]?.value);
+    const learners = n(r.summary[1]?.value);
+    return {
+      ...r,
+      breakdowns: [],
+      pies: [
+        pie("Students", [
+          { name: "Studying a course", value: learners },
+          { name: "Not studying", value: Math.max(0, students - learners) },
+        ]),
+        pie("Sign-in method", bd("Sign-in method").map((x) => ({ name: x.method === "register" ? "sign-up" : x.method, value: x.n }))),
+        pie("Sign-ins", [
+          { name: "Signed in", value: rows.reduce((t, x) => t + n(x.sign_ins), 0) },
+          { name: "Failed", value: rows.reduce((t, x) => t + n(x.failed_sign_ins), 0) },
+        ]),
+      ],
+    };
+  }
+  if (r.name === "traffic") {
+    return {
+      ...r,
+      breakdowns: keepBreakdowns(["Top pages"]),
+      pies: [
+        pie("Visits by source", rows.map((x) => ({ name: x.source, value: x.visits }))),
+        pie("Devices", bd("Devices").map((x) => ({ name: x.device, value: x.visits }))),
+        pie("Countries", bd("Countries").map((x) => ({ name: x.country, value: x.visits }))),
+      ],
+    };
+  }
+  if (r.name === "sessions") {
+    return {
+      ...r,
+      breakdowns: [],
+      pies: [
+        pie("How long visits last", bd("How long visits last").map((x) => ({ name: x.bucket, value: x.visits })), "number", 8),
+        pie("Visits by device", bd("By device").map((x) => ({ name: x.device, value: x.visits }))),
+        pie("Signed in?", [
+          { name: "Signed in", value: rows.reduce((t, x) => t + n(x.signed_in), 0) },
+          { name: "Visitors", value: rows.reduce((t, x) => t + n(x.visits) - n(x.signed_in), 0) },
+        ]),
+      ],
+    };
+  }
+  if (r.name === "instructors") {
+    const earned = rows.reduce((t, x) => t + n(x.earned), 0);
+    const commission = rows.reduce((t, x) => t + n(x.commission), 0);
+    return {
+      ...r,
+      pies: [
+        pie("Sales by instructor", rows.map((x) => ({ name: x.name, value: x.sales })), "money", 5),
+        pie("Where the money goes", [
+          { name: "Instructors", value: earned },
+          { name: "Laambad", value: commission },
+        ], "money"),
+        pie("Learners by instructor", rows.map((x) => ({ name: x.name, value: x.learners })), "number", 5),
+      ],
+    };
+  }
+  return r;
 }
 
 /** GET admin/reports/:name?format=csv — the main table (UTF-8 with BOM so Excel shows Somali names right) */

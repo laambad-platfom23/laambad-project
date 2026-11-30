@@ -13,6 +13,7 @@ import { instructorApi, type StudentRow } from "@/services/api/instructor";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDate, getInitials, timeAgo } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 /** Phase 2: an instructor sees ONLY the students of their own courses (admins: every course). */
 export default function StudentsPage() {
@@ -43,9 +44,7 @@ export default function StudentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Users className="h-7 w-7 text-primary" /> {admin ? "Students" : "My students"}
-        </h1>
+        <PageTitle icon={Users}>{admin ? "Students" : "My students"}</PageTitle>
         <p className="mt-1 text-muted-foreground">
           {admin ? "Everyone enrolled in a course, with their progress." : "The students enrolled in your courses, with their progress."}
           {data ? ` ${data.students.toLocaleString()} ${data.students === 1 ? "student" : "students"} in ${admin ? "all courses" : "your courses"}.` : ""}

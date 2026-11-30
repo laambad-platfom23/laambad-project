@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import type { ResearchCategory } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { CreateButton } from "@/components/dashboard/page-header";
 
 export default function ResearchCategoriesPage() {
   const qc = useQueryClient();
@@ -63,9 +64,7 @@ export default function ResearchCategoriesPage() {
             <p className="text-sm text-muted-foreground">Manage categories for organizing research papers</p>
           </div>
         </div>
-        <Button size="sm" className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white" onClick={() => setAddSheet(true)}>
-          <Plus className="h-4 w-4" /> Add Category
-        </Button>
+        <CreateButton className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white" onClick={() => setAddSheet(true)}>Add Category</CreateButton>
       </div>
 
       {/* Search */}
@@ -91,7 +90,7 @@ export default function ResearchCategoriesPage() {
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed py-16">
           <FolderOpen className="h-12 w-12 text-muted-foreground/30 mb-3" />
           <p className="font-semibold text-muted-foreground">{search ? "No categories match your search" : "No categories yet"}</p>
-          {!search && <Button className="mt-4 gap-1.5" onClick={() => setAddSheet(true)}><Plus className="h-4 w-4" /> Add Category</Button>}
+          {!search && <CreateButton className="mt-4 gap-1.5" onClick={() => setAddSheet(true)}>Add Category</CreateButton>}
         </div>
       ) : (
         <div className="space-y-4">

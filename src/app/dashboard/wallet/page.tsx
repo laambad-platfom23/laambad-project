@@ -13,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { money, walletApi, type RefundableOrder } from "@/services/api/wallet";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 const fmtDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -42,9 +43,7 @@ export default function WalletPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Wallet className="h-7 w-7 text-primary" /> Balance & refunds
-        </h1>
+        <PageTitle icon={Wallet}>Balance & refunds</PageTitle>
         <p className="mt-1 text-muted-foreground">Refunds become Laambad balance that you can spend on other courses and exam preps.</p>
       </div>
 

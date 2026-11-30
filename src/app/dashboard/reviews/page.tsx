@@ -18,6 +18,7 @@ import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDate, getInitials, timeAgo } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
+import { PageTitle } from "@/components/dashboard/page-header";
 
 export default function ReviewsPage() {
   const user = useAuthStore((s) => s.user);
@@ -37,9 +38,7 @@ function StudentReviews() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <Star className="h-7 w-7 text-amber-500" /> Reviews
-        </h1>
+        <PageTitle icon={Star}>Reviews</PageTitle>
         <p className="mt-1 text-muted-foreground">
           Rate the courses you are taking. You can review each of your courses once and change your review any time.
           {list.length ? ` You reviewed ${done} of ${list.length}.` : ""}
