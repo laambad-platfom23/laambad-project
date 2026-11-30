@@ -60,8 +60,15 @@ export function VoiceRecorder({
     }
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch {
-      toast.error("Allow the microphone to record a voice message");
+    } catch (e) {
+      const name = (e as { name?: string })?.name;
+      if (name === "NotFoundError" || name === "OverconstrainedError") toast.error("No microphone was found on this device");
+      else if (name === "NotReadableError") toast.error("The microphone is being used by another app — close it and try again");
+      else
+        toast.error("Microphone blocked", {
+          description: "Allow the microphone for laambad.online: tap the 🔒 icon next to the address, turn Microphone on, then try again.",
+          duration: 9000,
+        });
       return;
     }
     const r = new MediaRecorder(stream.current, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 48_000 });
