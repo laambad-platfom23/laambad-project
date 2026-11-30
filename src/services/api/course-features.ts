@@ -122,14 +122,41 @@ export type LiveSession = {
   meet_url: string | null;
   has_link: boolean;
   google_event: boolean;
+  /** A19: upcoming | live | ended | cancelled (from the clock and "End session") */
+  phase?: "upcoming" | "live" | "ended" | "cancelled";
+  series_id?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+};
+export type LiveReport = {
+  session: LiveSession;
+  class_size: number;
+  attended: number;
+  attendance_rate: number;
+  planned_minutes: number;
+  actual_minutes: number | null;
+  started_at: string | null;
+  ended_at: string | null;
+  attendees: { name: string; email: string | null; avatar_url: string | null; first_joined_at: string; last_joined_at: string; joins: number; late_minutes: number }[];
+};
+export type LiveStaffReport = {
+  sessions: number;
+  average_attendance: number;
+  total_joins: number;
+  data: (LiveSession & { class_size: number; attended: number; attendance_rate: number; actual_minutes: number | null })[];
 };
 export type GoogleStatus = { configured: boolean; connected: boolean; email: string | null; connected_at: string | null };
 export const liveApi = {
   mine: () => apiClient.get<LiveSession[]>("/api/v1/live-sessions"),
   forCourse: (courseId: string) => apiClient.get<{ is_staff: boolean; data: LiveSession[] }>(`/api/v1/courses/${courseId}/live-sessions`),
-  create: (courseId: string, data: { title: string; description?: string; starts_at: string; duration_min: number; meet_url?: string }) =>
+  create: (courseId: string, data: { title: string; description?: string; starts_at: string; duration_min: number; meet_url?: string; repeat_weeks?: number }) =>
     apiClient.post<LiveSession>(`/api/v1/courses/${courseId}/live-sessions`, data, { timeout: 60_000 }),
   cancel: (id: string) => apiClient.delete(`/api/v1/live-sessions/${id}`),
+  /** A19: records attendance (students) / the real start (staff), answers the Meet link */
+  join: (id: string) => apiClient.post<{ meet_url: string | null }>(`/api/v1/live-sessions/${id}/join`),
+  end: (id: string) => apiClient.post<LiveSession>(`/api/v1/live-sessions/${id}/end`),
+  report: (id: string) => apiClient.get<LiveReport>(`/api/v1/live-sessions/${id}/report`),
+  staffReport: (course?: string) => apiClient.get<LiveStaffReport>("/api/v1/staff/live-report", { params: course ? { course } : {} }),
   googleStatus: () => apiClient.get<GoogleStatus>("/api/v1/google/status"),
   googleConnect: () => apiClient.post<{ url: string }>("/api/v1/google/connect"),
   googleDisconnect: () => apiClient.delete("/api/v1/google/connection"),

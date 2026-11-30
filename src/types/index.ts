@@ -13,6 +13,8 @@ export interface RegisterRequest {
   username: string;
   phone: string;
   gender: string;
+  /** A19: the Terms and the Privacy policy were accepted */
+  accept_terms: boolean;
 }
 
 export interface TokenResponse {
@@ -94,6 +96,17 @@ export interface Course {
   review_note?: string | null;
   submitted_at?: string | null;
   prerequisites?: { id: string; title: string; slug: string }[];
+  /** A19: the quizzes and assignments of the curriculum (course page; titles only) */
+  curriculum_items?: {
+    id: string;
+    kind: "quiz" | "assignment";
+    title: string;
+    section_id: string;
+    lesson_id: string | null;
+    sort_order: number;
+    questions: number | null;
+    minutes: number | null;
+  }[];
   id: string;
   title: string;
   slug: string;

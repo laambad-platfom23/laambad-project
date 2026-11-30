@@ -31,6 +31,7 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "book_review", label: "New review of my book", audience: "instructors", email: true },
   { kind: "withdrawal", label: "Withdrawal paid / not approved", audience: "instructors", email: true },
   { kind: "course_review", label: "Course submitted for review", audience: "admins", email: false },
+  { kind: "instructor_application", label: "New instructor application", audience: "admins", email: false },
 ];
 
 let cache: { at: number; rules: Map<string, { inApp: boolean; email: boolean }> } | null = null;

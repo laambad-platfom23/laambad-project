@@ -54,6 +54,8 @@ import * as earnings from "@/server/services/earnings";
 import * as notificationRules from "@/server/notification-rules";
 import * as storageStatus from "@/server/services/storage-status";
 import * as studentNav from "@/server/services/student-nav";
+import * as manualEnroll from "@/server/services/manual-enroll";
+import * as instructorApps from "@/server/services/instructor-applications";
 import { safeNextPath } from "@/lib/safe-redirect";
 
 function pageParams(url: URL) {
@@ -105,6 +107,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
         address?: string;
         gender?: string;
         password: string;
+        accept_terms?: boolean;
       }>(req);
       return json(await auth.register({ ...body, ...meta }), 201);
     }
@@ -229,6 +232,12 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return user ? personalJson(await bundles.getBundle(user, slug)) : publicJsonVary(await bundles.getBundle(null, slug), 300);
     }
     // ── A5: Google OAuth callback (redirect back to the live-sessions page) ──
+    // ── A19: "Become an instructor" application (public, accepts the Instructor terms) ──
+    if (path === "instructor-applications" && method === "POST") {
+      ipLimit(`apply:${meta.ip}`, 20, 3_600_000);
+      return json(await instructorApps.apply((await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+
     // ── A18: running campaigns for the homepage slider / pop-up ──
     if (path === "campaigns/active" && method === "GET") {
       return publicJson(await campaigns.publicActive(), 60);
@@ -486,6 +495,29 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
         buf
       );
       return json({ url, key });
+    }
+    // A19: instructor applications (admin)
+    if (v1 === "admin/instructor-applications" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await instructorApps.list(user, url.searchParams.get("status")));
+    }
+    if (v1 === "admin/instructor-applications/count" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await instructorApps.pendingCount(user));
+    }
+    if (v1.match(/^admin\/instructor-applications\/[^/]+$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await instructorApps.review(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    // A19: an admin enrolls an existing student by hand (paid outside the site, a gift …)
+    if (v1 === "admin/enrollments" && method === "POST") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      return json(await manualEnroll.adminEnroll(user, (await readJson<Record<string, unknown>>(req)) ?? {}, meta), 201);
+    }
+    if (v1 === "admin/students/search" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await manualEnroll.searchStudents(user, url.searchParams.get("q") ?? ""));
     }
     if (v1 === "admin/enrollments" && method === "GET") {
       const user = await requireAuth(req);
@@ -755,6 +787,23 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     if (v1.match(/^courses\/[^/]+\/live-sessions$/) && method === "POST") {
       const user = await requireAuth(req);
       return json(await liveSessions.create(user, v1.split("/")[1], await readJson(req)), 201);
+    }
+    // A19: join (attendance), end, report
+    if (v1.match(/^live-sessions\/[^/]+\/join$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await liveSessions.join(user, v1.split("/")[1]));
+    }
+    if (v1.match(/^live-sessions\/[^/]+\/end$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await liveSessions.end(user, v1.split("/")[1]));
+    }
+    if (v1.match(/^live-sessions\/[^/]+\/report$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await liveSessions.report(user, v1.split("/")[1]));
+    }
+    if (v1 === "staff/live-report" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await liveSessions.staffReport(user, { course: url.searchParams.get("course") }));
     }
     if (v1.match(/^live-sessions\/[^/]+$/) && method === "PATCH") {
       const user = await requireAuth(req);
@@ -1605,9 +1654,17 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       if (!(file instanceof File)) throw Err.invalidInput("file required");
       return json(await discussions.uploadImage(user, decodeURIComponent(v1.split("/")[1]), file), 201);
     }
+    // A19: a voice message for the class chat (members only)
+    if (v1.match(/^courses\/[^/]+\/discussion\/audio$/) && method === "POST") {
+      const user = await requireAuth(req);
+      const form = await req.formData();
+      const file = form.get("file");
+      if (!(file instanceof File)) throw Err.invalidInput("file required");
+      return json(await discussions.uploadAudio(user, decodeURIComponent(v1.split("/")[1]), file), 201);
+    }
     if (v1.match(/^courses\/[^/]+\/discussion$/) && method === "POST") {
       const user = await requireAuth(req);
-      const body = await readJson<{ body?: string; parent_id?: string | null; image_url?: string | null }>(req);
+      const body = await readJson<{ body?: string; parent_id?: string | null; image_url?: string | null; audio_url?: string | null; audio_seconds?: number | null }>(req);
       return json(await discussions.postMessage(user, decodeURIComponent(v1.split("/")[1]), body ?? {}), 201);
     }
     if (v1.match(/^discussion-messages\/[^/]+$/) && method === "DELETE") {

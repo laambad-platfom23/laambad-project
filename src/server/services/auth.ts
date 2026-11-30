@@ -112,6 +112,7 @@ export async function register(input: {
   address?: string;
   gender?: string;
   password: string;
+  accept_terms?: boolean;
   ip: string;
   userAgent: string;
 }) {
@@ -119,6 +120,8 @@ export async function register(input: {
   const name = input.name.trim();
   if (!email) throw Err.invalidInput("invalid email");
   if (!name) throw Err.invalidInput();
+  // A19: the Terms and the Privacy policy must be accepted to create an account
+  if (input.accept_terms !== true) throw Err.invalidInput("please accept the Terms and the Privacy policy");
   if (input.password.trim().length < 8) throw Err.weakPassword();
 
   const taken = await prisma.user.findFirst({
@@ -156,6 +159,7 @@ export async function register(input: {
       password: hash,
       roleId: role.id,
       isActive: true,
+      termsAcceptedAt: t,
       createdAt: t,
       updatedAt: t,
     },
@@ -421,6 +425,8 @@ export async function googleTicket(profile: { email: string; name: string; pictu
         isActive: true,
         avatarUrl: profile.picture ? profile.picture.slice(0, 1024) : null,
         emailVerifiedAt: t,
+        // the Google button says "By continuing you agree to the Terms and the Privacy policy"
+        termsAcceptedAt: t,
         createdAt: t,
         updatedAt: t,
       },

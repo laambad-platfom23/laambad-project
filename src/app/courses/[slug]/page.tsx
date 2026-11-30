@@ -12,6 +12,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  BrainCircuit,
+  ClipboardList,
   Clock,
   GraduationCap,
   Infinity,
@@ -1130,6 +1132,12 @@ export default function PublicCourseDetailPage() {
                                   <span className="mt-0.5 block text-xs text-muted-foreground">
                                     {lessonList.length} {lessonList.length === 1 ? "lecture" : "lectures"}
                                     {secMins > 0 ? ` · ${formatTotalMinutes(secMins)}` : ""}
+                                    {(() => {
+                                      const its = (course.curriculum_items ?? []).filter((x) => x.section_id === sec.id);
+                                      const q = its.filter((x) => x.kind === "quiz").length;
+                                      const a = its.length - q;
+                                      return `${q ? ` · ${q} ${q === 1 ? "quiz" : "quizzes"}` : ""}${a ? ` · ${a} ${a === 1 ? "assignment" : "assignments"}` : ""}`;
+                                    })()}
                                   </span>
                                 </div>
                               </div>
@@ -1158,9 +1166,44 @@ export default function PublicCourseDetailPage() {
                             style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
                           >
                             <div className="min-h-0 overflow-hidden">
-                              {lessonList.length > 0 ? (
+                              {lessonList.length > 0 || (course.curriculum_items ?? []).some((x) => x.section_id === sec.id) ? (
                                 <ul className="space-y-0 border-t border-[#0B1F3A]/[0.06] bg-muted/40 px-2 py-1 dark:border-border sm:px-3">
-                                  {lessonList.map((l) => {
+                                  {[
+                                    ...lessonList.flatMap((l) => [
+                                      { type: "lesson" as const, l },
+                                      ...(course.curriculum_items ?? [])
+                                        .filter((x) => x.section_id === sec.id && x.lesson_id === l.id)
+                                        .map((it) => ({ type: "item" as const, it })),
+                                    ]),
+                                    ...(course.curriculum_items ?? [])
+                                      .filter((x) => x.section_id === sec.id && (!x.lesson_id || !lessonList.some((l) => l.id === x.lesson_id)))
+                                      .map((it) => ({ type: "item" as const, it })),
+                                  ].map((row) => {
+                                    if (row.type === "item") {
+                                      const it = row.it;
+                                      const Icon = it.kind === "quiz" ? BrainCircuit : ClipboardList;
+                                      return (
+                                        <li key={`${it.kind}-${it.id}`}>
+                                          <div className="flex items-start gap-3 rounded-lg px-2 py-2.5 text-[13px] leading-snug text-gray-700 dark:text-foreground/90 sm:px-3">
+                                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#E84A27]" aria-hidden />
+                                            <span className="min-w-0 flex-1">
+                                              <span className="font-medium text-gray-800 dark:text-foreground/90">{polishLessonTitle(it.title)}</span>
+                                              <span className="ml-2 rounded-full bg-[#E84A27]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E84A27]">
+                                                {it.kind === "quiz" ? "Quiz" : "Assignment"}
+                                              </span>
+                                              {it.kind === "quiz" && it.questions ? (
+                                                <span className="ml-2 text-xs text-gray-500 dark:text-muted-foreground">
+                                                  {it.questions} {it.questions === 1 ? "question" : "questions"}
+                                                  {it.minutes ? ` · ${it.minutes} min` : ""}
+                                                </span>
+                                              ) : null}
+                                            </span>
+                                            {!userHasCourseAccess ? <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden /> : null}
+                                          </div>
+                                        </li>
+                                      );
+                                    }
+                                    const l = row.l;
                                     const locked = !userHasCourseAccess;
                                     const dur = formatLessonDuration(l.duration_minutes);
                                     const learnHref = `/learn/${encodeURIComponent(course.slug)}?lesson=${encodeURIComponent(l.id)}`;
@@ -1222,7 +1265,7 @@ export default function PublicCourseDetailPage() {
                                 </ul>
                               ) : (
                                 <p className="border-t border-[#0B1F3A]/[0.06] px-4 py-3 text-sm text-gray-500 dark:border-border dark:text-muted-foreground">
-                                  No lessons in this module yet.
+                                  Nothing in this module yet.
                                 </p>
                               )}
                             </div>

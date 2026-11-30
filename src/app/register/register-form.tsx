@@ -75,6 +75,8 @@ export function RegisterForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  // A19: the Terms of service and the Privacy policy must be accepted
+  const [accepted, setAccepted] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +101,10 @@ export function RegisterForm() {
       toast.error(`Password must be at least ${MIN_PASSWORD_LEN} characters`);
       return;
     }
+    if (!accepted) {
+      toast.error("Please accept the Terms of service and the Privacy policy");
+      return;
+    }
 
     setLoading(true);
     try {
@@ -109,6 +115,7 @@ export function RegisterForm() {
         gender,
         username: userTrim,
         password,
+        accept_terms: true,
       });
       login(data.access_token || data.token, data.refresh_token);
       let profile;
@@ -147,7 +154,12 @@ export function RegisterForm() {
           </CardHeader>
           <CardContent className="p-5 sm:p-7">
             {/* A17: one click, no password (the account is created with the Google e-mail, already verified) */}
-            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-4 rounded-full" />
+            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-2 rounded-full" />
+            <p className="mb-4 text-center text-[11px] text-muted-foreground">
+              By continuing with Google you agree to the{" "}
+              <Link href="/terms" className="underline hover:text-brand">Terms</Link> and the{" "}
+              <Link href="/privacy" className="underline hover:text-brand">Privacy policy</Link>.
+            </p>
             <div className="mb-5 flex items-center gap-3 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" /> or with your e-mail <span className="h-px flex-1 bg-border" />
             </div>
@@ -245,6 +257,27 @@ export function RegisterForm() {
                   </Button>
                 </div>
               </Field>
+
+              <label className="flex items-start gap-2.5 text-sm text-muted-foreground sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={accepted}
+                  onChange={(e) => setAccepted(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]"
+                  required
+                />
+                <span>
+                  I agree to the{" "}
+                  <Link href="/terms" target="_blank" className="font-semibold text-brand hover:underline">
+                    Terms of service
+                  </Link>{" "}
+                  and the{" "}
+                  <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">
+                    Privacy policy
+                  </Link>
+                  .
+                </span>
+              </label>
 
               <div className="sm:col-span-2">
                 <Button

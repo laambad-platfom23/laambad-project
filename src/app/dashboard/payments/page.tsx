@@ -1,14 +1,15 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { BookOpen, Clock, CreditCard, DollarSign, GraduationCap, Receipt } from "lucide-react";
+import { BookOpen, CreditCard, GraduationCap } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
-import { OrdersTable, StatusPill, formatMoney } from "@/components/dashboard/orders-table";
-import { ordersApi, type OrderList } from "@/services/api/orders";
+import { StatusPill, formatMoney } from "@/components/dashboard/orders-table";
+import { ordersApi } from "@/services/api/orders";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
@@ -25,47 +26,13 @@ export default function PaymentsPage() {
   return isAdminUser(user) ? <AdminPayments /> : <MyPayments />;
 }
 
+/** A19: admins have one page for orders and payments */
 function AdminPayments() {
-  const [list, setList] = useState<OrderList | undefined>();
-  const onData = useCallback((d: OrderList | undefined) => d && setList(d), []);
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-          <CreditCard className="h-7 w-7 text-primary" /> Payments
-        </h1>
-        <p className="mt-1 text-muted-foreground">Every course and book payment — filter by status, type or search.</p>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
-        <SummaryCard icon={DollarSign} tone="bg-success-soft text-success" label="Received (current filters)">
-          {!list ? "…" : list.received.length ? list.received.map((r) => <div key={r.currency}>{formatMoney(r.amount, r.currency)}</div>) : formatMoney(0, "USD")}
-        </SummaryCard>
-        <SummaryCard icon={Clock} tone="bg-warning-soft text-warning" label="Waiting for approval">
-          {list ? list.counts.pending.toLocaleString() : "…"}
-        </SummaryCard>
-        <SummaryCard icon={Receipt} tone="bg-brand-soft text-brand" label="Orders (current filters)">
-          {list ? list.counts.all.toLocaleString() : "…"}
-        </SummaryCard>
-      </div>
-      <OrdersTable defaultStatus="all" onData={onData} />
-    </div>
-  );
-}
-
-function SummaryCard({ icon: Icon, tone, label, children }: { icon: typeof Clock; tone: string; label: string; children: React.ReactNode }) {
-  return (
-    <Card className="border-none shadow-sm">
-      <CardContent className="flex items-center gap-4 p-5">
-        <div className={`rounded-2xl p-3 ${tone}`}>
-          <Icon className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{label}</p>
-          <div className="space-y-0.5 text-2xl font-bold">{children}</div>
-        </div>
-      </CardContent>
-    </Card>
-  );
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/dashboard/orders");
+  }, [router]);
+  return <Skeleton className="h-48 rounded-xl" />;
 }
 
 function MyPayments() {

@@ -69,7 +69,7 @@ type NavItem = {
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
   needs?: "diplomas" | "books" | "paths";
 };
@@ -107,17 +107,11 @@ const studentNavItems: NavItem[] = [
 const staffNavItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   {
-    label: "Orders",
+    label: "Orders & payments",
     href: "/dashboard/orders",
     icon: ShoppingBag,
     visible: (u) => isAdminUser(u),
     badge: "pendingOrders",
-  },
-  {
-    label: "Payments",
-    href: "/dashboard/payments",
-    icon: CreditCard,
-    // Instructors may open the page but see only their own; admin sees institute list.
   },
   { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: (u) => isAdminUser(u) },
   // A18: discounts, commission and payouts
@@ -168,6 +162,7 @@ const staffNavItems: NavItem[] = [
   { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: (u) => isAdminUser(u) },
   { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
   { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: (u) => !isAdminUser(u) },
+  { label: "Instructor applications", href: "/dashboard/instructor-applications", icon: GraduationCap, visible: (u) => isAdminUser(u), badge: "pendingApplications" },
   {
     label: "Users",
     href: "/dashboard/users",
@@ -248,6 +243,13 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 120_000,
   });
+  // A19: "Become an instructor" applications waiting for an admin
+  const { data: pendingApplications } = useQuery({
+    queryKey: ["instructor-applications-count"],
+    queryFn: () => apiClient.get<{ total: number }>("/api/v1/admin/instructor-applications/count").then((r) => r.data.total),
+    enabled: showOrders,
+    refetchInterval: 300_000,
+  });
   // students: hide "My diplomas" / "Books" / "My learning paths" until they have one
   const { data: myNav } = useQuery({
     queryKey: ["student-nav", user?.id ?? ""],
@@ -271,7 +273,9 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
           ? pendingBooks
           : b === "pendingWithdrawals" && pendingWithdrawals
             ? pendingWithdrawals
-            : 0;
+            : b === "pendingApplications" && pendingApplications
+              ? pendingApplications
+              : 0;
 
   // The drawer on mobile is always full width; the icon rail only exists on desktop.
   const [isDesktop, setIsDesktop] = useState(true);

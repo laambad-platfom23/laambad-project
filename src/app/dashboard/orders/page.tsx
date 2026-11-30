@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ShoppingBag } from "lucide-react";
-import { OrdersTable } from "@/components/dashboard/orders-table";
+import { OrdersSummary } from "@/components/dashboard/orders-summary";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 
@@ -19,13 +19,13 @@ export default function OrdersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight">
-          <ShoppingBag className="h-7 w-7 text-brand" /> Orders
+          <ShoppingBag className="h-7 w-7 text-brand" /> Orders &amp; payments
         </h1>
         <p className="mt-1 text-muted-foreground">
           Course and book orders. Check the money arrived, then approve to open the course or book for the student — or give a coupon.
         </p>
       </div>
-      {user ? <OrdersTable defaultStatus="pending" /> : null}
+      {user ? <OrdersSummary /> : null}
       <p className="text-sm text-muted-foreground">
         Coupons are managed on the{" "}
         <Link href="/dashboard/coupons" className="font-medium text-brand hover:underline">

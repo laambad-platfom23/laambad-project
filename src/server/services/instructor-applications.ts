@@ -1,0 +1,201 @@
+/**
+ * A19 — "Become an instructor": anyone can apply on /instructor/apply (accepting the Instructor terms);
+ * an admin approves (the account becomes an instructor; a new account is created when the e-mail has none)
+ * or rejects with a reason. The applicant is told by e-mail. Instructors then sign in at /instructor only.
+ */
+import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
+import { prisma, newId, now } from "@/lib/db";
+import { ApiError, Err } from "@/lib/api/errors";
+import type { AuthUser } from "@/lib/auth/request";
+import { assertUuid } from "@/lib/uuid";
+import { noticeMail, sendEmail } from "@/server/email";
+import { siteUrl } from "@/server/notify";
+import { channelOn } from "@/server/notification-rules";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+
+type ApplyInput = {
+  name?: unknown;
+  email?: unknown;
+  phone?: unknown;
+  expertise?: unknown;
+  bio?: unknown;
+  course_idea?: unknown;
+  links?: unknown;
+  accept_terms?: unknown;
+};
+
+/** POST instructor-applications (public) */
+export async function apply(input: ApplyInput) {
+  const name = text(input.name, 160);
+  const email = text(input.email, 255).toLowerCase();
+  const expertise = text(input.expertise, 200);
+  const bio = text(input.bio, 4000);
+  if (!name) throw Err.invalidInput("write your full name");
+  if (!EMAIL_RE.test(email)) throw Err.invalidInput("write a valid e-mail address");
+  if (!expertise) throw Err.invalidInput("write what you teach");
+  if (bio.length < 40) throw Err.invalidInput("tell us a little more about yourself (at least 40 characters)");
+  if (input.accept_terms !== true) throw Err.invalidInput("you must accept the Instructor terms");
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
+    select: { id: true, role: { select: { slug: true } } },
+  });
+  if (user && (user.role.slug === "instructor" || user.role.slug === "admin")) {
+    throw new ApiError(409, "already_instructor", "This e-mail already has an instructor account. Sign in at laambad.online/instructor.");
+  }
+  const open = await prisma.instructorApplication.count({ where: { email: { equals: email, mode: "insensitive" }, status: "pending" } });
+  if (open) throw new ApiError(409, "already_applied", "We already have your application. We will e-mail you when it is reviewed.");
+  const t = now();
+  const row = await prisma.instructorApplication.create({
+    data: {
+      id: newId(),
+      userId: user?.id ?? null,
+      name,
+      email,
+      phone: text(input.phone, 40) || null,
+      expertise,
+      bio,
+      courseIdea: text(input.course_idea, 4000) || null,
+      links: text(input.links, 1000) || null,
+      status: "pending",
+      termsAcceptedAt: t,
+      createdAt: t,
+    },
+  });
+  // tell the admins (bell)
+  const admins = await prisma.user.findMany({ where: { deletedAt: null, isActive: true, role: { slug: "admin" } }, select: { id: true }, take: 50 });
+  if (admins.length && (await channelOn("instructor_application", "in_app"))) {
+    await prisma.notification.createMany({
+      data: admins.map((a) => ({
+        id: newId(),
+        userId: a.id,
+        type: "instructor_application",
+        title: `New instructor application: ${name}`,
+        body: `${name} wants to teach ${expertise}.`,
+        meta: { link: "/dashboard/instructor-applications" },
+        createdAt: t,
+        updatedAt: t,
+      })),
+    });
+  }
+  return { ok: true, id: row.id };
+}
+
+function view(a: Awaited<ReturnType<typeof prisma.instructorApplication.findMany>>[number]) {
+  return {
+    id: a.id,
+    name: a.name,
+    email: a.email,
+    phone: a.phone,
+    expertise: a.expertise,
+    bio: a.bio,
+    course_idea: a.courseIdea,
+    links: a.links,
+    status: a.status,
+    admin_note: a.adminNote,
+    has_account: !!a.userId,
+    created_at: a.createdAt.toISOString(),
+    reviewed_at: a.reviewedAt?.toISOString() ?? null,
+  };
+}
+
+/** GET admin/instructor-applications?status= */
+export async function list(user: AuthUser, status?: string | null) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const s = ["pending", "approved", "rejected"].includes(String(status)) ? String(status) : null;
+  const [rows, counts] = await Promise.all([
+    prisma.instructorApplication.findMany({ where: s ? { status: s } : {}, orderBy: { createdAt: "desc" }, take: 200 }),
+    prisma.instructorApplication.groupBy({ by: ["status"], _count: { _all: true } }),
+  ]);
+  return { counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])), data: rows.map(view) };
+}
+
+/** pending count (sidebar badge) */
+export async function pendingCount(user: AuthUser) {
+  if (user.role !== "admin") throw Err.forbidden();
+  return { total: await prisma.instructorApplication.count({ where: { status: "pending" } }) };
+}
+
+/** POST admin/instructor-applications/:id {action: approve|reject, note} */
+export async function review(admin: AuthUser, id: string, input: { action?: unknown; note?: unknown }) {
+  if (admin.role !== "admin") throw Err.forbidden();
+  assertUuid(id, "application not found");
+  const action = String(input.action ?? "");
+  if (action !== "approve" && action !== "reject") throw Err.invalidInput("action must be approve or reject");
+  const note = text(input.note, 1000) || null;
+  if (action === "reject" && !note) throw Err.invalidInput("write why the application is rejected");
+  const a = await prisma.instructorApplication.findFirst({ where: { id } });
+  if (!a) throw Err.notFound("application not found");
+  if (a.status !== "pending") throw Err.conflict("not_pending", "this application was already reviewed");
+  const t = now();
+  let created = false;
+  if (action === "approve") {
+    const role = await prisma.role.findFirst({ where: { slug: "instructor" }, select: { id: true } });
+    if (!role) throw Err.notFound("instructor role not found");
+    const user = await prisma.user.findFirst({ where: { email: { equals: a.email, mode: "insensitive" }, deletedAt: null }, select: { id: true } });
+    if (user) {
+      await prisma.user.update({ where: { id: user.id }, data: { roleId: role.id, updatedAt: t } });
+      await prisma.instructorApplication.update({ where: { id }, data: { userId: user.id } });
+    } else {
+      // a new account: the person sets the password with "Forgot password" (proves the e-mail is theirs)
+      const id2 = newId();
+      const base = a.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 24) || "instructor";
+      await prisma.user.create({
+        data: {
+          id: id2,
+          name: a.name,
+          email: a.email,
+          username: `${base}_${id2.slice(0, 6)}`,
+          phone: a.phone,
+          password: await bcrypt.hash(randomBytes(24).toString("base64url"), 12),
+          roleId: role.id,
+          isActive: true,
+          termsAcceptedAt: a.termsAcceptedAt,
+          createdAt: t,
+          updatedAt: t,
+        },
+      });
+      await prisma.instructorApplication.update({ where: { id }, data: { userId: id2 } });
+      created = true;
+    }
+  }
+  await prisma.instructorApplication.update({
+    where: { id },
+    data: { status: action === "approve" ? "approved" : "rejected", adminNote: note, reviewedAt: t, reviewedBy: admin.user_id },
+  });
+  try {
+    await prisma.auditLog.create({
+      data: { id: newId(), createdAt: t, userId: admin.user_id, roleSlug: admin.role, method: "POST", path: `admin/instructor-applications/${id}`, statusCode: BigInt(200), metadata: { action, email: a.email, created } },
+    });
+  } catch {
+    /* best effort */
+  }
+  const site = siteUrl();
+  const mail =
+    action === "approve"
+      ? noticeMail({
+          to: a.email,
+          name: a.name,
+          subject: "You are now a Laambad instructor",
+          title: "Welcome to the Laambad instructors",
+          lines: created
+            ? [
+                "Your application was approved and your instructor account is ready.",
+                `First set your password: open ${site}/forgot-password and enter this e-mail address.`,
+                `Then sign in at ${site}/instructor.`,
+              ]
+            : [`Your application was approved. Sign in at ${site}/instructor with your Laambad account.`],
+          cta: { label: created ? "Set my password" : "Sign in as instructor", url: created ? `${site}/forgot-password` : `${site}/instructor` },
+        })
+      : noticeMail({
+          to: a.email,
+          name: a.name,
+          subject: "Your Laambad instructor application",
+          title: "About your instructor application",
+          lines: ["Thank you for applying to teach on Laambad. We cannot approve your application for now.", `Reason: ${note}`],
+        });
+  const sent = await sendEmail(mail).catch(() => ({ ok: false }));
+  return { ok: true, status: action === "approve" ? "approved" : "rejected", account_created: created, email_sent: sent.ok };
+}

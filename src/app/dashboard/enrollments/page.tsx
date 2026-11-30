@@ -40,6 +40,7 @@ import type { AdminEnrollmentRow, EnrolledCourseDTO } from "@/types";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { OrdersTable } from "@/components/dashboard/orders-table";
+import { ManualEnrollButton } from "@/components/dashboard/manual-enroll-dialog";
 import { isAdminUser } from "@/lib/auth-routing";
 import { enrollmentStatusClass, enrollmentStatusLabel, paymentMethodLabel } from "@/lib/payment-labels";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -339,7 +340,10 @@ function CourseEnrollments() {
 
       <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Enrollments</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">Enrollments</h1>
+          {isAdmin ? <ManualEnrollButton /> : null}
+        </div>
         {isAdmin ? (
           <p className="text-muted-foreground">
             All student enrollments across the institute. <strong>Payment status</strong> controls lesson access;{" "}

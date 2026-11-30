@@ -28,12 +28,15 @@ export type DiscussionMessage = {
   id: string;
   body: string;
   image_url: string | null;
+  /** A19: voice message */
+  audio_url?: string | null;
+  audio_seconds?: number | null;
   deleted: boolean;
   is_pinned: boolean;
   created_at: string;
   mine: boolean;
   author: { id: string; name: string; avatar_url: string | null; badge: "Instructor" | "Admin" | null };
-  reply_to: { id: string; author_name: string; mine: boolean; body: string; has_image: boolean; deleted: boolean } | null;
+  reply_to: { id: string; author_name: string; mine: boolean; body: string; has_image: boolean; has_audio?: boolean; deleted: boolean } | null;
   can_delete: boolean;
   /** A13: my messages only — how many members have seen it */
   seen_count?: number;
@@ -85,11 +88,19 @@ export const discussionsApi = {
       timeout: 120_000,
     });
   },
-  post: (course: string, body: string, parentId?: string | null, imageUrl?: string | null) =>
+  /** A19: a voice message (WebM / MP4 / Ogg audio, max 3 minutes) */
+  uploadAudio: (course: string, file: Blob, name: string) => {
+    const form = new FormData();
+    form.append("file", file, name);
+    return apiClient.post<{ url: string }>(`/api/v1/courses/${encodeURIComponent(course)}/discussion/audio`, form, { timeout: 120_000 });
+  },
+  post: (course: string, body: string, parentId?: string | null, imageUrl?: string | null, audio?: { url: string; seconds: number } | null) =>
     apiClient.post<DiscussionMessage>(`/api/v1/courses/${encodeURIComponent(course)}/discussion`, {
       body,
       parent_id: parentId ?? null,
       image_url: imageUrl ?? null,
+      audio_url: audio?.url ?? null,
+      audio_seconds: audio?.seconds ?? null,
     }),
   remove: (id: string) => apiClient.delete(`/api/v1/discussion-messages/${id}`),
   pin: (id: string, pinned: boolean) => apiClient.patch(`/api/v1/discussion-messages/${id}/pin`, { pinned }),

@@ -102,8 +102,9 @@ export function LoginForm() {
     }
     if (isStaffUser(profile)) {
       logout();
-      toast.error("Staff and instructors must sign in at the dashboard — not on the student page.");
-      router.push("/dashboard");
+      const admin = (profile.role ?? profile.role_slug) === "admin";
+      toast.error(admin ? "Administrators sign in at laambad.online/admin." : "Instructors sign in at laambad.online/instructor.");
+      router.push(admin ? "/admin" : "/instructor");
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
@@ -159,8 +160,9 @@ export function LoginForm() {
       }
       if (isStaffUser(profile)) {
         logout();
-        toast.error("Staff and instructors must sign in at the dashboard — not on the student page.");
-        router.push("/dashboard");
+        const admin = (profile.role ?? profile.role_slug) === "admin";
+        toast.error(admin ? "Administrators sign in at laambad.online/admin." : "Instructors sign in at laambad.online/instructor.");
+        router.push(admin ? "/admin" : "/instructor");
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });

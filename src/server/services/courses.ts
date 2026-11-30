@@ -442,13 +442,70 @@ export async function publicBySlug(slug: string) {
     },
   });
   if (!course) throw Err.notFound("course not found");
-  const [mapped, rating] = await Promise.all([
+  const [mapped, rating, items] = await Promise.all([
     mapCourse(course, { includeSections: true, redactLessons: true }),
     courseRating(course.id),
+    publicCurriculumItems(course.id, new Set(course.sections.map((s) => s.id))),
   ]);
   // A5: required courses, shown on the course page
   const required = await prerequisites.listFor(course.id);
-  return { ...withoutInstructorEmail(mapped), rating, prerequisites: required.filter((r) => r.status === "published") };
+  return {
+    ...withoutInstructorEmail(mapped),
+    rating,
+    prerequisites: required.filter((r) => r.status === "published"),
+    curriculum_items: items,
+  };
+}
+
+/**
+ * The course page's "Course content" also lists the quizzes and assignments (title and place only — never
+ * the questions or answers): published quizzes with questions and published assignments of live topics.
+ */
+async function publicCurriculumItems(courseId: string, liveSections: Set<string>) {
+  const [quizzes, assignments] = await Promise.all([
+    prisma.quiz.findMany({
+      where: { courseId, deletedAt: null, published: true, sectionId: { not: null } },
+      select: {
+        id: true,
+        title: true,
+        sectionId: true,
+        lessonId: true,
+        sortOrder: true,
+        timeLimitSecs: true,
+        _count: { select: { questions: { where: { deletedAt: null } } } },
+      },
+    }),
+    prisma.assignment.findMany({
+      where: { courseId, deletedAt: null, published: true, sectionId: { not: null } },
+      select: { id: true, title: true, sectionId: true, lessonId: true, sortOrder: true },
+    }),
+  ]);
+  return [
+    ...quizzes
+      .filter((q) => q.sectionId && liveSections.has(q.sectionId) && q._count.questions > 0)
+      .map((q) => ({
+        id: q.id,
+        kind: "quiz" as const,
+        title: decodeHtmlEntities(q.title),
+        section_id: q.sectionId!,
+        lesson_id: q.lessonId,
+        sort_order: Number(q.sortOrder ?? 0),
+        questions: q._count.questions,
+        minutes: q.timeLimitSecs ? Math.round(Number(q.timeLimitSecs) / 60) : null,
+      })),
+    ...assignments
+      .filter((a) => a.sectionId && liveSections.has(a.sectionId))
+      .map((a) => ({
+        id: a.id,
+        kind: "assignment" as const,
+        title: decodeHtmlEntities(a.title),
+        section_id: a.sectionId!,
+        lesson_id: a.lessonId,
+        sort_order: Number(a.sortOrder ?? 0),
+        questions: null,
+        minutes: null,
+      })),
+  ].sort((a, b) => a.sort_order - b.sort_order);
 }
 
 /** Real rating from the migrated reviews (approved only, as WordPress showed them). */

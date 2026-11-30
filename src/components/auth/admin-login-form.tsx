@@ -239,6 +239,19 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
             </Button>
           </form>
 
+          {audience === "instructor" ? (
+            <Link
+              href="/instructor/apply"
+              className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/40 px-4 py-3 text-sm transition hover:bg-brand-soft"
+            >
+              <span>
+                <span className="block font-semibold text-foreground">Not an instructor yet?</span>
+                <span className="block text-xs text-muted-foreground">Apply to teach on Laambad</span>
+              </span>
+              <span className="shrink-0 font-semibold text-brand">Apply →</span>
+            </Link>
+          ) : null}
+
           <div className="mt-6 flex items-center justify-between text-sm">
             <Link
               href="/"

@@ -22,6 +22,10 @@ const PAGE = 60;
 const ONLINE_MS = 30_000;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // Vercel functions accept ~4.5 MB request bodies; the browser shrinks photos first
 const IMAGE_PATH = /^\/uploads\/discussion\/[0-9a-f-]{36}\.(jpg|png|webp|gif)$/;
+// A19 voice messages: at most 3 minutes, ~3 MB
+const AUDIO_PATH = /^\/uploads\/discussion\/[0-9a-f-]{36}\.(webm|ogg|m4a|mp3)$/;
+const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const MAX_AUDIO_SECONDS = 180;
 
 async function courseForRoom(courseIdOrSlug: string) {
   const course = await prisma.course.findFirst({
@@ -47,12 +51,14 @@ const SELECT = {
   parentId: true,
   body: true,
   imageUrl: true,
+  audioUrl: true,
+  audioSeconds: true,
   isPinned: true,
   createdAt: true,
   userId: true,
   deletedAt: true,
   user: AUTHOR,
-  parent: { select: { id: true, body: true, imageUrl: true, deletedAt: true, user: { select: { id: true, name: true } } } },
+  parent: { select: { id: true, body: true, imageUrl: true, audioUrl: true, deletedAt: true, user: { select: { id: true, name: true } } } },
 } as const;
 
 type Row = {
@@ -60,12 +66,14 @@ type Row = {
   parentId: string | null;
   body: string;
   imageUrl: string | null;
+  audioUrl: string | null;
+  audioSeconds: number | null;
   isPinned: boolean;
   createdAt: Date;
   userId: string;
   deletedAt: Date | null;
   user: { id: string; name: string; avatarUrl: string | null; role: { slug: string } };
-  parent: { id: string; body: string; imageUrl: string | null; deletedAt: Date | null; user: { id: string; name: string } } | null;
+  parent: { id: string; body: string; imageUrl: string | null; audioUrl?: string | null; deletedAt: Date | null; user: { id: string; name: string } } | null;
 };
 
 function view(m: Row, me: AuthUser, moderator: boolean, instructorId: string) {
@@ -75,6 +83,8 @@ function view(m: Row, me: AuthUser, moderator: boolean, instructorId: string) {
     id: m.id,
     body: deleted ? "" : m.body,
     image_url: deleted ? null : m.imageUrl,
+    audio_url: deleted ? null : m.audioUrl,
+    audio_seconds: deleted ? null : m.audioSeconds,
     deleted,
     is_pinned: !deleted && m.isPinned,
     created_at: m.createdAt.toISOString(),
@@ -92,6 +102,7 @@ function view(m: Row, me: AuthUser, moderator: boolean, instructorId: string) {
           mine: m.parent.user.id === me.user_id,
           body: m.parent.deletedAt ? "" : m.parent.body.slice(0, 160),
           has_image: !m.parent.deletedAt && !!m.parent.imageUrl,
+          has_audio: !m.parent.deletedAt && !!m.parent.audioUrl,
           deleted: !!m.parent.deletedAt,
         }
       : null,
@@ -292,6 +303,52 @@ function imageKind(b: Uint8Array): { ext: "jpg" | "png" | "gif" | "webp"; type: 
   return null;
 }
 
+/** A19: the audio type from the file's bytes (WebM/Opus from Chrome & Android, MP4/AAC from iPhone, Ogg, MP3). */
+function audioKind(b: Uint8Array): { ext: "webm" | "ogg" | "m4a" | "mp3"; type: string } | null {
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { ext: "webm", type: "audio/webm" };
+  if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return { ext: "ogg", type: "audio/ogg" };
+  if (b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70) return { ext: "m4a", type: "audio/mp4" };
+  if ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { ext: "mp3", type: "audio/mpeg" };
+  return null;
+}
+
+/** A19: upload one voice message for the room (members only), max 3 MB. */
+export async function uploadAudio(user: AuthUser, courseIdOrSlug: string, file: File) {
+  const course = await courseForRoom(courseIdOrSlug);
+  await requireMember(user, course);
+  if (file.size > MAX_AUDIO_BYTES) throw Err.invalidInput("voice message too long (max 3 minutes)");
+  if (file.size < 200) throw Err.invalidInput("the recording is empty");
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const kind = audioKind(buf);
+  if (!kind) throw Err.invalidInput("unsupported audio format");
+  const saved = await savePublicUpload("discussion", `voice.${kind.ext}`, Buffer.from(buf), kind.type);
+  return { url: saved.url };
+}
+
+/** Accept only voice messages uploaded through uploadAudio (our storage, our folder, our naming). */
+function cleanAudioUrl(raw: unknown): string | null {
+  const s = String(raw ?? "").trim();
+  if (!s) return null;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    throw Err.invalidInput("invalid voice message");
+  }
+  const app = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  const okHost =
+    (u.protocol === "https:" && u.hostname.endsWith(".public.blob.vercel-storage.com")) ||
+    (() => {
+      try {
+        return new URL(app).host === u.host;
+      } catch {
+        return false;
+      }
+    })();
+  if (!okHost || !AUDIO_PATH.test(u.pathname)) throw Err.invalidInput("invalid voice message");
+  return `${u.origin}${u.pathname}`;
+}
+
 /** Upload one image for the room (members only). The type is taken from the file's bytes, not its name. */
 export async function uploadImage(user: AuthUser, courseIdOrSlug: string, file: File) {
   const course = await courseForRoom(courseIdOrSlug);
@@ -331,16 +388,19 @@ function cleanImageUrl(raw: unknown): string | null {
 export async function postMessage(
   user: AuthUser,
   courseIdOrSlug: string,
-  input: { body?: string; parent_id?: string | null; image_url?: string | null }
+  input: { body?: string; parent_id?: string | null; image_url?: string | null; audio_url?: string | null; audio_seconds?: number | null }
 ) {
   const course = await courseForRoom(courseIdOrSlug);
   const { moderator } = await requireMember(user, course);
+  const audioUrl = cleanAudioUrl(input.audio_url);
+  const secs = Math.round(Number(input.audio_seconds));
+  const audioSeconds = audioUrl && Number.isFinite(secs) && secs > 0 ? Math.min(MAX_AUDIO_SECONDS, secs) : null;
   const body = String(input.body ?? "")
     .replace(/\r\n/g, "\n")
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim();
   const imageUrl = cleanImageUrl(input.image_url);
-  if (!body && !imageUrl) throw Err.invalidInput("message is empty");
+  if (!body && !imageUrl && !audioUrl) throw Err.invalidInput("message is empty");
   if (body.length > MAX_BODY) throw Err.invalidInput(`message is too long (max ${MAX_BODY} characters)`);
 
   let parentId: string | null = null;
@@ -362,12 +422,12 @@ export async function postMessage(
   if (recent >= 10) throw new ApiError(429, "too_many_requests", "You are sending messages too fast. Wait a moment.");
 
   const row = await prisma.courseDiscussionMessage.create({
-    data: { id: newId(), courseId: course.id, userId: user.user_id, parentId, body, imageUrl, createdAt: t, updatedAt: t },
+    data: { id: newId(), courseId: course.id, userId: user.user_id, parentId, body, imageUrl, audioUrl, audioSeconds, createdAt: t, updatedAt: t },
     select: SELECT,
   });
   const link = `/dashboard/discussions/${encodeURIComponent(course.slug)}`;
   const className = decodeHtmlEntities(course.title);
-  const preview = body ? (body.length > 200 ? `${body.slice(0, 197)}…` : body) : "📷 Photo";
+  const preview = body ? (body.length > 200 ? `${body.slice(0, 197)}…` : body) : audioUrl ? "🎤 Voice message" : "📷 Photo";
   if (row.parent && row.parent.user.id !== user.user_id) {
     const away = !(await inChatNow(course.id, row.parent.user.id));
     notify({

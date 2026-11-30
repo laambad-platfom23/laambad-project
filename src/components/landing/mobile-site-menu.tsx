@@ -214,7 +214,7 @@ export function MobileSiteMenu({ className }: { className?: string }) {
         <div className="space-y-2 border-t border-border bg-background px-5 py-4">
           {!staff ? (
             <Link
-              href="/instructor"
+              href="/instructor/apply"
               onClick={close}
               className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-[#E84A27] text-sm font-semibold text-[#E84A27] transition hover:bg-[#E84A27] hover:text-white"
             >

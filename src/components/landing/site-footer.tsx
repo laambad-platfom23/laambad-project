@@ -120,7 +120,7 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/register" className="transition-colors hover:text-[#FF8A66]">
+                <Link href="/instructor/apply" className="transition-colors hover:text-[#FF8A66]">
                   Become a Teacher
                 </Link>
               </li>
@@ -140,13 +140,18 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="#" className="transition-colors hover:text-[#FF8A66]">
+                <Link href="/terms" className="transition-colors hover:text-[#FF8A66]">
                   Terms of Service
                 </Link>
               </li>
               <li>
-                <Link href="#" className="transition-colors hover:text-[#FF8A66]">
+                <Link href="/privacy" className="transition-colors hover:text-[#FF8A66]">
                   Privacy Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/instructor-terms" className="transition-colors hover:text-[#FF8A66]">
+                  Instructor terms
                 </Link>
               </li>
               <li>

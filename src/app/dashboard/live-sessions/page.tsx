@@ -19,6 +19,7 @@ import { getApiErrorMessage } from "@/lib/utils";
 import { normalizeMeetUrl } from "@/lib/meet-url";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
+import { PastSessionsReport } from "@/components/learning/live-report";
 import { usePaged } from "@/hooks/use-paged";
 
 /** A5: live classes on Google Meet. Instructors connect Google and schedule; students join. */
@@ -67,13 +68,21 @@ function LiveSessionsInner() {
           <div className="space-y-4">
             <div className="divide-y overflow-hidden rounded-xl border bg-card">
               {paged.slice.map((s) => (
-                <SessionRow key={s.id} s={s} staff={staff} onCancel={() => window.confirm(`Cancel "${s.title}"?`) && cancel.mutate(s.id)} />
+                <SessionRow
+                  key={s.id}
+                  s={s}
+                  staff={staff}
+                  onCancel={() => window.confirm(`Cancel "${s.title}"?`) && cancel.mutate(s.id)}
+                  onChanged={() => qc.invalidateQueries({ queryKey: ["live-mine"] })}
+                />
               ))}
             </div>
             <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="sessions" />
           </div>
         )}
       </div>
+      {/* A19: attendance of past sessions (staff) */}
+      {staff ? <PastSessionsReport /> : null}
     </div>
   );
 }
@@ -91,6 +100,7 @@ function InstructorTools() {
   const [description, setDescription] = useState("");
   const [start, setStart] = useState("");
   const [duration, setDuration] = useState("60");
+  const [repeat, setRepeat] = useState("1");
   const [manualUrl, setManualUrl] = useState("");
 
   const connect = useMutation({
@@ -117,9 +127,10 @@ function InstructorTools() {
         starts_at: new Date(start).toISOString(),
         duration_min: Number(duration),
         meet_url: needsLink && meetUrl ? meetUrl : undefined,
+        repeat_weeks: Number(repeat),
       }),
     onSuccess: () => {
-      toast.success("Session scheduled — students of the course were told");
+      toast.success(Number(repeat) > 1 ? `${repeat} weekly sessions scheduled — students of the course were told` : "Session scheduled — students of the course were told");
       setTitle("");
       setDescription("");
       setStart("");
@@ -198,6 +209,17 @@ function InstructorTools() {
           <div className="space-y-1.5">
             <Label>Duration (minutes)</Label>
             <Input type="number" min={10} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Repeat</Label>
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
+              <option value="1">Only once</option>
+              {[2, 3, 4, 6, 8, 10, 12].map((n) => (
+                <option key={n} value={n}>
+                  Every week, {n} sessions (same day and time)
+                </option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label>Description (optional)</Label>

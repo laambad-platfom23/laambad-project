@@ -70,7 +70,7 @@ export default function LandingPage() {
                   className="h-11 rounded-full border-2 border-[#0B1F3A]/80 bg-white/90 px-7 text-sm font-semibold text-[#0B1F3A] shadow-sm shadow-[#0B1F3A]/10 backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:border-[#0B1F3A] hover:bg-[#0B1F3A] hover:text-white dark:border-white dark:bg-transparent dark:text-white dark:shadow-none dark:hover:bg-white dark:hover:text-[#0B1F3A] sm:text-base"
                   asChild
                 >
-                  <Link href="/instructor" className="inline-flex items-center gap-2 text-inherit">
+                  <Link href="/instructor/apply" className="inline-flex items-center gap-2 text-inherit">
                     <GraduationCap className="h-4 w-4 shrink-0 text-inherit transition-transform duration-300 group-hover:scale-110" aria-hidden />
                     Be Instructor
                   </Link>

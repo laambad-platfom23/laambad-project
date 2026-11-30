@@ -29,6 +29,8 @@ model User {
   mustResetPassword   Boolean   @default(false) @map("must_reset_password")
   /// A1 (prisma/app-sql/A1-email-verification.sql): null = e-mail not verified yet
   emailVerifiedAt     DateTime? @map("email_verified_at") @db.Timestamptz()
+  /// A19: Terms + Privacy accepted (sign up)
+  termsAcceptedAt     DateTime? @map("terms_accepted_at") @db.Timestamptz()
   /// A2: WhatsApp reminders only with consent (null = no consent)
   whatsappPhone       String?   @map("whatsapp_phone") @db.VarChar(30)
   whatsappConsentAt   DateTime? @map("whatsapp_consent_at") @db.Timestamptz()
@@ -984,6 +986,9 @@ model CourseDiscussionMessage {
   body      String    @db.Text
   /// A3: optional image (uploaded through the class room)
   imageUrl  String?   @map("image_url") @db.VarChar(1024)
+  /// A19: voice message
+  audioUrl     String?   @map("audio_url") @db.VarChar(1024)
+  audioSeconds Int?      @map("audio_seconds")
   isPinned  Boolean   @default(false) @map("is_pinned")
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
@@ -1293,6 +1298,10 @@ model LiveSession {
   meetUrl       String?  @map("meet_url") @db.VarChar(512)
   googleEventId String?  @map("google_event_id") @db.VarChar(255)
   status        String   @default("scheduled") @db.VarChar(16)
+  /// A19: weekly series, real start / end
+  seriesId      String?   @map("series_id") @db.Uuid
+  startedAt     DateTime? @map("started_at") @db.Timestamptz()
+  endedAt       DateTime? @map("ended_at") @db.Timestamptz()
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz()
 
@@ -1450,4 +1459,37 @@ model NotificationRule {
   updatedBy String?  @map("updated_by") @db.Uuid
 
   @@map("notification_rules")
+}
+
+/// A19: who pressed "Join" on a live session
+model LiveSessionAttendance {
+  sessionId     String   @map("session_id") @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  firstJoinedAt DateTime @default(now()) @map("first_joined_at") @db.Timestamptz()
+  lastJoinedAt  DateTime @default(now()) @map("last_joined_at") @db.Timestamptz()
+  joins         Int      @default(1)
+
+  @@id([sessionId, userId])
+  @@map("live_session_attendance")
+}
+
+/// A19: "Become an instructor" applications
+model InstructorApplication {
+  id              String    @id @db.Uuid
+  userId          String?   @map("user_id") @db.Uuid
+  name            String    @db.VarChar(160)
+  email           String    @db.VarChar(255)
+  phone           String?   @db.VarChar(40)
+  expertise       String    @db.VarChar(200)
+  bio             String    @db.Text
+  courseIdea      String?   @map("course_idea") @db.Text
+  links           String?   @db.Text
+  status          String    @default("pending") @db.VarChar(16)
+  adminNote       String?   @map("admin_note") @db.Text
+  termsAcceptedAt DateTime  @default(now()) @map("terms_accepted_at") @db.Timestamptz()
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz()
+  reviewedBy      String?   @map("reviewed_by") @db.Uuid
+
+  @@map("instructor_applications")
 }

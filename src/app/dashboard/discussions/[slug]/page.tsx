@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { discussionsApi, type DiscussionMessage, type DiscussionPerson, type DiscussionRoom } from "@/services/api/student-features";
 import { cn, getApiErrorMessage, getInitials } from "@/lib/utils";
+import { VoiceNote, VoiceRecorder } from "@/components/learning/voice-recorder";
 import { toast } from "sonner";
 
 const MAX = 2000;
@@ -276,6 +277,21 @@ export default function DiscussionRoomPage() {
     }
   };
 
+  // A19: voice message — upload the recording, then post it (with the reply it answers, if any)
+  const sendVoice = async (audio: Blob, seconds: number, ext: string) => {
+    try {
+      const url = (await discussionsApi.uploadAudio(slug, audio, `voice.${ext}`)).data.url;
+      const { data } = await discussionsApi.post(slug, "", replyTo?.id ?? null, null, { url, seconds });
+      setReplyTo(null);
+      if (detached) backToLatest();
+      scrollToEnd.current = true;
+      setMessages((cur) => mergeById(cur, [data]));
+      refresh();
+    } catch (e) {
+      toast.error(getApiErrorMessage(e, "Could not send the voice message"));
+    }
+  };
+
   const remove = async (m: DiscussionMessage) => {
     if (!window.confirm("Delete this message for everyone?")) return;
     try {
@@ -415,7 +431,7 @@ export default function DiscussionRoomPage() {
           <div className="min-w-0">
             <p className="text-xs font-semibold text-brand">Pinned message{(room?.pinned.length ?? 0) > 1 ? `s (${room?.pinned.length})` : ""}</p>
             <p className="truncate text-sm text-muted-foreground">
-              {pinned.author.name}: {pinned.body || (pinned.image_url ? "📷 Photo" : "")}
+              {pinned.author.name}: {pinned.body || (pinned.image_url ? "📷 Photo" : pinned.audio_url ? "🎤 Voice message" : "")}
             </p>
           </div>
         </button>
@@ -548,7 +564,7 @@ export default function DiscussionRoomPage() {
                     {replyTo.mine ? "You" : replyTo.author.name}
                   </p>
                   <p className="truncate text-sm text-muted-foreground">
-                    {replyTo.body || (replyTo.image_url ? "📷 Photo" : "")}
+                    {replyTo.body || (replyTo.image_url ? "📷 Photo" : replyTo.audio_url ? "🎤 Voice message" : "")}
                   </p>
                 </div>
                 <button type="button" onClick={() => setReplyTo(null)} className="self-start rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="Cancel reply">
@@ -582,6 +598,7 @@ export default function DiscussionRoomPage() {
             void send();
           }}
         >
+          <VoiceRecorder disabled={sending} onSend={sendVoice} showMic={!text.trim() && !image}>
           <input
             ref={fileRef}
             type="file"
@@ -622,14 +639,18 @@ export default function DiscussionRoomPage() {
             placeholder={image ? "Add a caption…" : "Type a message"}
             className="max-h-[140px] min-h-[44px] flex-1 resize-none rounded-3xl bg-white px-4 py-2.5 text-[15px] leading-6 outline-none dark:bg-[#2a3942] dark:text-[#e9edef]"
           />
-          <button
-            type="submit"
-            disabled={sending || (!text.trim() && !image)}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow transition hover:bg-brand-hover disabled:opacity-50"
-            aria-label="Send"
-          >
-            {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal className="h-5 w-5" />}
-          </button>
+          {/* A19: an empty box shows the microphone (voice message); typing shows "Send" */}
+          {text.trim() || image || sending ? (
+            <button
+              type="submit"
+              disabled={sending || (!text.trim() && !image)}
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow transition hover:bg-brand-hover disabled:opacity-50"
+              aria-label="Send"
+            >
+              {sending ? <Loader2 className="h-5 w-5 animate-spin" /> : <SendHorizontal className="h-5 w-5" />}
+            </button>
+          ) : null}
+          </VoiceRecorder>
         </form>
         {text.length > MAX - 200 ? (
           <p className="mt-1 text-right text-[11px] text-muted-foreground">
@@ -899,13 +920,14 @@ function Bubble({
                         {m.reply_to.has_image ? (
                           <ImageIcon className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
                         ) : null}
-                        {m.reply_to.body || (m.reply_to.has_image ? "Photo" : "")}
+                        {m.reply_to.body || (m.reply_to.has_image ? "Photo" : m.reply_to.has_audio ? "🎤 Voice message" : "")}
                       </>
                     )}
                   </span>
                 </span>
               </button>
             ) : null}
+            {m.audio_url ? <VoiceNote src={m.audio_url} seconds={m.audio_seconds ?? null} mine={mine} /> : null}
             {m.image_url ? (
               <button type="button" onClick={() => onImage(m.image_url!)} className="mb-1 mt-0.5 block overflow-hidden rounded-md">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

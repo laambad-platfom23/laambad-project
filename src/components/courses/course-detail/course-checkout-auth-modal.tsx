@@ -74,6 +74,7 @@ export function CourseCheckoutAuthModal({
   const [password, setPassword] = useState("");
   const [showUpPw, setShowUpPw] = useState(false);
   const [signUpLoading, setSignUpLoading] = useState(false);
+  const [accepted, setAccepted] = useState(false);
 
   const resetTransient = () => {
     setSignInLoading(false);
@@ -145,6 +146,10 @@ export function CourseCheckoutAuthModal({
       return;
     }
 
+    if (!accepted) {
+      toast.error("Please accept the Terms of service and the Privacy policy");
+      return;
+    }
     setSignUpLoading(true);
     try {
       const { data } = await authApi.register({
@@ -154,6 +159,7 @@ export function CourseCheckoutAuthModal({
         gender,
         username: userTrim,
         password,
+        accept_terms: true,
       });
       login(data.access_token || data.token, data.refresh_token);
       try {
@@ -399,6 +405,15 @@ export function CourseCheckoutAuthModal({
                     </Button>
                   </div>
                 </div>
+                <label className="flex items-start gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]" />
+                  <span>
+                    I agree to the{" "}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Terms of service</a>{" "}
+                    and the{" "}
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Privacy policy</a>.
+                  </span>
+                </label>
                 <Button
                   type="submit"
                   disabled={signUpLoading}
