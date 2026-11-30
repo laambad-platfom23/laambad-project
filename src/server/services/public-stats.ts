@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { studentCount } from "@/server/audience";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 
 /**
@@ -79,7 +80,8 @@ export async function publicInstructors(page = 1, pageSize = 6) {
 export async function publicStats() {
   return cached("stats", async () => {
     const [students, courses, instructors, firstUser, certificates] = await Promise.all([
-      prisma.user.count({ where: { deletedAt: null, role: { slug: "user" } } }),
+      // A21: "students" = registered student accounts, the same number as the admin dashboard
+      studentCount(),
       prisma.course.count({ where: { status: "published", deletedAt: null } }),
       prisma.course
         .groupBy({ by: ["instructorId"], where: { status: "published", deletedAt: null } })

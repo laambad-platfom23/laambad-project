@@ -16,6 +16,10 @@ import * as siteSettings from "@/server/services/site-settings";
 import * as uploads from "@/server/services/uploads";
 import * as misc from "@/server/services/misc";
 import * as wallet from "@/server/services/wallet";
+import * as traffic from "@/server/services/traffic";
+import * as reports from "@/server/services/reports";
+import * as faqs from "@/server/services/faqs";
+import * as systemAdmin from "@/server/services/system-admin";
 import * as examPrep from "@/server/services/exam-prep";
 import * as quizzes from "@/server/services/quizzes";
 import * as quizTaking from "@/server/services/quiz-taking";
@@ -89,7 +93,48 @@ async function readJson<T = Record<string, unknown>>(req: NextRequest): Promise<
   }
 }
 
+/**
+ * A21 — Security & audit: every change made by staff (admin / instructor: POST, PUT, PATCH, DELETE on the
+ * API) is written to audit_logs with who, what, the answer code, the IP and the device. Request bodies are
+ * never stored (they can hold passwords). Chatty endpoints (presence, chat, notes, progress) are left out.
+ */
+const AUDIT_SKIP = /^(me\/presence|presence|track|auth\/refresh|notifications|.*\/discussion|.*\/messages|.*\/notes|.*\/progress|.*\/heartbeat|lessons\/[^/]+\/(complete|watched))/;
 export async function dispatch(req: NextRequest, pathParts: string[]) {
+  const started = Date.now();
+  const res = await dispatchInner(req, pathParts);
+  const method = req.method.toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && pathParts[0] === "v1") {
+    const rel = pathParts.slice(1).join("/");
+    if (!AUDIT_SKIP.test(rel)) {
+      try {
+        const user = await optionalAuth(req).catch(() => null);
+        if (user && (user.role === "admin" || user.role === "instructor")) {
+          const meta = clientMeta(req);
+          await prisma.auditLog.create({
+            data: {
+              id: crypto.randomUUID(),
+              createdAt: new Date(),
+              userId: user.user_id,
+              roleSlug: user.role,
+              method,
+              path: `v1/${rel}`.slice(0, 512),
+              statusCode: BigInt(res.status),
+              durationMs: BigInt(Date.now() - started),
+              clientIp: meta.ip.slice(0, 128) || null,
+              userAgent: meta.userAgent.slice(0, 512) || null,
+              requestId: res.headers.get("x-request-id")?.slice(0, 64) ?? null,
+            },
+          });
+        }
+      } catch (e) {
+        console.error("[audit] not saved:", (e as { code?: string })?.code ?? (e as Error)?.message);
+      }
+    }
+  }
+  return res;
+}
+
+async function dispatchInner(req: NextRequest, pathParts: string[]) {
   const requestId = crypto.randomUUID();
   try {
     const method = req.method.toUpperCase();
@@ -251,6 +296,24 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       return json(await instructorApps.apply((await readJson<Record<string, unknown>>(req)) ?? {}), 201);
     }
 
+    // ── A21: FAQ (public) ──
+    if (path === "faqs" && method === "GET") {
+      return publicJson(await faqs.publicList(), 300);
+    }
+    // ── A21: traffic analytics beacon (public; the user id is added when signed in) ──
+    if (path === "track" && method === "POST") {
+      ipLimit(`track:${meta.ip}`, 240, 60_000);
+      const user = await optionalAuth(req).catch(() => null);
+      const body = await readJson<Record<string, unknown>>(req).catch(() => ({}) as Record<string, unknown>);
+      return json(
+        await traffic.track(user, body ?? {}, {
+          userAgent: meta.userAgent,
+          country: req.headers.get("x-vercel-ip-country"),
+          host: (req.headers.get("host") ?? "").split(":")[0].toLowerCase(),
+        })
+      );
+    }
+
     // ── A18: running campaigns for the homepage slider / pop-up ──
     if (path === "campaigns/active" && method === "GET") {
       return publicJson(await campaigns.publicActive(), 60);
@@ -306,7 +369,9 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
       const dryRun = url.searchParams.get("dry") === "1";
       // A18: keep instructor earnings in step with payments even when nobody opens the earnings pages
       const earningsSync = dryRun ? null : await earnings.syncEarnings(true).catch(() => null);
-      return json({ ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync });
+      // A21: old page views / visits are removed (traffic analytics keeps 180 days of pages)
+      const trafficPrune = dryRun ? null : await traffic.prune().catch(() => null);
+      return json({ ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune });
     }
     // ── A4: one-click "stop reminders" link from the e-mail (signed, no sign-in needed) ──
     if (path === "email/unsubscribe" && method === "GET") {
@@ -1561,6 +1626,66 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     }
 
     // ── A18: notification management (admin) ──
+    // ── A21: reports (filters + CSV) ──
+    if (v1 === "admin/reports-options" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await reports.options(user));
+    }
+    if (v1.match(/^admin\/reports\/[a-z]+$/) && method === "GET") {
+      const user = await requireAuth(req);
+      const r = await reports.run(user, v1.split("/")[2], url.searchParams);
+      if (url.searchParams.get("format") === "csv") {
+        return new Response(reports.toCsv(r), {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename="laambad-${r.name}-${r.filters.from}-to-${r.filters.to}.csv"`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+      return json(r);
+    }
+    // ── A21: security, sessions, notification center, backups, FAQ (admin) ──
+    if (v1 === "admin/audit" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.auditLogs(user, url.searchParams));
+    }
+    if (v1 === "admin/logins" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.logins(user, url.searchParams));
+    }
+    if (v1 === "admin/sessions" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.openSessions(user, url.searchParams));
+    }
+    if (v1.match(/^admin\/sessions\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.endSession(user, v1.split("/")[2]));
+    }
+    if (v1 === "admin/notification-center" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.notificationCenter(user, url.searchParams));
+    }
+    if (v1 === "admin/backups" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.backups(user));
+    }
+    if (v1 === "admin/faqs" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await faqs.adminList(user));
+    }
+    if (v1 === "admin/faqs" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await faqs.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1.match(/^admin\/faqs\/[^/]+$/) && method === "PUT") {
+      const user = await requireAuth(req);
+      return json(await faqs.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^admin\/faqs\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await faqs.remove(user, v1.split("/")[2]));
+    }
     if (v1 === "admin/notification-rules" && method === "GET") {
       const user = await requireAuth(req);
       requireRole(user, "admin");

@@ -55,11 +55,34 @@ async function uniqueUsername(email: string) {
   return `${deriveUsername(email)}_${newId().slice(0, 8)}`;
 }
 
+/** A21: sign-in history (User reports, Security): never throws, never blocks a sign-in */
+export async function recordLogin(e: { userId: string | null; email?: string | null; method: string; success: boolean; ip: string; userAgent: string }) {
+  try {
+    await prisma.loginEvent.create({
+      data: {
+        id: newId(),
+        userId: e.userId,
+        email: e.email ? e.email.toLowerCase().slice(0, 255) : null,
+        method: e.method.slice(0, 16),
+        success: e.success,
+        ip: e.ip.slice(0, 64) || null,
+        userAgent: e.userAgent.slice(0, 300) || null,
+        createdAt: now(),
+      },
+    });
+  } catch (err) {
+    console.error("[auth] login event not saved:", (err as { code?: string })?.code ?? (err as Error)?.message);
+  }
+}
+
 async function issueTokens(
   user: NonNullable<Awaited<ReturnType<typeof findUserWithRole>>>,
   ip: string,
-  userAgent: string
+  userAgent: string,
+  /** A21: how the person signed in (not set for a token refresh) */
+  method?: string
 ) {
+  if (method) await recordLogin({ userId: user.id, email: user.email, method, success: true, ip, userAgent });
   const perms = permissionKeys(user.role);
   const access = await signAccess(user.id, user.role.slug, perms);
   const jti = newId();
@@ -171,7 +194,7 @@ export async function register(input: {
   notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
   // first verification code; a failure here must not block the sign-up (the user can resend)
   await sendVerificationCode(id, input.ip).catch((e) => console.error("[auth] verification e-mail failed:", e?.code ?? e?.message));
-  return issueTokens(full, input.ip, input.userAgent);
+  return issueTokens(full, input.ip, input.userAgent, "register");
 }
 
 export async function login(input: {
@@ -188,7 +211,11 @@ export async function login(input: {
       ? { email: { equals: identifier, mode: "insensitive" }, deletedAt: null }
       : { username: { equals: identifier, mode: "insensitive" }, deletedAt: null },
   });
-  if (!user) throw Err.invalidCredentials();
+  const failed = async (userId: string | null) => {
+    await recordLogin({ userId, email: identifier.includes("@") ? identifier : null, method: "password", success: false, ip: input.ip, userAgent: input.userAgent });
+    return Err.invalidCredentials();
+  };
+  if (!user) throw await failed(null);
 
   // G4: migrated accounts keep their WordPress hash in legacy_password_hash (users.password holds a
   // random placeholder). Verify that hash; on success, upgrade to bcrypt in the same request.
@@ -196,7 +223,7 @@ export async function login(input: {
   const ok = legacy
     ? verifyLegacy(input.password, user.passwordScheme, user.legacyPasswordHash)
     : await bcrypt.compare(input.password, user.password);
-  if (!ok) throw Err.invalidCredentials();
+  if (!ok) throw await failed(user.id);
 
   const full = await findUserWithRole(user.id);
   if (!full || !full.isActive) {
@@ -220,18 +247,18 @@ export async function login(input: {
       });
     });
   }
-  return issueTokens(full, input.ip, input.userAgent);
+  return issueTokens(full, input.ip, input.userAgent, "password");
 }
 
 /**
  * A2 passkey login: the caller (services/passkeys.ts) has already verified the WebAuthn assertion.
  * Same session/token issuing as a password login; disabled accounts are refused.
  */
-export async function loginVerifiedUser(userId: string, ip: string, userAgent: string) {
+export async function loginVerifiedUser(userId: string, ip: string, userAgent: string, method = "passkey") {
   const full = await findUserWithRole(userId);
   if (!full) throw Err.invalidCredentials();
   if (!full.isActive) throw Err.accountDisabled();
-  return issueTokens(full, ip, userAgent);
+  return issueTokens(full, ip, userAgent, method);
 }
 
 export async function refresh(refreshToken: string, ip: string, userAgent: string) {
@@ -457,5 +484,5 @@ export async function googleFinish(ticket: string, ip: string, userAgent: string
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw bad();
   const taken = await prisma.webauthnChallenge.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: t } });
   if (taken.count !== 1) throw bad();
-  return loginVerifiedUser(row.userId, ip, userAgent);
+  return loginVerifiedUser(row.userId, ip, userAgent, "google");
 }

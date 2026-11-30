@@ -9,6 +9,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { isUuid } from "@/lib/uuid";
+import { learnerCount } from "@/server/audience";
 import { apiEnrollmentStatus, apiPaymentStatus } from "@/server/enrollment-status";
 
 function requireStaff(user: AuthUser) {
@@ -220,9 +221,8 @@ export async function staffQuizAttempts(
 export async function instructorStats(user: AuthUser) {
   const mine = { deletedAt: null, instructorId: user.user_id };
   const [learners, published, totalCourses, attempts, toGrade] = await Promise.all([
-    prisma.$queryRaw<{ n: number }[]>`
-      SELECT count(DISTINCT e.user_id)::int AS n FROM enrollments e JOIN courses c ON c.id = e.course_id
-      WHERE e.deleted_at IS NULL AND c.deleted_at IS NULL AND c.instructor_id = ${user.user_id}::uuid`,
+    // A21: learners = students with an open course of this instructor (server/audience.ts)
+    learnerCount({ instructorId: user.user_id }).then((n) => [{ n }]),
     prisma.course.count({ where: { ...mine, status: "published" } }),
     prisma.course.count({ where: mine }),
     prisma.quizAttempt.count({ where: { deletedAt: null, finishedAt: { not: null }, quiz: { deletedAt: null, course: mine } } }),

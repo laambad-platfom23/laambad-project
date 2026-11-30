@@ -136,7 +136,7 @@ export function SiteFooter() {
             <h4 className="mb-4 text-sm font-bold uppercase tracking-wider text-white">Support</h4>
             <ul className="space-y-2.5 text-sm">
               <li>
-                <Link href="#" className="transition-colors hover:text-[#FF8A66]">
+                <Link href="/faq" className="transition-colors hover:text-[#FF8A66]">
                   Help Center
                 </Link>
               </li>
@@ -148,7 +148,7 @@ export function SiteFooter() {
                 </li>
               ))}
               <li>
-                <Link href="#" className="transition-colors hover:text-[#FF8A66]">
+                <Link href="/faq#questions" className="transition-colors hover:text-[#FF8A66]">
                   FAQ
                 </Link>
               </li>

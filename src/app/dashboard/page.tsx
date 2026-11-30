@@ -88,11 +88,13 @@ export default function DashboardPage() {
     }
     return [
       {
-        title: "Learners",
-        value: formatCount(data.counts.learners),
-        change: formatMomPct(data.learners_mom_pct),
+        // A21: one definition everywhere — students = registered, learners = studying an open course
+        title: "Students",
+        value: formatCount(data.counts.students ?? data.counts.learners),
+        change: `${formatCount(data.counts.learners)} learners studying`,
         icon: Users,
         color: statStyles[0],
+        href: "/dashboard/reports?tab=users",
       },
       {
         title: "Programmes",

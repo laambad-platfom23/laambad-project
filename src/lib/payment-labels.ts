@@ -13,6 +13,7 @@ export function paymentMethodLabel(raw: string | null | undefined): string {
       return "Bank transfer";
     case "wafi":
     case "wc-waafipay":
+    case "waafi":
     case "waafipay":
       return "Waafi Pay";
     case "stripe":

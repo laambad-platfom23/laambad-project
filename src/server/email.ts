@@ -10,7 +10,29 @@
  * Without RESEND_API_KEY in development the message is printed to the server terminal instead,
  * so the flows can be tested locally. In production nothing is printed.
  */
+import { prisma, newId } from "@/lib/db";
+
 const RESEND_URL = "https://api.resend.com/emails";
+
+/**
+ * A21: every e-mail is written to sent_emails (Notification center). Codes in subjects ("123456 is your …
+ * code") are masked, so the log never holds a sign-in or reset code. Never throws.
+ */
+async function logSent(mails: Mail[], ok: boolean) {
+  if (!mails.length) return;
+  try {
+    await prisma.sentEmail.createMany({
+      data: mails.map((m) => ({
+        id: newId(),
+        toEmail: m.to.slice(0, 255),
+        subject: m.subject.replace(/\b\d{4,8}\b/g, "••••••").slice(0, 300),
+        ok,
+      })),
+    });
+  } catch (e) {
+    console.error("[email] log failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
+  }
+}
 const DEFAULT_FROM = "Laambad <no-reply@laambad.online>";
 
 export type Mail = { to: string; subject: string; html: string; text: string };
@@ -20,6 +42,12 @@ export function isEmailConfigured(): boolean {
 }
 
 export async function sendEmail(mail: Mail): Promise<{ ok: boolean }> {
+  const r = await sendEmailRaw(mail);
+  await logSent([mail], r.ok);
+  return r;
+}
+
+async function sendEmailRaw(mail: Mail): Promise<{ ok: boolean }> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
     if (process.env.NODE_ENV !== "production") {
@@ -70,6 +98,12 @@ export async function sendEmail(mail: Mail): Promise<{ ok: boolean }> {
  */
 export async function sendEmailBatch(mails: Mail[]): Promise<{ ok: boolean }> {
   if (!mails.length) return { ok: true };
+  const r = await sendEmailBatchRaw(mails);
+  await logSent(mails.slice(0, 100), r.ok);
+  return r;
+}
+
+async function sendEmailBatchRaw(mails: Mail[]): Promise<{ ok: boolean }> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
     if (process.env.NODE_ENV !== "production") {

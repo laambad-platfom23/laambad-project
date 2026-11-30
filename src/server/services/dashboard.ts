@@ -6,6 +6,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { courseIssuesCertificate } from "@/server/legacy-course-certificates";
+import { learnerCount, studentCount } from "@/server/audience";
 import {
   apiEnrollmentStatus,
   apiPaymentStatus,
@@ -133,12 +134,10 @@ export async function instituteStats(user: AuthUser) {
   // Phase 2: an instructor sees only their own courses and students, never the institute's numbers
   if (user.role === "instructor") return instructorStats(user);
 
-  const [learners, programmes, researchPapers, assignmentTasks] = await Promise.all([
-    prisma.enrollment.findMany({
-      where: { deletedAt: null },
-      distinct: ["userId"],
-      select: { userId: true },
-    }),
+  // A21: the same "students" / "learners" as the home page and the reports (server/audience.ts)
+  const [learners, students, programmes, researchPapers, assignmentTasks] = await Promise.all([
+    learnerCount(),
+    studentCount(),
     prisma.course.count({ where: { status: "published", deletedAt: null } }),
     prisma.researchPaper.count({ where: { deletedAt: null } }),
     prisma.assignment.count({ where: { deletedAt: null } }),
@@ -186,7 +185,8 @@ export async function instituteStats(user: AuthUser) {
 
   return {
     counts: {
-      learners: learners.length,
+      learners,
+      students,
       programmes,
       research_papers: researchPapers,
       assignment_tasks: assignmentTasks,

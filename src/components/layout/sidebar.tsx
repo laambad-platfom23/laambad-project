@@ -43,6 +43,11 @@ import {
   Banknote,
   Wallet,
   FileQuestion,
+  ChartNoAxesCombined,
+  ShieldCheck,
+  Inbox,
+  HelpCircle,
+  DatabaseBackup,
   Undo2,
   BellRing,
   Cloud,
@@ -112,6 +117,8 @@ const studentNavItems: NavItem[] = [
  */
 const staffNavItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  // A21: reports & business analytics (filters + CSV)
+  { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined, visible: (u) => isAdminUser(u) },
   {
     label: "Orders & payments",
     href: "/dashboard/orders",
@@ -179,7 +186,12 @@ const staffNavItems: NavItem[] = [
     visible: (u) => isAdminUser(u),
   },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+  // A21: system management
+  { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox, visible: (u) => isAdminUser(u) },
   { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: (u) => isAdminUser(u) },
+  { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: (u) => isAdminUser(u) },
+  { label: "Security & audit", href: "/dashboard/security", icon: ShieldCheck, visible: (u) => isAdminUser(u) },
+  { label: "Backups", href: "/dashboard/backups", icon: DatabaseBackup, visible: (u) => isAdminUser(u) },
   { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: (u) => isAdminUser(u) },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];

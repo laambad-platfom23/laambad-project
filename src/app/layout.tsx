@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { TrafficBeacon } from "@/components/layout/traffic-beacon";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -39,6 +40,7 @@ export default function RootLayout({
           <QueryProvider>
             {children}
             <Toaster />
+            <TrafficBeacon />
           </QueryProvider>
         </ThemeProvider>
       </body>

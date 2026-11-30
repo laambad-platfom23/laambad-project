@@ -526,6 +526,8 @@ export interface InstituteStatsOverview {
   scope?: "instructor";
   counts: {
     learners: number;
+    /** A21: registered student accounts (admin scope) */
+    students?: number;
     programmes: number;
     research_papers?: number;
     assignment_tasks?: number;

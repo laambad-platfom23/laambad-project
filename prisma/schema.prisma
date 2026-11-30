@@ -1604,3 +1604,90 @@ model ExamPrepAttempt {
   @@index([userId, examId, startedAt])
   @@map("exam_prep_attempts")
 }
+
+/// A21: one visit (30 minutes without activity ends it)
+model VisitSession {
+  id           String   @id @db.Uuid
+  visitorId    String   @map("visitor_id") @db.Uuid
+  userId       String?  @map("user_id") @db.Uuid
+  startedAt    DateTime @default(now()) @map("started_at") @db.Timestamptz()
+  lastSeenAt   DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+  pages        Int      @default(0)
+  source       String   @default("direct") @db.VarChar(32)
+  referrerHost String?  @map("referrer_host") @db.VarChar(255)
+  utmCampaign  String?  @map("utm_campaign") @db.VarChar(120)
+  landingPath  String?  @map("landing_path") @db.VarChar(500)
+  device       String?  @db.VarChar(16)
+  country      String?  @db.VarChar(8)
+
+  @@map("visit_sessions")
+}
+
+/// A21: a page opened
+model PageView {
+  id        String   @id @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  visitorId String   @map("visitor_id") @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  path      String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("page_views")
+}
+
+/// A21: sign-ins and failed password attempts
+model LoginEvent {
+  id        String   @id @db.Uuid
+  userId    String?  @map("user_id") @db.Uuid
+  email     String?  @db.VarChar(255)
+  method    String   @db.VarChar(16)
+  success   Boolean
+  ip        String?  @db.VarChar(64)
+  userAgent String?  @map("user_agent") @db.VarChar(300)
+  country   String?  @db.VarChar(8)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("login_events")
+}
+
+/// A21: e-mails sent by the platform
+model SentEmail {
+  id        String   @id @db.Uuid
+  toEmail   String   @map("to_email") @db.VarChar(255)
+  subject   String   @db.VarChar(300)
+  ok        Boolean
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("sent_emails")
+}
+
+/// A21: FAQ entries (/faq)
+model Faq {
+  id          String    @id @db.Uuid
+  question    String    @db.Text
+  answer      String    @db.Text
+  category    String    @default("General") @db.VarChar(80)
+  sortOrder   Int       @default(0) @map("sort_order")
+  isPublished Boolean   @default(true) @map("is_published")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+
+  @@map("faqs")
+}
+
+/// A21: nightly backup + restore test (GitHub Actions)
+model BackupRun {
+  id          String    @id @db.Uuid
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz()
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz()
+  status      String    @default("running") @db.VarChar(16)
+  sizeBytes   BigInt?   @map("size_bytes")
+  tables      Int?
+  restoreOk   Boolean?  @map("restore_ok")
+  restoreNote String?   @map("restore_note") @db.Text
+  artifact    String?   @db.VarChar(255)
+  runUrl      String?   @map("run_url") @db.VarChar(500)
+
+  @@map("backup_runs")
+}
