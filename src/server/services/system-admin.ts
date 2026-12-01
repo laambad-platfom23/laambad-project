@@ -4,7 +4,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { Err } from "@/lib/api/errors";
+import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 
 const requireAdmin = (u: AuthUser) => {
@@ -216,12 +216,55 @@ export async function notificationCenter(user: AuthUser, q: URLSearchParams) {
   };
 }
 
+const BACKUP_REPO = () => process.env.GITHUB_BACKUP_REPO?.trim() || "laambad-platfom23/laambad-project";
+const BACKUP_WORKFLOW = "nightly-backup.yml";
+
+/**
+ * A23: POST admin/backups/run {reason} — "Back up now", e.g. before fixing data by hand. Starts the same
+ * GitHub Actions backup (dump + restore test + encrypted copy) through the GitHub API. Needs GITHUB_BACKUP_TOKEN
+ * (a fine-grained token for the repository with Actions: read and write). At most one request every 10 minutes.
+ */
+export async function requestBackup(user: AuthUser, input: { reason?: unknown }) {
+  requireAdmin(user);
+  const reason = String(input.reason ?? "").trim().slice(0, 300);
+  if (reason.length < 3) throw Err.invalidInput("write why you take this backup (e.g. before fixing payments)");
+  const token = process.env.GITHUB_BACKUP_TOKEN?.trim();
+  if (!token) {
+    throw new ApiError(503, "backup_not_configured", "Manual backup is not switched on yet: add GITHUB_BACKUP_TOKEN in Vercel (see docs/BACKUPS.md).");
+  }
+  const recent = await prisma.backupRun.findFirst({
+    where: { OR: [{ status: "running" }, { trigger: "manual" }], startedAt: { gte: new Date(Date.now() - 10 * 60_000) } },
+    select: { id: true },
+  });
+  if (recent) throw Err.conflict("backup_running", "A backup started less than 10 minutes ago — wait for it to finish.");
+  const me = await prisma.user.findFirst({ where: { id: user.user_id }, select: { email: true } });
+  const res = await fetch(`https://api.github.com/repos/${BACKUP_REPO()}/actions/workflows/${BACKUP_WORKFLOW}/dispatches`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28",
+      "Content-Type": "application/json",
+      "User-Agent": "laambad-backups",
+    },
+    body: JSON.stringify({ ref: "main", inputs: { reason, requested_by: me?.email ?? user.user_id } }),
+    cache: "no-store",
+  });
+  if (res.status !== 204) {
+    const msg = (await res.text().catch(() => "")).slice(0, 200);
+    console.error(`[backup] dispatch failed ${res.status}: ${msg}`);
+    throw new ApiError(502, "backup_start_failed", res.status === 404 ? "The backup job was not found on GitHub (is .github/workflows/nightly-backup.yml pushed?)." : "GitHub did not start the backup — try again.");
+  }
+  return { ok: true, message: "Backup started — it appears below in a minute and takes about 5–10 minutes." };
+}
+
 /** GET admin/backups — the nightly backup runs (written by the GitHub Actions job) */
 export async function backups(user: AuthUser) {
   requireAdmin(user);
   const rows = await prisma.backupRun.findMany({ orderBy: { startedAt: "desc" }, take: 30 });
   const lastOk = rows.find((r) => r.status === "ok");
   return {
+    manual_available: !!process.env.GITHUB_BACKUP_TOKEN?.trim(),
     configured: rows.length > 0,
     last_ok_at: lastOk?.finishedAt?.toISOString() ?? null,
     hours_since_last_ok: lastOk?.finishedAt ? Math.round((Date.now() - lastOk.finishedAt.getTime()) / 3_600_000) : null,
@@ -236,6 +279,9 @@ export async function backups(user: AuthUser) {
       restore_note: r.restoreNote,
       artifact: r.artifact,
       run_url: r.runUrl,
+      trigger: r.trigger,
+      note: r.note,
+      requested_by: r.requestedBy,
     })),
   };
 }

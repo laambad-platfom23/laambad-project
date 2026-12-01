@@ -23,6 +23,18 @@ In GitHub → the repository → *Settings → Secrets and variables → Actions
 
 Then *Actions → Nightly database backup → Run workflow* once to check it.
 
+## Back up now (manual backup)
+
+On **Dashboard → Backups**, **Back up now** starts the same job at once (e.g. before fixing data by hand), with
+a reason that is kept on the run. One-time setup in **Vercel → Settings → Environment Variables**:
+
+| Variable | Value |
+| --- | --- |
+| `GITHUB_BACKUP_TOKEN` | a fine-grained GitHub token for this repository with **Actions: Read and write** |
+| `GITHUB_BACKUP_REPO` | optional, default `laambad-platfom23/laambad-project` |
+
+At most one manual backup every 10 minutes. The job can also be started in GitHub → Actions → Run workflow.
+
 ## Restore a backup
 
 1. *Actions → Nightly database backup →* the run → download the artifact `laambad-db-YYYYMMDD-HHMM`.

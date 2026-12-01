@@ -586,7 +586,10 @@ function CheckoutInner() {
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
                   Changed your mind? Within 14 days, and if you watched no more than 25% of the course, refund it to your Laambad balance
-                  and use it for another course.
+                  and use it for another course.{" "}
+                  <Link href="/refund-policy" className="font-medium text-brand hover:underline">
+                    Refund Policy
+                  </Link>
                 </p>
               </div>
             </div>

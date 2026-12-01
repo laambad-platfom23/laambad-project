@@ -298,7 +298,7 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
 
     // ── A21: FAQ (public) ──
     if (path === "faqs" && method === "GET") {
-      return publicJson(await faqs.publicList(), 300);
+      return publicJson(await faqs.publicList(), 30);
     }
     // ── A21: traffic analytics beacon (public; the user id is added when signed in) ──
     if (path === "track" && method === "POST") {
@@ -1690,6 +1690,10 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
     if (v1 === "admin/notification-center" && method === "GET") {
       const user = await requireAuth(req);
       return json(await systemAdmin.notificationCenter(user, url.searchParams));
+    }
+    if (v1 === "admin/backups/run" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await systemAdmin.requestBackup(user, (await readJson<Record<string, unknown>>(req)) ?? {}));
     }
     if (v1 === "admin/backups" && method === "GET") {
       const user = await requireAuth(req);

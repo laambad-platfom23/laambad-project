@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Mail, Phone, MapPin, Globe, Facebook, MessageCircle, Clock } from "lucide-react";
+import { Mail, Phone, MapPin, Globe, Facebook, MessageCircle, Clock, Linkedin, Youtube } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 import { SODEMY_HERO_DESCRIPTION } from "@/lib/sodemy-categories";
@@ -21,6 +21,8 @@ function TikTokIcon({ className }: { className?: string }) {
 const socialLinks = [
   { label: "WhatsApp", href: SODEMY_CONTACT.whatsappUrl, icon: MessageCircle },
   { label: "Facebook", href: SODEMY_CONTACT.facebookUrl, icon: Facebook },
+  { label: "YouTube", href: SODEMY_CONTACT.youtubeUrl, icon: Youtube },
+  { label: "LinkedIn", href: SODEMY_CONTACT.linkedinUrl, icon: Linkedin },
   { label: "TikTok", href: SODEMY_CONTACT.tiktokUrl, icon: TikTokIcon },
 ] as const;
 

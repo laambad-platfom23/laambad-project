@@ -6,7 +6,8 @@ import { publicList } from "@/server/services/faqs";
 import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
 
 export const metadata: Metadata = { title: "Help Center & FAQ", description: "Answers to common questions about Laambad: accounts, payments, courses and certificates." };
-export const revalidate = 300;
+// A23: read the FAQ on every request — a question saved on Dashboard → FAQ shows at once (it was a 5-minute cached page)
+export const dynamic = "force-dynamic";
 
 /** A21: the Help Center — the questions and answers an admin writes on Dashboard → FAQ. */
 export default async function FaqPage() {

@@ -70,7 +70,10 @@ export default function WalletPage() {
               </h2>
               <p className="text-sm text-muted-foreground">
                 Possible within {d.rules.days} days of the payment, when you watched no more than {d.rules.maxWatched}% of the course and it
-                was never refunded before. The course closes and the amount goes to your balance right away (no cash is paid back).
+                was never refunded before. The course closes and the amount goes to your balance right away (no cash is paid back).{" "}
+                <Link href="/refund-policy" className="font-medium text-brand hover:underline">
+                  Refund Policy
+                </Link>
               </p>
             </div>
             {!d.refundable.length ? (

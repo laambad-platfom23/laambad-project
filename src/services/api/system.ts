@@ -26,7 +26,21 @@ export type NotificationCenter = {
   in_app_by_type: { type: string; count: number }[];
   emails: Paged<{ id: string; to: string; subject: string; ok: boolean; created_at: string }>;
 };
-export type BackupRun = { id: string; started_at: string; finished_at: string | null; status: string; size_bytes: number | null; tables: number | null; restore_ok: boolean | null; restore_note: string | null; artifact: string | null; run_url: string | null };
+export type BackupRun = {
+  id: string;
+  started_at: string;
+  finished_at: string | null;
+  status: string;
+  size_bytes: number | null;
+  tables: number | null;
+  restore_ok: boolean | null;
+  restore_note: string | null;
+  artifact: string | null;
+  run_url: string | null;
+  trigger?: string;
+  note?: string | null;
+  requested_by?: string | null;
+};
 export type Faq = { id: string; question: string; answer: string; category: string; sort_order: number; is_published: boolean; updated_at: string };
 
 const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== "" && v !== null));
@@ -42,7 +56,9 @@ export const systemApi = {
   sessions: (p: Record<string, unknown>) => apiClient.get<Paged<SessionRow> & { users_signed_in: number; online_now: number }>("/api/v1/admin/sessions", { params: clean(p) }),
   endSession: (id: string) => apiClient.delete(`/api/v1/admin/sessions/${id}`),
   notificationCenter: (p: Record<string, unknown>) => apiClient.get<NotificationCenter>("/api/v1/admin/notification-center", { params: clean(p) }),
-  backups: () => apiClient.get<{ configured: boolean; last_ok_at: string | null; hours_since_last_ok: number | null; data: BackupRun[] }>("/api/v1/admin/backups"),
+  backups: () =>
+    apiClient.get<{ manual_available: boolean; configured: boolean; last_ok_at: string | null; hours_since_last_ok: number | null; data: BackupRun[] }>("/api/v1/admin/backups"),
+  runBackup: (reason: string) => apiClient.post<{ ok: true; message: string }>("/api/v1/admin/backups/run", { reason }),
 
   faqs: () => apiClient.get<{ data: Faq[] }>("/api/v1/admin/faqs"),
   publicFaqs: () => apiClient.get<{ data: Faq[] }>("/api/faqs"),

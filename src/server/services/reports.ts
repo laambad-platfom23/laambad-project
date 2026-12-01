@@ -255,7 +255,8 @@ async function courses(f: Filters): Promise<Report> {
       SELECT e.course_id,
         count(DISTINCT e.user_id) FILTER (WHERE ${OPEN_ENROLLMENT})::int AS learners,
         count(*) FILTER (WHERE ${OPEN_ENROLLMENT} AND coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to})::int AS new_enrollments,
-        count(*) FILTER (WHERE ${OPEN_ENROLLMENT} AND (e.completed_at IS NOT NULL OR lower(e.status) = 'completed'))::int AS completed
+        -- completed = of the learners who ENROLLED in the dates, how many finished (so the date filter changes it)
+        count(*) FILTER (WHERE ${OPEN_ENROLLMENT} AND coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to} AND (e.completed_at IS NOT NULL OR lower(e.status) = 'completed'))::int AS completed
       FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
       WHERE e.course_id IN (SELECT id FROM cs) GROUP BY 1
     ),
@@ -272,12 +273,13 @@ async function courses(f: Filters): Promise<Report> {
       SELECT course_id, round(avg(rating)::numeric, 2)::float AS rating, count(*)::int AS reviews
       FROM course_reviews WHERE deleted_at IS NULL AND is_approved AND course_id IN (SELECT id FROM cs) GROUP BY 1
     ),
-    ce AS (SELECT course_id, count(*)::int AS certificates FROM certificates WHERE deleted_at IS NULL AND course_id IN (SELECT id FROM cs) GROUP BY 1)
+    ce AS (SELECT course_id, count(*)::int AS certificates FROM certificates WHERE deleted_at IS NULL AND course_id IN (SELECT id FROM cs)
+           AND issued_at >= ${f.from} AND issued_at < ${f.to} GROUP BY 1)
     SELECT cs.id, cs.title, cs.status, cs.instructor, coalesce(cs.category, '') AS category,
       coalesce(en.new_enrollments, 0) AS new_enrollments, coalesce(en.learners, 0) AS learners,
       coalesce(pay.paid_orders, 0) - coalesce(pay.refunds, 0) AS paid_orders, coalesce(pay.revenue, 0) AS revenue_incl_refunded,
       coalesce(en.completed, 0) AS completed,
-      CASE WHEN coalesce(en.learners, 0) > 0 THEN round(100.0 * coalesce(en.completed, 0) / en.learners, 1)::float ELSE 0 END AS completion_rate,
+      CASE WHEN coalesce(en.new_enrollments, 0) > 0 THEN round(100.0 * coalesce(en.completed, 0) / en.new_enrollments, 1)::float ELSE 0 END AS completion_rate,
       coalesce(ce.certificates, 0) AS certificates, rv.rating, coalesce(rv.reviews, 0) AS reviews
     FROM cs LEFT JOIN en ON en.course_id = cs.id LEFT JOIN pay ON pay.course_id = cs.id LEFT JOIN rv ON rv.course_id = cs.id LEFT JOIN ce ON ce.course_id = cs.id
     ORDER BY coalesce(pay.revenue, 0) DESC, coalesce(en.new_enrollments, 0) DESC, cs.title LIMIT 2000`;
@@ -296,7 +298,7 @@ async function courses(f: Filters): Promise<Report> {
   const tot = (k: string) => list.reduce((s, r) => s + n((r as Record<string, unknown>)[k]), 0);
   const learners = await learnerCount({ courseId: f.courseId ?? undefined, instructorId: f.instructorId ?? undefined, categoryId: f.categoryId ?? undefined });
   const completedAll = tot("completed");
-  const enrollAll = list.reduce((s, r) => s + n(r.learners), 0);
+  const enrollAll = tot("new_enrollments");
   return {
     name: "courses",
     title: "Courses",
@@ -306,7 +308,7 @@ async function courses(f: Filters): Promise<Report> {
       { label: "New enrollments", value: tot("new_enrollments") },
       { label: "Learners (open course)", value: learners },
       { label: "Revenue", value: money(tot("revenue")), format: "money" },
-      { label: "Completion rate", value: enrollAll ? Math.round((1000 * completedAll) / enrollAll) / 10 : 0, format: "percent" },
+      { label: "Completion rate", value: enrollAll ? Math.round((1000 * completedAll) / enrollAll) / 10 : 0, format: "percent", hint: `${completedAll} of ${enrollAll} who enrolled in these dates finished` },
       { label: "Certificates", value: tot("certificates") },
     ],
     table: {
@@ -320,9 +322,9 @@ async function courses(f: Filters): Promise<Report> {
         { key: "learners", label: "Learners" },
         { key: "paid_orders", label: "Paid orders" },
         { key: "revenue", label: "Revenue (USD)" },
-        { key: "completed", label: "Completed" },
+        { key: "completed", label: "Completed (of new)" },
         { key: "completion_rate", label: "Completion %" },
-        { key: "certificates", label: "Certificates" },
+        { key: "certificates", label: "Certificates (dates)" },
         { key: "rating", label: "Rating" },
         { key: "reviews", label: "Reviews" },
       ],
@@ -372,7 +374,7 @@ async function learning(f: Filters): Promise<Report> {
            WHERE l.deleted_at IS NULL AND s.deleted_at IS NULL AND s.course_id IN (SELECT id FROM cs) GROUP BY 1),
     le AS (SELECT DISTINCT e.course_id, e.user_id, (e.completed_at IS NOT NULL OR lower(e.status) = 'completed') AS done
            FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
-           WHERE ${OPEN_ENROLLMENT} AND e.course_id IN (SELECT id FROM cs)),
+           WHERE ${OPEN_ENROLLMENT} AND e.course_id IN (SELECT id FROM cs) AND coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to}),
     pr AS (SELECT s.course_id, lp.user_id, count(*)::int AS done_lessons FROM lesson_progresses lp
            JOIN lessons l ON l.id = lp.lesson_id JOIN sections s ON s.id = l.section_id
            WHERE lp.deleted_at IS NULL AND lp.completed AND l.deleted_at IS NULL AND s.course_id IN (SELECT id FROM cs) GROUP BY 1, 2)
@@ -398,7 +400,7 @@ async function learning(f: Filters): Promise<Report> {
       { label: "Courses completed", value: sumOf(done) },
       { label: "Certificates issued", value: sumOf(certs) },
       { label: "Quiz attempts", value: sumOf(quiz) },
-      { label: "Completion rate (all time)", value: learners ? Math.round((1000 * completed) / learners) / 10 : 0, format: "percent", hint: `${completed} of ${learners} enrollments` },
+      { label: "Completion rate", value: learners ? Math.round((1000 * completed) / learners) / 10 : 0, format: "percent", hint: `${completed} of ${learners} who enrolled in these dates` },
       { label: "Never started", value: learners ? Math.round((1000 * notStarted) / learners) / 10 : 0, format: "percent", hint: `${notStarted} learners with no lesson done` },
     ],
     series: {
@@ -412,7 +414,7 @@ async function learning(f: Filters): Promise<Report> {
       data: fill(f, [...merged.values()], ["lessons", "quiz_attempts", "certificates", "courses_completed"]),
     },
     table: {
-      title: "Progress per course",
+      title: "Progress per course (learners who enrolled in these dates)",
       columns: [
         { key: "title", label: "Course" },
         { key: "lessons", label: "Lessons" },

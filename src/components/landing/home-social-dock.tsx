@@ -1,6 +1,6 @@
 "use client";
 
-import { Facebook, MessageCircle } from "lucide-react";
+import { Facebook, Linkedin, MessageCircle, Youtube } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SODEMY_SOCIAL_LINKS } from "@/lib/sodemy-contact";
 
@@ -15,23 +15,27 @@ function TikTokIcon({ className }: { className?: string }) {
 const iconFor = {
   whatsapp: MessageCircle,
   facebook: Facebook,
+  youtube: Youtube,
+  linkedin: Linkedin,
   tiktok: TikTokIcon,
 } as const;
 
 const accentFor = {
   whatsapp: "bg-[#25D366] text-white hover:bg-[#1ebe57] shadow-[#25D366]/35",
   facebook: "bg-[#1877F2] text-white hover:bg-[#166fe5] shadow-[#1877F2]/35",
+  youtube: "bg-[#FF0000] text-white hover:bg-[#e00000] shadow-[#FF0000]/30",
+  linkedin: "bg-[#0A66C2] text-white hover:bg-[#0958a8] shadow-[#0A66C2]/35",
   tiktok: "bg-[#111111] text-white hover:bg-black shadow-black/30 dark:bg-white dark:text-[#111] dark:hover:bg-white/90",
 } as const;
 
 /**
- * Fixed social dock — WhatsApp, Facebook, TikTok — visible on the home page.
+ * Fixed social dock — WhatsApp, Facebook, YouTube, LinkedIn, TikTok — visible on the home page.
  */
 export function HomeSocialDock({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "pointer-events-none fixed bottom-5 right-4 z-40 flex flex-col gap-2.5 sm:bottom-7 sm:right-6",
+        "pointer-events-none fixed bottom-5 right-4 z-40 flex flex-col gap-2 sm:bottom-7 sm:right-6 sm:gap-2.5",
         className,
       )}
       aria-label="Social media"
@@ -47,7 +51,7 @@ export function HomeSocialDock({ className }: { className?: string }) {
             aria-label={link.label}
             title={link.label}
             className={cn(
-              "pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full shadow-lg transition duration-300",
+              "pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition duration-300 sm:h-12 sm:w-12",
               "hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1F3A] focus-visible:ring-offset-2",
               "motion-safe:animate-fade-in-up",
               accentFor[link.id],

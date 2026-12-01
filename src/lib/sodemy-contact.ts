@@ -12,8 +12,11 @@ export const SODEMY_CONTACT = {
   address: "Taleh Hodon, Mogadishu Somalia",
   hours: "Hours: 24/7",
   whatsappUrl: "https://wa.me/252610887755",
-  facebookUrl: "https://www.facebook.com/share/1BMF4pxSeu/",
-  tiktokUrl: "https://www.tiktok.com/@sodemy.so?_r=1&_t=ZS-98iPEEasaFI",
+  // Laambad's official social media pages
+  facebookUrl: "https://www.facebook.com/Laambad99",
+  linkedinUrl: "https://www.linkedin.com/company/laambad-e-learning-platform/",
+  youtubeUrl: "https://www.youtube.com/@laambade-learningplatform96",
+  tiktokUrl: "https://www.tiktok.com/@laambad_elearning",
 } as const;
 
 export const SODEMY_SOCIAL_LINKS = [
@@ -26,6 +29,16 @@ export const SODEMY_SOCIAL_LINKS = [
     id: "facebook",
     label: "Facebook",
     href: SODEMY_CONTACT.facebookUrl,
+  },
+  {
+    id: "youtube",
+    label: "YouTube",
+    href: SODEMY_CONTACT.youtubeUrl,
+  },
+  {
+    id: "linkedin",
+    label: "LinkedIn",
+    href: SODEMY_CONTACT.linkedinUrl,
   },
   {
     id: "tiktok",
