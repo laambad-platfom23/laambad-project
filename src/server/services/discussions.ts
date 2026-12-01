@@ -4,6 +4,7 @@
  * HTML) and may carry one image uploaded through the room (A3: course_discussion_messages.image_url).
  */
 import { prisma, newId, now } from "@/lib/db";
+import { fanOut } from "@/server/channels";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -502,6 +503,8 @@ async function tellClass(
       updatedAt: t,
     })),
   });
+  // A25: browser push to the students (WhatsApp is not used for chat messages)
+  fanOut(students, { kind: "discussion_instructor", ref: `${course.id}:${t.getTime()}`, title, body: preview, link });
   // e-mail: the students of this class discussion who are not in it right now (A18: unless turned off)
   if (!(await channelOn("discussion_instructor", "email"))) return;
   const since = new Date(Date.now() - ONLINE_MS);

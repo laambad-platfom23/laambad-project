@@ -135,6 +135,10 @@ export type NotificationRule = {
   email: boolean;
   in_app: boolean;
   email_on: boolean;
+  /** A25 */
+  whatsapp?: boolean;
+  whatsapp_on?: boolean;
+  push_on?: boolean;
 };
 
 export type StorageStatus = {
@@ -171,7 +175,7 @@ export const financeApi = {
   activeCampaigns: () => apiClient.get<{ data: PublicCampaign[] }>("/api/campaigns/active"),
 
   notificationRules: () => apiClient.get<{ data: NotificationRule[] }>("/api/v1/admin/notification-rules"),
-  saveNotificationRule: (kind: string, data: { in_app?: boolean; email?: boolean }) => apiClient.put<NotificationRule>(`/api/v1/admin/notification-rules/${kind}`, data),
+  saveNotificationRule: (kind: string, data: { in_app?: boolean; email?: boolean; whatsapp?: boolean; push?: boolean }) => apiClient.put<NotificationRule>(`/api/v1/admin/notification-rules/${kind}`, data),
   broadcast: (data: { audience: string; course_id?: string; title: string; body: string; link?: string }) =>
     apiClient.post<{ sent: number }>("/api/v1/admin/notifications/broadcast", data),
 

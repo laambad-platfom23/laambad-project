@@ -207,6 +207,11 @@ export async function mapCourse(
     reviewedAt?: Date | null;
     sequentialLessons?: boolean;
     certificateTemplateId?: string | null;
+    /** A25 */
+    promoVideoUrl?: string | null;
+    seoTitle?: string | null;
+    seoDescription?: string | null;
+    providerId?: string | null;
     createdAt: Date | null;
     updatedAt: Date | null;
     instructor?: { id: string; name: string; email: string; avatarUrl?: string | null } | null;
@@ -292,9 +297,22 @@ export async function mapCourse(
         }),
     ...stats,
     active_pricing: mapPricing(pricing),
+    // A25: preview video, SEO, training provider
+    promo_video_url: course.promoVideoUrl ?? null,
+    seo_title: course.seoTitle ?? null,
+    seo_description: course.seoDescription ?? null,
+    provider_id: course.providerId ?? null,
     created_at: course.createdAt?.toISOString(),
     updated_at: course.updatedAt?.toISOString(),
   };
+  // one course page (not a list): the provider's name and logo
+  if (!opts?.prefetched && course.providerId) {
+    const p = await prisma.trainingProvider.findFirst({
+      where: { id: course.providerId, deletedAt: null, isActive: true },
+      select: { id: true, name: true, slug: true, logoUrl: true },
+    });
+    out.provider = p ? { id: p.id, name: p.name, slug: p.slug, logo_url: p.logoUrl } : null;
+  }
   if (course.instructor) {
     const photo = userPhotoUrl(course.instructor.id, course.instructor.avatarUrl);
     out.instructor = {
@@ -685,6 +703,11 @@ export async function update(
     certificate_template_id: string | null;
     /** A8 */
     cover_url: string | null;
+    /** A25 */
+    promo_video_url: string | null;
+    seo_title: string | null;
+    seo_description: string | null;
+    provider_id: string | null;
   }>
 ) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
@@ -710,6 +733,18 @@ export async function update(
     if (!tpl) throw Err.invalidInput("certificate template not found");
   }
   if (input.level && !LEVELS.includes(input.level)) throw Err.invalidInput("invalid level");
+  // A25: preview video (https link), SEO texts, training provider
+  let promo: string | null | undefined;
+  if (input.promo_video_url !== undefined) {
+    promo = String(input.promo_video_url ?? "").trim() || null;
+    if (promo && (!/^https:\/\/\S+$/i.test(promo) || promo.length > 1024)) throw Err.invalidInput("the preview video must be an https:// link");
+  }
+  const seo = (v: string | null | undefined, max: number) => (v === undefined ? undefined : String(v ?? "").trim().slice(0, max) || null);
+  if (input.provider_id) {
+    if (!isUuid(input.provider_id)) throw Err.invalidInput("invalid training provider");
+    const p = await prisma.trainingProvider.findFirst({ where: { id: input.provider_id, deletedAt: null }, select: { id: true } });
+    if (!p) throw Err.invalidInput("training provider not found");
+  }
   await prisma.course.update({
     where: { id: courseId },
     data: {
@@ -727,6 +762,10 @@ export async function update(
       sequentialLessons: input.sequential_lessons === undefined ? undefined : !!input.sequential_lessons,
       certificateTemplateId: input.certificate_template_id === undefined ? undefined : input.certificate_template_id || null,
       coverUrl,
+      promoVideoUrl: promo,
+      seoTitle: seo(input.seo_title, 160),
+      seoDescription: seo(input.seo_description, 320),
+      providerId: input.provider_id === undefined ? undefined : input.provider_id || null,
       updatedAt: now(),
     },
   });

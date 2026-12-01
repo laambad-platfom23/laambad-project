@@ -4,6 +4,7 @@
  * Every place that writes notifications asks `channelOn(kind, channel)` first.
  */
 import { prisma, now, newId } from "@/lib/db";
+import { fanOut } from "@/server/channels";
 
 export type Audience = "students" | "instructors" | "admins" | "new_users";
 
@@ -23,7 +24,10 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "discussion_reply", label: "Reply in the class discussion", audience: "students", email: true },
   { kind: "discussion_instructor", label: "Instructor wrote in the class discussion", audience: "students", email: true },
   { kind: "reminder", label: "Learning reminder (not studied for a while)", audience: "students", email: true },
+  { kind: "qa_answered", label: "My lesson question was answered", audience: "students", email: true },
+  { kind: "lesson_comment_reply", label: "Reply to my lesson comment", audience: "students", email: false },
   { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },
+  { kind: "qa_question", label: "A student asked a lesson question", audience: "instructors", email: true },
   { kind: "course_approved", label: "Course approved", audience: "instructors", email: true },
   { kind: "course_changes", label: "Course sent back with changes", audience: "instructors", email: true },
   { kind: "book_approved", label: "Book approved", audience: "instructors", email: true },
@@ -34,13 +38,31 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "instructor_application", label: "New instructor application", audience: "admins", email: false },
 ];
 
-let cache: { at: number; rules: Map<string, { inApp: boolean; email: boolean }> } | null = null;
+/** A25: kinds that can also go by WhatsApp (reminders, announcements and updates) */
+export const WHATSAPP_KINDS = new Set([
+  "reminder",
+  "announcement",
+  "live_session",
+  "broadcast",
+  "enrolled",
+  "certificate",
+  "assignment_graded",
+  "order_status",
+  "payment_rejected",
+  "book",
+  "bundle",
+  "qa_answered",
+  "qa_question",
+]);
+
+type Rule = { inApp: boolean; email: boolean; whatsapp: boolean; push: boolean };
+let cache: { at: number; rules: Map<string, Rule> } | null = null;
 
 export async function loadRules(force = false) {
   if (!force && cache && Date.now() - cache.at < 60_000) return cache.rules;
   try {
     const rows = await prisma.notificationRule.findMany();
-    cache = { at: Date.now(), rules: new Map(rows.map((r) => [r.kind, { inApp: r.inApp, email: r.email }])) };
+    cache = { at: Date.now(), rules: new Map(rows.map((r) => [r.kind, { inApp: r.inApp, email: r.email, whatsapp: r.whatsapp, push: r.push }])) };
   } catch (e) {
     // the table is missing (SQL not applied yet) or the DB hiccuped: everything stays on
     console.error("[notify] rules unavailable:", (e as { code?: string })?.code ?? (e as Error)?.message);
@@ -50,33 +72,48 @@ export async function loadRules(force = false) {
 }
 
 /** is this kind of notification on for this channel? (unknown kinds: on) */
-export async function channelOn(kind: string, channel: "in_app" | "email") {
+export async function channelOn(kind: string, channel: "in_app" | "email" | "whatsapp" | "push") {
   const r = (await loadRules()).get(kind);
   if (!r) return true;
-  return channel === "in_app" ? r.inApp : r.email;
+  return channel === "in_app" ? r.inApp : channel === "email" ? r.email : channel === "whatsapp" ? r.whatsapp : r.push;
 }
 
 export async function listRules() {
   const rules = await loadRules(true);
   return NOTIFICATION_KINDS.map((k) => {
     const r = rules.get(k.kind);
-    return { ...k, in_app: r ? r.inApp : true, email_on: k.email ? (r ? r.email : true) : false };
+    return {
+      ...k,
+      in_app: r ? r.inApp : true,
+      email_on: k.email ? (r ? r.email : true) : false,
+      whatsapp: WHATSAPP_KINDS.has(k.kind),
+      whatsapp_on: WHATSAPP_KINDS.has(k.kind) ? (r ? r.whatsapp : true) : false,
+      push_on: r ? r.push : true,
+    };
   });
 }
 
-export async function saveRule(kind: string, input: { in_app?: boolean; email?: boolean }, by: string) {
+export async function saveRule(kind: string, input: { in_app?: boolean; email?: boolean; whatsapp?: boolean; push?: boolean }, by: string) {
   const known = NOTIFICATION_KINDS.find((k) => k.kind === kind);
   if (!known) return null;
-  const cur = (await loadRules(true)).get(kind) ?? { inApp: true, email: true };
+  const cur = (await loadRules(true)).get(kind) ?? { inApp: true, email: true, whatsapp: true, push: true };
   const inApp = input.in_app === undefined ? cur.inApp : !!input.in_app;
   const email = input.email === undefined ? cur.email : !!input.email;
+  const whatsapp = input.whatsapp === undefined ? cur.whatsapp : !!input.whatsapp;
+  const push = input.push === undefined ? cur.push : !!input.push;
   await prisma.notificationRule.upsert({
     where: { kind },
-    create: { kind, inApp, email, updatedBy: by },
-    update: { inApp, email, updatedAt: now(), updatedBy: by },
+    create: { kind, inApp, email, whatsapp, push, updatedBy: by },
+    update: { inApp, email, whatsapp, push, updatedAt: now(), updatedBy: by },
   });
   cache = null;
-  return { kind, in_app: inApp, email_on: known.email ? email : false };
+  return {
+    kind,
+    in_app: inApp,
+    email_on: known.email ? email : false,
+    whatsapp_on: WHATSAPP_KINDS.has(kind) ? whatsapp : false,
+    push_on: push,
+  };
 }
 
 /**
@@ -129,6 +166,7 @@ export async function broadcast(
       })),
     });
   }
+  fanOut(ids, { kind: "broadcast", ref: `broadcast:${t.getTime()}`, title, body, link: link ?? undefined });
   try {
     await prisma.auditLog.create({
       data: { id: newId(), createdAt: t, userId: by, roleSlug: "admin", method: "POST", path: "admin/notifications/broadcast", statusCode: BigInt(200), metadata: { audience, title, recipients: ids.length } },

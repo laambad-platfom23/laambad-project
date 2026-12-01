@@ -90,6 +90,12 @@ export interface CoursePricing {
 
 // ── Course ──
 export interface Course {
+  /** A25: preview video, SEO, training provider */
+  promo_video_url?: string | null;
+  seo_title?: string | null;
+  seo_description?: string | null;
+  provider_id?: string | null;
+  provider?: { id: string; name: string; slug: string; logo_url: string | null } | null;
   /** A5 */
   sequential_lessons?: boolean;
   certificate_template_id?: string | null;
@@ -539,6 +545,10 @@ export interface InstituteStatsOverview {
   enrollment_trend: { month: string; count: number }[];
   weekly_activity: { day: string; submissions: number; reviews?: number; quiz_attempts?: number }[];
   learners_mom_pct?: number;
+  /** A25 (instructor scope): money and performance */
+  revenue?: { sales: number; earned: number; month_sales: number; month_earned: number; currency: string };
+  performance?: { rating: number; reviews: number; completion_rate: number; completed: number; enrollments: number; avg_quiz_score: number; open_questions: number };
+  top_courses?: { id: string; title: string; slug: string; learners: number; sales: number }[];
 }
 
 /** GET /api/v1/admin/enrollments — all students (admin only). */

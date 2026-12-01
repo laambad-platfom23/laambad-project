@@ -12,11 +12,11 @@ import { cn } from "@/lib/utils";
 import type { Certificate } from "@/types";
 import { PageTitle } from "@/components/dashboard/page-header";
 
-const PAGE = 12;
+const PAGE = 9;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /**
- * My certificates (Phase 2 feedback): a simple list — "Course" + the course title, and on the right
+* My certificates (A25 redesign: certificate cards; Phase 2: a simple list) — "Course" + the course title, and on the right
  * Course | View Certificate (a copy-link button to share the public check). Below: the courses still on their way.
  */
 export default function CertificatesPage() {
@@ -64,54 +64,64 @@ export default function CertificatesPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          {/* A25: each certificate as a small certificate card */}
+          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((cert) => {
               const title = cert.course_title ?? cert.course?.title ?? "Course certificate";
               const slug = cert.course?.slug;
               return (
-                <li key={cert.id} className="flex flex-col gap-3 px-4 py-3.5 transition hover:bg-muted/40 sm:flex-row sm:items-center">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#0B1F3A]/[0.07] text-[#0B1F3A] dark:bg-white/10 dark:text-[#FF8A66]">
-                    <Award className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                      Course
-                      <span className="inline-flex items-center gap-1 normal-case tracking-normal text-success">
-                        <ShieldCheck className="h-3 w-3" /> Issued {day(cert.issued_at)}
-                      </span>
-                    </p>
-                    <p className="truncate font-semibold text-foreground" title={title}>
+                <article
+                  key={cert.id}
+                  className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_10px_30px_-18px_rgba(11,31,58,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgba(11,31,58,0.5)]"
+                >
+                  <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1F3A] via-[#13325c] to-[#0B1F3A] px-5 pb-8 pt-5 text-white">
+                    <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full border-[14px] border-[#E84A27]/25" />
+                    <div className="pointer-events-none absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-[#E84A27]/15" />
+                    <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#FF8A66]">Certificate of completion</p>
+                    <h3 className="relative mt-2 line-clamp-2 min-h-[2.6em] text-lg font-bold leading-snug" title={title}>
                       {title}
-                    </p>
+                    </h3>
+                    <span className="absolute bottom-0 right-5 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-br from-[#E84A27] to-[#ff8a66] text-white shadow-lg ring-4 ring-card">
+                      <Award className="h-7 w-7" />
+                    </span>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                    {slug ? (
-                      <>
-                        <Link href={`/courses/${encodeURIComponent(slug)}`} className="rounded-md px-2 py-1 text-brand hover:bg-brand-soft hover:underline">
+                  <div className="flex flex-1 flex-col gap-3 px-5 pb-5 pt-5">
+                    <p className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
+                      <ShieldCheck className="h-4 w-4" /> Issued {day(cert.issued_at)}
+                    </p>
+                    <p className="truncate font-mono text-[11px] text-muted-foreground" title="Verification ID">
+                      ID {cert.verification_id}
+                    </p>
+                    <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
+                      <Link
+                        href={`/dashboard/certificates/${cert.id}`}
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E84A27] px-3 text-sm font-semibold text-white hover:bg-[#d63f1e]"
+                      >
+                        <Award className="h-4 w-4" /> View certificate
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => share(cert.verification_id)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold hover:border-[#E84A27]/50 hover:text-[#E84A27]"
+                        title="Copy the link to check this certificate"
+                      >
+                        <Link2 className="h-4 w-4" /> Share
+                      </button>
+                      {slug ? (
+                        <Link
+                          href={`/courses/${encodeURIComponent(slug)}`}
+                          className="inline-flex h-9 items-center rounded-xl border px-3 text-sm font-semibold hover:border-[#0B1F3A]/40"
+                          title="Open the course"
+                        >
                           Course
                         </Link>
-                        <span className="text-border" aria-hidden>
-                          |
-                        </span>
-                      </>
-                    ) : null}
-                    <Link href={`/dashboard/certificates/${cert.id}`} className="rounded-md px-2 py-1 text-brand hover:bg-brand-soft hover:underline">
-                      View Certificate
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => share(cert.verification_id)}
-                      className="ml-1 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title="Copy the link to check this certificate"
-                      aria-label="Copy the link to check this certificate"
-                    >
-                      <Link2 className="h-4 w-4" />
-                    </button>
+                      ) : null}
+                    </div>
                   </div>
-                </li>
+                </article>
               );
             })}
-          </ul>
+          </div>
           <PaginationBar page={page} pageSize={PAGE} total={list.length} onPage={setPage} noun="certificates" />
         </div>
       )}

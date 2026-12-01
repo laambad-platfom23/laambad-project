@@ -274,14 +274,20 @@ async function courses(f: Filters): Promise<Report> {
       FROM course_reviews WHERE deleted_at IS NULL AND is_approved AND course_id IN (SELECT id FROM cs) GROUP BY 1
     ),
     ce AS (SELECT course_id, count(*)::int AS certificates FROM certificates WHERE deleted_at IS NULL AND course_id IN (SELECT id FROM cs)
-           AND issued_at >= ${f.from} AND issued_at < ${f.to} GROUP BY 1)
+           AND issued_at >= ${f.from} AND issued_at < ${f.to} GROUP BY 1),
+    qz AS (SELECT q.course_id, round(avg(qa.percent)::numeric, 1)::float AS avg_quiz, count(*)::int AS quiz_attempts,
+             round(100.0 * count(*) FILTER (WHERE qa.passed) / nullif(count(*), 0), 1)::float AS quiz_pass_rate
+           FROM quiz_attempts qa JOIN quizzes q ON q.id = qa.quiz_id
+           WHERE qa.deleted_at IS NULL AND qa.finished_at >= ${f.from} AND qa.finished_at < ${f.to} AND q.course_id IN (SELECT id FROM cs) GROUP BY 1)
     SELECT cs.id, cs.title, cs.status, cs.instructor, coalesce(cs.category, '') AS category,
       coalesce(en.new_enrollments, 0) AS new_enrollments, coalesce(en.learners, 0) AS learners,
       coalesce(pay.paid_orders, 0) - coalesce(pay.refunds, 0) AS paid_orders, coalesce(pay.revenue, 0) AS revenue_incl_refunded,
       coalesce(en.completed, 0) AS completed,
       CASE WHEN coalesce(en.new_enrollments, 0) > 0 THEN round(100.0 * coalesce(en.completed, 0) / en.new_enrollments, 1)::float ELSE 0 END AS completion_rate,
-      coalesce(ce.certificates, 0) AS certificates, rv.rating, coalesce(rv.reviews, 0) AS reviews
+      coalesce(ce.certificates, 0) AS certificates, rv.rating, coalesce(rv.reviews, 0) AS reviews,
+      qz.avg_quiz, coalesce(qz.quiz_attempts, 0) AS quiz_attempts, qz.quiz_pass_rate
     FROM cs LEFT JOIN en ON en.course_id = cs.id LEFT JOIN pay ON pay.course_id = cs.id LEFT JOIN rv ON rv.course_id = cs.id LEFT JOIN ce ON ce.course_id = cs.id
+    LEFT JOIN qz ON qz.course_id = cs.id
     ORDER BY coalesce(pay.revenue, 0) DESC, coalesce(en.new_enrollments, 0) DESC, cs.title LIMIT 2000`;
   // paid revenue without refunded orders
   const paidRev = await prisma.$queryRaw<{ course_id: string; revenue: number }[]>`
@@ -327,6 +333,8 @@ async function courses(f: Filters): Promise<Report> {
         { key: "certificates", label: "Certificates (dates)" },
         { key: "rating", label: "Rating" },
         { key: "reviews", label: "Reviews" },
+        { key: "avg_quiz", label: "Avg quiz score %" },
+        { key: "quiz_pass_rate", label: "Quiz pass %" },
       ],
       rows: list,
       total: list.length,
@@ -747,9 +755,23 @@ function filtersView(f: Filters) {
 const RUN: Record<ReportName, (f: Filters) => Promise<Report>> = { sales, courses, learning, users, traffic, sessions, instructors };
 
 /** GET admin/reports/:name */
+/** A25: course analytics — an instructor runs these reports on their own courses only */
+export const INSTRUCTOR_REPORTS: ReportName[] = ["courses", "learning"];
+
 export async function run(user: AuthUser, name: string, q: URLSearchParams): Promise<Report> {
-  if (user.role !== "admin") throw Err.forbidden();
   if (!(REPORTS as readonly string[]).includes(name)) throw Err.notFound("report not found");
+  if (user.role !== "admin") {
+    if (user.role !== "instructor" || !INSTRUCTOR_REPORTS.includes(name as ReportName)) throw Err.forbidden();
+    const f = { ...parseFilters(q), instructorId: user.user_id };
+    // a course filter must be one of mine
+    if (f.courseId) {
+      const own = await prisma.course.findFirst({ where: { id: f.courseId, instructorId: user.user_id }, select: { id: true } });
+      if (!own) throw Err.forbidden();
+    }
+    const r = withPies(await RUN[name as ReportName](f));
+    // the instructor column says nothing on their own report
+    return { ...r, table: { ...r.table, columns: r.table.columns.filter((c) => c.key !== "instructor") } };
+  }
   const r = await RUN[name as ReportName](parseFilters(q));
   return withPies(r);
 }
@@ -868,10 +890,13 @@ export function toCsv(r: Report) {
 
 /** GET admin/reports-options — the lists for the filters */
 export async function options(user: AuthUser) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const own = user.role === "admin" ? {} : { instructorId: user.user_id };
   const [courses, instructors, categories] = await Promise.all([
-    prisma.course.findMany({ where: { deletedAt: null }, select: { id: true, title: true }, orderBy: { title: "asc" } }),
-    prisma.user.findMany({ where: { deletedAt: null, role: { slug: "instructor" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.course.findMany({ where: { deletedAt: null, ...own }, select: { id: true, title: true }, orderBy: { title: "asc" } }),
+    user.role === "admin"
+      ? prisma.user.findMany({ where: { deletedAt: null, role: { slug: "instructor" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+      : Promise.resolve([] as { id: string; name: string }[]),
     prisma.courseCategory.findMany({ where: { deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   return {

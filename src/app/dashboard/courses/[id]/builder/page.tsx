@@ -1,6 +1,7 @@
 "use client";
 
 import { CourseSettingsCard } from "@/components/dashboard/course-settings-card";
+import { CourseMarketingCard } from "@/components/dashboard/course-marketing-card";
 import { CourseCoverField } from "@/components/dashboard/course-cover-field";
 import { UnsavedContext, createUnsavedStore, useLeaveWarning, useUnsavedCount } from "@/components/dashboard/course-builder/unsaved";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -511,6 +512,7 @@ export default function CourseBuilderPage() {
           templateId={course.certificate_template_id ?? null}
         />
       ) : null}
+      {step === "additional" ? <CourseMarketingCard key={`m-${course.id}`} course={course} /> : null}
 
       {/* footer: previous / save / next — changing step saves the open step first */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">

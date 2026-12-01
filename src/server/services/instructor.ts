@@ -10,6 +10,7 @@ import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { isUuid } from "@/lib/uuid";
 import { learnerCount } from "@/server/audience";
+import { DONE, syncEarnings } from "@/server/services/earnings";
 import { apiEnrollmentStatus, apiPaymentStatus } from "@/server/enrollment-status";
 
 function requireStaff(user: AuthUser) {
@@ -255,8 +256,47 @@ export async function instructorStats(user: AuthUser) {
   }
   const a = months[months.length - 2]?.count ?? 0;
   const b = months[months.length - 1]?.count ?? 0;
+
+  // A25: revenue (from the earnings ledger) and performance (rating, completion, quiz scores, open questions)
+  await syncEarnings().catch(() => undefined);
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const [money, rating, completion, quiz, openQuestions, top] = await Promise.all([
+    prisma.$queryRaw<{ sales: number; earned: number; month_sales: number; month_earned: number }[]>`
+      SELECT coalesce(sum(grand_total), 0)::float AS sales, coalesce(sum(instructor_amount), 0)::float AS earned,
+        coalesce(sum(grand_total) FILTER (WHERE created_at >= ${monthStart}), 0)::float AS month_sales,
+        coalesce(sum(instructor_amount) FILTER (WHERE created_at >= ${monthStart}), 0)::float AS month_earned
+      FROM instructor_earnings WHERE user_id = ${user.user_id}::uuid AND order_status = ANY(${DONE})`,
+    prisma.courseReview.aggregate({ where: { deletedAt: null, isApproved: true, course: mine }, _avg: { rating: true }, _count: { _all: true } }),
+    prisma.$queryRaw<{ total: number; done: number }[]>`
+      SELECT count(*)::int AS total, count(*) FILTER (WHERE e.completed_at IS NOT NULL OR lower(e.status) = 'completed')::int AS done
+      FROM enrollments e JOIN courses c ON c.id = e.course_id
+      WHERE c.instructor_id = ${user.user_id}::uuid AND c.deleted_at IS NULL AND e.deleted_at IS NULL AND e.user_id <> c.instructor_id
+        AND lower(e.status) IN ('active', 'completed') AND lower(e.payment_status) IN ('paid', 'not_required', 'free')`,
+    prisma.quizAttempt.aggregate({ where: { deletedAt: null, finishedAt: { not: null }, quiz: { deletedAt: null, course: mine } }, _avg: { percent: true } }),
+    prisma.lessonQuestion.count({ where: { deletedAt: null, answeredAt: null, course: mine } }),
+    prisma.$queryRaw<{ id: string; title: string; slug: string; learners: number; sales: number }[]>`
+      SELECT c.id, c.title, c.slug,
+        (SELECT count(DISTINCT e.user_id)::int FROM enrollments e WHERE e.course_id = c.id AND e.deleted_at IS NULL AND lower(e.status) IN ('active', 'completed')) AS learners,
+        (SELECT coalesce(sum(ie.grand_total), 0)::float FROM instructor_earnings ie WHERE ie.course_id = c.id AND ie.order_status = ANY(${DONE})) AS sales
+      FROM courses c WHERE c.instructor_id = ${user.user_id}::uuid AND c.deleted_at IS NULL AND c.status = 'published'
+      ORDER BY sales DESC, learners DESC LIMIT 5`,
+  ]);
+  const m = money[0] ?? { sales: 0, earned: 0, month_sales: 0, month_earned: 0 };
+  const cmp = completion[0] ?? { total: 0, done: 0 };
+  const r2 = (x: number) => Math.round(x * 100) / 100;
   return {
     scope: "instructor" as const,
+    revenue: { sales: r2(m.sales), earned: r2(m.earned), month_sales: r2(m.month_sales), month_earned: r2(m.month_earned), currency: "USD" },
+    performance: {
+      rating: Math.round(Number(rating._avg.rating ?? 0) * 10) / 10,
+      reviews: rating._count._all,
+      completion_rate: cmp.total ? Math.round((1000 * cmp.done) / cmp.total) / 10 : 0,
+      completed: cmp.done,
+      enrollments: cmp.total,
+      avg_quiz_score: Math.round(Number(quiz._avg.percent ?? 0) * 10) / 10,
+      open_questions: openQuestions,
+    },
+    top_courses: top.map((t) => ({ id: t.id, title: decodeHtmlEntities(t.title), slug: t.slug, learners: t.learners, sales: r2(t.sales) })),
     counts: {
       learners: Number(learners[0]?.n ?? 0),
       programmes: published,

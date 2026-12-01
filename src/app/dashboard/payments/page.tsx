@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { BookOpen, CreditCard, GraduationCap } from "lucide-react";
+import { BookOpen, CreditCard, FileText, GraduationCap } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -48,8 +48,8 @@ function MyPayments() {
   return (
     <div className="space-y-6">
       <div>
-        <PageTitle icon={CreditCard}>My payments</PageTitle>
-        <p className="mt-1 text-muted-foreground">Your course and book payments.</p>
+        <PageTitle icon={CreditCard}>Purchase history</PageTitle>
+        <p className="mt-1 text-muted-foreground">Your orders, payments and invoices for courses and books.</p>
       </div>
       {q.isLoading ? (
         <div className="space-y-2">
@@ -104,6 +104,11 @@ function MyPayments() {
                   </div>
                   <p className="whitespace-nowrap text-sm font-bold">{formatMoney(o.amount, o.currency)}</p>
                   <StatusPill o={o} />
+                  {o.status_group === "completed" || o.status_group === "refunded" ? (
+                    <Link href={`/dashboard/payments/invoice/${o.kind}/${o.id}`} className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold hover:border-brand/50 hover:text-brand">
+                      <FileText className="h-3.5 w-3.5" /> Invoice
+                    </Link>
+                  ) : null}
                 </div>
               );
             })}

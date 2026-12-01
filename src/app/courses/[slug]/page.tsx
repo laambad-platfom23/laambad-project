@@ -45,6 +45,9 @@ import { getApiErrorMessage } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useCartStore } from "@/store/cart-store";
 import { cn } from "@/lib/utils";
+import { WishlistButton } from "@/components/courses/wishlist-button";
+import { PromoVideoButton } from "@/components/courses/promo-video-button";
+import { track } from "@/lib/analytics";
 
 /**
  * Hero intro uses full width of the content lane; subtitle keeps a comfortable measure.
@@ -481,6 +484,13 @@ export default function PublicCourseDetailPage() {
 
   const live = course ? (course.is_published ?? course.published ?? false) : false;
 
+  // A25: conversion tracking (Meta Pixel / GA, only after cookie consent)
+  useEffect(() => {
+    if (!course?.id) return;
+    const price = course.active_pricing?.effective_amount ?? course.active_pricing?.price ?? 0;
+    track("ViewContent", { content_ids: [course.id], content_name: course.title, content_type: "course", value: price / 100, currency: course.active_pricing?.currency ?? "USD" });
+  }, [course?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const { data: enrollmentProgress } = useQuery({
     queryKey: ["course-enrollment-access", course?.id, user?.id],
     queryFn: () => enrollmentsApi.getProgress(course!.id).then((r) => r.data),
@@ -623,6 +633,7 @@ export default function PublicCourseDetailPage() {
       setCheckoutAuthOpen(true);
       return;
     }
+    track("AddToCart", { content_ids: [course.id], content_name: course.title, content_type: "course" });
     addCourseToCartInternal();
   };
 
@@ -779,6 +790,8 @@ export default function PublicCourseDetailPage() {
                         <ShoppingCart className="mr-2 h-4 w-4" />
                         Add to cart
                       </Button>
+                      {/* A25: save for later */}
+                      <WishlistButton courseId={course.id} variant="button" className="w-full" />
                     </>
                   )}
                   {!live ? (
@@ -899,14 +912,24 @@ export default function PublicCourseDetailPage() {
                 {course.instructor_name ? (
                   <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1">
                     <span className="shrink-0 text-white/55">Created by</span>
-                    {course.instructor_name.split(",").map((p, i) => (
-                      <span key={i}>
-                        {i > 0 ? <span className="text-white/35">, </span> : null}
-                        <span className="font-semibold text-[#FF6B45] underline decoration-[#FF6B45]/40 underline-offset-2">
-                          {p.trim()}
-                        </span>
-                      </span>
-                    ))}
+                    {/* A25: the instructor's public profile */}
+                    <Link
+                      href={`/instructors/${course.instructor_id}`}
+                      className="font-semibold text-[#FF6B45] underline decoration-[#FF6B45]/40 underline-offset-2 hover:decoration-[#FF6B45]"
+                    >
+                      {course.instructor_name}
+                    </Link>
+                  </span>
+                ) : null}
+                {course.provider ? (
+                  <span className="inline-flex min-w-0 items-baseline gap-x-1">
+                    <span className="shrink-0 text-white/55">Offered by</span>
+                    <Link
+                      href={`/providers/${encodeURIComponent(course.provider.slug)}`}
+                      className="font-semibold text-white underline decoration-white/40 underline-offset-2 hover:decoration-white"
+                    >
+                      {course.provider.name}
+                    </Link>
                   </span>
                 ) : null}
                 {course.updated_at ? (
@@ -917,6 +940,11 @@ export default function PublicCourseDetailPage() {
                 ) : null}
               </div>
 
+              {course.promo_video_url ? (
+                <div className="mt-5">
+                  <PromoVideoButton url={course.promo_video_url} title={course.title} />
+                </div>
+              ) : null}
               <a
                 href="#course-main"
                 className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#c4d4f4] underline-offset-4 transition-colors hover:text-[#FF8A66]"

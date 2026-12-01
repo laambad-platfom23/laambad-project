@@ -7,6 +7,7 @@ import { resetPasswordMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
+import { attribute as affiliateAttribute } from "@/server/services/affiliates";
 
 const BCRYPT_COST = 12;
 
@@ -136,6 +137,8 @@ export async function register(input: {
   gender?: string;
   password: string;
   accept_terms?: boolean;
+  /** A25: the affiliate code remembered in the browser (cookie lb_ref) */
+  ref_code?: string | null;
   ip: string;
   userAgent: string;
 }) {
@@ -190,6 +193,7 @@ export async function register(input: {
 
   const full = await findUserWithRole(id);
   if (!full) throw Err.notFound("user not found");
+  await affiliateAttribute(id, input.ref_code);
   // A18: welcome message in the bell (an admin can turn it off)
   notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
   // first verification code; a failure here must not block the sign-up (the user can resend)
@@ -308,6 +312,32 @@ export async function updateMe(
   if (input.avatar_url !== undefined) data.avatarUrl = input.avatar_url.trim();
   await prisma.user.update({ where: { id: userId }, data });
   return me(userId);
+}
+
+/**
+ * A25: change the password while signed in (Settings). The current password is checked (old-site
+ * accounts too); the other sessions are signed out.
+ */
+export async function changePassword(userId: string, input: { current_password?: unknown; new_password?: unknown }) {
+  const current = String(input.current_password ?? "");
+  const next = String(input.new_password ?? "");
+  if (next.trim().length < 8) throw Err.weakPassword();
+  if (next.length > 200) throw Err.invalidInput("password is too long");
+  const user = await prisma.user.findFirst({
+    where: { id: userId, deletedAt: null, isActive: true },
+    select: { id: true, password: true, passwordScheme: true, legacyPasswordHash: true },
+  });
+  if (!user) throw Err.notFound("user not found");
+  const legacy = isLegacyScheme(user.passwordScheme) && !!user.legacyPasswordHash;
+  const ok = current && (legacy ? verifyLegacy(current, user.passwordScheme, user.legacyPasswordHash) : await bcrypt.compare(current, user.password));
+  if (!ok) throw new ApiError(400, "wrong_password", "Your current password is not correct. Signed up with Google? Use “Forgot password” to set one.");
+  if (current === next) throw Err.invalidInput("the new password must be different");
+  const hash = await bcrypt.hash(next, BCRYPT_COST);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
+  });
+  return { ok: true };
 }
 
 // ── Password reset + e-mail verification (A1) ──
@@ -472,7 +502,7 @@ export async function googleTicket(profile: { email: string; name: string; pictu
 }
 
 /** POST auth/google/finish {ticket} — single use (consumed atomically), then the normal session tokens. */
-export async function googleFinish(ticket: string, ip: string, userAgent: string) {
+export async function googleFinish(ticket: string, ip: string, userAgent: string, refCode?: string | null) {
   const [id, secret] = String(ticket ?? "").split(".");
   const bad = () => new ApiError(400, "google_ticket", "This Google sign-in link expired. Please try again.");
   if (!/^[0-9a-f-]{36}$/i.test(id ?? "") || !secret) throw bad();
@@ -484,5 +514,7 @@ export async function googleFinish(ticket: string, ip: string, userAgent: string
   if (a.length !== b.length || !timingSafeEqual(a, b)) throw bad();
   const taken = await prisma.webauthnChallenge.updateMany({ where: { id: row.id, consumedAt: null }, data: { consumedAt: t } });
   if (taken.count !== 1) throw bad();
+  // A25: a Google sign-up through an affiliate link (only new accounts are linked)
+  await affiliateAttribute(row.userId, refCode);
   return loginVerifiedUser(row.userId, ip, userAgent, "google");
 }

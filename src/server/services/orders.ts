@@ -34,7 +34,7 @@ export function parseKind(v: string | null): OrderKind | null {
   return v === "course" || v === "book" ? v : null;
 }
 
-const UNION = Prisma.sql`
+export const ORDER_UNION = Prisma.sql`
   SELECT 'course'::text AS kind, p.id, p.user_id, p.course_id AS item_id, p.amount, p.currency, p.status, p.provider,
          p.provider_ref_id AS payer, p.transaction_id, p.coupon_id, p.refund_reason AS note, p.created_at, p.paid_at
     FROM payments p
@@ -126,16 +126,16 @@ async function list(f: Filter, page: number, pageSize: number, forAdmin: boolean
       SELECT o.kind, o.id, o.user_id, o.item_id, o.amount, o.currency, o.status, o.provider, o.payer, o.transaction_id, o.note,
              o.created_at, o.paid_at, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
              COALESCE(c.title, bk.title) AS item_title, COALESCE(c.slug, bk.slug) AS item_slug, cp.code AS coupon_code
-        FROM (${UNION}) o ${JOINS}
+        FROM (${ORDER_UNION}) o ${JOINS}
         ${where(f, true)}
        ORDER BY o.created_at DESC NULLS LAST, o.id DESC
        LIMIT ${size} OFFSET ${(p - 1) * size}`,
     // per-status numbers for the tabs (same search / type, any status)
     prisma.$queryRaw<{ status: string; n: number }[]>`
-      SELECT o.status, count(*)::int AS n FROM (${UNION}) o ${JOINS} ${where(f, false)} GROUP BY o.status`,
+      SELECT o.status, count(*)::int AS n FROM (${ORDER_UNION}) o ${JOINS} ${where(f, false)} GROUP BY o.status`,
     // money received in the current view (completed orders only)
     prisma.$queryRaw<{ currency: string; total: Prisma.Decimal }[]>`
-      SELECT o.currency, sum(o.amount) AS total FROM (${UNION}) o ${JOINS}
+      SELECT o.currency, sum(o.amount) AS total FROM (${ORDER_UNION}) o ${JOINS}
        ${where({ ...f, status: "completed" }, true)} GROUP BY o.currency`,
   ]);
   const counts = { pending: 0, completed: 0, failed: 0, refunded: 0, all: 0 };
@@ -162,6 +162,39 @@ export function adminOrders(f: Filter, page: number, pageSize: number) {
 /** A student's own orders (courses and books). */
 export function myOrders(userId: string, f: Omit<Filter, "userId">, page: number, pageSize: number) {
   return list({ ...f, userId }, page, pageSize, false);
+}
+
+/** A25: one paid (or refunded) order of mine as an invoice. */
+export async function myInvoice(userId: string, kind: string, id: string) {
+  const k = parseKind(kind);
+  if (!k) throw Err.notFound("invoice not found");
+  assertUuid(id, "invoice not found");
+  const rows = await prisma.$queryRaw<Row[]>`
+    SELECT o.kind, o.id, o.user_id, o.item_id, o.amount, o.currency, o.status, o.provider, o.payer, o.transaction_id, o.note,
+           o.created_at, o.paid_at, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
+           COALESCE(c.title, bk.title) AS item_title, COALESCE(c.slug, bk.slug) AS item_slug, cp.code AS coupon_code
+      FROM (${ORDER_UNION}) o ${JOINS}
+     WHERE o.kind = ${k} AND o.id = ${id}::uuid AND o.user_id = ${userId}::uuid`;
+  const r = rows[0];
+  if (!r) throw Err.notFound("invoice not found");
+  const group = groupOf(r.status);
+  if (group !== "completed" && group !== "refunded") throw Err.invalidInput("an invoice is ready once the payment is confirmed");
+  const when = r.paid_at ?? r.created_at ?? new Date();
+  return {
+    number: `LB-${when.toISOString().slice(0, 10).replace(/-/g, "")}-${r.id.slice(0, 8).toUpperCase()}`,
+    kind: r.kind,
+    id: r.id,
+    status: r.status,
+    status_group: group,
+    issued_at: when.toISOString(),
+    item_title: r.item_title ? decodeHtmlEntities(r.item_title) : r.kind === "book" ? "Book" : "Course",
+    amount: toMinor(r.amount),
+    currency: r.currency || "USD",
+    provider: r.provider,
+    transaction_id: r.transaction_id,
+    coupon_code: r.coupon_code,
+    customer: { name: r.student_name, email: r.student_email, phone: r.student_phone },
+  };
 }
 
 /** Sidebar badge: pending course orders + pending book orders. */

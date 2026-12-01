@@ -531,6 +531,46 @@ export async function deleteQuestion(user: AuthUser, questionId: string) {
   });
 }
 
+/**
+ * A25 — question bank: the questions of every quiz I can edit (admins: all), to copy into another quiz.
+ * Returned in the editor's shape without ids (they become new questions when the quiz is saved).
+ */
+export async function questionBank(user: AuthUser, opts: { q?: string | null; type?: string | null; course?: string | null; page: number }) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const size = 20;
+  const page = Math.max(1, opts.page || 1);
+  const q = String(opts.q ?? "").trim().slice(0, 100);
+  const where: Prisma.QuizQuestionWhereInput = {
+    deletedAt: null,
+    quiz: {
+      deletedAt: null,
+      course: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }), ...(opts.course && /^[0-9a-f-]{36}$/i.test(opts.course) ? { id: opts.course } : {}) },
+    },
+    ...(q ? { text: { contains: q, mode: "insensitive" as const } } : {}),
+    ...(opts.type && (TYPES as readonly string[]).includes(opts.type) ? { type: opts.type } : { type: { in: [...TYPES] } }),
+  };
+  const [rows, total] = await Promise.all([
+    prisma.quizQuestion.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      skip: (page - 1) * size,
+      take: size,
+      include: { quiz: { select: { title: true, course: { select: { title: true } } } } },
+    }),
+    prisma.quizQuestion.count({ where }),
+  ]);
+  return {
+    data: rows.map((r) => {
+      const { id: _id, ...e } = editorQuestion(r);
+      void _id;
+      return { ...e, bank_id: r.id, quiz_title: r.quiz.title, course_title: plain(r.quiz.course.title) };
+    }),
+    total,
+    page,
+    page_size: size,
+  };
+}
+
 export async function listAttempts(user: AuthUser, quizId: string) {
   assertUuid(quizId, "quiz not found");
   const rows = await prisma.quizAttempt.findMany({

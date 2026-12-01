@@ -39,6 +39,30 @@ function isImageUploadKey(key: string) {
   return false;
 }
 
+/** A25: Meta Pixel + Google Analytics IDs (scripts load only after the visitor accepts cookies) */
+const MARKETING_KEYS = { meta_pixel_id: /^\d{5,20}$/, ga_measurement_id: /^G-[A-Z0-9]{4,16}$/ } as const;
+
+export async function marketing() {
+  const rows = await prisma.siteSetting.findMany({ where: { key: { in: Object.keys(MARKETING_KEYS) } } });
+  return {
+    meta_pixel_id: rows.find((r) => r.key === "meta_pixel_id")?.value ?? "",
+    ga_measurement_id: rows.find((r) => r.key === "ga_measurement_id")?.value ?? "",
+  };
+}
+
+export async function saveMarketing(input: Record<string, unknown>) {
+  const t = now();
+  for (const [key, rule] of Object.entries(MARKETING_KEYS)) {
+    if (input[key] === undefined) continue;
+    const value = String(input[key] ?? "").trim().toUpperCase().replace(/^G-/, "G-");
+    const v = key === "meta_pixel_id" ? value.replace(/\s+/g, "") : value;
+    if (v && !rule.test(v)) throw Err.invalidInput(key === "meta_pixel_id" ? "the Meta Pixel ID is a number (e.g. 123456789012345)" : "the Google Analytics ID looks like G-XXXXXXXXXX");
+    if (!v) await prisma.siteSetting.deleteMany({ where: { key } });
+    else await prisma.siteSetting.upsert({ where: { key }, create: { id: newId(), key, value: v, createdAt: t, updatedAt: t }, update: { value: v, updatedAt: t } });
+  }
+  return marketing();
+}
+
 export async function getMap() {
   try {
     const rows = await prisma.siteSetting.findMany();

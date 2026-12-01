@@ -83,7 +83,7 @@ export function InstructorsSection() {
           {data?.data.map((ins, i) => (
             <Reveal key={ins.id} delay={i * 50}>
               <Link
-                href={`/courses?q=${encodeURIComponent(ins.name)}`}
+                href={`/instructors/${ins.id}`}
                 className={cn(
                   "group flex h-full items-center gap-5 rounded-2xl border border-border bg-card p-5 transition-all duration-300",
                   "shadow-[0_8px_28px_-20px_rgba(11,31,58,0.4)] hover:-translate-y-0.5 hover:border-brand/40",

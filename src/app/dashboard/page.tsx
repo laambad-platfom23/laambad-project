@@ -22,7 +22,10 @@ import {
   BarChart,
   Bar,
 } from "recharts";
-import { PageTitle } from "@/components/dashboard/page-header";
+import { PageTitle, Panel, StatTile } from "@/components/dashboard/page-header";
+import { Award, CircleDollarSign, MessageCircleQuestion, Star, Wallet } from "lucide-react";
+
+const money = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 function formatCount(n: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(n);
@@ -202,6 +205,60 @@ export default function DashboardPage() {
             </Card>
           ))}
       </div>
+
+      {/* A25: an instructor's revenue and performance */}
+      {instructorScope && data?.revenue && data.performance ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link href="/dashboard/earnings" className="block">
+              <StatTile
+                icon={CircleDollarSign}
+                tone="orange"
+                label="Sales of my courses"
+                value={money(data.revenue.sales)}
+                hint={`${money(data.revenue.month_sales)} this month`}
+              />
+            </Link>
+            <Link href="/dashboard/earnings" className="block">
+              <StatTile icon={Wallet} tone="green" label="My net earnings" value={money(data.revenue.earned)} hint={`${money(data.revenue.month_earned)} this month`} />
+            </Link>
+            <Link href="/dashboard/reports?tab=learning" className="block">
+              <StatTile
+                icon={Award}
+                tone="navy"
+                label="Completion rate"
+                value={`${data.performance.completion_rate}%`}
+                hint={`${data.performance.completed} of ${data.performance.enrollments} enrollments · quiz avg ${data.performance.avg_quiz_score}%`}
+              />
+            </Link>
+            <Link href="/dashboard/questions" className="block">
+              <StatTile
+                icon={data.performance.open_questions ? MessageCircleQuestion : Star}
+                tone={data.performance.open_questions ? "red" : "amber"}
+                label={data.performance.open_questions ? "Questions to answer" : "Average rating"}
+                value={data.performance.open_questions ? data.performance.open_questions : data.performance.rating ? `${data.performance.rating.toFixed(1)} ★` : "—"}
+                hint={data.performance.open_questions ? `rating ${data.performance.rating ? data.performance.rating.toFixed(1) : "—"} ★ (${data.performance.reviews} reviews)` : `${data.performance.reviews} reviews`}
+              />
+            </Link>
+          </div>
+          {data.top_courses?.length ? (
+            <Panel title="My top courses" icon={TrendingUp} action={<Link href="/dashboard/reports?tab=courses" className="text-sm font-semibold text-brand hover:underline">Course analytics →</Link>}>
+              <ul className="divide-y">
+                {data.top_courses.map((c, i) => (
+                  <li key={c.id} className="flex items-center gap-3 py-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/[0.07] text-xs font-bold text-[#0B1F3A] dark:bg-white/10 dark:text-white">{i + 1}</span>
+                    <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-brand">
+                      {c.title}
+                    </Link>
+                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} learners</span>
+                    <span className="w-20 text-right text-sm font-bold tabular-nums">{money(c.sales)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ) : null}
+        </>
+      ) : null}
 
       {/* Charts */}
       <div className="grid gap-6 lg:grid-cols-2">

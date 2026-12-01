@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { track } from "@/lib/analytics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
@@ -118,6 +119,7 @@ export function RegisterForm() {
         accept_terms: true,
       });
       login(data.access_token || data.token, data.refresh_token);
+      track("CompleteRegistration", { content_name: "email" });
       let profile;
       try {
         const me = await authApi.me();

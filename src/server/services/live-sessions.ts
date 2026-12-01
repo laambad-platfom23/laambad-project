@@ -4,6 +4,7 @@
  * Only members of the course (students with access, the instructor, admins) see the Meet link.
  */
 import { prisma, newId, now } from "@/lib/db";
+import { fanOut } from "@/server/channels";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -357,10 +358,13 @@ async function announce(c: { id: string; title: string; slug: string }, s: Row, 
     distinct: ["userId"],
   });
   const ids = students.filter((e) => hasCourseAccess(e)).map((e) => e.userId);
-  if (!ids.length || !(await channelOn("live_session", "in_app"))) return;
+  if (!ids.length) return;
   const when = s.startsAt.toLocaleString("en-GB", { timeZone: "Africa/Mogadishu", dateStyle: "medium", timeStyle: "short" });
   const title =
     what === "cancelled" ? `Live session cancelled: ${s.title}` : what === "moved" ? `Live session moved: ${s.title}` : `Live session: ${s.title}`;
+  // A25: WhatsApp + browser push (each channel has its own on/off rule)
+  fanOut(ids, { kind: "live_session", ref: `${s.id}:${what}:${s.startsAt.getTime()}`, title, body: `${decodeHtmlEntities(c.title)} — ${when} (Mogadishu time)`, link: "/dashboard/live-sessions" });
+  if (!(await channelOn("live_session", "in_app"))) return;
   const t = now();
   for (let i = 0; i < ids.length; i += 500) {
     await prisma.notification.createMany({

@@ -19,6 +19,8 @@ import { EmailPrefsCard } from "@/components/dashboard/email-prefs-card";
 import { PasskeysCard } from "@/components/dashboard/passkeys-card";
 import { WhatsappConsentCard } from "@/components/dashboard/whatsapp-consent-card";
 import { PageTitle } from "@/components/dashboard/page-header";
+import { ChangePasswordCard, InstructorProfileCard, PushCard } from "@/components/dashboard/account-extras";
+import { isAdminUser } from "@/lib/auth-routing";
 
 export default function SettingsPage() {
   const { user, setUser } = useAuthStore();
@@ -135,6 +137,12 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* A25: instructors — public profile (headline, bio, qualifications, cover) */}
+      {user && isStaffUser(user) && !isAdminUser(user) ? <InstructorProfileCard userId={user.id} /> : null}
+
+      {/* A25: change password */}
+      <ChangePasswordCard />
+
       {/* A2: sign-in with passkeys + WhatsApp consent */}
       {!isStaffUser(user) ? (
         <>
@@ -143,8 +151,9 @@ export default function SettingsPage() {
         </>
       ) : null}
 
-      {/* A4: real e-mail preferences (the old switches were placeholders) */}
+      {/* Notification preferences: e-mail, browser push (A25), WhatsApp (above) */}
       <EmailPrefsCard />
+      <PushCard />
 
       {/* Danger Zone */}
       <Card className="border-destructive/50">

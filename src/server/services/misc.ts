@@ -1,4 +1,5 @@
 import * as prerequisites from "./prerequisites";
+import * as qaNotify from "./qa";
 import { notifyCertificate, notifyEnrolled, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
 import { plain } from "@/lib/plain-text";
 import { randomBytes } from "node:crypto";
@@ -1383,6 +1384,8 @@ export async function createLessonQuestion(
       updatedAt: t,
     },
   });
+  // A25: tell the instructor (in-app, e-mail, WhatsApp)
+  if (user.role !== "admin" && user.role !== "instructor") await qaNotify.questionAsked(row.id).catch(() => undefined);
   return ser({ id: row.id, body: row.body, lesson_id: row.lessonId });
 }
 
@@ -1413,6 +1416,8 @@ export async function answerLessonQuestion(
       updatedAt: now(),
     },
   });
+  // A25: tell the student
+  await qaNotify.questionAnswered(questionId).catch(() => undefined);
   return { ok: true };
 }
 

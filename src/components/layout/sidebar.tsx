@@ -51,6 +51,11 @@ import {
   Undo2,
   BellRing,
   Cloud,
+  Heart,
+  Handshake,
+  MessageCircleQuestion,
+  Building2,
+  PieChart,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { paymentsApi } from "@/services/api/payments";
@@ -76,7 +81,7 @@ type NavItem = {
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps" | "openQuestions";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
   needs?: "diplomas" | "books" | "paths";
 };
@@ -96,6 +101,7 @@ const studentNavItems: NavItem[] = [
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
   { label: "Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
   { label: "Browse catalog", href: "/courses", icon: Library },
+  { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
   { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
   // A20: practice exams (bought like a course / a book)
   { label: "Exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
@@ -107,6 +113,7 @@ const studentNavItems: NavItem[] = [
   { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
   // A20: refund to balance + the balance itself
   { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
+  { label: "Affiliate program", href: "/dashboard/affiliate", icon: Handshake },
   { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
@@ -119,6 +126,8 @@ const staffNavItems: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   // A21: reports & business analytics (filters + CSV)
   { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined, visible: (u) => isAdminUser(u) },
+  // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
+  { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: (u) => !isAdminUser(u) },
   {
     label: "Orders & payments",
     href: "/dashboard/orders",
@@ -163,6 +172,7 @@ const staffNavItems: NavItem[] = [
   // Phase 2: an instructor sees only their own students
   { label: "My students", href: "/dashboard/students", icon: Users, visible: (u) => !isAdminUser(u) },
   { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+  { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion, badge: "openQuestions" },
   { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
   { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
   { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
@@ -179,6 +189,8 @@ const staffNavItems: NavItem[] = [
   { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
   { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: (u) => !isAdminUser(u) },
   { label: "Instructor applications", href: "/dashboard/instructor-applications", icon: GraduationCap, visible: (u) => isAdminUser(u), badge: "pendingApplications" },
+  { label: "Training providers", href: "/dashboard/providers", icon: Building2, visible: (u) => isAdminUser(u) },
+  { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: (u) => isAdminUser(u) },
   {
     label: "Users",
     href: "/dashboard/users",
@@ -291,8 +303,17 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 300_000,
   });
+  // A25: lesson questions waiting for an answer (instructor: own courses; admin: all)
+  const { data: openQuestions } = useQuery({
+    queryKey: ["staff-open-questions"],
+    queryFn: () => apiClient.get<{ count: number }>("/api/v1/staff/questions/count").then((r) => r.data.count),
+    enabled: !!user && isStaffUser(user),
+    refetchInterval: 300_000,
+  });
   const badgeValue = (b?: NavItem["badge"]) =>
-    b === "pendingExamPreps" && pendingExamPreps
+    b === "openQuestions" && openQuestions
+      ? openQuestions
+      : b === "pendingExamPreps" && pendingExamPreps
       ? pendingExamPreps
       : b === "pendingOrders" && pending
       ? pending

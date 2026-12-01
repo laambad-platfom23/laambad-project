@@ -16,6 +16,7 @@ import {
 import { SODEMY_PARTNERS, SODEMY_TEAM } from "@/lib/sodemy-team";
 import { SiteImageUploadButton } from "@/components/dashboard/site-image-upload-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MarketingSettingsCard } from "@/components/dashboard/marketing-settings-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -446,6 +447,9 @@ export default function SiteCmsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* A25: Meta Pixel + Google Analytics (after cookie consent) */}
+      <MarketingSettingsCard />
     </div>
   );
 }

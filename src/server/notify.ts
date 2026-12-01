@@ -11,6 +11,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { channelOn } from "@/server/notification-rules";
 import { noticeMail, sendEmail } from "@/server/email";
+import { sendChannels } from "@/server/channels";
 
 export function siteUrl() {
   return (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://laambad.online").replace(/\/$/, "");
@@ -39,7 +40,10 @@ export type NotifyEvent = {
     | "order_status"
     | "withdrawal"
     | "welcome"
-    | "broadcast";
+    | "broadcast"
+    | "qa_question"
+    | "qa_answered"
+    | "lesson_comment_reply";
   ref: string;
   title: string;
   body: string;
@@ -64,6 +68,12 @@ export function checkUnsubscribeToken(userId: string, token: string) {
 }
 
 async function deliver(ev: NotifyEvent) {
+  await deliverInAppAndEmail(ev);
+  // A25: WhatsApp (opted-in numbers) + browser push
+  await sendChannels([ev.userId], { kind: ev.kind, ref: ev.ref, title: ev.title, body: ev.body, link: ev.link });
+}
+
+async function deliverInAppAndEmail(ev: NotifyEvent) {
   const t = now();
   // A18: an admin can turn each kind off (in-app and / or e-mail)
   const [inAppOn, emailOn] = await Promise.all([channelOn(ev.kind, "in_app"), ev.email ? channelOn(ev.kind, "email") : Promise.resolve(false)]);

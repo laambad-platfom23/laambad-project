@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LessonVideoPlayer } from "@/components/learning/lesson-video-player";
 import { LessonQAPanel } from "@/components/learning/lesson-qa-panel";
+import { LessonCommentsPanel } from "@/components/learning/lesson-comments-panel";
 import { CourseLiveSessions } from "@/components/learning/course-live-sessions";
 import { QuizPlayer } from "@/components/learning/quiz-player";
 import { AssignmentView } from "@/components/learning/assignment-view";
@@ -101,7 +102,7 @@ function formatDurationMinutes(min?: number): string {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-const TABS = ["content", "notes", "qa", "files", "quizzes", "assignments", "resources", "announcements", "reviews", "grades", "schedule"] as const;
+const TABS = ["content", "notes", "qa", "comments", "files", "quizzes", "assignments", "resources", "announcements", "reviews", "grades", "schedule"] as const;
 type TabKey = (typeof TABS)[number];
 /** Phase 2: under the video only Content · Notes · Q&A · Lesson resources; these open from "More" (shown as one closable tab) */
 const MORE_TABS: Partial<Record<TabKey, { label: string; icon: React.ComponentType<{ className?: string }> }>> = {
@@ -553,6 +554,8 @@ function LearnCoursePageInner() {
     { key: "content", label: "Content", icon: BookOpen },
     { key: "notes", label: "Notes", icon: NotebookPen, count: counts.notes },
     { key: "qa", label: "Q&A", icon: MessageSquare },
+    // A25: students discuss the lesson
+    { key: "comments", label: "Comments", icon: MessagesSquare },
     // only for a lesson with files or links (also while a ?tab=files link is still loading them)
     ...(lessonFiles || tab === "files" ? [{ key: "files" as const, label: "Lesson resources", icon: Paperclip, count: lessonFiles }] : []),
     // a section opened from "More" shows as one more tab, with a close button
@@ -810,6 +813,7 @@ function LearnCoursePageInner() {
                   {tab === "assignments" ? <AssignmentsPanel items={items} onOpen={openAssignment} /> : null}
                   {tab === "resources" ? <ResourcesPanel items={items} activeLessonId={activeLessonId} onSelectLesson={selectLesson} /> : null}
                   {tab === "qa" && selected ? <LessonQAPanel lessonId={selected.lesson.id} isInstructor={canAnswerLessonQA} /> : null}
+                  {tab === "comments" && selected ? <LessonCommentsPanel lessonId={selected.lesson.id} /> : null}
                   {tab === "schedule" ? (
                     <SchedulePanel
                       courseId={course.id}

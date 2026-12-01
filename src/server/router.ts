@@ -59,6 +59,13 @@ import * as googleOAuth from "@/server/google";
 import * as campaigns from "@/server/services/campaigns";
 import * as earnings from "@/server/services/earnings";
 import * as notificationRules from "@/server/notification-rules";
+import * as channels from "@/server/channels";
+import * as wishlist from "@/server/services/wishlist";
+import * as lessonComments from "@/server/services/lesson-comments";
+import * as qa from "@/server/services/qa";
+import * as providers from "@/server/services/providers";
+import * as profiles from "@/server/services/profiles";
+import * as affiliates from "@/server/services/affiliates";
 import * as storageStatus from "@/server/services/storage-status";
 import * as studentNav from "@/server/services/student-nav";
 import * as manualEnroll from "@/server/services/manual-enroll";
@@ -157,7 +164,7 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
         password: string;
         accept_terms?: boolean;
       }>(req);
-      return json(await auth.register({ ...body, ...meta }), 201);
+      return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
     }
     if (path === "auth/login" && method === "POST") {
       const body = await readJson<{ email: string; password: string }>(req);
@@ -193,6 +200,24 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
     // ── Public home-page data (real numbers from the database) ──
     // These answers are the same for every visitor, so the CDN caches them (publicJson) and the
     // database only sees ~1 request per few minutes per URL instead of one per visitor.
+    // ── A25: public instructor profile, training providers, affiliate clicks, push key ──
+    if (path.match(/^public\/instructors\/[^/]+$/) && method === "GET") {
+      return publicJson(await profiles.publicInstructor(path.split("/")[2]), 300);
+    }
+    if (path === "public/providers" && method === "GET") {
+      return publicJson(await providers.publicList(), 300);
+    }
+    if (path.match(/^public\/providers\/[^/]+$/) && method === "GET") {
+      return publicJson(await providers.publicBySlug(decodeURIComponent(path.split("/")[2])), 300);
+    }
+    if (path === "affiliate/click" && method === "POST") {
+      ipLimit(`aff-click:${clientMeta(req).ip}`, 30, 600_000);
+      const body = await readJson<{ code?: string }>(req);
+      return json(await affiliates.click(body?.code));
+    }
+    if (path === "push/key" && method === "GET") {
+      return publicJson({ configured: channels.pushConfigured(), public_key: channels.pushPublicKey() }, 300);
+    }
     if (path === "public/instructors" && method === "GET") {
       const { page, pageSize } = pageParams(url);
       return publicJson(await publicStats.publicInstructors(page, url.searchParams.get("page_size") ? pageSize : 6), 600);
@@ -333,7 +358,7 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
     if (path === "auth/google/finish" && method === "POST") {
       ipLimit(`google-finish:${meta.ip}`, 30, 600_000);
       const body = await readJson<{ ticket?: string }>(req);
-      return json(await auth.googleFinish(body?.ticket ?? "", meta.ip, meta.userAgent));
+      return json(await auth.googleFinish(body?.ticket ?? "", meta.ip, meta.userAgent, req.cookies.get("lb_ref")?.value ?? null));
     }
     if (path === "google/oauth/callback" && method === "GET") {
       const code = url.searchParams.get("code");
@@ -1729,7 +1754,7 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
     if (v1.match(/^admin\/notification-rules\/[a-z_]+$/) && method === "PUT") {
       const user = await requireAuth(req);
       requireRole(user, "admin");
-      const body = await readJson<{ in_app?: boolean; email?: boolean }>(req);
+      const body = await readJson<{ in_app?: boolean; email?: boolean; whatsapp?: boolean; push?: boolean }>(req);
       const r = await notificationRules.saveRule(v1.split("/")[2], body ?? {}, user.user_id);
       if (!r) throw Err.notFound("unknown notification");
       return json(r);
@@ -1975,6 +2000,156 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
       if (kind === "books") return personalJson(await books.getBook(user, slug));
       if (kind === "bundles") return personalJson(await bundles.getBundle(user, slug));
       return personalJson(await learningPaths.getPath(user, slug));
+    }
+    // ── A25: wishlist ──
+    if (v1 === "my/wishlist" && method === "GET") {
+      const user = await requireAuth(req);
+      return personalJson(await wishlist.list(user));
+    }
+    if (v1 === "my/wishlist/ids" && method === "GET") {
+      const user = await requireAuth(req);
+      return personalJson(await wishlist.ids(user));
+    }
+    if (v1 === "my/wishlist" && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ course_id?: string }>(req);
+      return json(await wishlist.add(user, body?.course_id));
+    }
+    if (v1.match(/^my\/wishlist\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await wishlist.remove(user, v1.split("/")[2]));
+    }
+    // ── A25: lesson comments ──
+    if (v1.match(/^lessons\/[^/]+\/comments$/) && method === "GET") {
+      const user = await requireAuth(req);
+      return personalJson(await lessonComments.list(user, v1.split("/")[1]));
+    }
+    if (v1.match(/^lessons\/[^/]+\/comments$/) && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ body?: string; parent_id?: string }>(req);
+      return json(await lessonComments.create(user, v1.split("/")[1], body ?? {}), 201);
+    }
+    if (v1.match(/^lesson-comments\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await lessonComments.remove(user, v1.split("/")[1]));
+    }
+    // ── A25: Q&A management (instructors) ──
+    if (v1 === "staff/questions" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page } = pageParams(url);
+      return json(await qa.staffQuestions(user, { status: url.searchParams.get("status"), course: url.searchParams.get("course"), q: url.searchParams.get("q"), page }));
+    }
+    if (v1 === "staff/questions/count" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await qa.openCount(user));
+    }
+    // ── A25: question bank ──
+    if (v1 === "staff/question-bank" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page } = pageParams(url);
+      return json(await quizzes.questionBank(user, { q: url.searchParams.get("q"), type: url.searchParams.get("type"), course: url.searchParams.get("course"), page }));
+    }
+    // ── A25: invoice, password, instructor profile ──
+    if (v1.match(/^my\/orders\/(course|book)\/[^/]+\/invoice$/) && method === "GET") {
+      const user = await requireAuth(req);
+      const [, , kind, id] = v1.split("/");
+      return personalJson(await orders.myInvoice(user.user_id, kind, id));
+    }
+    if (v1 === "me/password" && method === "POST") {
+      const user = await requireAuth(req);
+      ipLimit(`pw-change:${user.user_id}`, 10, 600_000);
+      const body = await readJson<{ current_password?: string; new_password?: string }>(req);
+      return json(await auth.changePassword(user.user_id, body ?? {}));
+    }
+    if (v1 === "me/profile" && method === "GET") {
+      const user = await requireAuth(req);
+      return personalJson(await profiles.myProfile(user));
+    }
+    if (v1 === "me/profile" && method === "PUT") {
+      const user = await requireAuth(req);
+      const body = await readJson<Record<string, unknown>>(req);
+      return json(await profiles.saveMyProfile(user, body ?? {}));
+    }
+    // ── A25: training providers ──
+    if (v1 === "staff/providers" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await providers.staffList(user));
+    }
+    if (v1 === "admin/providers" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await providers.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1.match(/^admin\/providers\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await providers.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^admin\/providers\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await providers.remove(user, v1.split("/")[2]));
+    }
+    // ── A25: affiliates ──
+    if (v1 === "me/affiliate" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page } = pageParams(url);
+      return personalJson(await affiliates.mine(user, page));
+    }
+    if (v1 === "me/affiliate" && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await affiliates.join(user));
+    }
+    if (v1 === "admin/affiliates" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page } = pageParams(url);
+      return json(await affiliates.adminList(user, { q: url.searchParams.get("q"), page }));
+    }
+    if (v1.match(/^admin\/affiliates\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await affiliates.adminUpdate(user, v1.split("/")[2], (await readJson<{ rate?: unknown; status?: unknown }>(req)) ?? {}));
+    }
+    if (v1 === "admin/affiliate-commissions" && method === "GET") {
+      const user = await requireAuth(req);
+      const { page } = pageParams(url);
+      return json(await affiliates.adminCommissions(user, { status: url.searchParams.get("status"), affiliate: url.searchParams.get("affiliate"), page }));
+    }
+    if (v1.match(/^admin\/affiliate-commissions\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await affiliates.adminCommission(user, v1.split("/")[2], (await readJson<{ action?: unknown; reference?: unknown }>(req)) ?? {}));
+    }
+    if (v1 === "admin/affiliate-settings" && method === "PUT") {
+      const user = await requireAuth(req);
+      return json(await affiliates.saveSettings(user, (await readJson<{ rate?: unknown; days?: unknown }>(req)) ?? {}));
+    }
+    // ── A25: browser push ──
+    if (v1 === "me/push" && method === "GET") {
+      const user = await requireAuth(req);
+      return personalJson(await channels.myPushStatus(user.user_id));
+    }
+    if (v1 === "me/push" && method === "POST") {
+      const user = await requireAuth(req);
+      const r = await channels.savePushSubscription(user.user_id, (await readJson<{ endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }>(req)) ?? {});
+      if (!r.ok) throw Err.invalidInput("this browser's push subscription is not valid");
+      return json(r);
+    }
+    if (v1 === "me/push/remove" && method === "POST") {
+      const user = await requireAuth(req);
+      const body = await readJson<{ endpoint?: string }>(req);
+      return json(await channels.removePushSubscription(user.user_id, body?.endpoint ?? ""));
+    }
+    // ── A25: marketing analytics IDs + channel status (admin) ──
+    if (v1 === "admin/marketing" && method === "GET") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      return json(await siteSettings.marketing());
+    }
+    if (v1 === "admin/marketing" && method === "PUT") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      return json(await siteSettings.saveMarketing((await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1 === "admin/channels" && method === "GET") {
+      const user = await requireAuth(req);
+      requireRole(user, "admin");
+      return json({ whatsapp: channels.whatsappConfigured(), push: channels.pushConfigured() });
     }
     // ── A11: my orders (courses + books), 12 per page ──
     if (v1 === "my/orders" && method === "GET") {

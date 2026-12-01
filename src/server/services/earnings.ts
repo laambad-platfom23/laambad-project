@@ -23,7 +23,7 @@ import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { notify } from "@/server/notify";
 
-const DONE = ["completed", "wc-completed"];
+export const DONE = ["completed", "wc-completed"];
 const isAdmin = (u: AuthUser) => u.role === "admin";
 const isInstructor = (u: AuthUser) => u.role === "instructor";
 const cents = (v: unknown) => Math.round(Number(v ?? 0) * 100);

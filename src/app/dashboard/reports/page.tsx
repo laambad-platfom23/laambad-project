@@ -32,7 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_CHART, PageHeader, Panel, StatTile, type Tone } from "@/components/dashboard/page-header";
 import { systemApi, type Report, type ReportFilters, type ReportName } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
 type Icon = React.ComponentType<{ className?: string }>;
@@ -95,15 +95,19 @@ function ReportsInner() {
   const user = useAuthStore((s) => s.user);
   const sp = useSearchParams();
   const router = useRouter();
-  const tab = (TABS.find((t) => t.id === sp.get("tab"))?.id ?? "sales") as ReportName;
+  // A25: an instructor sees Course analytics = the Courses + Learning reports of their own courses
+  const admin = isAdminUser(user);
+  const canSee = admin || isStaffUser(user);
+  const tabs = admin ? TABS : TABS.filter((t) => t.id === "courses" || t.id === "learning");
+  const tab = (tabs.find((t) => t.id === sp.get("tab"))?.id ?? tabs[0].id) as ReportName;
   const [f, setF] = useState<ReportFilters>({ from: day(new Date(Date.now() - 29 * 86_400_000)), to: day(new Date()) });
   const set = (p: Partial<ReportFilters>) => setF((cur) => ({ ...cur, ...p }));
-  const opts = useQuery({ queryKey: ["report-options"], queryFn: () => systemApi.reportOptions().then((r) => r.data), staleTime: 10 * 60_000, enabled: isAdminUser(user) });
+  const opts = useQuery({ queryKey: ["report-options", admin], queryFn: () => systemApi.reportOptions().then((r) => r.data), staleTime: 10 * 60_000, enabled: canSee });
   const q = useQuery({
     queryKey: ["report", tab, f],
     queryFn: () => systemApi.report(tab, f).then((r) => r.data),
     placeholderData: keepPreviousData,
-    enabled: isAdminUser(user),
+    enabled: canSee,
   });
   const [downloading, setDownloading] = useState(false);
   const download = async () => {
@@ -124,7 +128,7 @@ function ReportsInner() {
       setDownloading(false);
     }
   };
-  if (!isAdminUser(user)) return <p className="text-sm text-muted-foreground">Admins only.</p>;
+  if (!canSee) return <p className="text-sm text-muted-foreground">Staff only.</p>;
   const r = q.data;
   const noCourseFilter = tab === "users" || tab === "traffic" || tab === "sessions";
   const activePreset = PRESETS.find((p) => f.to === day(new Date()) && f.from === day(new Date(Date.now() - (p.days - 1) * 86_400_000)));
@@ -133,8 +137,12 @@ function ReportsInner() {
     <div className="space-y-5">
       <PageHeader
         icon={BarChart3}
-        title="Reports"
-        description="Sales, courses, learning, users, traffic, sessions and instructors — filter, compare and download."
+        title={admin ? "Reports" : "Course analytics"}
+        description={
+          admin
+            ? "Sales, courses, learning, users, traffic, sessions and instructors — filter, compare and download."
+            : "Sales, completion and student performance of your courses — filter by dates and course, and download."
+        }
         actions={
           <Button onClick={download} disabled={downloading || !r} className="h-11 rounded-xl bg-[#0B1F3A] px-4 font-semibold text-white hover:bg-[#13325c]">
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download Excel (CSV)
@@ -143,7 +151,7 @@ function ReportsInner() {
       />
 
       <div className="flex gap-1.5 overflow-x-auto rounded-2xl border bg-card p-1.5 shadow-sm [scrollbar-width:none]">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -186,7 +194,7 @@ function ReportsInner() {
             <Input type="date" value={f.to ?? ""} min={f.from} onChange={(e) => e.target.value && set({ to: e.target.value })} className="rounded-xl" />
           </div>
           <FilterSelect label="Course" value={f.course_id} options={opts.data?.courses} disabled={noCourseFilter} onChange={(v) => set({ course_id: v })} />
-          <FilterSelect label="Instructor" value={f.instructor_id} options={opts.data?.instructors} disabled={noCourseFilter} onChange={(v) => set({ instructor_id: v })} />
+          {admin ? <FilterSelect label="Instructor" value={f.instructor_id} options={opts.data?.instructors} disabled={noCourseFilter} onChange={(v) => set({ instructor_id: v })} /> : null}
           <FilterSelect label="Category" value={f.category_id} options={opts.data?.categories} disabled={noCourseFilter} onChange={(v) => set({ category_id: v })} />
         </div>
       </div>

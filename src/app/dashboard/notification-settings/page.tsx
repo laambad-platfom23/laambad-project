@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellRing, GraduationCap, Info, Loader2, Mail, Megaphone, Presentation, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { Bell, BellRing, GraduationCap, Info, Loader2, Mail, Megaphone, MessageCircle, MonitorSmartphone, Presentation, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { growthApi } from "@/services/api/growth";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CreateButton, PageHeader } from "@/components/dashboard/page-header";
 import { cn } from "@/lib/utils";
@@ -39,14 +40,20 @@ export default function NotificationSettingsPage() {
     enabled: admin,
   });
   const save = useMutation({
-    mutationFn: ({ kind, patch }: { kind: string; patch: { in_app?: boolean; email?: boolean } }) => financeApi.saveNotificationRule(kind, patch),
+    mutationFn: ({ kind, patch }: { kind: string; patch: { in_app?: boolean; email?: boolean; whatsapp?: boolean; push?: boolean } }) =>
+      financeApi.saveNotificationRule(kind, patch),
     onSuccess: (r) => {
-      qc.setQueryData<NotificationRule[]>(["notification-rules"], (cur) => (cur ?? []).map((x) => (x.kind === r.data.kind ? { ...x, in_app: r.data.in_app, email_on: r.data.email_on } : x)));
+      const d = r.data as NotificationRule;
+      qc.setQueryData<NotificationRule[]>(["notification-rules"], (cur) =>
+        (cur ?? []).map((x) => (x.kind === d.kind ? { ...x, in_app: d.in_app, email_on: d.email_on, whatsapp_on: d.whatsapp_on, push_on: d.push_on } : x))
+      );
       toast.success("Saved");
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not save")),
   });
   const [broadcast, setBroadcast] = useState(false);
+  // A25: are WhatsApp and browser push switched on (keys set on the server)?
+  const channels = useQuery({ queryKey: ["notify-channels"], queryFn: () => growthApi.channels().then((r) => r.data), enabled: admin });
   if (user && !admin) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
   const on = (data ?? []).filter((r) => r.in_app).length;
   const mailOn = (data ?? []).filter((r) => r.email && r.email_on).length;
@@ -56,7 +63,7 @@ export default function NotificationSettingsPage() {
       <PageHeader
         icon={BellRing}
         title="Notification settings"
-        description="Turn each kind of notification on or off — in the bell and by e-mail. Changes apply within a minute."
+        description="Turn each kind of notification on or off — in the bell, by e-mail, WhatsApp and browser push. Changes apply within a minute."
         actions={
           <CreateButton icon={Megaphone} onClick={() => setBroadcast(true)}>
             Send a message
@@ -71,6 +78,22 @@ export default function NotificationSettingsPage() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/[0.06] px-3 py-1 font-medium text-[#0B1F3A] dark:bg-white/10 dark:text-white">
             <Mail className="h-3.5 w-3.5 text-[#E84A27]" /> {mailOn} of {data.filter((r) => r.email).length} on by e-mail
           </span>
+          {channels.data ? (
+            <>
+              <span
+                className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium", channels.data.whatsapp ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900")}
+                title={channels.data.whatsapp ? "Sent to students who opted in with their number" : "Set WHATSAPP_TOKEN and WHATSAPP_PHONE_NUMBER_ID (Meta WhatsApp Cloud API) to switch it on"}
+              >
+                <MessageCircle className="h-3.5 w-3.5" /> WhatsApp {channels.data.whatsapp ? "connected" : "not connected yet"}
+              </span>
+              <span
+                className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium", channels.data.push ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-900")}
+                title={channels.data.push ? "Sent to browsers that switched notifications on" : "Set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY to switch it on"}
+              >
+                <MonitorSmartphone className="h-3.5 w-3.5" /> Browser push {channels.data.push ? "on" : "not set up yet"}
+              </span>
+            </>
+          ) : null}
         </div>
       ) : null}
       <Broadcast open={broadcast} onClose={() => setBroadcast(false)} />
@@ -95,7 +118,7 @@ export default function NotificationSettingsPage() {
                     </div>
                     <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{rows.length}</span>
                   </div>
-                  <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] gap-2 border-b bg-[#0B1F3A]/[0.03] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:bg-white/5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] gap-1 border-b bg-[#0B1F3A]/[0.03] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:bg-white/5">
                     <span>Notification</span>
                     <span className="flex items-center justify-center gap-1">
                       <Bell className="h-3.5 w-3.5" /> Bell
@@ -103,10 +126,16 @@ export default function NotificationSettingsPage() {
                     <span className="flex items-center justify-center gap-1">
                       <Mail className="h-3.5 w-3.5" /> E-mail
                     </span>
+                    <span className="flex items-center justify-center gap-1" title="WhatsApp (students who opted in)">
+                      <MessageCircle className="h-3.5 w-3.5" /> WA
+                    </span>
+                    <span className="flex items-center justify-center gap-1" title="Browser push">
+                      <MonitorSmartphone className="h-3.5 w-3.5" /> Push
+                    </span>
                   </div>
                   <ul className="divide-y">
                     {rows.map((r) => (
-                      <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] items-center gap-2 px-4 py-3 transition hover:bg-[#E84A27]/[0.03]">
+                      <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] items-center gap-1 px-4 py-3 transition hover:bg-[#E84A27]/[0.03]">
                         <span className="text-sm font-medium">{r.label}</span>
                         <span className="flex justify-center">
                           <Switch checked={r.in_app} onCheckedChange={(v) => save.mutate({ kind: r.kind, patch: { in_app: v } })} aria-label={`${r.label}: bell`} />
@@ -117,6 +146,16 @@ export default function NotificationSettingsPage() {
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
+                        </span>
+                        <span className="flex justify-center">
+                          {r.whatsapp ? (
+                            <Switch checked={!!r.whatsapp_on} onCheckedChange={(v) => save.mutate({ kind: r.kind, patch: { whatsapp: v } })} aria-label={`${r.label}: WhatsApp`} />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </span>
+                        <span className="flex justify-center">
+                          <Switch checked={r.push_on !== false} onCheckedChange={(v) => save.mutate({ kind: r.kind, patch: { push: v } })} aria-label={`${r.label}: browser push`} />
                         </span>
                       </li>
                     ))}

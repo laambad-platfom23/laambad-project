@@ -16,6 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { staffQuizApi, type EditorQuestion, type QuestionType } from "@/services/api/course-items";
 import { booksApi } from "@/services/api/student-features";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { QuestionBankDialog } from "@/components/dashboard/course-builder/question-bank-dialog";
+import { Library } from "lucide-react";
 
 type Q = EditorQuestion & { key: string };
 
@@ -116,6 +118,7 @@ export function QuizEditorDialog({
   const [published, setPublished] = useState(true);
   const [pos, setPos] = useState<string>("");
   const [questions, setQuestions] = useState<Q[]>([]);
+  const [bankOpen, setBankOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -512,7 +515,20 @@ export function QuizEditorDialog({
                 <Button type="button" variant="ghost" onClick={() => setQuestions((cur) => [...cur, newQuestion("true_false")])}>
                   <Plus className="h-4 w-4" /> True / False question
                 </Button>
+                {/* A25: copy questions from my other quizzes */}
+                <Button type="button" variant="ghost" onClick={() => setBankOpen(true)}>
+                  <Library className="h-4 w-4 text-[#E84A27]" /> From question bank
+                </Button>
               </div>
+              <QuestionBankDialog
+                open={bankOpen}
+                onOpenChange={setBankOpen}
+                onAdd={(qs) => {
+                  // an empty first question (a new quiz) is replaced by the picked ones
+                  setQuestions((cur) => [...cur.filter((x) => x.text.trim() || x.id), ...qs.map((x) => ({ ...x, key: key() }))]);
+                  toast.success(`${qs.length} question${qs.length === 1 ? "" : "s"} added — save the quiz to keep them`);
+                }}
+              />
             </>
           )}
         </div>

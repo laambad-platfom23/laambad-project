@@ -36,6 +36,14 @@ model User {
   whatsappConsentAt   DateTime? @map("whatsapp_consent_at") @db.Timestamptz()
   /// A4: learning reminder e-mails turned off (null = on)
   emailRemindersOffAt DateTime? @map("email_reminders_off_at") @db.Timestamptz()
+  /// A25: instructor public profile
+  headline            String?   @db.VarChar(160)
+  bio                 String?   @db.Text
+  qualifications      String?   @db.Text
+  coverUrl            String?   @map("cover_url") @db.VarChar(1024)
+  /// A25: signed up through an affiliate link (affiliates.id)
+  referredBy          String?   @map("referred_by") @db.Uuid
+  referredAt          DateTime? @map("referred_at") @db.Timestamptz()
 
   role               Role                 @relation(fields: [roleId], references: [id])
   legacyRoles        UserLegacyRole[]
@@ -210,6 +218,11 @@ model Course {
   certificateTemplateId String? @map("certificate_template_id") @db.Uuid
   /// A8: cover image of a course made in this app (old-site courses use legacyThumbnailId)
   coverUrl           String?   @map("cover_url") @db.VarChar(1024)
+  /// A25: preview video, SEO, training provider
+  promoVideoUrl      String?   @map("promo_video_url") @db.VarChar(1024)
+  seoTitle           String?   @map("seo_title") @db.VarChar(160)
+  seoDescription     String?   @map("seo_description") @db.VarChar(320)
+  providerId         String?   @map("provider_id") @db.Uuid
 
   instructor   User                 @relation("CourseInstructor", fields: [instructorId], references: [id])
   category     CourseCategory?      @relation(fields: [categoryId], references: [id])
@@ -1462,6 +1475,9 @@ model NotificationRule {
   kind      String   @id @db.VarChar(40)
   inApp     Boolean  @default(true) @map("in_app")
   email     Boolean  @default(true)
+  /// A25
+  whatsapp  Boolean  @default(true)
+  push      Boolean  @default(true)
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
   updatedBy String?  @map("updated_by") @db.Uuid
 
@@ -1723,4 +1739,95 @@ model ExamPrepSection {
 
   @@index([examId, sortOrder])
   @@map("exam_prep_sections")
+}
+
+/// A25: courses a student saved for later
+model Wishlist {
+  userId    String   @map("user_id") @db.Uuid
+  courseId  String   @map("course_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@id([userId, courseId])
+  @@map("wishlists")
+}
+
+/// A25: students discuss one lesson (replies one level deep)
+model LessonComment {
+  id        String    @id @db.Uuid
+  lessonId  String    @map("lesson_id") @db.Uuid
+  courseId  String    @map("course_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  parentId  String?   @map("parent_id") @db.Uuid
+  body      String    @db.Text
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
+
+  @@index([lessonId, createdAt])
+  @@map("lesson_comments")
+}
+
+/// A25: institutions offering courses
+model TrainingProvider {
+  id          String    @id @db.Uuid
+  name        String    @db.VarChar(200)
+  slug        String    @unique @db.VarChar(220)
+  logoUrl     String?   @map("logo_url") @db.VarChar(1024)
+  website     String?   @db.VarChar(500)
+  description String?   @db.Text
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+
+  @@map("training_providers")
+}
+
+/// A25: browser push subscriptions
+model PushSubscription {
+  id        String    @id @db.Uuid
+  userId    String?   @map("user_id") @db.Uuid
+  endpoint  String    @unique
+  p256dh    String    @db.VarChar(200)
+  auth      String    @db.VarChar(100)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  lastOkAt  DateTime? @map("last_ok_at") @db.Timestamptz()
+  failCount Int       @default(0) @map("fail_count")
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// A25: affiliate system
+model Affiliate {
+  id        String   @id @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  code      String   @unique @db.VarChar(32)
+  rate      Decimal? @db.Decimal(5, 2)
+  status    String   @default("active") @db.VarChar(16)
+  clicks    Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+
+  @@map("affiliates")
+}
+
+model AffiliateCommission {
+  id          String    @id @db.Uuid
+  affiliateId String    @map("affiliate_id") @db.Uuid
+  orderKind   String    @map("order_kind") @db.VarChar(8)
+  orderId     String    @map("order_id") @db.Uuid
+  buyerId     String    @map("buyer_id") @db.Uuid
+  amount      Decimal   @db.Decimal(12, 2)
+  rate        Decimal   @db.Decimal(5, 2)
+  commission  Decimal   @db.Decimal(12, 2)
+  currency    String    @default("USD") @db.VarChar(8)
+  status      String    @default("pending") @db.VarChar(16)
+  reference   String?   @db.VarChar(200)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz()
+
+  @@unique([orderKind, orderId])
+  @@index([affiliateId, createdAt])
+  @@map("affiliate_commissions")
 }

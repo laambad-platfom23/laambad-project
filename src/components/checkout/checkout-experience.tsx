@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import type { Course } from "@/types";
 import { getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 import { useCartStore } from "@/store/cart-store";
 import { courseCoverRawUrl, publicCourseCoverImageUrlFromRaw } from "@/lib/course-cover";
 import { BookCheckout } from "@/components/checkout/book-checkout";
@@ -122,6 +123,7 @@ function CheckoutInner() {
       // ordered: it leaves the cart (the request is on the Payments page now)
       removeFromCart("course", course!.id);
       if (payment.status === "paid") {
+        trackPurchase();
         toast.success("You're enrolled!");
         router.push(`/learn/${encodeURIComponent(course!.slug)}`);
         return;
@@ -151,6 +153,7 @@ function CheckoutInner() {
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
       if (result.outcome === "approved") {
+        trackPurchase();
         removeFromCart("course", course!.id);
         await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
         await queryClient.invalidateQueries({ queryKey: ["course-enrollment-access"] });
@@ -175,6 +178,7 @@ function CheckoutInner() {
       return (await walletApi.buyCourse(course.id, coupon_code)).data;
     },
     onSuccess: async () => {
+      trackPurchase();
       removeFromCart("course", course!.id);
       await queryClient.invalidateQueries({ queryKey: ["my-wallet"] });
       await queryClient.invalidateQueries({ queryKey: ["my-orders"] });
@@ -237,6 +241,13 @@ function CheckoutInner() {
     setCouponPreview(null);
   }, [course?.id]);
 
+  // A25: conversion tracking — checkout opened (before any early return: hooks keep their order)
+  useEffect(() => {
+    if (!course?.id) return;
+    const p = course.active_pricing;
+    track("InitiateCheckout", { value: (p?.effective_amount ?? p?.price ?? 0) / 100, currency: p?.currency ?? "USD", content_ids: [course.id], content_name: course.title, content_type: "course" });
+  }, [course?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!hasKey) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center px-4 text-center">
@@ -258,6 +269,10 @@ function CheckoutInner() {
 
   const { list, effective, currency, hasDiscount, offPct, offAmount, isFree } = pricing;
 
+  // A25: conversion tracking (Meta Pixel / GA after cookie consent)
+  const trackPurchase = () => {
+    if (course) track("Purchase", { value: totalMinor / 100, currency, content_ids: [course.id], content_name: course.title, content_type: "course" });
+  };
   const totalMinor =
     couponPreview?.valid && typeof couponPreview.amount_minor === "number"
       ? couponPreview.amount_minor

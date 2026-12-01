@@ -123,8 +123,18 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/providers" className="transition-colors hover:text-[#FF8A66]">
+                  Training providers
+                </Link>
+              </li>
+              <li>
                 <Link href="/instructor/apply" className="transition-colors hover:text-[#FF8A66]">
                   Become a Teacher
+                </Link>
+              </li>
+              <li>
+                <Link href="/dashboard/affiliate" className="transition-colors hover:text-[#FF8A66]">
+                  Affiliate program
                 </Link>
               </li>
               <li>
@@ -141,6 +151,11 @@ export function SiteFooter() {
                 <Link href="/faq" className="transition-colors hover:text-[#FF8A66]">
                   Help Center
                 </Link>
+              </li>
+              <li>
+                <a href={SODEMY_CONTACT.whatsappUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-[#FF8A66]">
+                  WhatsApp support
+                </a>
               </li>
               {LEGAL_LINKS.map((l) => (
                 <li key={l.href}>

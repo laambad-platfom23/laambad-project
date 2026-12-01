@@ -40,7 +40,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
   async redirects() {
-    return legacyCertificateRedirects;
+    // A25: /help is the Help Center (FAQ + WhatsApp support)
+    return [...legacyCertificateRedirects, { source: "/help", destination: "/faq", permanent: false }];
   },
   async headers() {
     return [
