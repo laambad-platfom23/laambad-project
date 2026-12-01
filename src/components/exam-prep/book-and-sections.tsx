@@ -181,6 +181,19 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
     onError: (err) => toast.error(getApiErrorMessage(err, "Could not save the section")),
   });
   const del = useMutation({ mutationFn: (sid: string) => examPrepApi.deleteSection(sid), onSuccess: onChanged });
+  // A24: Claude writes the section's questions from its pages of the book
+  const gen = useMutation({
+    mutationFn: (sid: string) => examPrepApi.generateSection(sid).then((r) => r.data),
+    onSuccess: (r) => {
+      toast.success(
+        r.created
+          ? `${r.created} questions written${r.skipped ? ` (${r.skipped} left out because they were not complete)` : ""} — check them before you publish.`
+          : "No question could be written for these pages."
+      );
+      onChanged();
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "The AI could not write the questions")),
+  });
   const num = (v: string) => (v.trim() ? Math.max(1, Math.round(Number(v.replace(/[^0-9]/g, "")))) : null);
   const pages = e.book?.page_count ?? null;
   return (
@@ -214,11 +227,22 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!e.ai_available || !e.book?.has_file || !x.page_from}
-                  title={!e.ai_available ? "AI question writing is not switched on yet" : !e.book?.has_file ? "Upload the book first" : !x.page_from ? "Set the pages first" : undefined}
-                  onClick={() => toast.message("AI question writing is being switched on — ask the team.")}
+                  disabled={!e.ai_available || !e.book?.has_file || !x.page_from || gen.isPending || x.questions >= x.question_count}
+                  title={
+                    !e.ai_available
+                      ? "AI question writing is not switched on yet"
+                      : !e.book?.has_file
+                        ? "Upload the book first"
+                        : !x.page_from
+                          ? "Set the pages first"
+                          : x.questions >= x.question_count
+                            ? "This section already has all its questions"
+                            : "Claude reads these pages and writes the missing questions (about 1–2 minutes)"
+                  }
+                  onClick={() => gen.mutate(x.id)}
                 >
-                  <Sparkles className="h-4 w-4 text-[#E84A27]" /> Write with AI
+                  {gen.isPending && gen.variables === x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-[#E84A27]" />}
+                  {gen.isPending && gen.variables === x.id ? "Writing…" : "Write with AI"}
                 </Button>
                 <Button size="icon" variant="ghost" onClick={() => setEdit(x)} aria-label="Edit section">
                   <Pencil className="h-4 w-4" />

@@ -21,6 +21,7 @@ import * as reports from "@/server/services/reports";
 import * as faqs from "@/server/services/faqs";
 import * as systemAdmin from "@/server/services/system-admin";
 import * as examPrep from "@/server/services/exam-prep";
+import * as examAi from "@/server/services/exam-ai";
 import * as quizzes from "@/server/services/quizzes";
 import * as quizTaking from "@/server/services/quiz-taking";
 import * as reminders from "@/server/services/reminders";
@@ -1018,6 +1019,11 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
     if (v1.match(/^staff\/exam-preps\/[^/]+\/sections$/) && method === "POST") {
       const user = await requireAuth(req);
       return json(await examPrep.addSection(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    // A24: the AI writes a section's questions from the book pages
+    if (v1.match(/^staff\/exam-prep-sections\/[^/]+\/generate$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examAi.generateSection(user, v1.split("/")[2]));
     }
     if (v1.match(/^staff\/exam-prep-sections\/[^/]+$/) && method === "PATCH") {
       const user = await requireAuth(req);

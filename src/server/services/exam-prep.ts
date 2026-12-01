@@ -841,3 +841,8 @@ export async function examGrantsBook(user: AuthUser, bookId: string) {
   for (const e of exams) if (await hasAccess(user, e)) return true;
   return false;
 }
+
+/** A24: the same checks for questions written by the AI (exam-ai.ts) */
+export const checkQuestion = cleanQuestion;
+/** A24: the exam, when this user may edit it */
+export const examForStaffById = examForStaff;

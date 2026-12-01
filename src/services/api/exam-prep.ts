@@ -167,6 +167,9 @@ export const examPrepApi = {
   addSection: (id: string, body: SectionInput) => apiClient.post<ExamSection>(`/api/v1/staff/exam-preps/${id}/sections`, body),
   updateSection: (sid: string, body: SectionInput) => apiClient.patch<ExamSection>(`/api/v1/staff/exam-prep-sections/${sid}`, body),
   deleteSection: (sid: string) => apiClient.delete(`/api/v1/staff/exam-prep-sections/${sid}`),
+  /** A24: the AI writes the section's questions from the book pages (takes up to ~2 minutes) */
+  generateSection: (sid: string) =>
+    apiClient.post<{ ok: true; created: number; skipped: number; requested: number }>(`/api/v1/staff/exam-prep-sections/${sid}/generate`, {}, { timeout: 170_000 }),
   start: (id: string) => apiClient.post<StartedAttempt>(`/api/v1/exam-preps/${id}/attempts`, {}),
   submit: (attemptId: string, answers: Record<string, unknown>) => apiClient.post<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}/submit`, { answers }),
   result: (attemptId: string) => apiClient.get<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}`),
