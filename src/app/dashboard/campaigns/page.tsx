@@ -20,6 +20,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { offBadge, offText } from "@/lib/campaign-label";
 import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 /** A20: designs for the home page slide and the pop-up */
@@ -42,6 +43,8 @@ function previewOf(c: Partial<Campaign>): PublicCampaign {
     id: c.id ?? "preview",
     title: c.title || "Campaign",
     percent_off: c.percent_off ?? 0,
+    discount_type: c.discount_type ?? "percent",
+    discount_amount: c.discount_amount == null ? null : Number(c.discount_amount),
     applies_to: c.applies_to ?? "all",
     ends_at: c.ends_at ?? new Date(Date.now() + 3 * 86_400_000).toISOString(),
     show_slider: true,
@@ -149,7 +152,7 @@ export default function CampaignsPage() {
                 <img src={c.image_url} alt="" className="h-16 w-28 shrink-0 rounded-lg object-cover" />
               ) : (
                 <span className="flex h-16 w-28 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-2xl font-black text-brand">
-                  {c.percent_off ? `−${c.percent_off}%` : <Megaphone className="h-6 w-6" />}
+                  {offBadge(c) ?? <Megaphone className="h-6 w-6" />}
                 </span>
               )}
               <div className="min-w-0 flex-1">
@@ -158,7 +161,7 @@ export default function CampaignsPage() {
                   <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", STATE[c.state].tone)}>{STATE[c.state].label}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {c.percent_off ? `${c.percent_off}% off ` : "Announcement · "}
+                  {offText(c) ? `${offText(c)} · ` : "Announcement · "}
                   {c.applies_to === "books" ? "books" : c.applies_to === "courses" ? (c.course_ids.length ? `${c.course_ids.length} courses` : "every course") : c.course_ids.length ? `${c.course_ids.length} courses` : "courses and books"}
                   {c.show_slider ? " · home slide" : ""}
                   {c.show_popup ? " · pop-up" : ""}
@@ -251,10 +254,55 @@ function CampaignDialog({ initial, onClose, onSaved }: { initial: Partial<Campai
             <Label>Name</Label>
             <Input value={c.title ?? ""} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Independence Day sale" />
           </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Discount</Label>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["percent", "% off", "e.g. 20% off"],
+                  ["amount_off", "$ off", "e.g. $5 off each"],
+                  ["fixed_price", "Fixed price", "e.g. everything $10"],
+                ] as const
+              ).map(([v, label, hint]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => set({ discount_type: v })}
+                  className={cn(
+                    "rounded-lg border px-2.5 py-2 text-left transition",
+                    (c.discount_type ?? "percent") === v ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted"
+                  )}
+                >
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-[11px] text-muted-foreground">{hint}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="space-y-1.5">
-            <Label>Discount (%)</Label>
-            <Input inputMode="numeric" value={String(c.percent_off ?? 0)} onChange={(e) => set({ percent_off: Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 2)) || 0 })} />
-            <p className="text-xs text-muted-foreground">0 = announcement only (no price change). Max 90.</p>
+            {(c.discount_type ?? "percent") === "percent" ? (
+              <>
+                <Label>Percent off (%)</Label>
+                <Input inputMode="numeric" value={String(c.percent_off ?? 0)} onChange={(e) => set({ percent_off: Number(e.target.value.replace(/[^0-9]/g, "").slice(0, 2)) || 0 })} />
+                <p className="text-xs text-muted-foreground">0 = announcement only (no price change). Max 90.</p>
+              </>
+            ) : (
+              <>
+                <Label>{c.discount_type === "fixed_price" ? "Price of every item (USD)" : "Dollars off each item (USD)"}</Label>
+                <Input
+                  inputMode="decimal"
+                  value={c.discount_amount == null ? "" : String(c.discount_amount)}
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/[^0-9.]/g, "");
+                    set({ discount_amount: v === "" ? null : (v as unknown as number) });
+                  }}
+                  placeholder={c.discount_type === "fixed_price" ? "10" : "5"}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {c.discount_type === "fixed_price" ? "Items cheaper than this keep their own price." : "Never below $0. A course's own sale price wins when it is lower."}
+                </p>
+              </>
+            )}
           </div>
           <div className="space-y-1.5">
             <Label>Applies to</Label>

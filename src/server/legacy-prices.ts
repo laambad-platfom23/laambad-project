@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import legacyPrices from "@/server/data/legacy-course-prices.json";
 import { isZero, toMinor } from "@/server/money";
-import { applyPercent, campaignPercent } from "@/server/services/campaigns";
+import { campaignPrice } from "@/server/services/campaigns";
 
 /**
  * Data gap G2 (display fallback): the first migration loaded every course_pricing.price as 0 because
@@ -59,10 +59,9 @@ function saleWindow<T extends PricingRow>(row: T | null, at = Date.now()): T | n
 export function withLegacyPrice<T extends PricingRow>(row: T | null): T | null {
   const base = legacyFill(saleWindow(row));
   if (!base || base.isFree) return base;
-  const pct = campaignPercent("course", base.courseId);
-  if (!pct) return base;
   const list = toMinor(base.price);
-  const campaign = applyPercent(list, pct);
+  const campaign = campaignPrice("course", base.courseId, list);
+  if (campaign >= list) return base;
   const own = base.discountPrice != null ? toMinor(base.discountPrice) : null;
   const best = own != null && own < campaign ? own : campaign;
   return { ...base, discountPrice: new Prisma.Decimal(best).div(100) };

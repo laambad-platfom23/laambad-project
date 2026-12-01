@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Clock, Loader2, ListChecks, Lock, Play, Target, Wallet, XCircle } from "lucide-react";
+import { BookMarked, CheckCircle2, Clock, Layers, Loader2, ListChecks, Lock, Play, Target, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,16 @@ export default function ExamPrepPage() {
       qc.invalidateQueries({ queryKey: ["my-wallet"] });
     },
     onError: (err) => toast.error(getApiErrorMessage(err, "The payment could not be made")),
+  });
+  // A22: a free exam prep is enrolled first (it then shows in My exam prep), then started
+  const enroll = useMutation({
+    mutationFn: () => examPrepApi.enroll(e!.id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["exam-prep", slug] });
+      qc.invalidateQueries({ queryKey: ["my-exam-preps"] });
+      router.push(`/exam-prep/${encodeURIComponent(e!.slug)}/take`);
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err, "Could not enroll")),
   });
 
   if (q.isLoading) {
@@ -88,6 +98,42 @@ export default function ExamPrepPage() {
           ) : null}
           {e.description ? <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{e.description}</p> : null}
 
+          {e.book ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B1F3A] to-[#2E5A8C] text-white">
+                <BookMarked className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">Reference book</p>
+                <p className="truncate font-semibold">{e.book.title}</p>
+              </div>
+              {e.has_access && user ? (
+                <Button asChild size="sm" variant="outline">
+                  <Link href={`/books/${encodeURIComponent(e.book.slug)}/read`}>Read</Link>
+                </Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">included</span>
+              )}
+            </div>
+          ) : null}
+
+          {e.sections.length ? (
+            <section className="space-y-2">
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Layers className="h-5 w-5 text-[#E84A27]" /> What&apos;s inside
+              </h2>
+              <ol className="divide-y rounded-xl border">
+                {e.sections.map((x, k) => (
+                  <li key={x.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E84A27]/10 text-xs font-bold text-[#E84A27]">{k + 1}</span>
+                    <span className="min-w-0 flex-1 truncate">{x.title}</span>
+                    {x.page_from ? <span className="shrink-0 text-xs text-muted-foreground">pages {x.page_from}–{x.page_to ?? x.page_from}</span> : null}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
+
           {e.attempts.length ? (
             <section className="space-y-2">
               <h2 className="text-lg font-semibold">Your results {best ? <span className="text-sm font-normal text-muted-foreground">· best {best}%</span> : null}</h2>
@@ -114,7 +160,11 @@ export default function ExamPrepPage() {
                 <p className="flex items-center gap-2 text-sm font-semibold text-success">
                   <CheckCircle2 className="h-4 w-4" /> {e.effective_price === 0 ? "Free exam prep" : "You have this exam prep"}
                 </p>
-                {user ? (
+                {user && e.effective_price === 0 && !e.enrolled && !e.attempts.length ? (
+                  <Button className="h-11 w-full bg-brand text-base font-bold text-white hover:bg-brand-hover" disabled={enroll.isPending} onClick={() => enroll.mutate()}>
+                    {enroll.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Enroll for free and start
+                  </Button>
+                ) : user ? (
                   <Button className="h-11 w-full bg-brand text-base font-bold text-white hover:bg-brand-hover" onClick={() => router.push(`${nextHref}/take`)}>
                     <Play className="mr-2 h-4 w-4" /> {e.attempts.length ? "Try again" : "Start the exam"}
                   </Button>

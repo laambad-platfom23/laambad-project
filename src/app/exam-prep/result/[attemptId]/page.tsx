@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
+import { BookOpen, CheckCircle2, RotateCcw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { examPrepApi, QUESTION_TYPE_LABEL, type ReviewedQuestion } from "@/services/api/exam-prep";
@@ -62,12 +62,26 @@ function ReviewCard({ q, n }: { q: ReviewedQuestion; n: number }) {
         <div className="min-w-0 flex-1">
           <p className="text-xs text-muted-foreground">
             {n}. {QUESTION_TYPE_LABEL[q.type]}
+            {q.section ? ` · ${q.section}` : ""}
           </p>
           <p className="whitespace-pre-line font-semibold">{q.prompt}</p>
           <div className="mt-2 space-y-1 text-sm">
             <Answer q={q} />
           </div>
           {q.explanation ? <p className="mt-2 rounded-lg bg-muted/60 p-2.5 text-sm text-muted-foreground">💡 {q.explanation}</p> : null}
+          {q.read_url ? (
+            <Link
+              href={q.read_url}
+              className={cn(
+                "mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition",
+                q.correct ? "bg-muted text-foreground hover:bg-muted/70" : "bg-[#E84A27]/10 text-[#E84A27] hover:bg-[#E84A27]/15"
+              )}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> Read page {q.ref_page} in the book
+            </Link>
+          ) : q.ref_page ? (
+            <p className="mt-2 text-xs text-muted-foreground">Book page {q.ref_page}</p>
+          ) : null}
         </div>
       </div>
     </div>

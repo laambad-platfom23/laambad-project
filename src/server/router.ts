@@ -593,6 +593,15 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
       requireRole(user, "admin");
       return json(await manualEnroll.adminEnroll(user, (await readJson<Record<string, unknown>>(req)) ?? {}, meta), 201);
     }
+    // A22: manual enrollment — real price + coupon, and books
+    if (v1 === "admin/enrollments/quote" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await manualEnroll.quote(user, url.searchParams));
+    }
+    if (v1 === "admin/enrollments/books" && method === "GET") {
+      const user = await requireAuth(req);
+      return json(await manualEnroll.bookOptions(user));
+    }
     if (v1 === "admin/students/search" && method === "GET") {
       const user = await requireAuth(req);
       return json(await manualEnroll.searchStudents(user, url.searchParams.get("q") ?? ""));
@@ -1001,6 +1010,22 @@ async function dispatchInner(req: NextRequest, pathParts: string[]) {
       const user = await requireAuth(req);
       await auth.requireVerifiedEmail(user);
       return json(await examPrep.buy(user, v1.split("/")[1], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^exam-preps\/[^/]+\/enroll$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.enroll(user, v1.split("/")[1]));
+    }
+    if (v1.match(/^staff\/exam-preps\/[^/]+\/sections$/) && method === "POST") {
+      const user = await requireAuth(req);
+      return json(await examPrep.addSection(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+    }
+    if (v1.match(/^staff\/exam-prep-sections\/[^/]+$/) && method === "PATCH") {
+      const user = await requireAuth(req);
+      return json(await examPrep.updateSection(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    }
+    if (v1.match(/^staff\/exam-prep-sections\/[^/]+$/) && method === "DELETE") {
+      const user = await requireAuth(req);
+      return json(await examPrep.deleteSection(user, v1.split("/")[2]));
     }
     if (v1.match(/^exam-preps\/[^/]+\/attempts$/) && method === "POST") {
       const user = await requireAuth(req);

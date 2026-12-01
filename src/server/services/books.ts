@@ -21,7 +21,8 @@ import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { notify, notifyBook, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
-import { applyPercent, campaignPercent } from "./campaigns";
+import { campaignPrice } from "./campaigns";
+import { examGrantsBook } from "./exam-prep";
 import * as coupons from "@/server/services/coupons";
 
 const MAX_PDF_BYTES = 200 * 1024 * 1024;
@@ -43,20 +44,22 @@ async function uniqueBookSlug(base: string, exceptId?: string) {
 
 function priceMinor(b: Pick<BookRow, "id" | "isFree" | "price">) {
   // A18: a running discount campaign lowers the price (the same price is shown and charged)
-  return b.isFree ? 0 : applyPercent(toMinor(b.price), campaignPercent("book", b.id));
+  return b.isFree ? 0 : campaignPrice("book", b.id, toMinor(b.price));
 }
 
 /** Has this user paid for / may read this book? */
 export async function hasAccess(user: AuthUser, b: BookRow) {
   if (user.role === "admin") return true;
   if (b.createdBy && b.createdBy === user.user_id && !b.deletedAt) return true; // A14: the instructor's own book
-  if (b.status !== "published" || b.deletedAt) return false;
+  if (b.deletedAt) return false;
+  // A22: the reference book of an exam prep the user has (it may be a book that is not sold on its own)
+  if (b.status !== "published") return examGrantsBook(user, b.id);
   if (priceMinor(b) === 0) return true;
   const paid = await prisma.bookOrder.findFirst({
     where: { bookId: b.id, userId: user.user_id, status: "paid" },
     select: { id: true },
   });
-  return !!paid;
+  return !!paid || examGrantsBook(user, b.id);
 }
 
 type Extra = {
@@ -170,11 +173,12 @@ export async function getBook(user: AuthUser | null, slugOrId: string) {
   const b = await prisma.book.findFirst({ where: { deletedAt: null, ...(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId }) } });
   const admin = user?.role === "admin";
   const owner = !!b && !!user && b.createdBy === user.user_id;
-  if (!b || (!admin && !owner && b.status !== "published")) throw Err.notFound("book not found");
+  const viaExam = !!b && !!user && !admin && !owner ? await examGrantsBook(user, b.id) : false;
+  if (!b || (!admin && !owner && !viaExam && b.status !== "published")) throw Err.notFound("book not found");
   const deco = (await decorations([b], user?.user_id ?? null))(b);
   if (!user) return view(b, deco);
   const own = await ownership(user.user_id, [b.id]);
-  return view(b, { ...deco, owned: admin || owner || priceMinor(b) === 0 || own.paid.has(b.id), pending: own.pending.has(b.id), admin: admin || owner });
+  return view(b, { ...deco, owned: admin || owner || viaExam || priceMinor(b) === 0 || own.paid.has(b.id), pending: own.pending.has(b.id), admin: admin || owner });
 }
 
 /** My books: bought (or waiting for approval) and free books I have opened, most recent first. */

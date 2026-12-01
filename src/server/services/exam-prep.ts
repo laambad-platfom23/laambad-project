@@ -150,6 +150,14 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
   return {
     ...cardView(e, { questions: counts.get(e.id)?.total ?? 0, types: counts.get(e.id)?.types, owned: access, instructor: e.instructor?.name }),
     has_access: access,
+    enrolled: user ? (await prisma.examPrepPurchase.count({ where: { examId: e.id, userId: user.user_id, status: PAID } })) > 0 : false,
+    book: e.bookId ? await bookRef(e.bookId) : null,
+    sections: (await prisma.examPrepSection.findMany({ where: { examId: e.id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })).map((x) => ({
+      id: x.id,
+      title: x.title,
+      page_from: x.pageFrom,
+      page_to: x.pageTo,
+    })),
     payment_pending: pending > 0,
     attempts: attempts.map((a) => ({
       id: a.id,
@@ -160,6 +168,27 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
       submitted_at: a.submittedAt?.toISOString() ?? null,
     })),
   };
+}
+
+/** A22: a free exam prep is "enrolled" like a free course (a paid-at-0 row), so it shows in My exam prep */
+async function enrollFree(userId: string, e: NonNullable<ExamRow>) {
+  if (priceMinor(e) !== 0) return;
+  const has = await prisma.examPrepPurchase.count({ where: { examId: e.id, userId, status: PAID } });
+  if (has) return;
+  const t = now();
+  await prisma.examPrepPurchase.create({
+    data: { id: newId(), examId: e.id, userId, amount: fromMinor(0), currency: e.currency, status: PAID, provider: "free", paidAt: t, createdAt: t, updatedAt: t },
+  });
+}
+
+/** POST exam-preps/:id/enroll — enroll in a free exam prep */
+export async function enroll(user: AuthUser, id: string) {
+  assertUuid(id, "exam prep not found");
+  const e = await prisma.examPrep.findFirst({ where: { id, deletedAt: null, status: "published" } });
+  if (!e) throw Err.notFound("exam prep not found");
+  if (priceMinor(e) !== 0 && !(await hasAccess(user, e))) throw new ApiError(402, "payment_required", "Buy this exam prep to take it.");
+  await enrollFree(user.user_id, e);
+  return { ok: true, enrolled: true };
 }
 
 /** GET me/exam-preps — what I can take */
@@ -270,6 +299,7 @@ export async function start(user: AuthUser, id: string) {
   const e = await prisma.examPrep.findFirst({ where: { id, deletedAt: null } });
   if (!e || (e.status !== "published" && !isStaffOf(user, e))) throw Err.notFound("exam prep not found");
   if (!(await hasAccess(user, e))) throw new ApiError(402, "payment_required", "Buy this exam prep to take it.");
+  if (!isStaffOf(user, e)) await enrollFree(user.user_id, e);
   const qs = await prisma.examPrepQuestion.findMany({ where: { examId: id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   if (!qs.length) throw Err.invalidInput("this exam prep has no questions yet");
   const ordered = e.shuffleQuestions ? shuffle(qs) : qs;
@@ -344,8 +374,12 @@ export async function review(user: AuthUser, attemptId: string) {
   const a = await prisma.examPrepAttempt.findFirst({ where: { id: attemptId, userId: user.user_id } });
   if (!a) throw Err.notFound("attempt not found");
   if (!a.submittedAt) throw Err.conflict("not_submitted", "this attempt is not finished yet");
-  const e = await prisma.examPrep.findFirst({ where: { id: a.examId }, select: { title: true, slug: true, passPercent: true } });
+  const e = await prisma.examPrep.findFirst({ where: { id: a.examId }, select: { title: true, slug: true, passPercent: true, bookId: true } });
   const qs = await prisma.examPrepQuestion.findMany({ where: { id: { in: a.questionIds } } });
+  const book = e?.bookId ? await bookRef(e.bookId) : null;
+  const sectionTitles = new Map(
+    (await prisma.examPrepSection.findMany({ where: { examId: a.examId }, select: { id: true, title: true } })).map((x) => [x.id, x.title])
+  );
   const byId = new Map(qs.map((q) => [q.id, q]));
   const answers = (a.answers ?? {}) as Record<string, unknown>;
   return {
@@ -358,12 +392,26 @@ export async function review(user: AuthUser, attemptId: string) {
     passed: a.passed,
     pass_percent: e?.passPercent ?? 50,
     submitted_at: a.submittedAt.toISOString(),
+    book: book ? { title: book.title, slug: book.slug } : null,
     questions: a.questionIds
       .map((id) => byId.get(id))
       .filter((q): q is NonNullable<QuestionRow> => !!q)
       .map((q) => {
         const g = grade(q, answers[q.id]);
-        return { id: q.id, type: q.type, prompt: q.prompt, points: q.points, explanation: q.explanation, given: answers[q.id] ?? null, correct: g.correct, key: g.key };
+        return {
+          id: q.id,
+          type: q.type,
+          prompt: q.prompt,
+          points: q.points,
+          explanation: q.explanation,
+          given: answers[q.id] ?? null,
+          correct: g.correct,
+          key: g.key,
+          section: q.sectionId ? sectionTitles.get(q.sectionId) ?? null : null,
+          ref_page: q.refPage,
+          // the page of the reference book this question comes from (opens the reader there)
+          read_url: book && q.refPage ? `/books/${encodeURIComponent(book.slug)}/read?page=${q.refPage}` : null,
+        };
       }),
   };
 }
@@ -453,14 +501,60 @@ export async function pendingCount(user: AuthUser) {
 }
 
 function staffQuestion(q: NonNullable<QuestionRow>) {
-  return { id: q.id, type: q.type, prompt: q.prompt, data: q.data, explanation: q.explanation, points: q.points, sort_order: q.sortOrder };
+  return {
+    id: q.id,
+    type: q.type,
+    prompt: q.prompt,
+    data: q.data,
+    explanation: q.explanation,
+    points: q.points,
+    sort_order: q.sortOrder,
+    section_id: q.sectionId,
+    ref_page: q.refPage,
+  };
+}
+
+/** the reference book in a few words (title, slug, pages, has a PDF) */
+async function bookRef(bookId: string) {
+  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { id: true, title: true, slug: true, pageCount: true, fileUrl: true, status: true } });
+  return b ? { id: b.id, title: b.title, slug: b.slug, page_count: b.pageCount, has_file: !!b.fileUrl, status: b.status } : null;
+}
+
+type SectionRow = Awaited<ReturnType<typeof prisma.examPrepSection.findMany>>[number];
+function sectionView(x: SectionRow, questions: number) {
+  return {
+    id: x.id,
+    title: x.title,
+    page_from: x.pageFrom,
+    page_to: x.pageTo,
+    question_count: x.questionCount,
+    question_types: x.questionTypes,
+    sort_order: x.sortOrder,
+    generated_at: x.generatedAt?.toISOString() ?? null,
+    questions,
+  };
 }
 
 /** GET staff/exam-preps/:id — with the questions and their answer keys */
 export async function staffGet(user: AuthUser, id: string) {
   const e = await examForStaff(user, id);
-  const qs = await prisma.examPrepQuestion.findMany({ where: { examId: id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
-  return { ...cardView(e, { questions: qs.length }), description: e.description, review_note: e.reviewNote, shuffle_questions: e.shuffleQuestions, questions: qs.map(staffQuestion) };
+  const [qs, sections] = await Promise.all([
+    prisma.examPrepQuestion.findMany({ where: { examId: id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+    prisma.examPrepSection.findMany({ where: { examId: id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }),
+  ]);
+  const perSection = new Map<string, number>();
+  for (const q of qs) if (q.sectionId) perSection.set(q.sectionId, (perSection.get(q.sectionId) ?? 0) + 1);
+  return {
+    ...cardView(e, { questions: qs.length }),
+    description: e.description,
+    review_note: e.reviewNote,
+    shuffle_questions: e.shuffleQuestions,
+    book_id: e.bookId,
+    book: e.bookId ? await bookRef(e.bookId) : null,
+    sections: sections.map((x) => sectionView(x, perSection.get(x.id) ?? 0)),
+    ai_available: !!process.env.ANTHROPIC_API_KEY?.trim(),
+    questions: qs.map(staffQuestion),
+  };
 }
 
 /** POST staff/exam-preps */
@@ -478,9 +572,20 @@ export async function create(user: AuthUser, input: Record<string, unknown>) {
 export async function update(user: AuthUser, id: string, input: Record<string, unknown>) {
   const e = await examForStaff(user, id);
   const data = cleanExam({ ...staffInputOf(e), ...input }, user.role === "admin");
+  // A22: the reference book — an admin may pick any book; an instructor their own or a published one
+  let bookId = e.bookId;
+  if (input.book_id !== undefined) {
+    bookId = input.book_id ? String(input.book_id) : null;
+    if (bookId) {
+      assertUuid(bookId, "book not found");
+      const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { createdBy: true, status: true } });
+      if (!b) throw Err.notFound("book not found");
+      if (user.role !== "admin" && b.createdBy !== user.user_id && b.status !== "published") throw Err.forbidden();
+    }
+  }
   await prisma.examPrep.update({
     where: { id },
-    data: { ...data, ...(data.title !== e.title ? { slug: await uniqueSlug(data.title, id) } : {}), updatedAt: now() },
+    data: { ...data, bookId, ...(data.title !== e.title ? { slug: await uniqueSlug(data.title, id) } : {}), updatedAt: now() },
   });
   return staffGet(user, id);
 }
@@ -571,13 +676,24 @@ function cleanQuestion(input: Record<string, unknown>) {
     if (new Set(pairs.map((p) => norm(p.right))).size !== pairs.length) throw Err.invalidInput("every right-hand item must be different");
     data = { pairs };
   }
-  return { type, prompt, points, data, explanation: text(input.explanation, 4000) || null };
+  const refPage = input.ref_page == null || input.ref_page === "" ? null : Math.round(Number(input.ref_page));
+  if (refPage != null && (!Number.isFinite(refPage) || refPage < 1 || refPage > 5000)) throw Err.invalidInput("the page must be a page number of the book");
+  const sectionId = input.section_id ? String(input.section_id) : null;
+  if (sectionId) assertUuid(sectionId, "section not found");
+  return { type, prompt, points, data, explanation: text(input.explanation, 4000) || null, refPage, sectionId };
+}
+
+async function assertSection(examId: string, sectionId: string | null) {
+  if (!sectionId) return;
+  const ok = await prisma.examPrepSection.count({ where: { id: sectionId, examId, deletedAt: null } });
+  if (!ok) throw Err.notFound("section not found");
 }
 
 /** POST staff/exam-preps/:id/questions */
 export async function addQuestion(user: AuthUser, examId: string, input: Record<string, unknown>) {
   await examForStaff(user, examId);
   const q = cleanQuestion(input);
+  await assertSection(examId, q.sectionId);
   const last = await prisma.examPrepQuestion.aggregate({ where: { examId, deletedAt: null }, _max: { sortOrder: true } });
   const count = await prisma.examPrepQuestion.count({ where: { examId, deletedAt: null } });
   if (count >= 500) throw Err.invalidInput("at most 500 questions in one exam prep");
@@ -603,7 +719,8 @@ export async function updateQuestion(user: AuthUser, id: string, input: Record<s
     const row = await prisma.examPrepQuestion.update({ where: { id }, data: { sortOrder: Math.round(Number(input.sort_order) || 0) } });
     return staffQuestion(row);
   }
-  const q = cleanQuestion({ type: cur.type, prompt: cur.prompt, points: cur.points, data: cur.data, explanation: cur.explanation, ...input });
+  const q = cleanQuestion({ type: cur.type, prompt: cur.prompt, points: cur.points, data: cur.data, explanation: cur.explanation, ref_page: cur.refPage, section_id: cur.sectionId, ...input });
+  await assertSection(cur.examId, q.sectionId);
   const row = await prisma.examPrepQuestion.update({ where: { id }, data: { ...q, data: q.data as Prisma.InputJsonValue } });
   return staffQuestion(row);
 }
@@ -648,4 +765,79 @@ export async function settlePayment(user: AuthUser, id: string, input: { action?
   });
   if (!r.count) throw Err.conflict("not_pending", "this payment is not pending");
   return { ok: true, status: action };
+}
+
+// ───────────────────────── A22: sections ─────────────────────────
+
+function cleanSection(input: Record<string, unknown>) {
+  const title = text(input.title, 200);
+  if (!title) throw Err.invalidInput("give the section a title (e.g. Chapter 1)");
+  const num = (v: unknown) => (v == null || v === "" ? null : Math.round(Number(v)));
+  const pageFrom = num(input.page_from);
+  const pageTo = num(input.page_to);
+  if (pageFrom != null && (!Number.isFinite(pageFrom) || pageFrom < 1)) throw Err.invalidInput("the first page must be 1 or more");
+  if (pageTo != null && (!Number.isFinite(pageTo) || pageTo < 1)) throw Err.invalidInput("the last page must be 1 or more");
+  if (pageFrom != null && pageTo != null && pageTo < pageFrom) throw Err.invalidInput("the last page must come after the first page");
+  if (pageFrom != null && pageTo != null && pageTo - pageFrom > 80) throw Err.invalidInput("a section can have at most 80 pages — split it in two");
+  const count = Math.round(Number(input.question_count ?? 10));
+  if (!Number.isFinite(count) || count < 1 || count > 50) throw Err.invalidInput("a section can have 1–50 questions");
+  const types = (Array.isArray(input.question_types) ? input.question_types.map(String) : ["mcq", "true_false"]).filter((t) =>
+    (QUESTION_TYPES as readonly string[]).includes(t)
+  );
+  if (!types.length) throw Err.invalidInput("choose at least one kind of question");
+  return { title, pageFrom, pageTo, questionCount: count, questionTypes: [...new Set(types)] };
+}
+
+/** POST staff/exam-preps/:id/sections */
+export async function addSection(user: AuthUser, examId: string, input: Record<string, unknown>) {
+  const e = await examForStaff(user, examId);
+  const data = cleanSection(input);
+  if (e.bookId && data.pageTo != null) {
+    const b = await prisma.book.findFirst({ where: { id: e.bookId }, select: { pageCount: true } });
+    if (b?.pageCount && data.pageTo > b.pageCount) throw Err.invalidInput(`the book has ${b.pageCount} pages`);
+  }
+  const last = await prisma.examPrepSection.aggregate({ where: { examId, deletedAt: null }, _max: { sortOrder: true } });
+  const row = await prisma.examPrepSection.create({ data: { id: newId(), examId, ...data, sortOrder: (last._max.sortOrder ?? 0) + 1, createdAt: now() } });
+  return sectionView(row, 0);
+}
+
+async function sectionForStaff(user: AuthUser, id: string) {
+  assertUuid(id, "section not found");
+  const x = await prisma.examPrepSection.findFirst({ where: { id, deletedAt: null } });
+  if (!x) throw Err.notFound("section not found");
+  await examForStaff(user, x.examId);
+  return x;
+}
+
+/** PATCH staff/exam-prep-sections/:id */
+export async function updateSection(user: AuthUser, id: string, input: Record<string, unknown>) {
+  const cur = await sectionForStaff(user, id);
+  const data = cleanSection({
+    title: cur.title,
+    page_from: cur.pageFrom,
+    page_to: cur.pageTo,
+    question_count: cur.questionCount,
+    question_types: cur.questionTypes,
+    ...input,
+  });
+  const row = await prisma.examPrepSection.update({ where: { id }, data });
+  const n = await prisma.examPrepQuestion.count({ where: { sectionId: id, deletedAt: null } });
+  return sectionView(row, n);
+}
+
+/** DELETE staff/exam-prep-sections/:id — its questions stay, without a section */
+export async function deleteSection(user: AuthUser, id: string) {
+  await sectionForStaff(user, id);
+  await prisma.$transaction([
+    prisma.examPrepQuestion.updateMany({ where: { sectionId: id }, data: { sectionId: null } }),
+    prisma.examPrepSection.update({ where: { id }, data: { deletedAt: now() } }),
+  ]);
+  return { ok: true };
+}
+
+/** A22: may this user read this book because an exam prep they have uses it as its reference? */
+export async function examGrantsBook(user: AuthUser, bookId: string) {
+  const exams = await prisma.examPrep.findMany({ where: { bookId, deletedAt: null, status: "published" } });
+  for (const e of exams) if (await hasAccess(user, e)) return true;
+  return false;
 }

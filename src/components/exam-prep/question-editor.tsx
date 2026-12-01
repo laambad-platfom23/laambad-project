@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { QUESTION_TYPE_LABEL, type QuestionInput, type QuestionType, type StaffQuestion } from "@/services/api/exam-prep";
+import { QUESTION_TYPE_LABEL, type ExamSection, type QuestionInput, type QuestionType, type StaffQuestion } from "@/services/api/exam-prep";
 import { cn } from "@/lib/utils";
 
 const BLANK = /_{3,}/g;
@@ -23,6 +23,8 @@ type Draft = {
   /** fill in the blank: per blank, the accepted answers separated by | */
   blanks: string[];
   pairs: { left: string; right: string }[];
+  sectionId: string;
+  refPage: string;
 };
 
 const empty = (type: QuestionType = "mcq"): Draft => ({
@@ -39,6 +41,8 @@ const empty = (type: QuestionType = "mcq"): Draft => ({
     { left: "", right: "" },
     { left: "", right: "" },
   ],
+  sectionId: "",
+  refPage: "",
 });
 
 function fromQuestion(q: StaffQuestion): Draft {
@@ -53,11 +57,20 @@ function fromQuestion(q: StaffQuestion): Draft {
     answer: typeof q.data.answer === "boolean" ? q.data.answer : null,
     blanks: (q.data.answers ?? []).map((a) => a.join(" | ")),
     pairs: q.data.pairs?.length ? q.data.pairs : d.pairs,
+    sectionId: q.section_id ?? "",
+    refPage: q.ref_page ? String(q.ref_page) : "",
   };
 }
 
 function toInput(d: Draft): QuestionInput {
-  const base = { type: d.type, prompt: d.prompt.trim(), points: Number(d.points) || 1, explanation: d.explanation.trim() || null };
+  const base = {
+    type: d.type,
+    prompt: d.prompt.trim(),
+    points: Number(d.points) || 1,
+    explanation: d.explanation.trim() || null,
+    section_id: d.sectionId || null,
+    ref_page: d.refPage.trim() ? Number(d.refPage) : null,
+  };
   if (d.type === "mcq") {
     // keep the right options' positions while dropping empty ones
     const kept: string[] = [];
@@ -83,16 +96,28 @@ export function QuestionEditor({
   onClose,
   onSave,
   saving,
+  sections = [],
+  defaults,
+  pageCount,
 }: {
   open: boolean;
   question: StaffQuestion | null;
   onClose: () => void;
   onSave: (input: QuestionInput) => void;
   saving: boolean;
+  /** A22: the exam's sections and the reference book's pages */
+  sections?: ExamSection[];
+  defaults?: { sectionId?: string | null; page?: number | null };
+  pageCount?: number | null;
 }) {
   const [d, setD] = useState<Draft>(empty());
   useEffect(() => {
-    if (open) setD(question ? fromQuestion(question) : empty(d.type));
+    if (open)
+      setD(
+        question
+          ? fromQuestion(question)
+          : { ...empty(d.type), sectionId: defaults?.sectionId ?? "", refPage: defaults?.page ? String(defaults.page) : "" }
+      );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, question]);
   const set = (p: Partial<Draft>) => setD((cur) => ({ ...cur, ...p }));
@@ -237,6 +262,42 @@ export function QuestionEditor({
                   <Plus className="mr-1 h-4 w-4" /> Pair
                 </Button>
               ) : null}
+            </div>
+          ) : null}
+
+          {sections.length || pageCount ? (
+            <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor="q-section">Section</Label>
+                <select
+                  id="q-section"
+                  value={d.sectionId}
+                  onChange={(e) => {
+                    const sec = sections.find((x) => x.id === e.target.value);
+                    set({ sectionId: e.target.value, refPage: d.refPage || (sec?.page_from ? String(sec.page_from) : "") });
+                  }}
+                  className="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+                >
+                  <option value="">— no section —</option>
+                  {sections.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.title}
+                      {x.page_from ? ` (p. ${x.page_from}–${x.page_to ?? x.page_from})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="q-page">Book page</Label>
+                <Input
+                  id="q-page"
+                  inputMode="numeric"
+                  value={d.refPage}
+                  onChange={(e) => set({ refPage: e.target.value.replace(/[^0-9]/g, "").slice(0, 4) })}
+                  placeholder={pageCount ? `1–${pageCount}` : "e.g. 12"}
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground sm:col-span-2">After the exam, the student can open this page of the book to read the answer.</p>
             </div>
           ) : null}
 

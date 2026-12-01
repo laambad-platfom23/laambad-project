@@ -89,6 +89,8 @@ export type Campaign = {
   id: string;
   title: string;
   percent_off: number;
+  discount_type?: "percent" | "amount_off" | "fixed_price";
+  discount_amount?: number | null;
   applies_to: "all" | "courses" | "books";
   course_ids: string[];
   starts_at: string;
@@ -111,6 +113,8 @@ export type PublicCampaign = {
   id: string;
   title: string;
   percent_off: number;
+  discount_type?: "percent" | "amount_off" | "fixed_price";
+  discount_amount?: number | null;
   applies_to: string;
   ends_at: string;
   show_slider: boolean;
@@ -134,6 +138,7 @@ export type NotificationRule = {
 };
 
 export type StorageStatus = {
+  video_security?: { otp_watermark: number; from_video_id: number; from_embed: number; not_secured: number; not_secured_lessons: { id: string; title: string; course: string }[] };
   s3: { configured: boolean; region: string; bucket: string; files: number; link_seconds: number; access: string };
   vdocipher: { configured: boolean };
   videos: { provider: string; n: number }[];

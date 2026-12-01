@@ -1431,6 +1431,9 @@ model Campaign {
   id         String    @id @db.Uuid
   title      String    @db.VarChar(160)
   percentOff Int       @default(0) @map("percent_off")
+  /// A22: percent | amount_off ($ off) | fixed_price (e.g. every course $10)
+  discountType   String   @default("percent") @map("discount_type") @db.VarChar(16)
+  discountAmount Decimal? @map("discount_amount") @db.Decimal(16, 2)
   appliesTo  String    @default("all") @map("applies_to") @db.VarChar(16)
   courseIds  String[]  @default([]) @map("course_ids") @db.Uuid
   startsAt   DateTime  @map("starts_at") @db.Timestamptz()
@@ -1525,6 +1528,8 @@ model ExamPrep {
   coverUrl         String?   @map("cover_url") @db.VarChar(1024)
   instructorId     String    @map("instructor_id") @db.Uuid
   courseId         String?   @map("course_id") @db.Uuid
+  /// A22: the reference book (students of the exam may read it)
+  bookId           String?   @map("book_id") @db.Uuid
   isFree           Boolean   @default(false) @map("is_free")
   price            Decimal   @default(0) @db.Decimal(16, 2)
   salePrice        Decimal?  @map("sale_price") @db.Decimal(16, 2)
@@ -1539,6 +1544,7 @@ model ExamPrep {
   deletedAt        DateTime? @map("deleted_at") @db.Timestamptz()
 
   instructor User               @relation("ExamPrepInstructor", fields: [instructorId], references: [id])
+  sections   ExamPrepSection[]
   questions  ExamPrepQuestion[]
   purchases  ExamPrepPurchase[]
   attempts   ExamPrepAttempt[]
@@ -1550,6 +1556,9 @@ model ExamPrep {
 model ExamPrepQuestion {
   id          String    @id @db.Uuid
   examId      String    @map("exam_id") @db.Uuid
+  /// A22: the section and the page of the book the question comes from
+  sectionId   String?   @map("section_id") @db.Uuid
+  refPage     Int?      @map("ref_page")
   type        String    @db.VarChar(16)
   prompt      String    @db.Text
   data        Json      @default("{}")
@@ -1690,4 +1699,24 @@ model BackupRun {
   runUrl      String?   @map("run_url") @db.VarChar(500)
 
   @@map("backup_runs")
+}
+
+/// A22: a part of an exam prep — a range of pages of the reference book and how many questions it gets
+model ExamPrepSection {
+  id            String    @id @db.Uuid
+  examId        String    @map("exam_id") @db.Uuid
+  title         String    @db.VarChar(200)
+  pageFrom      Int?      @map("page_from")
+  pageTo        Int?      @map("page_to")
+  questionCount Int       @default(10) @map("question_count")
+  questionTypes String[]  @default(["mcq", "true_false"]) @map("question_types") @db.VarChar(16)
+  sortOrder     Int       @default(0) @map("sort_order")
+  generatedAt   DateTime? @map("generated_at") @db.Timestamptz()
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz()
+
+  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, sortOrder])
+  @@map("exam_prep_sections")
 }

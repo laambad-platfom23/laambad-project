@@ -11,6 +11,7 @@ import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { isS3Configured, LINK_SECONDS } from "@/server/s3";
 import { isVdoCipherConfigured } from "@/server/vdocipher";
+import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
 
 type LegacyData = { courses: Record<string, unknown[]>; lessons: Record<string, unknown[]> };
 
@@ -25,7 +26,21 @@ export async function storageStatus(user: AuthUser) {
       FROM lessons WHERE deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC`,
     prisma.courseResource.groupBy({ by: ["kind"], where: { deletedAt: null }, _count: { _all: true } }),
   ]);
+  // A22: how each VdoCipher lesson plays for students — every one should be "per-viewer OTP + watermark"
+  const embeds = await prisma.lesson.findMany({
+    where: { deletedAt: null, OR: [{ vdocipherVideoId: null }, { vdocipherVideoId: "" }], videoProvider: { equals: "vdocipher", mode: "insensitive" } },
+    select: { id: true, title: true, videoUrl: true, section: { select: { course: { select: { title: true } } } } },
+  });
+  const unreadable = embeds.filter((l) => !vdoVideoIdFromEmbed(l.videoUrl));
+  const migrated = providers.find((p) => p.provider === "vdocipher")?.n ?? 0;
   return {
+    video_security: {
+      otp_watermark: migrated + embeds.length - unreadable.length,
+      from_video_id: migrated,
+      from_embed: embeds.length - unreadable.length,
+      not_secured: unreadable.length,
+      not_secured_lessons: unreadable.slice(0, 20).map((l) => ({ id: l.id, title: l.title, course: l.section.course.title })),
+    },
     s3: {
       configured: isS3Configured(),
       region: process.env.S3_REGION?.trim() || "ap-south-1",

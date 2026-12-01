@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ExamCover } from "@/components/exam-prep/exam-cover";
 import { QuestionEditor } from "@/components/exam-prep/question-editor";
+import { ReferenceBookCard, SectionsCard } from "@/components/exam-prep/book-and-sections";
 import { STATUS_LOOK } from "@/components/exam-prep/status";
 import { shrinkImage } from "@/components/dashboard/asset-upload-button";
 import { uploadsApi } from "@/services/api/uploads";
@@ -45,6 +46,7 @@ export default function EditExamPrepPage() {
 
   const [editing, setEditing] = useState<StaffQuestion | null>(null);
   const [adding, setAdding] = useState(false);
+  const [defaults, setDefaults] = useState<{ sectionId?: string | null; page?: number | null }>({});
   const saveQ = useMutation({
     mutationFn: (input: QuestionInput) => (editing ? examPrepApi.updateQuestion(editing.id, input) : examPrepApi.addQuestion(id, input)),
     onSuccess: () => {
@@ -148,12 +150,27 @@ export default function EditExamPrepPage() {
 
       <SettingsCard e={e} admin={admin} onSaved={refresh} />
 
+      {/* A22: the book the exam is built on, then its parts (pages + number of questions) */}
+      <div className="grid gap-4">
+        <ReferenceBookCard e={e} onChanged={refresh} />
+        <SectionsCard
+          e={e}
+          onChanged={refresh}
+          onAddQuestion={(sectionId, page) => {
+            setEditing(null);
+            setDefaults({ sectionId, page });
+            setAdding(true);
+          }}
+        />
+      </div>
+
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">Questions ({qs.length})</h2>
           <CreateButton
             onClick={() => {
               setEditing(null);
+              setDefaults({});
               setAdding(true);
             }}
           >Add question</CreateButton>
@@ -169,8 +186,14 @@ export default function EditExamPrepPage() {
                 <CardContent className="flex items-start gap-3 p-3.5">
                   <span className="mt-0.5 w-6 shrink-0 text-sm font-bold text-muted-foreground">{k + 1}.</span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-primary">
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-primary">
                       {QUESTION_TYPE_LABEL[x.type]} · {x.points} pt{x.points === 1 ? "" : "s"}
+                      {x.section_id ? (
+                        <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground">
+                          {e.sections.find((y) => y.id === x.section_id)?.title ?? "section"}
+                        </span>
+                      ) : null}
+                      {x.ref_page ? <span className="rounded-full bg-[#E84A27]/10 px-2 py-0.5 font-medium text-[#E84A27]">p. {x.ref_page}</span> : null}
                     </p>
                     <p className="line-clamp-2 text-sm">{x.prompt}</p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{answerSummary(x)}</p>
@@ -213,6 +236,9 @@ export default function EditExamPrepPage() {
           setEditing(null);
         }}
         onSave={(input) => saveQ.mutate(input)}
+        sections={e.sections}
+        defaults={defaults}
+        pageCount={e.book?.page_count ?? null}
       />
     </div>
   );

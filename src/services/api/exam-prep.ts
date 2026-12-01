@@ -32,8 +32,24 @@ export type ExamPrepCard = {
   updated_at: string;
 };
 
+export type BookRef = { id: string; title: string; slug: string; page_count: number | null; has_file: boolean; status: string };
+export type ExamSection = {
+  id: string;
+  title: string;
+  page_from: number | null;
+  page_to: number | null;
+  question_count: number;
+  question_types: QuestionType[];
+  sort_order: number;
+  generated_at: string | null;
+  questions: number;
+};
+
 export type ExamPrepDetail = ExamPrepCard & {
   has_access: boolean;
+  enrolled: boolean;
+  book: BookRef | null;
+  sections: { id: string; title: string; page_from: number | null; page_to: number | null }[];
   payment_pending: boolean;
   attempts: { id: string; percent: number; passed: boolean; score: number; max_score: number; submitted_at: string | null }[];
 };
@@ -75,6 +91,9 @@ export type ReviewedQuestion = {
     pairs?: { left: string; right: string }[];
     each?: boolean[];
   };
+  section: string | null;
+  ref_page: number | null;
+  read_url: string | null;
 };
 
 export type AttemptResult = {
@@ -87,6 +106,7 @@ export type AttemptResult = {
   passed: boolean;
   pass_percent: number;
   submitted_at: string;
+  book: { title: string; slug: string } | null;
   questions: ReviewedQuestion[];
 };
 
@@ -106,11 +126,17 @@ export type StaffQuestion = {
   explanation: string | null;
   points: number;
   sort_order: number;
+  section_id: string | null;
+  ref_page: number | null;
 };
 
 export type StaffExamPrep = ExamPrepCard & {
   review_note: string | null;
   shuffle_questions: boolean;
+  book_id: string | null;
+  book: BookRef | null;
+  sections: ExamSection[];
+  ai_available: boolean;
   questions: StaffQuestion[];
 };
 
@@ -125,9 +151,11 @@ export type ExamPrepInput = {
   time_limit_minutes?: number | null;
   pass_percent?: number;
   shuffle_questions?: boolean;
+  book_id?: string | null;
 };
 
-export type QuestionInput = { type: QuestionType; prompt: string; data: QuestionData; explanation?: string | null; points?: number };
+export type QuestionInput = { type: QuestionType; prompt: string; data: QuestionData; explanation?: string | null; points?: number; section_id?: string | null; ref_page?: number | null };
+export type SectionInput = { title?: string; page_from?: number | null; page_to?: number | null; question_count?: number; question_types?: QuestionType[] };
 
 export const examPrepApi = {
   list: () => apiClient.get<{ data: ExamPrepCard[] }>("/api/exam-preps"),
@@ -135,6 +163,10 @@ export const examPrepApi = {
   mine: () => apiClient.get<{ data: ExamPrepCard[] }>("/api/v1/me/exam-preps"),
   buy: (id: string, body: { method: "wallet" | "waafi"; phone?: string }) =>
     apiClient.post<{ outcome: "approved" | "declined" | "unknown"; message: string; balance?: number }>(`/api/v1/exam-preps/${id}/buy`, body),
+  enroll: (id: string) => apiClient.post<{ ok: true }>(`/api/v1/exam-preps/${id}/enroll`, {}),
+  addSection: (id: string, body: SectionInput) => apiClient.post<ExamSection>(`/api/v1/staff/exam-preps/${id}/sections`, body),
+  updateSection: (sid: string, body: SectionInput) => apiClient.patch<ExamSection>(`/api/v1/staff/exam-prep-sections/${sid}`, body),
+  deleteSection: (sid: string) => apiClient.delete(`/api/v1/staff/exam-prep-sections/${sid}`),
   start: (id: string) => apiClient.post<StartedAttempt>(`/api/v1/exam-preps/${id}/attempts`, {}),
   submit: (attemptId: string, answers: Record<string, unknown>) => apiClient.post<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}/submit`, { answers }),
   result: (attemptId: string) => apiClient.get<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}`),

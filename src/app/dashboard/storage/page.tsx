@@ -104,6 +104,42 @@ export default function StoragePage() {
               </CardContent>
             </Card>
           </div>
+          {data.video_security ? (
+            <Card className={data.video_security.not_secured ? "border-amber-300" : "border-success/40"}>
+              <CardContent className="space-y-3 p-5">
+                <p className="flex items-center gap-2 font-semibold">
+                  <ShieldCheck className="h-5 w-5 text-brand" /> Video security (students)
+                </p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-xl bg-success-soft p-3">
+                    <p className="text-xs text-muted-foreground">Per-viewer link + e-mail watermark</p>
+                    <p className="text-2xl font-bold text-success">{data.video_security.otp_watermark.toLocaleString()}</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {data.video_security.from_video_id.toLocaleString()} migrated · {data.video_security.from_embed.toLocaleString()} pasted embeds
+                    </p>
+                  </div>
+                  <div className={data.video_security.not_secured ? "rounded-xl bg-amber-50 p-3 dark:bg-amber-950/30" : "rounded-xl bg-muted/50 p-3"}>
+                    <p className="text-xs text-muted-foreground">Embeds that could not be read</p>
+                    <p className="text-2xl font-bold">{data.video_security.not_secured}</p>
+                    <p className="text-[11px] text-muted-foreground">These play the pasted link: paste the VdoCipher embed code again.</p>
+                  </div>
+                  <div className="rounded-xl bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
+                    Screen recording cannot be blocked 100% in a web browser (VdoCipher: Windows browsers block most recorders; on Mac only Safari with
+                    FairPlay — turn it on in the VdoCipher dashboard → Security). The moving e-mail watermark shows who recorded a leaked video.
+                  </div>
+                </div>
+                {data.video_security.not_secured_lessons.length ? (
+                  <ul className="space-y-1 text-sm">
+                    {data.video_security.not_secured_lessons.map((l) => (
+                      <li key={l.id} className="truncate">
+                        <b>{l.title}</b> <span className="text-muted-foreground">· {l.course}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
           <Card className="border-none bg-muted/40 shadow-none">
             <CardContent className="space-y-1.5 p-4 text-sm">
               {data.notes.map((n) => (

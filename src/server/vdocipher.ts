@@ -36,11 +36,16 @@ export async function requestVdoCipherOtp(
 
   const body: Record<string, unknown> = { ttl: OTP_TTL_SECONDS };
   if (playbackHost && /^[a-z0-9.-]{1,253}$/i.test(playbackHost)) body.whitelisthref = playbackHost;
-  // Optional viewer watermark (helps against screen-recording leaks).
+  // A22: the viewer's watermark — a recording of the screen always shows who watched it. One moving line
+  // (e-mail) that jumps every 5 s, and one fixed, fainter line (name · e-mail · time) in a corner. Both are
+  // drawn by the VdoCipher player, so they stay in full screen too.
+  const who = [viewer?.name, viewer?.email].filter(Boolean).join(" · ");
   const mark = viewer?.email || viewer?.name;
   if (mark) {
+    const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
     body.annotate = JSON.stringify([
-      { type: "rtext", text: mark, alpha: "0.45", color: "0xFFFFFF", size: "14", interval: "6000" },
+      { type: "rtext", text: mark, alpha: "0.60", color: "0xFFFFFF", size: "16", interval: "5000" },
+      { type: "text", text: `${who} · ${stamp} UTC`.slice(0, 120), alpha: "0.35", color: "0xFFFFFF", size: "12", x: "10", y: "10" },
     ]);
   }
 

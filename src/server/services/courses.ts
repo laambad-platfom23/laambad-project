@@ -106,6 +106,9 @@ function mapPricing(p: CoursePricing | null) {
     currency: p.currency,
     is_free: p.isFree,
     discount_price: toMinorOrNull(p.discountPrice),
+    // A22: what the student pays now (the course's sale price or a running campaign) — the pages show this.
+    // Before, it was missing and every page fell back to the full price, so no discount was visible.
+    effective_amount: p.isFree ? 0 : p.discountPrice != null && toMinor(p.discountPrice) < toMinor(p.price) ? toMinor(p.discountPrice) : toMinor(p.price),
     start_date: p.startDate?.toISOString() ?? null,
     end_date: p.endDate?.toISOString() ?? null,
     is_active: p.isActive,
