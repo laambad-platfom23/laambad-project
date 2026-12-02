@@ -1,0 +1,130 @@
+/**
+ * Site settings and images, home-page numbers, FAQ, campaigns, marketing IDs and the traffic beacon.
+ * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
+ */
+import { Err } from "@/lib/api/errors";
+import { json, publicJson, wrapped } from "@/lib/api/response";
+import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
+import * as siteSettings from "@/server/services/site-settings";
+import * as traffic from "@/server/services/traffic";
+import * as faqs from "@/server/services/faqs";
+import * as publicStats from "@/server/services/public-stats";
+import * as leaderboard from "@/server/services/leaderboard";
+import * as campaigns from "@/server/services/campaigns";
+import { type RouteContext, readJson, ipLimit } from "./context";
+
+export async function handle(ctx: RouteContext): Promise<Response | undefined> {
+  const { req, method, path, v1, url, meta } = ctx;
+  // home page: the 5 longest running learning streaks (first name + photo only; CDN 5 min)
+  if (path === "public/top-streaks" && method === "GET") {
+    return publicJson(await leaderboard.publicTopStreaks(5), 300);
+  }
+  if (path === "public/stats" && method === "GET") {
+    return publicJson(await publicStats.publicStats(), 600);
+  }
+  if (path === "v1/public/site-settings" && method === "GET") {
+    return wrapped(await siteSettings.getMap());
+  }
+
+  // ── A21: FAQ (public) ──
+  if (path === "faqs" && method === "GET") {
+    return publicJson(await faqs.publicList(), 30);
+  }
+  // ── A21: traffic analytics beacon (public; the user id is added when signed in) ──
+  if (path === "track" && method === "POST") {
+    ipLimit(`track:${meta.ip}`, 240, 60_000);
+    const user = await optionalAuth(req).catch(() => null);
+    const body = await readJson<Record<string, unknown>>(req).catch(() => ({}) as Record<string, unknown>);
+    return json(
+      await traffic.track(user, body ?? {}, {
+        userAgent: meta.userAgent,
+        country: req.headers.get("x-vercel-ip-country"),
+        host: (req.headers.get("host") ?? "").split(":")[0].toLowerCase(),
+      })
+    );
+  }
+
+  // ── A18: running campaigns for the homepage slider / pop-up ──
+  if (path === "campaigns/active" && method === "GET") {
+    return publicJson(await campaigns.publicActive(), 60);
+  }
+  if (v1 === "admin/site-settings" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const data = await siteSettings.getMap();
+    return json({ data, keys: Object.keys(data) });
+  }
+  if (v1 === "admin/site-settings" && method === "PUT") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const body = await readJson<{ settings?: Record<string, string> }>(req);
+    const settings =
+      body.settings && typeof body.settings === "object"
+        ? body.settings
+        : (body as unknown as Record<string, string>);
+    const data = await siteSettings.upsertImages(settings);
+    return json({ data });
+  }
+  if (v1 === "admin/site-images/upload" && method === "POST") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const form = await req.formData();
+    const file = form.get("file");
+    const key = String(form.get("key") || form.get("setting_key") || "");
+    if (!(file instanceof File) || !key) throw Err.invalidInput("file and key required");
+    const buf = Buffer.from(await file.arrayBuffer());
+    const url = await siteSettings.uploadSiteImage(
+      key,
+      file.name,
+      file.type || "image/jpeg",
+      buf
+    );
+    return json({ url, key });
+  }
+
+  // ── A18: global discount campaigns (admin) ──
+  if (v1 === "admin/campaigns" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await campaigns.list(user));
+  }
+  if (v1 === "admin/campaigns" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await campaigns.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+  }
+  if (v1.match(/^admin\/campaigns\/[^/]+$/) && method === "PUT") {
+    const user = await requireAuth(req);
+    return json(await campaigns.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  if (v1.match(/^admin\/campaigns\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await campaigns.remove(user, v1.split("/")[2]));
+  }
+  if (v1 === "admin/faqs" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await faqs.adminList(user));
+  }
+  if (v1 === "admin/faqs" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await faqs.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+  }
+  if (v1.match(/^admin\/faqs\/[^/]+$/) && method === "PUT") {
+    const user = await requireAuth(req);
+    return json(await faqs.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  if (v1.match(/^admin\/faqs\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await faqs.remove(user, v1.split("/")[2]));
+  }
+  // ── A25: marketing analytics IDs + channel status (admin) ──
+  if (v1 === "admin/marketing" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await siteSettings.marketing());
+  }
+  if (v1 === "admin/marketing" && method === "PUT") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await siteSettings.saveMarketing((await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  return undefined;
+}

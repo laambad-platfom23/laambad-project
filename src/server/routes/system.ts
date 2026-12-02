@@ -1,0 +1,146 @@
+/**
+ * Admin system tools (audit, logins, sessions, backups, storage), uploads, files and the daily cron.
+ * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
+ */
+import { Err } from "@/lib/api/errors";
+import { json, paginated } from "@/lib/api/response";
+import { requireAuth, requireRole } from "@/lib/auth/request";
+import * as courses from "@/server/services/courses";
+import * as uploads from "@/server/services/uploads";
+import * as misc from "@/server/services/misc";
+import * as traffic from "@/server/services/traffic";
+import * as systemAdmin from "@/server/services/system-admin";
+import * as reminders from "@/server/services/reminders";
+import * as resources from "@/server/services/resources";
+import { prisma } from "@/lib/db";
+import * as whatsapp from "@/server/services/whatsapp";
+import * as earnings from "@/server/services/earnings";
+import * as channels from "@/server/channels";
+import * as storageStatus from "@/server/services/storage-status";
+import { type RouteContext, readJson, pageParams } from "./context";
+
+export async function handle(ctx: RouteContext): Promise<Response | undefined> {
+  const { req, method, path, v1, url } = ctx;
+  // ── A4: daily learning reminders (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>") ──
+  if (path === "cron/reminders" && method === "GET") {
+    const secret = process.env.CRON_SECRET?.trim();
+    if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) throw Err.unauthorized();
+    const dryRun = url.searchParams.get("dry") === "1";
+    // A18: keep instructor earnings in step with payments even when nobody opens the earnings pages
+    const earningsSync = dryRun ? null : await earnings.syncEarnings(true).catch(() => null);
+    // A21: old page views / visits are removed (traffic analytics keeps 180 days of pages)
+    const trafficPrune = dryRun ? null : await traffic.prune().catch(() => null);
+    return json({ ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune });
+  }
+
+  // uploads
+  if (v1 === "uploads/media" && method === "POST") {
+    const user = await requireAuth(req);
+    const form = await req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) throw Err.invalidInput("file required");
+    const folder = String(form.get("folder") || "assets");
+    return json(await uploads.uploadMedia(user, file, folder));
+  }
+
+  // admin
+  if (v1 === "admin/ping" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json({ status: "ok" });
+  }
+  // Which database is this app connected to? (identity only, never the connection string)
+  if (v1 === "admin/db-info" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const { prisma } = await import("@/lib/db");
+    const rows = await prisma.$queryRaw<
+      { db: string; branch: string | null; endpoint: string | null; project: string | null; users: bigint; courses: bigint }[]
+    >`SELECT current_database() AS db,
+             current_setting('neon.branch_id', true) AS branch,
+             current_setting('neon.endpoint_id', true) AS endpoint,
+             current_setting('neon.project_id', true) AS project,
+             (SELECT count(*) FROM users) AS users,
+             (SELECT count(*) FROM courses) AS courses`;
+    const r = rows[0];
+    return json({
+      target: process.env.LAAMBAD_DB_TARGET ?? "env-file",
+      database: r.db,
+      neon: r.branch ? { project: r.project, branch: r.branch, endpoint: r.endpoint } : null,
+      users: Number(r.users),
+      courses: Number(r.courses),
+    });
+  }
+  if (v1 === "admin/audit-logs" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const { page, pageSize } = pageParams(url);
+    const result = await misc.listAuditLogs(page, pageSize);
+    return paginated(result.data, result.total, result.page);
+  }
+
+  // A6: files for course resources / assignment briefs (staff) and assignment answers (students)
+  if (v1 === "uploads/ticket" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await uploads.fileTicket(user, await readJson(req)));
+  }
+  if (v1 === "uploads/file" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await uploads.uploadFileLocally(user, await req.formData()), 201);
+  }
+  // ── A21: security, sessions, notification center, backups, FAQ (admin) ──
+  if (v1 === "admin/audit" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.auditLogs(user, url.searchParams));
+  }
+  if (v1 === "admin/logins" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.logins(user, url.searchParams));
+  }
+  if (v1 === "admin/sessions" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.openSessions(user, url.searchParams));
+  }
+  if (v1.match(/^admin\/sessions\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.endSession(user, v1.split("/")[2]));
+  }
+  if (v1 === "admin/backups/run" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.requestBackup(user, (await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  if (v1 === "admin/backups" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await systemAdmin.backups(user));
+  }
+
+  // ── A18: AWS / storage status (admin) ──
+  if (v1 === "admin/storage" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await storageStatus.storageStatus(user));
+  }
+  // A17: staff → Files: every file / link of my courses (admins: all)
+  if (v1 === "staff/files" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await resources.staffFiles(user, { course: url.searchParams.get("course"), q: url.searchParams.get("q"), page: Number(url.searchParams.get("page") || 1) }));
+  }
+  if (v1 === "admin/channels" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json({ whatsapp: channels.whatsappConfigured(), push: channels.pushConfigured() });
+  }
+
+  // files
+  if (v1 === "files" && method === "POST") {
+    const user = await requireAuth(req);
+    const form = await req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) throw Err.invalidInput("file required");
+    return json(await misc.uploadFile(user, file), 201);
+  }
+  if (v1.match(/^files\/[^/]+$/) && method === "GET") {
+    await requireAuth(req);
+    return json(await misc.getFile(v1.split("/")[1]));
+  }
+  return undefined;
+}

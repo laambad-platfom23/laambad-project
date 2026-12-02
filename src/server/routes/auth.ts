@@ -1,0 +1,125 @@
+/**
+ * Sign-up, sign-in (password, passkeys, Google), the signed-in account and e-mail verification.
+ * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
+ */
+import { json, noContent } from "@/lib/api/response";
+import { requireAuth } from "@/lib/auth/request";
+import * as auth from "@/server/services/auth";
+import * as passkeys from "@/server/services/passkeys";
+import * as googleOAuth from "@/server/google";
+import { safeNextPath } from "@/lib/safe-redirect";
+import { type RouteContext, readJson, ipLimit } from "./context";
+
+export async function handle(ctx: RouteContext): Promise<Response | undefined> {
+  const { req, method, path, v1, url, meta } = ctx;
+  // ── Auth ──
+  if (path === "auth/register" && method === "POST") {
+    const body = await readJson<{
+      name: string;
+      email: string;
+      username?: string;
+      phone?: string;
+      address?: string;
+      gender?: string;
+      password: string;
+      accept_terms?: boolean;
+    }>(req);
+    return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
+  }
+  if (path === "auth/login" && method === "POST") {
+    const body = await readJson<{ email: string; password: string }>(req);
+    return json(await auth.login({ ...body, ...meta }));
+  }
+  if (path === "auth/refresh" && method === "POST") {
+    const body = await readJson<{ refresh_token: string }>(req);
+    return json(await auth.refresh(body.refresh_token, meta.ip, meta.userAgent));
+  }
+  if (path === "auth/logout" && method === "POST") {
+    const body = await readJson<{ refresh_token: string }>(req);
+    await auth.logout(body.refresh_token);
+    return noContent();
+  }
+  // password reset by e-mail code (public; same answer whether or not the account exists)
+  if (path === "auth/forgot-password" && method === "POST") {
+    ipLimit(`forgot:${meta.ip}`, 10, 3_600_000);
+    const body = await readJson<{ email?: string }>(req);
+    return json(await auth.forgotPassword({ email: body?.email ?? "", ip: meta.ip, origin: req.headers.get("origin") ?? undefined }));
+  }
+  if (path === "auth/reset-password" && method === "POST") {
+    ipLimit(`reset:${meta.ip}`, 20, 3_600_000);
+    const body = await readJson<{ email?: string; code?: string; password?: string }>(req);
+    return json(await auth.resetPassword({ email: body?.email ?? "", code: body?.code ?? "", password: body?.password ?? "" }));
+  }
+
+  // ── A2: passkey sign-in (public; challenges are single-use and expire in 5 min) ──
+  if (path === "auth/passkey/login-options" && method === "POST") {
+    ipLimit(`pk-opt:${meta.ip}`, 60, 3_600_000);
+    return json(await passkeys.loginOptions(req.headers.get("origin")));
+  }
+  if (path === "auth/passkey/login" && method === "POST") {
+    ipLimit(`pk-login:${meta.ip}`, 30, 3_600_000);
+    const body = await readJson<{ challenge_id?: string; response?: never }>(req);
+    return json(await passkeys.loginVerify(req.headers.get("origin"), body ?? {}, meta));
+  }
+
+  // ── A17: Continue with Google (sign in / sign up) — same client + redirect URI as the Meet connection ──
+  if (path === "auth/google/start" && method === "GET") {
+    ipLimit(`google:${meta.ip}`, 30, 3_600_000);
+    const next = safeNextPath(url.searchParams.get("next"));
+    try {
+      return Response.redirect(googleOAuth.loginAuthUrl(next), 302);
+    } catch {
+      return Response.redirect(new URL("/login?google=unavailable", req.url), 302);
+    }
+  }
+  if (path === "auth/google/finish" && method === "POST") {
+    ipLimit(`google-finish:${meta.ip}`, 30, 600_000);
+    const body = await readJson<{ ticket?: string }>(req);
+    return json(await auth.googleFinish(body?.ticket ?? "", meta.ip, meta.userAgent, req.cookies.get("lb_ref")?.value ?? null));
+  }
+
+  // me
+  if (v1 === "me" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await auth.me(user.user_id));
+  }
+  if (v1 === "me/verify-email/send" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await auth.sendVerificationCode(user.user_id, meta.ip));
+  }
+  if (v1 === "me/verify-email" && method === "POST") {
+    const user = await requireAuth(req);
+    ipLimit(`verify:${meta.ip}`, 30, 3_600_000);
+    const body = await readJson<{ code?: string }>(req);
+    return json(await auth.verifyEmail(user.user_id, body?.code ?? ""));
+  }
+  if (v1 === "me" && method === "PATCH") {
+    const user = await requireAuth(req);
+    const body = await readJson<{ name?: string; phone?: string; avatar_url?: string }>(req);
+    return json(await auth.updateMe(user.user_id, body));
+  }
+  if (v1 === "me/passkeys" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await passkeys.listMine(user));
+  }
+  if (v1 === "me/passkeys/options" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await passkeys.registrationOptions(user, req.headers.get("origin")));
+  }
+  if (v1 === "me/passkeys" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = await readJson<{ challenge_id?: string; response?: never; name?: string }>(req);
+    return json(await passkeys.registrationVerify(user, req.headers.get("origin"), body ?? {}), 201);
+  }
+  if (v1.match(/^me\/passkeys\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await passkeys.removeMine(user, v1.split("/")[2]));
+  }
+  if (v1 === "me/password" && method === "POST") {
+    const user = await requireAuth(req);
+    ipLimit(`pw-change:${user.user_id}`, 10, 600_000);
+    const body = await readJson<{ current_password?: string; new_password?: string }>(req);
+    return json(await auth.changePassword(user.user_id, body ?? {}));
+  }
+  return undefined;
+}
