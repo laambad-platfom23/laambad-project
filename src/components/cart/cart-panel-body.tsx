@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useQueries } from "@tanstack/react-query";
 import { BookOpen, GraduationCap, ShoppingBag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { coursesApi } from "@/services/api/courses";
+import { booksApi } from "@/services/api/student-features";
 import { cartCheckoutHref, cartItemHref, useCartStore, type CartLine } from "@/store/cart-store";
 
 function formatMinor(n: number, currency: string) {
@@ -29,10 +32,43 @@ type CartPanelBodyProps = {
   onNavigate?: () => void;
 };
 
+type LivePrice = { price: number; list: number; isFree: boolean };
+
+/**
+ * A36: the cart keeps the price from the moment an item was added. A campaign or sale that started later
+ * (or ended) is shown here too: the current price is read again from the course / book page data.
+ */
+function useLivePrices(items: CartLine[]) {
+  const results = useQueries({
+    queries: items.map((line) => ({
+      queryKey: ["cart-live-price", line.kind, line.slug],
+      staleTime: 60_000,
+      retry: false,
+      queryFn: async (): Promise<LivePrice> => {
+        if (line.kind === "book") {
+          const b = (await booksApi.get(line.slug)).data;
+          return { price: b.price, list: b.list_price ?? b.price, isFree: b.is_free };
+        }
+        const p = (await coursesApi.publicGetBySlug(line.slug)).data.active_pricing;
+        if (!p) return { price: line.priceMinor, list: line.priceMinor, isFree: line.isFree };
+        const eff = p.is_free ? 0 : (p.effective_amount ?? p.price);
+        return { price: eff, list: p.is_free ? 0 : p.price, isFree: p.is_free || eff <= 0 };
+      },
+    })),
+  });
+  const map = new Map<string, LivePrice>();
+  items.forEach((line, i) => {
+    const d = results[i]?.data;
+    if (d) map.set(`${line.kind}:${line.id}`, d);
+  });
+  return map;
+}
+
 export function CartPanelBody({ variant = "page", onNavigate }: CartPanelBodyProps) {
   const items = useCartStore((s) => s.items);
   const removeItem = useCartStore((s) => s.removeItem);
   const navClick = variant === "drawer" ? onNavigate : undefined;
+  const live = useLivePrices(items);
 
   if (items.length === 0) {
     if (variant === "drawer") {
@@ -97,9 +133,19 @@ export function CartPanelBody({ variant = "page", onNavigate }: CartPanelBodyPro
               >
                 {line.title}
               </Link>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {line.isFree ? "Free" : formatMinor(line.priceMinor, line.currency)}
-              </p>
+              {(() => {
+                const now = live.get(`${line.kind}:${line.id}`);
+                const isFree = now ? now.isFree : line.isFree;
+                const price = now ? now.price : line.priceMinor;
+                return (
+                  <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+                    <span>{isFree ? "Free" : formatMinor(price, line.currency)}</span>
+                    {now && !isFree && now.list > price ? (
+                      <span className="text-xs line-through">{formatMinor(now.list, line.currency)}</span>
+                    ) : null}
+                  </p>
+                );
+              })()}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {line.isFree ? (

@@ -1,8 +1,12 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Cloud, FileLock2, Film, Info, ShieldCheck, XCircle } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CheckCircle2, Clock, Cloud, FileLock2, Film, Info, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { coursesApi } from "@/services/api/courses";
+import { getApiErrorMessage } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { financeApi } from "@/services/api/finance";
 import { useAuthStore } from "@/store/auth-store";
@@ -137,6 +141,7 @@ export default function StoragePage() {
                     ))}
                   </ul>
                 ) : null}
+                <FillDurations />
               </CardContent>
             </Card>
           ) : null}
@@ -151,6 +156,31 @@ export default function StoragePage() {
           </Card>
         </>
       )}
+    </div>
+  );
+}
+
+/** A36: lessons whose VdoCipher video has no duration yet get the video's length (new lessons get it on save). */
+function FillDurations() {
+  const run = useMutation({
+    mutationFn: () => coursesApi.fillVideoDurations().then((r) => r.data),
+    onSuccess: (r) =>
+      toast.success(
+        r.filled || !r.remaining
+          ? `${r.filled} lesson durations filled from VdoCipher${r.remaining ? ` · ${r.remaining} left — press again` : " · all done"}`
+          : `No duration could be read (${r.failed} videos not found on VdoCipher)`
+      ),
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not read the video lengths")),
+  });
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+      <p className="flex items-center gap-2 text-sm">
+        <Clock className="h-4 w-4 text-brand" /> Lesson durations: fill the empty ones with each VdoCipher video&apos;s real length.
+      </p>
+      <Button size="sm" variant="outline" disabled={run.isPending} onClick={() => run.mutate()}>
+        {run.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+        Fill missing durations
+      </Button>
     </div>
   );
 }

@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import {
   FeaturedCourseCardHeader,
-  formatCatalogPrice,
+  CatalogPrice,
 } from "@/components/landing/featured-courses";
 
 function courseLandingHref(slug: string) {
@@ -465,8 +465,8 @@ export function CoursesCatalogView() {
                     </div>
 
                     <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
-                      <p className="truncate text-lg font-extrabold tabular-nums tracking-tight text-foreground">
-                        {formatCatalogPrice(course)}
+                      <p className="min-w-0 text-lg font-extrabold tabular-nums tracking-tight text-foreground">
+                        <CatalogPrice course={course} />
                       </p>
                       <span
                         className={cn(

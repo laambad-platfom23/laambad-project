@@ -28,6 +28,18 @@ export function formatBookPrice(b: { is_free: boolean; price: number; currency: 
   return new Intl.NumberFormat("en-US", { style: "currency", currency: b.currency || "USD" }).format(b.price / 100);
 }
 
+/** A36: the book price, with the old price crossed out while a campaign lowers it (e.g. $20 → $10). */
+export function BookPrice({ book, className }: { book: { is_free: boolean; price: number; list_price?: number; currency: string }; className?: string }) {
+  const list = book.list_price;
+  if (book.is_free || !list || list <= book.price) return <span className={className}>{formatBookPrice(book)}</span>;
+  return (
+    <span className={cn("inline-flex items-baseline gap-1", className)}>
+      <span>{book.price <= 0 ? "Free" : formatBookPrice(book)}</span>
+      <span className="text-[0.85em] font-medium opacity-60 line-through">{formatBookPrice({ ...book, price: list })}</span>
+    </span>
+  );
+}
+
 /** ★ 4.6 (13 reviews) */
 export function RatingLine({ rating, size = 16, className }: { rating?: { average: number; count: number }; size?: number; className?: string }) {
   if (!rating?.count) return null;

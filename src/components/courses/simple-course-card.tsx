@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpen, Star, Users } from "lucide-react";
 import type { Course } from "@/types";
 import { cn } from "@/lib/utils";
-import { FeaturedCourseCardHeader, formatCatalogPrice } from "@/components/landing/featured-courses";
+import { CatalogPrice, FeaturedCourseCardHeader } from "@/components/landing/featured-courses";
 
 /**
  * A25: the catalog course card for other lists (wishlist, instructor profile, training provider).
@@ -57,7 +57,7 @@ export function SimpleCourseCard({
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
           {footer ?? (
             <>
-              <p className="truncate text-lg font-extrabold tabular-nums">{formatCatalogPrice(course)}</p>
+              <p className="min-w-0 text-lg font-extrabold tabular-nums"><CatalogPrice course={course} /></p>
               <Link
                 href={`/courses/${encodeURIComponent(course.slug)}`}
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand-navy px-4 text-[13px] font-bold text-white transition-colors hover:bg-brand"

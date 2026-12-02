@@ -7,7 +7,7 @@ import { Search, ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
-import { BookCover, RatingLine, formatBookPrice } from "@/components/books/book-parts";
+import { BookCover, BookPrice, RatingLine } from "@/components/books/book-parts";
 import { booksApi } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -67,7 +67,7 @@ export default function BooksCatalogPage() {
                 <div className="relative overflow-hidden rounded-2xl border bg-card shadow-sm transition group-hover:-translate-y-0.5 group-hover:shadow-md">
                   <BookCover url={b.cover_url} className="aspect-[3/4] w-full" />
                   <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-0.5 text-xs font-bold text-brand-navy shadow-sm">
-                    {b.owned && !b.is_free ? "Yours" : formatBookPrice(b)}
+                    {b.owned && !b.is_free ? "Yours" : <BookPrice book={b} />}
                   </span>
                   {b.progress && b.progress.percent > 0 ? (
                     <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/20">

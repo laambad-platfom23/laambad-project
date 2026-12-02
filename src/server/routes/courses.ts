@@ -183,6 +183,16 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     await courses.deleteSection(user, v1.split("/")[1]);
     return noContent();
   }
+  // A36: a VdoCipher video's length for the lesson editor (?source = embed code or video ID)
+  if (v1 === "staff/video-length" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await courses.videoLength(user, url.searchParams.get("source") ?? ""));
+  }
+  // A36: fill missing lesson durations from VdoCipher (admin, Storage page)
+  if (v1 === "admin/lessons/fill-video-durations" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await courses.fillVideoDurations(user));
+  }
   if (v1.match(/^lessons\/[^/]+\/vdocipher$/) && method === "GET") {
     const user = await requireAuth(req);
     // the page that embeds the player: its hostname goes into the OTP as the allowed domain

@@ -171,6 +171,8 @@ export type Book = {
   cover_url: string | null;
   is_free: boolean;
   price: number; // cents
+  /** A36: the price before a running campaign, only when the campaign lowers it */
+  list_price?: number;
   currency: string;
   status: string;
   has_file: boolean;

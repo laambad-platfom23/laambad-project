@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
-import { BookCover, RatingLine, formatBookPrice } from "@/components/books/book-parts";
+import { BookCover, BookPrice, RatingLine } from "@/components/books/book-parts";
 import { booksApi, type Book } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
 import { cartCheckoutHref, useCartStore } from "@/store/cart-store";
@@ -152,7 +152,7 @@ function BooksInner() {
                         {b.title}
                       </Link>
                       <Badge variant={b.is_free ? "secondary" : "default"} className="shrink-0">
-                        {formatBookPrice(b)}
+                        <BookPrice book={b} />
                       </Badge>
                     </div>
                     {b.author ? <p className="text-xs text-muted-foreground">{b.author}</p> : null}

@@ -21,6 +21,7 @@ export function VdoCipherPlayer({
   className,
   onEnded,
   onWatched,
+  fallbackSrc,
 }: {
   lessonId: string;
   title?: string;
@@ -28,6 +29,8 @@ export function VdoCipherPlayer({
   onEnded?: () => void;
   /** A2: share of the video really played (0–100), reported every 10 % and at 80 % */
   onWatched?: (percent: number) => void;
+  /** A36: a VdoCipher embed link to play when no per-viewer OTP can be had (the video still plays, without the watermark) */
+  fallbackSrc?: string;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onEndedRef = useRef(onEnded);
@@ -60,6 +63,20 @@ export function VdoCipherPlayer({
     return (
       <div className={shell}>
         <Loader2 className="h-8 w-8 animate-spin text-white/70" aria-label="Loading video" />
+      </div>
+    );
+  }
+  if ((q.isError || !q.data) && fallbackSrc) {
+    return (
+      <div className={cn("relative aspect-video w-full bg-black", className)}>
+        <iframe
+          title={title || "Lesson video"}
+          src={fallbackSrc}
+          className="absolute inset-0 h-full w-full border-0"
+          allow="encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
       </div>
     );
   }

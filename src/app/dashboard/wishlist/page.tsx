@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/dashboard/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SimpleCourseCard } from "@/components/courses/simple-course-card";
 import { WishlistButton } from "@/components/courses/wishlist-button";
-import { formatCatalogPrice } from "@/components/landing/featured-courses";
+import { CatalogPrice } from "@/components/landing/featured-courses";
 import { growthApi } from "@/services/api/growth";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -56,7 +56,7 @@ export default function WishlistPage() {
                   </Link>
                 ) : (
                   <>
-                    <p className="truncate text-lg font-extrabold tabular-nums">{formatCatalogPrice(c)}</p>
+                    <p className="min-w-0 text-lg font-extrabold tabular-nums"><CatalogPrice course={c} /></p>
                     <Link
                       href={`/courses/${encodeURIComponent(c.slug)}`}
                       className="inline-flex h-9 items-center rounded-full bg-brand-orange px-4 text-[13px] font-bold text-white hover:bg-[#d63f1e]"

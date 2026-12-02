@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { VdoCipherPlayer } from "@/components/learning/vdocipher-player";
 import { WatchTracker } from "@/components/learning/watch-tracker";
-import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
+import { parseVdoCipherEmbed, safeHttpUrl, vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
 
 function youtubeVideoId(raw: string): string | null {
   const input = raw.trim();
@@ -108,6 +108,21 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
 
   // Phase 2: a VdoCipher video given as its embed code / player link plays straight in VdoCipher's player
   const vdoEmbed = provider === "vdocipher" ? parseVdoCipherEmbed(url) : null;
+  // A36: when the embed holds the video ID, everybody (staff too) plays it through a fresh per-viewer OTP:
+  // the name / e-mail watermark and the domain lock. The embed itself is only the fallback.
+  if (vdoEmbed && lessonId && vdoVideoIdFromEmbed(vdoEmbed)) {
+    return (
+      <VdoCipherPlayer
+        key={lessonId}
+        lessonId={lessonId}
+        title={title}
+        className={className}
+        onEnded={onEnded}
+        onWatched={onWatched}
+        fallbackSrc={vdoEmbed}
+      />
+    );
+  }
   if (vdoEmbed) {
     return (
       <VideoShell fillHeight={fillHeight} className={className}>

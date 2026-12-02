@@ -294,6 +294,18 @@ export function BookCheckout({ slug }: { slug: string }) {
               </div>
 
               <dl className="mt-4 space-y-2.5 text-sm lg:mt-5">
+                {book.list_price && book.list_price > book.price ? (
+                  <>
+                    <div className="flex justify-between gap-4 text-muted-foreground">
+                      <dt>Original price</dt>
+                      <dd className="line-through">{formatMinor(book.list_price, book.currency)}</dd>
+                    </div>
+                    <div className="flex justify-between gap-4 font-medium text-brand-navy dark:text-brand-orange-light">
+                      <dt>Discount ({Math.round(((book.list_price - book.price) / book.list_price) * 100)}% off)</dt>
+                      <dd>−{formatMinor(book.list_price - book.price, book.currency)}</dd>
+                    </div>
+                  </>
+                ) : null}
                 <div className="flex justify-between gap-4 text-muted-foreground">
                   <dt>Subtotal</dt>
                   <dd>{formatMinor(book.price, book.currency)}</dd>

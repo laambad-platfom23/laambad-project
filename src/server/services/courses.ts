@@ -13,7 +13,8 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import legacyThumbnails from "@/server/data/legacy-course-thumbnails.json";
 import { storedPrice, withLegacyPrice } from "@/server/legacy-prices";
 import { localLegacyUpload, userPhotoUrl } from "@/server/legacy-uploads";
-import { parseVdoCipherEmbed, safeHttpUrl } from "@/lib/vdocipher-embed";
+import { parseVdoCipherEmbed, safeHttpUrl, vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
+import { vdoCipherVideoInfo } from "@/server/vdocipher";
 // re-exported for older imports
 export { localLegacyUpload };
 import { blocksToText, htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
@@ -1095,6 +1096,58 @@ function cleanVideoUrl(provider: string | null | undefined, url: string | null |
   return ok;
 }
 
+/** A36: the VdoCipher video of a lesson — its video ID, or the one inside its embed link. */
+function lessonVideoId(l: { provider: string | null | undefined; url: string | null | undefined; id: string | null | undefined }) {
+  const id = String(l.id ?? "").trim().toLowerCase();
+  if (/^[0-9a-f]{32}$/.test(id)) return id;
+  return String(l.provider ?? "").toLowerCase() === "vdocipher" ? vdoVideoIdFromEmbed(l.url) : null;
+}
+
+/** A36: the lesson editor asks for a video's length as soon as the VdoCipher code is pasted. */
+export async function videoLength(user: AuthUser, source: string) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const s = String(source ?? "").trim();
+  const videoId = /^[0-9a-f]{32}$/i.test(s) ? s.toLowerCase() : vdoVideoIdFromEmbed(s);
+  if (!videoId) return { duration_seconds: null, title: null };
+  const info = await vdoCipherVideoInfo(videoId);
+  return { duration_seconds: info?.seconds ?? null, title: info?.title ?? null };
+}
+
+/**
+ * A36: fill the missing durations of VdoCipher lessons (admin). Works for up to 20 s per call (5 videos at a
+ * time) so the request stays short; press again while "remaining" is above 0. Only empty durations are filled:
+ * a duration someone typed is never changed.
+ */
+export async function fillVideoDurations(user: AuthUser) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const where = {
+    deletedAt: null,
+    durationSeconds: null,
+    OR: [{ vdocipherVideoId: { not: null } }, { videoProvider: "vdocipher", videoUrl: { not: null } }],
+  };
+  const rows = await prisma.lesson.findMany({
+    where,
+    select: { id: true, videoProvider: true, videoUrl: true, vdocipherVideoId: true },
+    orderBy: { createdAt: "desc" },
+    take: 400,
+  });
+  const until = Date.now() + 20_000;
+  let filled = 0;
+  let failed = 0;
+  for (let i = 0; i < rows.length && Date.now() < until; i += 5) {
+    await Promise.all(
+      rows.slice(i, i + 5).map(async (l) => {
+        const videoId = lessonVideoId({ provider: l.videoProvider, url: l.videoUrl, id: l.vdocipherVideoId });
+        const info = videoId ? await vdoCipherVideoInfo(videoId) : null;
+        if (!info) return void failed++;
+        await prisma.lesson.updateMany({ where: { id: l.id, durationSeconds: null }, data: { durationSeconds: info.seconds } });
+        filled++;
+      })
+    );
+  }
+  return { filled, failed, remaining: await prisma.lesson.count({ where }) };
+}
+
 export async function updateLesson(
   user: AuthUser,
   lessonId: string,
@@ -1122,6 +1175,18 @@ export async function updateLesson(
   if (!canManage(user, lesson.section.course.instructorId)) throw Err.forbidden();
   const videoUrl =
     input.video_url === undefined ? undefined : cleanVideoUrl(input.video_provider ?? lesson.videoProvider, input.video_url);
+  // A36: no duration typed → take the VdoCipher video's own length (empty field = automatic)
+  let durationSeconds =
+    input.duration_seconds === undefined ? undefined : input.duration_seconds == null ? null : Math.max(0, Math.round(input.duration_seconds));
+  if (durationSeconds == null && (durationSeconds === null || lesson.durationSeconds == null)) {
+    const videoId = lessonVideoId({
+      provider: input.video_provider ?? lesson.videoProvider,
+      url: videoUrl === undefined ? lesson.videoUrl : videoUrl,
+      id: input.vdocipher_video_id === undefined ? lesson.vdocipherVideoId : input.vdocipher_video_id,
+    });
+    const info = videoId ? await vdoCipherVideoInfo(videoId) : null;
+    if (info) durationSeconds = info.seconds;
+  }
   const updated = await prisma.lesson.update({
     where: { id: lessonId },
     data: {
@@ -1135,8 +1200,7 @@ export async function updateLesson(
       sortOrder: input.sort_order === undefined ? undefined : BigInt(input.sort_order),
       vdocipherVideoId:
         input.vdocipher_video_id === undefined ? undefined : input.vdocipher_video_id?.trim().toLowerCase() || null,
-      durationSeconds:
-        input.duration_seconds === undefined ? undefined : input.duration_seconds == null ? null : Math.max(0, Math.round(input.duration_seconds)),
+      durationSeconds,
       isPreview: input.is_preview === undefined ? undefined : !!input.is_preview,
       updatedAt: now(),
     },

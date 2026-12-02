@@ -152,6 +152,14 @@ export const coursesApi = {
   addLesson: (sectionId: string, data: LessonWritePayload) =>
     apiClient.post<Lesson>(`/api/v1/sections/${sectionId}/lessons`, data),
 
+  /** A36: a VdoCipher video's length (source = the embed code or the video ID) */
+  videoLength: (source: string) =>
+    apiClient.get<{ duration_seconds: number | null; title: string | null }>(`/api/v1/staff/video-length`, { params: { source } }),
+
+  /** A36 (admin): fill missing lesson durations from VdoCipher */
+  fillVideoDurations: () =>
+    apiClient.post<{ filled: number; failed: number; remaining: number }>(`/api/v1/admin/lessons/fill-video-durations`, {}),
+
   updateLesson: (lessonId: string, data: LessonWritePayload) =>
     apiClient.patch<Lesson>(`/api/v1/lessons/${lessonId}`, data),
 

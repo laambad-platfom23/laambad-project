@@ -81,6 +81,8 @@ function view(b: BookRow, extra?: Extra) {
     cover_url: b.coverUrl,
     is_free: priceMinor(b) === 0,
     price: priceMinor(b), // cents
+    // A36: the price before a running campaign (only when the campaign lowers it), for the crossed-out price
+    ...(!b.isFree && priceMinor(b) < toMinor(b.price) ? { list_price: toMinor(b.price) } : {}),
     currency: b.currency,
     status: b.status,
     has_file: !!b.fileUrl,

@@ -69,3 +69,26 @@ export async function requestVdoCipherOtp(
   if (!json.otp || !json.playbackInfo) throw new Error("vdocipher_otp_invalid_response");
   return { otp: json.otp, playbackInfo: json.playbackInfo };
 }
+
+/**
+ * A36: a video's length in seconds (and its title) from VdoCipher, so a lesson's duration fills in by itself.
+ * Never throws: null when the API key is missing, the video is unknown or VdoCipher is slow (5 s).
+ */
+export async function vdoCipherVideoInfo(videoId: string): Promise<{ seconds: number; title: string | null } | null> {
+  const secret = process.env.VDOCIPHER_API_SECRET?.trim();
+  if (!secret || !/^[0-9a-f]{32}$/i.test(videoId)) return null;
+  try {
+    const res = await fetch(`${API_BASE}/videos/${encodeURIComponent(videoId)}`, {
+      headers: { Authorization: `Apisecret ${secret}`, Accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { length?: unknown; title?: unknown };
+    const seconds = Math.round(Number(j.length));
+    if (!Number.isFinite(seconds) || seconds <= 0) return null;
+    return { seconds, title: typeof j.title === "string" ? j.title : null };
+  } catch {
+    return null;
+  }
+}

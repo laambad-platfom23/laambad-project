@@ -40,6 +40,27 @@ export function formatCatalogPrice(course: Course): string {
   return `${(p.currency || "USD").toUpperCase()} ${(minor / 100).toFixed(2)}`;
 }
 
+const money = (minor: number, currency: string) => `${currency.toUpperCase()} ${(minor / 100).toFixed(2)}`;
+
+/**
+ * A36: the price on a course card. When a sale price or a campaign lowers it, the old price is shown crossed
+ * out next to the new one with the % off — the same as the course page (it was only the new price before).
+ */
+export function CatalogPrice({ course, className }: { course: Course; className?: string }) {
+  const p = course.active_pricing;
+  const effective = p ? (p.effective_amount ?? p.price) : 0;
+  if (!p || p.is_free || !(p.price > effective)) return <span className={className}>{formatCatalogPrice(course)}</span>;
+  const cur = p.currency || "USD";
+  const pct = Math.round(((p.price - effective) / p.price) * 100);
+  return (
+    <span className={cn("inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5", className)}>
+      <span>{effective <= 0 ? "Free" : money(effective, cur)}</span>
+      <span className="text-xs font-semibold text-muted-foreground line-through">{money(p.price, cur)}</span>
+      {pct > 0 ? <span className="rounded bg-brand-orange px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">-{pct}%</span> : null}
+    </span>
+  );
+}
+
 /**
  * Same cover resolution as dashboard / learn cards: public file URL when possible,
  * JWT blob for /api/v1/files/:id when the public URL fails (wrong API host, etc.).
@@ -243,7 +264,7 @@ export function FeaturedCoursesSection() {
                           <span className="text-[10px] font-semibold uppercase tracking-wider text-brand-navy/80 dark:text-white/70">
                             Price
                           </span>
-                          {formatCatalogPrice(course)}
+                          <CatalogPrice course={course} />
                         </span>
                       </div>
                     </div>

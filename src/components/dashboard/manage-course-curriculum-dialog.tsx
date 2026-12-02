@@ -535,7 +535,33 @@ function LessonCard({
     setDurationMin(lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "");
     setIsPreview(!!lesson.is_preview);
     setAttachmentRows(attachmentsToRows(parseLessonAttachments(lesson.attachments_json)));
+    savedVdo.current = (lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "";
   }, [lesson.id, lesson.title, lesson.description, lesson.content, lesson.video_provider, lesson.video_url, lesson.attachments_json, lesson.vdocipher_video_id, lesson.duration_seconds, lesson.is_preview]);
+
+  // A36: a newly pasted VdoCipher video fills "Duration" with the video's real length
+  const savedVdo = useRef(vdoId);
+  const [autoLen, setAutoLen] = useState<{ source: string; seconds: number } | null>(null);
+  useEffect(() => {
+    const src = vdoId.trim();
+    if (videoProvider !== "vdocipher" || !src || src === savedVdo.current.trim()) return;
+    if (!parseVdoCipherEmbed(src) && !/^[0-9a-f]{32}$/i.test(src)) return;
+    let stop = false;
+    const t = setTimeout(async () => {
+      try {
+        const { data } = await coursesApi.videoLength(src);
+        if (stop || !data.duration_seconds) return;
+        setAutoLen({ source: src, seconds: data.duration_seconds });
+        setDurationMin(String(Math.max(1, Math.round(data.duration_seconds / 60))));
+      } catch {
+        /* no length: the field stays as it is, and the server tries again on save */
+      }
+    }, 500);
+    return () => {
+      stop = true;
+      clearTimeout(t);
+    };
+  }, [vdoId, videoProvider]);
+  const autoMatches = !!autoLen && autoLen.source === vdoId.trim() && durationMin === String(Math.max(1, Math.round(autoLen.seconds / 60)));
 
   const queryClient = useQueryClient();
 
@@ -557,7 +583,8 @@ function LessonCard({
         video_provider: vp,
         video_url: isVdo ? vdoEmbed ?? "" : videoUrl.trim(),
         vdocipher_video_id: isVdo && !vdoEmbed ? vdoId.trim() : null,
-        duration_seconds: mins == null || Number.isNaN(mins) ? null : Math.round(mins * 60),
+        // the exact seconds when the length came from VdoCipher; empty = the server fills it from VdoCipher
+        duration_seconds: autoMatches && autoLen ? autoLen.seconds : mins == null || Number.isNaN(mins) ? null : Math.round(mins * 60),
         is_preview: isPreview,
         attachments: rowsToPayload(attachmentRows),
         sort_order: lesson.sort_order,
@@ -775,8 +802,15 @@ function LessonCard({
             min={0}
             value={durationMin}
             onChange={(e) => setDurationMin(e.target.value)}
-            placeholder="e.g. 12"
+            placeholder={videoProvider === "vdocipher" ? "Automatic" : "e.g. 12"}
           />
+          {videoProvider === "vdocipher" ? (
+            <p className="text-xs text-muted-foreground">
+              {autoMatches && autoLen
+                ? `✓ From VdoCipher: ${Math.floor(autoLen.seconds / 60)} min ${autoLen.seconds % 60} s`
+                : "Leave empty: the video's length is read from VdoCipher."}
+            </p>
+          ) : null}
         </div>
         <label className="flex items-center gap-2.5 self-end rounded-lg border border-border px-3 py-2.5 text-sm">
           <input

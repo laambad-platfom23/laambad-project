@@ -7,7 +7,7 @@ import { BookOpen, Check, ChevronRight, Clock, GraduationCap, Headphones, Shield
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BookCover, BookReviews, RatingLine, formatBookPrice } from "@/components/books/book-parts";
+import { BookCover, BookPrice, BookReviews, RatingLine } from "@/components/books/book-parts";
 import { booksApi } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
 import { cartCheckoutHref, useCartStore } from "@/store/cart-store";
@@ -147,7 +147,7 @@ export default function BookPage() {
             ) : (
               <>
                 <Button asChild size="lg" className="h-12 rounded-xl px-7 text-base">
-                  <Link href={cartCheckoutHref({ kind: "book", slug: book.slug })}>Buy now · {formatBookPrice(book)}</Link>
+                  <Link href={cartCheckoutHref({ kind: "book", slug: book.slug })}>Buy now · <BookPrice book={book} /></Link>
                 </Button>
                 {inCart ? (
                   <Button asChild size="lg" variant="outline" className="h-12 rounded-xl px-6 text-base">
