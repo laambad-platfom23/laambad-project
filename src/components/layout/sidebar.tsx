@@ -34,7 +34,6 @@ import {
   FolderOpen,
   NotebookPen,
   Megaphone,
-  Star,
   TicketPercent,
   BarChart3,
   Trophy,

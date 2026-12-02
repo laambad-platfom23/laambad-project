@@ -217,7 +217,7 @@ export function InstructorProfileCard({ userId }: { userId: string }) {
         <div>
           <Label>Cover image</Label>
           <div
-            className="mt-1.5 flex h-28 items-end justify-end rounded-xl bg-gradient-to-r from-[#0B1F3A] to-[#E84A27] bg-cover bg-center p-2"
+            className="mt-1.5 flex h-28 items-end justify-end rounded-xl bg-brand-navy bg-cover bg-center p-2"
             style={f.cover_url ? { backgroundImage: `url(${f.cover_url})` } : undefined}
           >
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={upload} />

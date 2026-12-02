@@ -68,7 +68,7 @@ export function PathCard({ p }: { p: LearningPath }) {
       className="group flex h-full flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-[0_10px_30px_-22px_rgba(11,31,58,0.45)] transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-[0_22px_44px_-24px_rgba(11,31,58,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* route band */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1F3A] via-[#13325c] to-[#0B1F3A] px-5 pb-6 pt-5 text-white">
+      <div className="relative overflow-hidden bg-brand-navy px-5 pb-6 pt-5 text-white">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full border-[18px] border-white/[0.04]" aria-hidden />
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">

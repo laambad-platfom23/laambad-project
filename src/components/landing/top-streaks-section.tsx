@@ -39,7 +39,7 @@ export function TopStreaksSection() {
   });
   if (!isLoading && !data?.length) return null;
   return (
-    <section className="border-b border-[#0B1F3A]/[0.06] bg-gradient-to-b from-white to-[#FFF6F2] py-14 dark:border-white/5 dark:from-background dark:to-[#0B1F3A]/40 sm:py-16">
+    <section className="border-b border-[#0B1F3A]/[0.06] bg-[#FFF6F2] py-14 dark:border-white/5 dark:bg-[#0B1F3A]/40 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">Learning streaks</p>

@@ -217,7 +217,7 @@ function Milestone({
         >
           <Icon className="h-6 w-6" />
         </span>
-        {!last ? <span className="w-1 flex-1 rounded-full bg-gradient-to-b from-[#0B1F3A]/30 to-[#0B1F3A]/10 dark:from-white/30 dark:to-white/10" aria-hidden /> : null}
+        {!last ? <span className="w-1 flex-1 rounded-full bg-[#0B1F3A]/20 dark:bg-white/20" aria-hidden /> : null}
       </div>
       <div className={cn("pb-8 pt-2", last && "pb-0")}>
         <p className="font-bold text-foreground">{title}</p>

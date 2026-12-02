@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   reactStrictMode: true,
   poweredByHeader: false,
+  // lint runs with `npm run lint` (eslint.config.mjs); before that file existed builds never linted, so keep it that way
+  eslint: { ignoreDuringBuilds: true },
   compress: true,
   async redirects() {
     // A25: /help is the Help Center (FAQ + WhatsApp support)

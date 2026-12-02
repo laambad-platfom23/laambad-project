@@ -37,7 +37,7 @@ export default async function ProviderPage({ params }: Props) {
         <Link href="/providers" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> All training providers
         </Link>
-        <div className="mt-5 flex flex-col gap-5 rounded-3xl bg-gradient-to-br from-[#0B1F3A] to-[#13325c] p-6 text-white sm:flex-row sm:items-center sm:p-8">
+        <div className="mt-5 flex flex-col gap-5 rounded-3xl bg-brand-navy p-6 text-white sm:flex-row sm:items-center sm:p-8">
           {p.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={p.logo_url} alt={p.name} className="h-24 w-24 rounded-2xl bg-white object-contain p-2" />

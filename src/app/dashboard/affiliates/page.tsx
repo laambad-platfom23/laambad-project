@@ -17,7 +17,7 @@ import { cn, getApiErrorMessage } from "@/lib/utils";
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PILL: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
-  approved: "bg-sky-100 text-sky-800",
+  approved: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
   paid: "bg-emerald-100 text-emerald-800",
   void: "bg-muted text-muted-foreground",
 };

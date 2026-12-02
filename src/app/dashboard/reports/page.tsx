@@ -396,7 +396,7 @@ function BarList({ title, rows, labelKey, valueKey, extraKey, extraLabel }: { ti
                   ) : null}
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#E84A27] to-[#FF8A66]" style={{ width: `${(100 * v) / max}%` }} />
+                  <div className="h-full rounded-full bg-brand-orange" style={{ width: `${(100 * v) / max}%` }} />
                 </div>
               </li>
             );
@@ -422,7 +422,7 @@ const STATUS_TONE: Record<string, string> = {
   completed: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
   published: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
   pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  refunded: "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
+  refunded: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
   failed: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
   cancelled: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
   draft: "bg-muted text-muted-foreground",

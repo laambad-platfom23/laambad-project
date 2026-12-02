@@ -223,8 +223,8 @@ export function SmartSearch({
                 "w-full rounded-full border pl-10 transition-all placeholder:text-muted-foreground/70",
                 variant === "header"
                   ? headerTone === "nav"
-                    ? "h-11 border-gray-300 bg-white pr-24 text-[15px] text-gray-900 shadow-sm focus-visible:border-[#64d88c]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#64d88c]/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-[#E84A27]/30"
-                    : "h-11 border-gray-300 bg-white pr-24 text-[15px] shadow-sm focus-visible:border-[#64d88c]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#64d88c]/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
+                    ? "h-11 border-gray-300 bg-white pr-24 text-[15px] text-gray-900 shadow-sm focus-visible:border-[#E84A27]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#E84A27]/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-[#E84A27]/30"
+                    : "h-11 border-gray-300 bg-white pr-24 text-[15px] shadow-sm focus-visible:border-[#E84A27]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#E84A27]/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
                   : "h-10 border-gray-200/80 bg-gray-50/90 pr-4 shadow-inner dark:border-gray-700/80 dark:bg-gray-900/90 dark:focus:bg-gray-900",
                 compact && "h-10",
                 inputClassName
@@ -257,7 +257,8 @@ export function SmartSearch({
                   <button
                     type="button"
                     role="option"
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-[#64d88c]/10 dark:hover:bg-[#123252]/15"
+                    aria-selected={false}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-[#E84A27]/10 dark:hover:bg-[#123252]/15"
                     onClick={() => {
                       setQuery(label);
                       goSearch(label);

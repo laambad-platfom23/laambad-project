@@ -25,7 +25,8 @@ import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
 /** A20: designs for the home page slide and the pop-up */
 const SLIDER_STYLES: { id: SliderStyle; label: string; hint: string }[] = [
-  { id: "gradient", label: "Gradient", hint: "Navy to orange banner" },
+  // the stored id stays "gradient" (saved campaigns use it); the banner itself is now solid navy
+  { id: "gradient", label: "Navy", hint: "Solid navy banner" },
   { id: "light", label: "Light", hint: "Soft cream banner, orange button" },
   { id: "image", label: "Big image", hint: "Your image fills the banner (needs an image)" },
   { id: "strip", label: "Thin strip", hint: "One orange line at the top" },

@@ -479,9 +479,7 @@ export default function DiscussionRoomPage() {
           onScroll={onScroll}
           className={cn(
             "h-full overflow-y-auto px-3 py-4 sm:px-[6%]",
-            "bg-[#efeae2] dark:bg-[#0b141a]",
-            "[background-image:radial-gradient(rgba(11,31,58,0.06)_1px,transparent_1px)] [background-size:18px_18px]",
-            "dark:[background-image:radial-gradient(rgba(255,255,255,0.04)_1px,transparent_1px)]"
+            "bg-[#efeae2] dark:bg-[#0b141a]"
           )}
         >
           {latest.isLoading ? (

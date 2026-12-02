@@ -51,7 +51,7 @@ export default function WalletPage() {
         <Skeleton className="h-32 rounded-xl" />
       ) : (
         <>
-          <Card className="overflow-hidden border-0 bg-gradient-to-br from-[#0B1F3A] to-[#13325c] text-white">
+          <Card className="overflow-hidden border-0 bg-brand-navy text-white">
             <CardContent className="flex flex-wrap items-center justify-between gap-4 p-6">
               <div>
                 <p className="text-sm text-white/70">Your balance</p>

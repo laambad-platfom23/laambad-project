@@ -34,7 +34,7 @@ export default function InvoicePage() {
         </Button>
       </div>
       <article className="overflow-hidden rounded-2xl border bg-white text-[#0B1F3A] shadow-sm print:rounded-none print:border-0 print:shadow-none">
-        <div className="h-2 bg-gradient-to-r from-[#0B1F3A] via-[#0B1F3A] to-[#E84A27]" />
+        <div className="h-2 bg-brand-orange" />
         <div className="space-y-8 p-6 sm:p-10">
           <header className="flex flex-wrap items-start justify-between gap-6">
             <div>

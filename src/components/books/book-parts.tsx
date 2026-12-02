@@ -17,7 +17,7 @@ export function BookCover({ url, className, iconClass }: { url?: string | null; 
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" className={cn("object-cover", className)} draggable={false} />
   ) : (
-    <div className={cn("flex items-center justify-center bg-gradient-to-br from-muted to-muted/40", className)}>
+    <div className={cn("flex items-center justify-center bg-muted", className)}>
       <BookOpen className={cn("h-12 w-12 text-muted-foreground/40", iconClass)} aria-hidden />
     </div>
   );

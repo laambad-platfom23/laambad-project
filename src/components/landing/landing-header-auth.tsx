@@ -112,8 +112,8 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
       <Button
         size="sm"
         className={cn(
-          "group hidden rounded-full border border-[#E84A27] bg-gradient-to-r from-[#E84A27] to-[#FF6B45] px-5 font-semibold text-white md:inline-flex",
-          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:from-[#D03F1F] hover:to-[#E84A27] hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
+          "group hidden rounded-full border border-[#E84A27] bg-[#E84A27] px-5 font-semibold text-white md:inline-flex",
+          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#D03F1F] hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
           "focus-visible:ring-2 focus-visible:ring-[#FF8A66] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1F3A]"
         )}
         asChild

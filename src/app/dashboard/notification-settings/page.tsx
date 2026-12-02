@@ -23,10 +23,10 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { getApiErrorMessage } from "@/lib/utils";
 
 const GROUPS: { key: NotificationRule["audience"]; title: string; text: string; icon: React.ComponentType<{ className?: string }>; tone: string }[] = [
-  { key: "new_users", title: "New users", text: "Sent right after someone signs up.", icon: UserPlus, tone: "from-emerald-600 to-emerald-400" },
-  { key: "students", title: "Students", text: "About their courses, payments and progress.", icon: GraduationCap, tone: "from-[#E84A27] to-[#FF8A66]" },
-  { key: "instructors", title: "Instructors", text: "About their courses, books, students and payouts.", icon: Presentation, tone: "from-[#0B1F3A] to-[#2E5A8C]" },
-  { key: "admins", title: "Admins", text: "Work waiting for an admin.", icon: ShieldCheck, tone: "from-violet-600 to-violet-400" },
+  { key: "new_users", title: "New users", text: "Sent right after someone signs up.", icon: UserPlus, tone: "bg-success" },
+  { key: "students", title: "Students", text: "About their courses, payments and progress.", icon: GraduationCap, tone: "bg-brand-orange" },
+  { key: "instructors", title: "Instructors", text: "About their courses, books, students and payouts.", icon: Presentation, tone: "bg-brand-navy" },
+  { key: "admins", title: "Admins", text: "Work waiting for an admin.", icon: ShieldCheck, tone: "bg-[#123252]" },
 ];
 
 /** A18: notification management — every kind on / off (bell and e-mail), and messages to everyone. */
@@ -109,7 +109,7 @@ export default function NotificationSettingsPage() {
               <Card key={g.key} className="overflow-hidden rounded-2xl border shadow-sm">
                 <CardContent className="p-0">
                   <div className="flex items-center gap-3 border-b px-4 py-3.5">
-                    <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm", g.tone)}>
+                    <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm", g.tone)}>
                       <g.icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
@@ -201,7 +201,7 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
       <DialogContent className="max-w-xl overflow-x-hidden [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#E84A27] to-[#FF8A66] text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange text-white">
               <Megaphone className="h-5 w-5" />
             </span>
             Send a message

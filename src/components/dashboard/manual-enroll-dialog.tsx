@@ -127,7 +127,7 @@ function ManualEnrollDialog({ onClose }: { onClose: () => void }) {
       <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto overflow-x-hidden [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#E84A27] to-[#FF8A66] text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange text-white">
               <UserPlus className="h-5 w-5" />
             </span>
             Enroll a student

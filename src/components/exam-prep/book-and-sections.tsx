@@ -92,7 +92,7 @@ export function ReferenceBookCard({ e, onChanged }: { e: StaffExamPrep; onChange
       <div className="space-y-3 p-4">
         {e.book ? (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B1F3A] to-[#2E5A8C] text-white">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-navy text-white">
               <BookMarked className="h-5 w-5" />
             </span>
             <div className="min-w-0 flex-1">
@@ -253,7 +253,7 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
               </div>
               <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                 <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-gradient-to-r from-[#E84A27] to-[#FF8A66]" style={{ width: `${pct}%` }} />
+                  <div className="h-full rounded-full bg-brand-orange" style={{ width: `${pct}%` }} />
                 </div>
                 <span className="shrink-0 tabular-nums">
                   {x.questions} / {x.question_count} questions

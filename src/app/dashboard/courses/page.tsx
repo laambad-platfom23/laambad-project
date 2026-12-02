@@ -10,7 +10,6 @@ import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { coursesApi, type CourseStatusValue } from "@/services/api/courses";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CreateCourseWizard } from "@/components/dashboard/create-course-wizard";
 import { CoursePricingDialog } from "@/components/dashboard/course-pricing-dialog";

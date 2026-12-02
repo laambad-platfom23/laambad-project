@@ -2,10 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { researchApi } from "@/services/api/research";
+import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  BarChart3, FileText, FolderOpen, CheckCircle, Clock, XCircle, Send, Eye,
+  BarChart3, FileText, FolderOpen, CheckCircle, Clock, XCircle, Send,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import type { ResearchPaper, ResearchCategory } from "@/types";
@@ -47,7 +48,7 @@ export default function ResearchAnalyticsPage() {
   const recentPapers = [...papers].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 5);
 
   const statCards = [
-    { label: "Total Papers", value: papers.length, icon: FileText, color: "bg-blue-500/10 text-blue-600", iconBg: "bg-blue-500/10" },
+    { label: "Total Papers", value: papers.length, icon: FileText, color: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white", iconBg: "bg-[#0B1F3A]/10" },
     { label: "Published", value: approved, icon: CheckCircle, color: "bg-emerald-500/10 text-emerald-600", iconBg: "bg-emerald-500/10" },
     { label: "Pending Review", value: submitted + inReview, icon: Clock, color: "bg-amber-500/10 text-amber-600", iconBg: "bg-amber-500/10" },
     { label: "Drafts", value: draft, icon: Send, color: "bg-gray-500/10 text-gray-600", iconBg: "bg-gray-500/10" },
@@ -101,7 +102,7 @@ export default function ResearchAnalyticsPage() {
             <div className="space-y-3">
               {[
                 { label: "Draft", count: draft, color: "bg-gray-400", total: papers.length },
-                { label: "Submitted", count: submitted, color: "bg-blue-500", total: papers.length },
+                { label: "Submitted", count: submitted, color: "bg-[#0B1F3A]", total: papers.length },
                 { label: "In Review", count: inReview, color: "bg-amber-500", total: papers.length },
                 { label: "Published", count: approved, color: "bg-emerald-500", total: papers.length },
                 { label: "Rejected", count: rejected, color: "bg-red-500", total: papers.length },
@@ -175,7 +176,7 @@ export default function ResearchAnalyticsPage() {
                     <p className="text-sm font-medium truncate">{p.title}</p>
                     <p className="text-xs text-muted-foreground">{p.author_name || "Unknown"} · {formatDate(p.created_at)}</p>
                   </div>
-                  <Badge variant={st as any} className="ml-3 text-xs shrink-0">{stLabel}</Badge>
+                  <Badge variant={st as ComponentProps<typeof Badge>["variant"]} className="ml-3 text-xs shrink-0">{stLabel}</Badge>
                 </div>
               );
             })}

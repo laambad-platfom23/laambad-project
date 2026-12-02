@@ -14,7 +14,7 @@ import { getApiErrorMessage } from "@/lib/utils";
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
-  approved: "bg-sky-100 text-sky-800",
+  approved: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
   paid: "bg-emerald-100 text-emerald-800",
   void: "bg-muted text-muted-foreground line-through",
 };
@@ -57,7 +57,7 @@ export default function AffiliatePage() {
     return (
       <div className="space-y-6">
         <PageHeader icon={Handshake} title="Affiliate program" description="Share Laambad and earn a commission on what your friends buy." />
-        <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1F3A] via-[#13325c] to-[#0B1F3A] p-8 text-white shadow-xl sm:p-10">
+        <div className="overflow-hidden rounded-3xl bg-brand-navy p-8 text-white shadow-xl sm:p-10">
           <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#FF8A66]">Earn with Laambad</p>
           <h2 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight">Get {a.default_rate}% of every course and book your referrals buy</h2>
           <ol className="mt-6 grid gap-4 sm:grid-cols-3">

@@ -116,7 +116,7 @@ export default function PublicResearchPage() {
                 placeholder="Search papers by title, abstract, or author…"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="h-12 w-full rounded-xl border-0 bg-white pl-12 pr-28 text-sm text-gray-900 shadow-lg placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#64d88c]/50 dark:bg-card dark:text-white dark:focus:ring-[#E84A27]/50"
+                className="h-12 w-full rounded-xl border-0 bg-white pl-12 pr-28 text-sm text-gray-900 shadow-lg placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E84A27]/50 dark:bg-card dark:text-white dark:focus:ring-[#E84A27]/50"
               />
               <Button type="submit" size="sm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover px-4 font-medium text-white hover:bg-[#0B1F3A]/80">
                 <Search className="mr-1.5 h-3.5 w-3.5" /> Search

@@ -245,13 +245,6 @@ function formatMoney(minor: number, currency: string) {
   }).format(minor / 100);
 }
 
-function instructorInitials(name: string) {
-  const parts = name.split(/[,\s]+/).filter(Boolean);
-  const a = parts[0]?.[0] ?? "?";
-  const b = parts[1]?.[0] ?? (parts[0]?.[1] ?? "");
-  return (a + b).toUpperCase().slice(0, 2);
-}
-
 function sumSectionMinutes(lessons: Section["lessons"]) {
   if (!lessons?.length) return 0;
   return lessons.reduce((acc, l) => acc + (l.duration_minutes ?? 0), 0);
@@ -549,7 +542,7 @@ export default function PublicCourseDetailPage() {
       toast.success("You're enrolled!");
       router.push(`/learn/${encodeURIComponent(slug)}`);
     },
-    onError: (err: unknown, courseId: string) => {
+    onError: (err: unknown) => {
       if (axios.isAxiosError(err) && err.response?.status === 402) {
         toast.message("Complete payment to enroll");
         router.push(`/checkout?slug=${encodeURIComponent(slug)}`);

@@ -74,14 +74,14 @@ export default function CertificatesPage() {
                   key={cert.id}
                   className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_10px_30px_-18px_rgba(11,31,58,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgba(11,31,58,0.5)]"
                 >
-                  <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1F3A] via-[#13325c] to-[#0B1F3A] px-5 pb-8 pt-5 text-white">
+                  <div className="relative overflow-hidden bg-brand-navy px-5 pb-8 pt-5 text-white">
                     <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full border-[14px] border-[#E84A27]/25" />
                     <div className="pointer-events-none absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-[#E84A27]/15" />
                     <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#FF8A66]">Certificate of completion</p>
                     <h3 className="relative mt-2 line-clamp-2 min-h-[2.6em] text-lg font-bold leading-snug" title={title}>
                       {title}
                     </h3>
-                    <span className="absolute bottom-0 right-5 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-br from-[#E84A27] to-[#ff8a66] text-white shadow-lg ring-4 ring-card">
+                    <span className="absolute bottom-0 right-5 flex h-14 w-14 translate-y-1/2 items-center justify-center rounded-full bg-brand-orange text-white shadow-lg ring-4 ring-card">
                       <Award className="h-7 w-7" />
                     </span>
                   </div>

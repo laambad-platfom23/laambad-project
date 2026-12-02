@@ -16,10 +16,6 @@ export function ProgramHero({
 }) {
   return (
     <section className="relative overflow-hidden bg-[#0B1F3A] text-white dark:bg-[#061528]">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(#fff_1px,transparent_1px),linear-gradient(90deg,#fff_1px,transparent_1px)] [background-size:48px_48px]"
-        aria-hidden
-      />
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" aria-hidden />
       <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full border border-[#E84A27]/30" aria-hidden />
       <div className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">

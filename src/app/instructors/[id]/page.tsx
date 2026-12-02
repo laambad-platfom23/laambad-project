@@ -47,9 +47,12 @@ export default async function InstructorProfilePage({ params }: Props) {
       <MarketingSiteHeader showPromo={false} />
       <main className="flex-1">
         <div
-          className="h-44 bg-gradient-to-r from-[#0B1F3A] via-[#13325c] to-[#E84A27] bg-cover bg-center sm:h-60"
-          style={p.cover_url ? { backgroundImage: `linear-gradient(to top, rgba(11,31,58,0.55), rgba(11,31,58,0.1)), url(${p.cover_url})` } : undefined}
-        />
+          className="relative h-44 bg-brand-navy bg-cover bg-center sm:h-60"
+          style={p.cover_url ? { backgroundImage: `url(${p.cover_url})` } : undefined}
+        >
+          {/* a flat navy tint over the photo (no gradient) keeps the avatar ring readable */}
+          {p.cover_url ? <div className="absolute inset-0 bg-[#0B1F3A]/30" aria-hidden /> : null}
+        </div>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="-mt-16 flex flex-col gap-5 sm:-mt-20 sm:flex-row sm:items-end">
             {p.avatar_url ? (

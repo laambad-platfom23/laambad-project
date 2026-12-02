@@ -16,15 +16,15 @@ import {
 } from "@/components/ui/sheet";
 import {
   Search, Star, ChevronLeft, ChevronRight, User, Calendar, FileText,
-  CheckCircle, XCircle, Clock, Eye, Send, Loader2,
+  CheckCircle, XCircle, Clock, Eye,
 } from "lucide-react";
 import { formatDate } from "@/lib/utils";
 import { toast } from "sonner";
-import type { ResearchPaper, ResearchCategory } from "@/types";
+import type { ResearchPaper } from "@/types";
 
 const STATUS_CFG: Record<string, { label: string; variant: "success" | "warning" | "outline" | "secondary" | "destructive"; dot: string }> = {
   draft: { label: "Draft", variant: "outline", dot: "bg-gray-400" },
-  submitted: { label: "Submitted", variant: "secondary", dot: "bg-blue-500" },
+  submitted: { label: "Submitted", variant: "secondary", dot: "bg-[#0B1F3A]" },
   in_review: { label: "In Review", variant: "warning", dot: "bg-amber-500" },
   approved: { label: "Published", variant: "success", dot: "bg-emerald-500" },
   rejected: { label: "Rejected", variant: "destructive", dot: "bg-red-500" },

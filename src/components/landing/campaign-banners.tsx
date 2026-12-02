@@ -141,7 +141,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
 
   if (style === "strip") {
     return (
-      <section aria-label="Offers" className="relative overflow-hidden bg-gradient-to-r from-[#E84A27] via-[#ff6a3d] to-[#E84A27] text-white animate-in fade-in duration-500">
+      <section aria-label="Offers" className="relative overflow-hidden bg-[#E84A27] text-white animate-in fade-in duration-500">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-center sm:px-6">
           {badge ? <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-black text-[#E84A27] shadow-sm">{badge}</span> : null}
           <span className="text-sm font-bold">{c.headline}</span>
@@ -162,7 +162,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
       <section aria-label="Offers" className="relative overflow-hidden bg-[#0B1F3A] text-white animate-in fade-in duration-500">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={c.image_url} alt="" className="absolute inset-0 h-full w-full scale-105 object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#0B1F3A] via-[#0B1F3A]/80 to-[#0B1F3A]/10" />
+        <div className="absolute inset-0 bg-[#0B1F3A]/75" />
         <div className="relative mx-auto flex min-h-[300px] max-w-7xl flex-col justify-center gap-4 px-4 py-10 sm:min-h-[340px] sm:px-6">
           {badge ? (
             <span className="w-fit rounded-full bg-[#E84A27] px-4 py-1.5 text-lg font-black shadow-[0_10px_30px_-10px_rgba(232,74,39,1)]">{badge}</span>
@@ -187,17 +187,10 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
       className={cn(
         "relative overflow-hidden animate-in fade-in duration-500",
         light
-          ? "border-b border-[#E84A27]/15 bg-gradient-to-br from-[#FFF4EE] via-white to-[#FFE7DC] text-[#0B1F3A] dark:from-[#0B1F3A] dark:via-[#0d2645] dark:to-[#0B1F3A] dark:text-white"
-          : "bg-gradient-to-br from-[#0B1F3A] via-[#13325c] to-[#0B1F3A] text-white"
+          ? "border-b border-[#E84A27]/15 bg-[#FFF4EE] text-[#0B1F3A] dark:bg-[#0B1F3A] dark:text-white"
+          : "bg-brand-navy text-white"
       )}
     >
-      {/* decoration */}
-      <div className={cn("pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full blur-3xl", light ? "bg-[#E84A27]/20" : "bg-[#E84A27]/40")} />
-      <div className={cn("pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full blur-3xl", light ? "bg-[#0B1F3A]/10" : "bg-[#ff8a66]/20")} />
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.07]"
-        style={{ backgroundImage: "radial-gradient(currentColor 1px, transparent 1px)", backgroundSize: "18px 18px" }}
-      />
       <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 py-8 sm:px-6 md:grid-cols-[1fr_auto] md:py-10">
         <div className="min-w-0 space-y-3.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -222,7 +215,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
           ) : badge ? (
             <div className="relative flex h-40 w-40 items-center justify-center">
               <div className="absolute inset-0 animate-[spin_18s_linear_infinite] rounded-full border-2 border-dashed border-[#E84A27]/60" />
-              <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-gradient-to-br from-[#E84A27] to-[#ff8a66] text-white shadow-[0_20px_45px_-15px_rgba(232,74,39,1)]">
+              <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-brand-orange text-white shadow-[0_20px_45px_-15px_rgba(232,74,39,1)]">
                 <span className="text-3xl font-black leading-none">{badge}</span>
                 <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/85">{c.discount_type === "fixed_price" ? "only" : "off"}</span>
               </div>
@@ -305,7 +298,7 @@ export function CampaignPopupBody({ c, onAction, preview }: { c: PublicCampaign;
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.image_url} alt="" className="h-44 w-full object-cover sm:h-full" />
         ) : (
-          <div className="flex h-44 items-center justify-center bg-gradient-to-br from-[#E84A27] to-[#FF8A66] text-5xl font-black text-white sm:h-full sm:min-h-[16rem]">
+          <div className="flex h-44 items-center justify-center bg-brand-orange text-5xl font-black text-white sm:h-full sm:min-h-[16rem]">
             {big}
           </div>
         )}
@@ -328,7 +321,7 @@ export function CampaignPopupBody({ c, onAction, preview }: { c: PublicCampaign;
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.image_url} alt="" className="mx-auto h-28 w-28 rounded-2xl object-cover ring-4 ring-white/10" />
         ) : null}
-        <p className="bg-gradient-to-r from-[#FF8A66] to-[#E84A27] bg-clip-text text-6xl font-black text-transparent">{big}</p>
+        <p className="text-6xl font-black text-[#E84A27]">{big}</p>
         <Title className="text-xl font-bold text-white">{c.headline}</Title>
         {c.message ? <p className="text-sm text-white/75">{c.message}</p> : null}
         {time("justify-center text-white/60")}
@@ -359,7 +352,7 @@ export function CampaignPopupBody({ c, onAction, preview }: { c: PublicCampaign;
         // eslint-disable-next-line @next/next/no-img-element
         <img src={c.image_url} alt="" className="h-48 w-full object-cover" />
       ) : (
-        <div className="flex h-36 items-center justify-center bg-gradient-to-br from-[#0B1F3A] to-[#E84A27] text-5xl font-black text-white">{big}</div>
+        <div className="flex h-36 items-center justify-center bg-brand-navy text-5xl font-black text-white">{big}</div>
       )}
       <div className="space-y-3 p-6 text-center">
         <Title className="text-xl font-bold">{c.headline}</Title>

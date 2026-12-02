@@ -25,7 +25,7 @@ export default function ExamPrepResultPage() {
   const right = r.questions.filter((x) => x.correct).length;
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:py-12">
-      <div className={cn("rounded-2xl p-6 text-center text-white sm:p-8", r.passed ? "bg-gradient-to-br from-emerald-600 to-emerald-500" : "bg-gradient-to-br from-[#0B1F3A] to-[#E84A27]")}>
+      <div className={cn("rounded-2xl p-6 text-center text-white sm:p-8", r.passed ? "bg-emerald-600" : "bg-brand-navy")}>
         <p className="text-sm text-white/80">{r.title}</p>
         <p className="mt-2 text-6xl font-black tabular-nums">{r.percent}%</p>
         <p className="mt-1 text-lg font-semibold">{r.passed ? "Passed — well done!" : `Not passed yet (pass mark ${r.pass_percent}%)`}</p>

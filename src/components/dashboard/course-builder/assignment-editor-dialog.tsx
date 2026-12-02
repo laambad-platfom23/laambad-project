@@ -13,7 +13,6 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 import { RichTextEditor } from "@/components/ui/rich-text-editor";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { assignmentApi, COURSE_FILE_ACCEPT, uploadFile, type FileRef } from "@/services/api/course-items";
 import { DirectFileRow } from "@/components/learning/item-ui";
 import { getApiErrorMessage } from "@/lib/utils";

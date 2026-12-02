@@ -100,7 +100,7 @@ export default function ExamPrepPage() {
 
           {e.book ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-[#0B1F3A] to-[#2E5A8C] text-white">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-navy text-white">
                 <BookMarked className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">

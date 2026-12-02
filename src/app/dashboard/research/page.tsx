@@ -17,10 +17,10 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
 import {
-  Search, FlaskConical, ChevronLeft, ChevronRight, FileText, BookOpen,
+  Search, FlaskConical, ChevronLeft, ChevronRight,
   Plus, Tag, User, Calendar, Loader2, GraduationCap, Send, CheckCircle,
-  Eye, Download, MoreHorizontal, Pencil, Trash2, FolderOpen, ExternalLink,
-  Quote, Share2, Copy, Check,
+  Eye, Download, MoreHorizontal, Trash2,
+  Quote, Copy, Check,
 } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -33,7 +33,7 @@ import { CreateButton } from "@/components/dashboard/page-header";
 /* ── status config ── */
 const STATUS_CFG: Record<string, { label: string; variant: "success" | "warning" | "outline" | "secondary" | "destructive"; dot: string }> = {
   draft: { label: "Draft", variant: "outline", dot: "bg-gray-400" },
-  submitted: { label: "Submitted", variant: "secondary", dot: "bg-blue-500" },
+  submitted: { label: "Submitted", variant: "secondary", dot: "bg-[#0B1F3A]" },
   in_review: { label: "In Review", variant: "warning", dot: "bg-amber-500" },
   approved: { label: "Published", variant: "success", dot: "bg-emerald-500" },
   rejected: { label: "Rejected", variant: "destructive", dot: "bg-red-500" },
