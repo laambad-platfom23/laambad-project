@@ -5,15 +5,13 @@
 import { Err } from "@/lib/api/errors";
 import { json, paginated } from "@/lib/api/response";
 import { requireAuth, requireRole } from "@/lib/auth/request";
-import * as courses from "@/server/services/courses";
 import * as uploads from "@/server/services/uploads";
-import * as misc from "@/server/services/misc";
+import * as auditLogs from "@/server/services/audit-logs";
+import * as files from "@/server/services/files";
 import * as traffic from "@/server/services/traffic";
 import * as systemAdmin from "@/server/services/system-admin";
 import * as reminders from "@/server/services/reminders";
 import * as resources from "@/server/services/resources";
-import { prisma } from "@/lib/db";
-import * as whatsapp from "@/server/services/whatsapp";
 import * as earnings from "@/server/services/earnings";
 import * as channels from "@/server/channels";
 import * as storageStatus from "@/server/services/storage-status";
@@ -75,7 +73,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const { page, pageSize } = pageParams(url);
-    const result = await misc.listAuditLogs(page, pageSize);
+    const result = await auditLogs.listAuditLogs(page, pageSize);
     return paginated(result.data, result.total, result.page);
   }
 
@@ -136,11 +134,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const form = await req.formData();
     const file = form.get("file");
     if (!(file instanceof File)) throw Err.invalidInput("file required");
-    return json(await misc.uploadFile(user, file), 201);
+    return json(await files.uploadFile(user, file), 201);
   }
   if (v1.match(/^files\/[^/]+$/) && method === "GET") {
     await requireAuth(req);
-    return json(await misc.getFile(v1.split("/")[1]));
+    return json(await files.getFile(v1.split("/")[1]));
   }
   return undefined;
 }

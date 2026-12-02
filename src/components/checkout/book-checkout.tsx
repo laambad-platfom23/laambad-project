@@ -33,7 +33,7 @@ type BookWaafiResult = { outcome: "approved" | "declined" | "unknown"; message: 
 type CouponPreview = Awaited<ReturnType<typeof booksApi.previewCoupon>>["data"];
 
 const PRIMARY =
-  "bg-[#0B1F3A] font-bold text-white shadow-lg shadow-[#0B1F3A]/20 hover:bg-[#123252] dark:bg-brand dark:hover:bg-brand-hover";
+  "bg-brand-navy font-bold text-white shadow-lg shadow-brand-navy/20 hover:bg-brand-navy-soft dark:bg-brand dark:hover:bg-brand-hover";
 
 function BookCover({ book, className }: { book: Pick<Book, "cover_url">; className: string }) {
   if (!book.cover_url) {
@@ -230,7 +230,7 @@ export function BookCheckout({ slug }: { slug: string }) {
         <Button
           variant="ghost"
           size="sm"
-          className="-ml-2 mb-3 gap-1 self-start text-[#0B1F3A]/80 hover:bg-[#0B1F3A]/10 hover:text-[#0B1F3A] dark:text-[#FF8A66]/85 dark:hover:bg-[#123252]/10 dark:hover:text-[#FF8A66] sm:mb-4"
+          className="-ml-2 mb-3 gap-1 self-start text-brand-navy/80 hover:bg-brand-navy/10 hover:text-brand-navy dark:text-brand-orange-light/85 dark:hover:bg-brand-navy-soft/10 dark:hover:text-brand-orange-light sm:mb-4"
           asChild
         >
           <Link href={backHref}>
@@ -239,7 +239,7 @@ export function BookCheckout({ slug }: { slug: string }) {
           </Link>
         </Button>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white sm:text-3xl">Checkout</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-brand-navy dark:text-white sm:text-3xl">Checkout</h1>
         <p className="mt-1 text-sm text-muted-foreground">Secure checkout — one book in your order.</p>
 
         <div className="mt-5 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-2 lg:items-start lg:gap-8 xl:gap-10">
@@ -266,8 +266,8 @@ export function BookCheckout({ slug }: { slug: string }) {
             )}
 
             <section className="space-y-3 lg:hidden">
-              <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Your book</h2>
-              <div className="flex gap-3 rounded-xl border border-[#0B1F3A]/12 bg-white p-3 shadow-sm ring-1 ring-[#0B1F3A]/[0.06] dark:border-white/20 dark:bg-[#061528]/80 dark:ring-[#E84A27]/10 sm:gap-4 sm:p-4">
+              <h2 className="text-base font-semibold text-brand-navy dark:text-white">Your book</h2>
+              <div className="flex gap-3 rounded-xl border border-brand-navy/12 bg-white p-3 shadow-sm ring-1 ring-brand-navy/[0.06] dark:border-white/20 dark:bg-brand-navy-deep/80 dark:ring-brand-orange/10 sm:gap-4 sm:p-4">
                 <BookCover book={book} className="h-20 w-[60px]" />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-3 font-semibold leading-snug text-foreground">{book.title}</p>
@@ -279,10 +279,10 @@ export function BookCheckout({ slug }: { slug: string }) {
           </div>
 
           <aside className="lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100svh-5.25rem)] lg:overflow-y-auto lg:overscroll-contain">
-            <div className="rounded-2xl border border-[#0B1F3A]/12 bg-white/95 p-5 shadow-[0_12px_40px_-16px_rgba(232,93,4,0.18)] ring-1 ring-[#0B1F3A]/[0.06] dark:border-white/20 dark:bg-[#0B1F3A]/90 dark:shadow-[0_16px_48px_-20px_rgba(0,0,0,0.45)] dark:ring-[#E84A27]/10 sm:p-6">
-              <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Order summary</h2>
+            <div className="rounded-2xl border border-brand-navy/12 bg-white/95 p-5 shadow-[0_12px_40px_-16px_rgba(232,93,4,0.18)] ring-1 ring-brand-navy/[0.06] dark:border-white/20 dark:bg-brand-navy/90 dark:shadow-[0_16px_48px_-20px_rgba(0,0,0,0.45)] dark:ring-brand-orange/10 sm:p-6">
+              <h2 className="text-base font-semibold text-brand-navy dark:text-white">Order summary</h2>
 
-              <div className="mt-4 hidden gap-3 rounded-xl border border-[#0B1F3A]/10 bg-[#f5f8fd]/80 p-3 dark:border-white/20 dark:bg-[#0c1929]/50 lg:flex">
+              <div className="mt-4 hidden gap-3 rounded-xl border border-brand-navy/10 bg-[#f5f8fd]/80 p-3 dark:border-white/20 dark:bg-[#0c1929]/50 lg:flex">
                 <BookCover book={book} className="h-20 w-[60px]" />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{book.title}</p>
@@ -299,7 +299,7 @@ export function BookCheckout({ slug }: { slug: string }) {
                   <dd>{formatMinor(book.price, book.currency)}</dd>
                 </div>
                 {couponCode && coupon && coupon.saved_minor > 0 ? (
-                  <div className="flex justify-between gap-4 font-medium text-[#0B1F3A] dark:text-[#FF8A66]">
+                  <div className="flex justify-between gap-4 font-medium text-brand-navy dark:text-brand-orange-light">
                     <dt>Coupon ({couponCode})</dt>
                     <dd>−{formatMinor(coupon.saved_minor, book.currency)}</dd>
                   </div>
@@ -315,7 +315,7 @@ export function BookCheckout({ slug }: { slug: string }) {
 
               {authed ? (
                 <form
-                  className="mt-3 rounded-lg border border-[#0B1F3A]/15 bg-[#f5f8fd]/90 px-2.5 py-2 dark:border-white/20 dark:bg-[#143d6e]/50"
+                  className="mt-3 rounded-lg border border-brand-navy/15 bg-[#f5f8fd]/90 px-2.5 py-2 dark:border-white/20 dark:bg-[#143d6e]/50"
                   onSubmit={(e) => {
                     e.preventDefault();
                     if (couponInput.trim() && !applyCoupon.isPending) applyCoupon.mutate(couponInput);
@@ -328,7 +328,7 @@ export function BookCheckout({ slug }: { slug: string }) {
                     {couponCode ? (
                       <button
                         type="button"
-                        className="text-[10px] font-medium text-[#0B1F3A] hover:underline dark:text-[#FF8A66]"
+                        className="text-[10px] font-medium text-brand-navy hover:underline dark:text-brand-orange-light"
                         onClick={() => {
                           setCoupon(null);
                           setCouponInput("");
@@ -343,7 +343,7 @@ export function BookCheckout({ slug }: { slug: string }) {
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="Code"
-                      className="h-8 min-w-0 flex-1 border-[#0B1F3A]/20 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#143d6e]/70"
+                      className="h-8 min-w-0 flex-1 border-brand-navy/20 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-[#143d6e]/70"
                       disabled={applyCoupon.isPending}
                     />
                     <Button type="submit" variant="secondary" size="sm" className="h-8 shrink-0 px-3 text-xs font-semibold" disabled={applyCoupon.isPending || !couponInput.trim()}>
@@ -362,7 +362,7 @@ export function BookCheckout({ slug }: { slug: string }) {
                   <Button asChild size="lg" className={`h-12 w-full rounded-xl text-base ${PRIMARY}`}>
                     <Link href={`/login?next=${nextHere}`}>Sign in to pay</Link>
                   </Button>
-                  <Button asChild variant="outline" className="w-full border-2 border-[#0B1F3A]/30 text-[#0B1F3A] hover:bg-[#0B1F3A]/5 dark:border-white/40 dark:text-[#FF8A66] dark:hover:bg-[#123252]/10">
+                  <Button asChild variant="outline" className="w-full border-2 border-brand-navy/30 text-brand-navy hover:bg-brand-navy/5 dark:border-white/40 dark:text-brand-orange-light dark:hover:bg-brand-navy-soft/10">
                     <Link href={`/register?next=${nextHere}`}>Create account</Link>
                   </Button>
                 </div>

@@ -181,7 +181,7 @@ export function QuestionEditor({
                     aria-label={`Option ${i + 1} is right`}
                     checked={d.correct.includes(i)}
                     onChange={(e) => set({ correct: e.target.checked ? [...d.correct, i] : d.correct.filter((x) => x !== i) })}
-                    className="h-4 w-4 accent-[#E84A27]"
+                    className="h-4 w-4 accent-brand-orange"
                   />
                   <span className="w-5 text-sm font-semibold text-muted-foreground">{String.fromCharCode(65 + i)}</span>
                   <Input value={o} onChange={(e) => set({ options: d.options.map((x, k) => (k === i ? e.target.value : x)) })} />

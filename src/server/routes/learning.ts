@@ -7,7 +7,8 @@ import { json, publicJson, noContent, paginated, wrapped, personalJson } from "@
 import { requireAuth, requireRole } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as enrollments from "@/server/services/enrollments";
-import * as misc from "@/server/services/misc";
+import * as certificates from "@/server/services/certificates";
+import * as payments from "@/server/services/payments";
 import * as notes from "@/server/services/notes";
 import * as sequencing from "@/server/services/sequencing";
 import * as prerequisites from "@/server/services/prerequisites";
@@ -24,7 +25,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
   if (path.startsWith("certificates/verify/") && method === "GET") {
     const id = decodeURIComponent(path.slice("certificates/verify/".length));
-    return publicJson(await misc.verifyCertificate(id), 3600);
+    return publicJson(await certificates.verifyCertificate(id), 3600);
   }
 
   // my-courses
@@ -79,7 +80,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^admin\/enrollments\/[^/]+\/approve-offline$/) && method === "POST") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
-    return json(await misc.approveOfflineEnrollment(v1.split("/")[2]));
+    return json(await payments.approveOfflineEnrollment(v1.split("/")[2]));
   }
   if (v1.match(/^courses\/[^/]+\/enroll$/) && method === "POST") {
     const user = await requireAuth(req);
@@ -121,7 +122,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/certificate$/) && method === "POST") {
     const user = await requireAuth(req);
-    return json(await misc.issueCertificate(user, v1.split("/")[1]), 201);
+    return json(await certificates.issueCertificate(user, v1.split("/")[1]), 201);
   }
 
   // enrollments create
@@ -141,11 +142,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // certificates
   if (v1 === "certificates" && method === "GET") {
     const user = await requireAuth(req);
-    return wrapped(await misc.listCertificates(user.user_id));
+    return wrapped(await certificates.listCertificates(user.user_id));
   }
   if (v1.match(/^certificates\/[^/]+$/) && method === "GET") {
     const user = await requireAuth(req);
-    return json(await misc.getCertificate(user.user_id, v1.split("/")[1]));
+    return json(await certificates.getCertificate(user.user_id, v1.split("/")[1]));
   }
   // A7: the student's notebook
   if (v1 === "notes" && method === "GET") {

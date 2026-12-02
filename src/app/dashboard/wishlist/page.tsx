@@ -34,7 +34,7 @@ export default function WishlistPage() {
           <Heart className="mx-auto h-12 w-12 text-muted-foreground/30" />
           <p className="mt-3 font-semibold">Your wishlist is empty</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Tap the heart on any course to save it here.</p>
-          <Link href="/courses" className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#E84A27] px-4 text-sm font-semibold text-white hover:bg-[#d63f1e]">
+          <Link href="/courses" className="mt-4 inline-flex h-10 items-center rounded-xl bg-brand-orange px-4 text-sm font-semibold text-white hover:bg-[#d63f1e]">
             Browse courses
           </Link>
         </div>
@@ -59,7 +59,7 @@ export default function WishlistPage() {
                     <p className="truncate text-lg font-extrabold tabular-nums">{formatCatalogPrice(c)}</p>
                     <Link
                       href={`/courses/${encodeURIComponent(c.slug)}`}
-                      className="inline-flex h-9 items-center rounded-full bg-[#E84A27] px-4 text-[13px] font-bold text-white hover:bg-[#d63f1e]"
+                      className="inline-flex h-9 items-center rounded-full bg-brand-orange px-4 text-[13px] font-bold text-white hover:bg-[#d63f1e]"
                     >
                       Enroll
                     </Link>

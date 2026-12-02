@@ -66,16 +66,16 @@ function LiveSessionsInner() {
       />
       {staff ? <InstructorTools open={creating} onClose={() => setCreating(false)} /> : null}
       <div>
-        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-[#0B1F3A] dark:text-white">
-          <CalendarClock className="h-4 w-4 text-[#E84A27]" /> Upcoming
-          {mine.data?.length ? <span className="rounded-full bg-[#E84A27]/10 px-2 py-0.5 text-[11px] text-[#E84A27]">{mine.data.length}</span> : null}
+        <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
+          <CalendarClock className="h-4 w-4 text-brand-orange" /> Upcoming
+          {mine.data?.length ? <span className="rounded-full bg-brand-orange/10 px-2 py-0.5 text-[11px] text-brand-orange">{mine.data.length}</span> : null}
         </p>
         {mine.isLoading ? (
           <Skeleton className="h-24 rounded-xl" />
         ) : !mine.data?.length ? (
           <Card className="rounded-2xl border-dashed">
             <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E84A27]/10 text-[#E84A27]">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-orange/10 text-brand-orange">
                 <Video className="h-7 w-7" />
               </span>
               <p className="text-sm text-muted-foreground">No live sessions scheduled.</p>
@@ -298,7 +298,7 @@ function InstructorTools({ open, onClose }: { open: boolean; onClose: () => void
             </Button>
             <Button
               type="submit"
-              className="bg-[#E84A27] text-white hover:bg-[#d63f1e]"
+              className="bg-brand-orange text-white hover:bg-[#d63f1e]"
               disabled={!courseId || !title.trim() || !start || create.isPending || (needsLink && !meetUrl)}
             >
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarPlus className="h-4 w-4" />} Schedule session

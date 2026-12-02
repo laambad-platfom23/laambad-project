@@ -26,7 +26,7 @@ export const STATUS_CONFIG: Record<
   }
 > = {
   draft: { label: "Draft", variant: "outline", dot: "bg-gray-400" },
-  submitted: { label: "Submitted", variant: "secondary", dot: "bg-[#0B1F3A]" },
+  submitted: { label: "Submitted", variant: "secondary", dot: "bg-brand-navy" },
   in_review: { label: "In Review", variant: "warning", dot: "bg-amber-500" },
   approved: { label: "Published", variant: "success", dot: "bg-emerald-500" },
   rejected: { label: "Rejected", variant: "destructive", dot: "bg-red-500" },
@@ -60,7 +60,7 @@ export function PaperCard({
         <div className="flex items-start justify-between gap-3">
           <button
             onClick={onView}
-            className="text-left text-base font-semibold text-[#0B1F3A] hover:text-[#0B1F3A]/80 dark:text-[#FF8A66] dark:hover:text-[#FF8A66]/80 transition-colors leading-snug"
+            className="text-left text-base font-semibold text-brand-navy hover:text-brand-navy/80 dark:text-brand-orange-light dark:hover:text-brand-orange-light/80 transition-colors leading-snug"
           >
             {paper.title}
           </button>

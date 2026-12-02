@@ -44,7 +44,7 @@ const POLL_MS = 8000;
 
 /** Stable colour per author (names in group chats). */
 const NAME_COLORS = [
-  "text-[#E84A27]",
+  "text-brand-orange",
   "text-[#1F8A70]",
   "text-[#6D4AFF]",
   "text-[#C2410C]",

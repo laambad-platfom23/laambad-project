@@ -47,7 +47,7 @@ function CheckoutCoverThumb({ course }: { course: Course }) {
   const src = publicUrl ?? (raw?.startsWith("http") ? raw : null);
   if (!src) {
     return (
-      <div className="h-14 w-24 shrink-0 rounded-md bg-zinc-300/50 dark:bg-[#0B1F3A]/70" />
+      <div className="h-14 w-24 shrink-0 rounded-md bg-zinc-300/50 dark:bg-brand-navy/70" />
     );
   }
   return (
@@ -254,7 +254,7 @@ function CheckoutInner() {
         <p className="text-muted-foreground">No course selected.</p>
         <Button
           asChild
-          className="mt-4 border-[#0B1F3A]/30 text-[#0B1F3A] hover:bg-[#0B1F3A]/5 dark:border-white/40 dark:text-[#FF8A66]"
+          className="mt-4 border-brand-navy/30 text-brand-navy hover:bg-brand-navy/5 dark:border-white/40 dark:text-brand-orange-light"
           variant="outline"
         >
           <Link href="/courses">Browse catalog</Link>
@@ -289,7 +289,7 @@ function CheckoutInner() {
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
             {authed ? (
               <Button
-                className="bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover font-bold text-white shadow-md hover:bg-[#123252]"
+                className="bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover font-bold text-white shadow-md hover:bg-brand-navy-soft"
                 disabled={freeEnroll.isPending}
                 onClick={() => freeEnroll.mutate()}
               >
@@ -300,7 +300,7 @@ function CheckoutInner() {
               <>
                 <Button
                   asChild
-                  className="bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover font-bold text-white shadow-md hover:bg-[#123252]"
+                  className="bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover font-bold text-white shadow-md hover:bg-brand-navy-soft"
                 >
                   <Link href={`/register?next=${encodeURIComponent(`/courses/${course.slug}`)}`}>
                     Create account
@@ -309,7 +309,7 @@ function CheckoutInner() {
                 <Button
                   variant="outline"
                   asChild
-                  className="border-2 border-[#0B1F3A]/35 text-[#0B1F3A] hover:bg-[#0B1F3A]/5 dark:border-[#FF6B45]/40 dark:text-[#FF8A66]"
+                  className="border-2 border-brand-navy/35 text-brand-navy hover:bg-brand-navy/5 dark:border-brand-orange-bright/40 dark:text-brand-orange-light"
                 >
                   <Link href={`/login?next=${encodeURIComponent(`/courses/${course.slug}`)}`}>Sign in</Link>
                 </Button>
@@ -332,7 +332,7 @@ function CheckoutInner() {
         <Button
           variant="ghost"
           size="sm"
-          className="-ml-2 mb-3 gap-1 text-[#0B1F3A]/80 hover:bg-[#0B1F3A]/10 hover:text-[#0B1F3A] dark:text-[#FF8A66]/85 dark:hover:bg-[#123252]/10 dark:hover:text-[#FF8A66] sm:mb-4"
+          className="-ml-2 mb-3 gap-1 text-brand-navy/80 hover:bg-brand-navy/10 hover:text-brand-navy dark:text-brand-orange-light/85 dark:hover:bg-brand-navy-soft/10 dark:hover:text-brand-orange-light sm:mb-4"
           asChild
         >
           <Link href={cancelHref}>
@@ -341,14 +341,14 @@ function CheckoutInner() {
           </Link>
         </Button>
 
-        <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white sm:text-3xl">Checkout</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-brand-navy dark:text-white sm:text-3xl">Checkout</h1>
         <p className="mt-1 text-sm text-muted-foreground">Secure checkout — one course in your order.</p>
 
         <div className="mt-5 grid grid-cols-1 gap-6 lg:mt-6 lg:grid-cols-2 lg:items-start lg:gap-8 xl:gap-10">
           {/* Left column — billing + payment */}
           <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
-            <section className="rounded-2xl border border-[#0B1F3A]/10 bg-white/90 p-4 shadow-sm ring-1 ring-black/[0.03] dark:border-white/20 dark:bg-[#132948]/80 dark:ring-white/[0.04] sm:p-5">
-              <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Billing address</h2>
+            <section className="rounded-2xl border border-brand-navy/10 bg-white/90 p-4 shadow-sm ring-1 ring-black/[0.03] dark:border-white/20 dark:bg-[#132948]/80 dark:ring-white/[0.04] sm:p-5">
+              <h2 className="text-base font-semibold text-brand-navy dark:text-white">Billing address</h2>
               <div className="mt-4 space-y-2">
                 <Label htmlFor="country" className="text-sm text-muted-foreground">
                   Country
@@ -356,11 +356,11 @@ function CheckoutInner() {
                 <Select value={country} onValueChange={setCountry}>
                   <SelectTrigger
                     id="country"
-                    className="w-full max-w-none border-[#0B1F3A]/20 bg-white dark:border-white/25 dark:bg-[#143d6e]/70"
+                    className="w-full max-w-none border-brand-navy/20 bg-white dark:border-white/25 dark:bg-[#143d6e]/70"
                   >
                     <SelectValue placeholder="Country" />
                   </SelectTrigger>
-                  <SelectContent className="dark:border-white/25 dark:bg-[#0B1F3A] dark:text-white">
+                  <SelectContent className="dark:border-white/25 dark:bg-brand-navy dark:text-white">
                     <SelectItem value="SO">Somalia</SelectItem>
                     <SelectItem value="KE">Kenya</SelectItem>
                     <SelectItem value="ET">Ethiopia</SelectItem>
@@ -377,8 +377,8 @@ function CheckoutInner() {
             <PaymentMethodSection form={pay} amountLabel={formatMinor(totalMinor, currency)} itemNoun="course" />
 
             <section className="space-y-3 lg:hidden">
-              <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Your course</h2>
-              <div className="flex gap-3 rounded-xl border border-[#0B1F3A]/12 bg-white p-3 shadow-sm ring-1 ring-[#0B1F3A]/[0.06] dark:border-white/20 dark:bg-[#061528]/80 dark:ring-[#E84A27]/10 sm:gap-4 sm:p-4">
+              <h2 className="text-base font-semibold text-brand-navy dark:text-white">Your course</h2>
+              <div className="flex gap-3 rounded-xl border border-brand-navy/12 bg-white p-3 shadow-sm ring-1 ring-brand-navy/[0.06] dark:border-white/20 dark:bg-brand-navy-deep/80 dark:ring-brand-orange/10 sm:gap-4 sm:p-4">
                 <CheckoutCoverThumb course={course} />
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold leading-snug text-foreground line-clamp-3">{course.title}</p>
@@ -397,10 +397,10 @@ function CheckoutInner() {
 
           {/* Right column — summary (desktop: aligned height + sticky) */}
           <aside className="lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100svh-5.25rem)] lg:overflow-y-auto lg:overscroll-contain">
-            <div className="rounded-2xl border border-[#0B1F3A]/12 bg-white/95 p-5 shadow-[0_12px_40px_-16px_rgba(232,93,4,0.18)] ring-1 ring-[#0B1F3A]/[0.06] dark:border-white/20 dark:bg-[#0B1F3A]/90 dark:shadow-[0_16px_48px_-20px_rgba(0,0,0,0.45)] dark:ring-[#E84A27]/10 sm:p-6">
-              <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Order summary</h2>
+            <div className="rounded-2xl border border-brand-navy/12 bg-white/95 p-5 shadow-[0_12px_40px_-16px_rgba(232,93,4,0.18)] ring-1 ring-brand-navy/[0.06] dark:border-white/20 dark:bg-brand-navy/90 dark:shadow-[0_16px_48px_-20px_rgba(0,0,0,0.45)] dark:ring-brand-orange/10 sm:p-6">
+              <h2 className="text-base font-semibold text-brand-navy dark:text-white">Order summary</h2>
 
-              <div className="mt-4 hidden gap-3 rounded-xl border border-[#0B1F3A]/10 bg-[#f5f8fd]/80 p-3 dark:border-white/20 dark:bg-[#0c1929]/50 lg:flex">
+              <div className="mt-4 hidden gap-3 rounded-xl border border-brand-navy/10 bg-[#f5f8fd]/80 p-3 dark:border-white/20 dark:bg-[#0c1929]/50 lg:flex">
                 <CheckoutCoverThumb course={course} />
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground">{course.title}</p>
@@ -414,7 +414,7 @@ function CheckoutInner() {
                       <dt>Original price</dt>
                       <dd>{formatMinor(list, currency)}</dd>
                     </div>
-                    <div className="flex justify-between gap-4 font-medium text-[#0B1F3A] dark:text-[#FF8A66]">
+                    <div className="flex justify-between gap-4 font-medium text-brand-navy dark:text-brand-orange-light">
                       <dt>
                         Discount{offPct > 0 ? ` (${offPct}% off)` : ""}
                       </dt>
@@ -429,7 +429,7 @@ function CheckoutInner() {
                 )}
 
                 {couponPreview?.valid && couponPreview.saved_minor > 0 ? (
-                  <div className="flex justify-between gap-4 text-sm font-medium text-[#0B1F3A] dark:text-[#FF8A66]">
+                  <div className="flex justify-between gap-4 text-sm font-medium text-brand-navy dark:text-brand-orange-light">
                     <dt>
                       Coupon ({couponPreview.code})
                       {couponPreview.discount_percent != null ? (
@@ -450,7 +450,7 @@ function CheckoutInner() {
               </dl>
 
               {authed ? (
-                <div className="mt-3 rounded-lg border border-[#0B1F3A]/15 bg-[#f5f8fd]/90 px-2.5 py-2 dark:border-white/20 dark:bg-[#143d6e]/50">
+                <div className="mt-3 rounded-lg border border-brand-navy/15 bg-[#f5f8fd]/90 px-2.5 py-2 dark:border-white/20 dark:bg-[#143d6e]/50">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                       Promo code
@@ -458,7 +458,7 @@ function CheckoutInner() {
                     {couponPreview?.valid ? (
                       <button
                         type="button"
-                        className="text-[10px] font-medium text-[#0B1F3A] hover:underline dark:text-[#FF8A66]"
+                        className="text-[10px] font-medium text-brand-navy hover:underline dark:text-brand-orange-light"
                         onClick={() => {
                           setCouponPreview(null);
                           setCouponInput("");
@@ -473,7 +473,7 @@ function CheckoutInner() {
                       value={couponInput}
                       onChange={(e) => setCouponInput(e.target.value)}
                       placeholder="Code"
-                      className="h-8 min-w-0 flex-1 border-[#0B1F3A]/20 bg-white px-2.5 text-xs placeholder:text-muted-foreground/70 dark:border-white/15 dark:bg-[#143d6e]/70"
+                      className="h-8 min-w-0 flex-1 border-brand-navy/20 bg-white px-2.5 text-xs placeholder:text-muted-foreground/70 dark:border-white/15 dark:bg-[#143d6e]/70"
                       disabled={applyCouponMutation.isPending}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -486,7 +486,7 @@ function CheckoutInner() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      className="h-8 shrink-0 border-[#0B1F3A]/25 bg-[#0B1F3A]/10 px-3 text-xs font-semibold text-[#0B1F3A] hover:bg-[#0B1F3A]/15 dark:border-white/35 dark:bg-[#E84A27]/15 dark:text-[#FF8A66] dark:hover:bg-[#123252]/25"
+                      className="h-8 shrink-0 border-brand-navy/25 bg-brand-navy/10 px-3 text-xs font-semibold text-brand-navy hover:bg-brand-navy/15 dark:border-white/35 dark:bg-brand-orange/15 dark:text-brand-orange-light dark:hover:bg-brand-navy-soft/25"
                       disabled={applyCouponMutation.isPending || !couponInput.trim()}
                       onClick={() => applyCouponMutation.mutate(couponInput)}
                     >
@@ -508,7 +508,7 @@ function CheckoutInner() {
                 <div className="mt-5 space-y-2.5">
                   <Button
                     asChild
-                    className="h-12 w-full rounded-xl bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-[#0B1F3A]/20 hover:bg-[#123252]"
+                    className="h-12 w-full rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-brand-navy/20 hover:bg-brand-navy-soft"
                     size="lg"
                   >
                     <Link
@@ -520,7 +520,7 @@ function CheckoutInner() {
                   <Button
                     variant="outline"
                     asChild
-                    className="w-full border-2 border-[#0B1F3A]/30 text-[#0B1F3A] hover:bg-[#0B1F3A]/5 dark:border-white/40 dark:text-[#FF8A66] dark:hover:bg-[#123252]/10"
+                    className="w-full border-2 border-brand-navy/30 text-brand-navy hover:bg-brand-navy/5 dark:border-white/40 dark:text-brand-orange-light dark:hover:bg-brand-navy-soft/10"
                   >
                     <Link
                       href={`/register?next=${encodeURIComponent(`/checkout?slug=${encodeURIComponent(course.slug)}`)}`}
@@ -531,7 +531,7 @@ function CheckoutInner() {
                 </div>
               ) : (
                 <Button
-                  className="mt-5 h-11 w-full rounded-xl bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-lg shadow-[#0B1F3A]/25 transition hover:bg-[#123252] hover:shadow-[0_0_28px_-6px_rgba(11,31,58,0.40)] sm:h-12 sm:text-base"
+                  className="mt-5 h-11 w-full rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-soft hover:shadow-[0_0_28px_-6px_rgba(11,31,58,0.40)] sm:h-12 sm:text-base"
                   size="lg"
                   disabled={initiate.isPending || freeEnroll.isPending || waafi.isPending}
                   onClick={() => {
@@ -580,7 +580,7 @@ function CheckoutInner() {
                 wallet.balance >= totalMinor ? (
                   <Button
                     variant="outline"
-                    className="mt-2.5 h-11 w-full rounded-xl border-2 border-[#E84A27]/50 text-[15px] font-bold text-[#E84A27] hover:bg-[#E84A27]/5"
+                    className="mt-2.5 h-11 w-full rounded-xl border-2 border-brand-orange/50 text-[15px] font-bold text-brand-orange hover:bg-brand-orange/5"
                     disabled={payBalance.isPending || initiate.isPending || waafi.isPending}
                     onClick={() => payBalance.mutate(couponPreview?.valid && couponPreview.code ? couponPreview.code : undefined)}
                   >
@@ -596,7 +596,7 @@ function CheckoutInner() {
 
               <div className="mt-5 border-t border-border pt-4">
                 <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
-                  <ShieldCheck className="h-4 w-4 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" />
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-brand-navy dark:text-brand-orange-light" />
                   14-day refund to balance
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -637,7 +637,7 @@ export function CheckoutExperience() {
     <Suspense
       fallback={
         <>
-          <header className="border-b border-[#0B1F3A]/12 bg-white/90 dark:border-white/20 dark:bg-[#1a2f4a]/90">
+          <header className="border-b border-brand-navy/12 bg-white/90 dark:border-white/20 dark:bg-[#1a2f4a]/90">
             <div className="mx-auto flex h-14 max-w-6xl items-center px-4 sm:px-6">
               <Skeleton className="h-8 w-28" />
             </div>

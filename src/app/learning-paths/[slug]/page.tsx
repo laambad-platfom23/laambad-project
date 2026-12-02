@@ -59,7 +59,7 @@ export default function LearningPathPublicPage() {
   return (
     <div className="bg-[#F5F8FC] dark:bg-background">
       {/* ── hero ── */}
-      <section className="relative overflow-hidden bg-[#0B1F3A] text-white dark:bg-[#061528]">
+      <section className="relative overflow-hidden bg-brand-navy text-white dark:bg-brand-navy-deep">
         <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.1]" aria-hidden preserveAspectRatio="none" viewBox="0 0 1200 400">
           <path d="M-20 340 C 220 340, 280 110, 500 150 S 780 370, 980 230 S 1150 70, 1240 100" fill="none" stroke="#FF8A66" strokeWidth="4" strokeDasharray="14 14" />
         </svg>
@@ -73,35 +73,35 @@ export default function LearningPathPublicPage() {
           </nav>
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E84A27] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
                 <Route className="h-3.5 w-3.5" /> Learning path · {p.course_count} courses in order
               </span>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.6rem] lg:leading-tight">{p.title}</h1>
               {p.description ? <p className="mt-3 max-w-2xl whitespace-pre-wrap text-base leading-relaxed text-white/80">{p.description}</p> : null}
               <div className="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                  <BookOpen className="h-4 w-4 text-[#FF8A66]" /> {p.course_count} courses
+                  <BookOpen className="h-4 w-4 text-brand-orange-light" /> {p.course_count} courses
                 </span>
                 {p.lesson_count ? <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">{p.lesson_count} lessons</span> : null}
                 {hours ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                    <Clock3 className="h-4 w-4 text-[#FF8A66]" /> {hours}
+                    <Clock3 className="h-4 w-4 text-brand-orange-light" /> {hours}
                   </span>
                 ) : null}
                 {level ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                    <Signal className="h-4 w-4 text-[#FF8A66]" /> {level}
+                    <Signal className="h-4 w-4 text-brand-orange-light" /> {level}
                   </span>
                 ) : null}
                 {p.instructors?.length ? (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
-                    <Users className="h-4 w-4 text-[#FF8A66]" /> {p.instructors.length === 1 ? p.instructors[0] : `${p.instructors.length} instructors`}
+                    <Users className="h-4 w-4 text-brand-orange-light" /> {p.instructors.length === 1 ? p.instructors[0] : `${p.instructors.length} instructors`}
                   </span>
                 ) : null}
               </div>
               <div className="mt-7 flex flex-wrap gap-3">
                 {next ? (
-                  <Button asChild size="lg" className="rounded-full bg-[#E84A27] text-white hover:bg-[#D03F1F]">
+                  <Button asChild size="lg" className="rounded-full bg-brand-orange text-white hover:bg-brand-orange-hover">
                     <Link href={hrefOf(next)}>
                       <PlayCircle className="h-5 w-5" />
                       {done ? "Review the path" : started ? `Continue: step ${nextIndex + 1}` : "Start with step 1"}
@@ -131,7 +131,7 @@ export default function LearningPathPublicPage() {
                     <span className="font-bold text-white">{p.progress_percent}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/15">
-                    <div className="h-full rounded-full bg-[#E84A27]" style={{ width: `${Math.max(p.progress_percent, 3)}%` }} />
+                    <div className="h-full rounded-full bg-brand-orange" style={{ width: `${Math.max(p.progress_percent, 3)}%` }} />
                   </div>
                   {next && !done ? <p className="pt-1 text-sm text-white/80">Next stop: <b className="text-white">{next.title}</b></p> : null}
                 </div>
@@ -178,10 +178,10 @@ export default function LearningPathPublicPage() {
           />
         </ol>
 
-        <div className="mt-10 flex flex-col items-center gap-3 rounded-3xl bg-[#0B1F3A] px-6 py-8 text-center text-white">
+        <div className="mt-10 flex flex-col items-center gap-3 rounded-3xl bg-brand-navy px-6 py-8 text-center text-white">
           <p className="text-lg font-bold">{done ? "Well done — the whole route is behind you." : started ? "Keep going — your next stop is waiting." : "Ready to start the route?"}</p>
           {next ? (
-            <Link href={hrefOf(next)} className="inline-flex items-center gap-2 rounded-full bg-[#E84A27] px-6 py-3 text-sm font-semibold hover:bg-[#D03F1F]">
+            <Link href={hrefOf(next)} className="inline-flex items-center gap-2 rounded-full bg-brand-orange px-6 py-3 text-sm font-semibold hover:bg-brand-orange-hover">
               {done ? "Review" : started ? `Continue with step ${nextIndex + 1}` : "Start with step 1"} <ArrowRight className="h-4 w-4" />
             </Link>
           ) : null}
@@ -210,14 +210,14 @@ function Milestone({
         <span
           className={cn(
             "flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-md",
-            tone === "navy" && "bg-[#0B1F3A] dark:bg-white dark:text-[#0B1F3A]",
-            tone === "brand" && "bg-[#E84A27]",
+            tone === "navy" && "bg-brand-navy dark:bg-white dark:text-brand-navy",
+            tone === "brand" && "bg-brand-orange",
             tone === "success" && "bg-success"
           )}
         >
           <Icon className="h-6 w-6" />
         </span>
-        {!last ? <span className="w-1 flex-1 rounded-full bg-[#0B1F3A]/20 dark:bg-white/20" aria-hidden /> : null}
+        {!last ? <span className="w-1 flex-1 rounded-full bg-brand-navy/20 dark:bg-white/20" aria-hidden /> : null}
       </div>
       <div className={cn("pb-8 pt-2", last && "pb-0")}>
         <p className="font-bold text-foreground">{title}</p>
@@ -235,19 +235,19 @@ function Stop({ c, i, total, isNext, href }: { c: LearningPathCourse; i: number;
         <span
           className={cn(
             "flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-4 border-[#F5F8FC] text-base font-extrabold dark:border-background",
-            c.finished ? "bg-success text-white" : isNext ? "bg-[#E84A27] text-white shadow-lg shadow-[#E84A27]/30" : "bg-white text-[#0B1F3A] ring-2 ring-[#0B1F3A]/15 dark:bg-white/10 dark:text-white"
+            c.finished ? "bg-success text-white" : isNext ? "bg-brand-orange text-white shadow-lg shadow-brand-orange/30" : "bg-white text-brand-navy ring-2 ring-brand-navy/15 dark:bg-white/10 dark:text-white"
           )}
         >
           {c.finished ? <CheckCircle2 className="h-6 w-6" /> : i + 1}
         </span>
-        <span className="w-1 flex-1 rounded-full bg-[#0B1F3A]/10 dark:bg-white/10" aria-hidden />
+        <span className="w-1 flex-1 rounded-full bg-brand-navy/10 dark:bg-white/10" aria-hidden />
       </div>
       <div className="pb-6">
         <Link
           href={href}
           className={cn(
             "group flex items-center gap-4 rounded-2xl border bg-card p-3 pr-4 transition hover:-translate-y-0.5 hover:shadow-lg",
-            isNext ? "border-[#E84A27]/50 shadow-md ring-1 ring-[#E84A27]/20" : "border-border hover:border-brand/40"
+            isNext ? "border-brand-orange/50 shadow-md ring-1 ring-brand-orange/20" : "border-border hover:border-brand/40"
           )}
         >
           <ProgramCover url={c.cover_url} kind="path" className="hidden aspect-[4/3] w-24 shrink-0 rounded-xl sm:block" />
@@ -256,7 +256,7 @@ function Stop({ c, i, total, isNext, href }: { c: LearningPathCourse; i: number;
               <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                 Stop {i + 1} of {total}
               </span>
-              {isNext ? <span className="rounded-full bg-[#E84A27] px-2 py-0.5 text-[10px] font-bold uppercase text-white">You are here</span> : null}
+              {isNext ? <span className="rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold uppercase text-white">You are here</span> : null}
               {c.finished ? <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold uppercase text-success">Done</span> : null}
             </span>
             <span className="mt-0.5 block font-bold leading-snug text-foreground group-hover:text-brand">{c.title}</span>

@@ -43,7 +43,7 @@ function GoogleFinish() {
   }, [search, router, qc, login, setUser, logout]);
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center gap-2 bg-[#F3F5F8] text-muted-foreground dark:bg-[#030A14]">
+    <div className="flex min-h-[100dvh] items-center justify-center gap-2 bg-[#F3F5F8] text-muted-foreground dark:bg-brand-navy-ink">
       <Loader2 className="h-5 w-5 animate-spin" /> Signing you in…
     </div>
   );

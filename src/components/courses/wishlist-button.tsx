@@ -42,7 +42,7 @@ export function WishlistButton({ courseId, variant = "icon", className }: { cour
     toggle.mutate();
   };
   const label = saved ? "Remove from wishlist" : "Save to wishlist";
-  const icon = toggle.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className={cn("h-4 w-4", saved && "fill-[#E84A27] text-[#E84A27]")} />;
+  const icon = toggle.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Heart className={cn("h-4 w-4", saved && "fill-brand-orange text-brand-orange")} />;
   if (variant === "button") {
     return (
       <button
@@ -51,7 +51,7 @@ export function WishlistButton({ courseId, variant = "icon", className }: { cour
         disabled={toggle.isPending}
         className={cn(
           "inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition",
-          saved ? "border-[#E84A27]/40 bg-[#E84A27]/10 text-[#E84A27]" : "border-border bg-background hover:border-[#E84A27]/50 hover:text-[#E84A27]",
+          saved ? "border-brand-orange/40 bg-brand-orange/10 text-brand-orange" : "border-border bg-background hover:border-brand-orange/50 hover:text-brand-orange",
           className
         )}
       >
@@ -67,7 +67,7 @@ export function WishlistButton({ courseId, variant = "icon", className }: { cour
       title={label}
       aria-label={label}
       aria-pressed={saved}
-      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#0B1F3A] shadow-md ring-1 ring-black/5 transition hover:scale-105", className)}
+      className={cn("flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-brand-navy shadow-md ring-1 ring-black/5 transition hover:scale-105", className)}
     >
       {icon}
     </button>

@@ -6,11 +6,12 @@ import { Err } from "@/lib/api/errors";
 import { json, publicJson, publicJsonVary, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
-import * as reviews from "@/server/services/reviews";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
 import * as books from "@/server/services/books";
 import * as bookReading from "@/server/services/book-reading";
+import { parseBody } from "@/server/validation";
+import { manualPaymentBody, waafiPaymentBody } from "@/server/validation/payments";
 import { type RouteContext, readJson } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -76,13 +77,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^books\/[^/]+\/pay\/waafi$/) && method === "POST") {
     const user = await requireAuth(req);
     await auth.requireVerifiedEmail(user);
-    const body = await readJson<{ phone?: string }>(req);
+    const body = parseBody(waafiPaymentBody, await readJson(req));
     return json(await books.payWithWaafi(user, v1.split("/")[1], body ?? {}));
   }
   if (v1.match(/^books\/[^/]+\/pay\/manual$/) && method === "POST") {
     const user = await requireAuth(req);
     await auth.requireVerifiedEmail(user);
-    const body = await readJson<{ sender_phone?: string; reference?: string }>(req);
+    const body = parseBody(manualPaymentBody, await readJson(req));
     return json(await books.requestManual(user, v1.split("/")[1], body ?? {}), 201);
   }
   // A14: instructors add and edit their own books (the service checks who owns the book); admins review them

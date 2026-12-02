@@ -74,7 +74,7 @@ export function ReviewItem({ r, onRemove }: { r: ReviewRowData; onRemove?: () =>
       <div className="w-32 shrink-0 sm:w-40">
         <Avatar className="h-10 w-10">
           {r.user.avatar_url ? <AvatarImage src={r.user.avatar_url} alt="" /> : null}
-          <AvatarFallback className="bg-[#0B1F3A] text-sm font-semibold text-white">{getInitials(r.user.name)}</AvatarFallback>
+          <AvatarFallback className="bg-brand-navy text-sm font-semibold text-white">{getInitials(r.user.name)}</AvatarFallback>
         </Avatar>
         <p className="mt-2 break-words text-sm font-medium leading-snug">{r.user.name}</p>
         {r.created_at ? (

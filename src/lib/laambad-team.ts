@@ -1,6 +1,6 @@
 /** Shared team & partner content for landing + About page. */
 
-import type { SiteImageKey } from "@/lib/sodemy-contact";
+import type { SiteImageKey } from "@/lib/laambad-contact";
 
 type SettingsMap = Record<string, string | undefined> | undefined;
 
@@ -20,7 +20,7 @@ export type TeamMember = {
   accent: string;
 };
 
-export const SODEMY_TEAM: TeamMember[] = [
+export const LAAMBAD_TEAM: TeamMember[] = [
   {
     id: "founder",
     name: "Abdinur Walan Wal",
@@ -32,7 +32,7 @@ export const SODEMY_TEAM: TeamMember[] = [
     bioKey: "team_founder_bio",
     imageFallback: "/images/team/abdinur-walanwal.png",
     initials: "AW",
-    accent: "bg-[#0B1F3A]",
+    accent: "bg-brand-navy",
   },
   {
     id: "design-lead",
@@ -44,7 +44,7 @@ export const SODEMY_TEAM: TeamMember[] = [
     titleKey: "team_design_lead_title",
     bioKey: "team_design_lead_bio",
     initials: "AH",
-    accent: "bg-[#061528]",
+    accent: "bg-brand-navy-deep",
   },
   {
     id: "video-lead",
@@ -68,7 +68,7 @@ export const SODEMY_TEAM: TeamMember[] = [
     titleKey: "team_marketing_lead_title",
     bioKey: "team_marketing_lead_bio",
     initials: "SN",
-    accent: "bg-[#0B1F3A]",
+    accent: "bg-brand-navy",
   },
 ];
 
@@ -82,7 +82,7 @@ export type PartnerLogo = {
 };
 
 /** Partner slots — upload logos from Site CMS; text mark shows until an image is set. */
-export const SODEMY_PARTNERS: PartnerLogo[] = [
+export const LAAMBAD_PARTNERS: PartnerLogo[] = [
   { id: "hormuud", name: "Hormuud Telecom", mark: "Hormuud", imageKey: "partner_hormuud_image", nameKey: "partner_hormuud_name" },
   { id: "somtel", name: "Somtel", mark: "Somtel", imageKey: "partner_somtel_image", nameKey: "partner_somtel_name" },
   { id: "dahabshiil", name: "Dahabshiil", mark: "Dahabshiil", imageKey: "partner_dahabshiil_image", nameKey: "partner_dahabshiil_name" },
@@ -93,7 +93,7 @@ export const SODEMY_PARTNERS: PartnerLogo[] = [
   { id: "sims", name: "SIMAD University", mark: "SIMAD", imageKey: "partner_simad_image", nameKey: "partner_simad_name" },
 ];
 
-export const SODEMY_ABOUT_BLURB =
+export const LAAMBAD_ABOUT_BLURB =
   "Laambad is an e-learning platform offering practical courses taught by experienced instructors — so learners gain job-ready skills and certificates.";
 
 export function initialsFromName(name: string, fallback: string): string {
@@ -117,7 +117,7 @@ export function settingValue(
 }
 
 export function resolveTeamMembers(settings?: SettingsMap): TeamMember[] {
-  return SODEMY_TEAM.map((member) => {
+  return LAAMBAD_TEAM.map((member) => {
     const name = settingValue(settings, member.nameKey, member.name);
     return {
       ...member,
@@ -130,7 +130,7 @@ export function resolveTeamMembers(settings?: SettingsMap): TeamMember[] {
 }
 
 export function resolvePartners(settings?: SettingsMap): PartnerLogo[] {
-  return SODEMY_PARTNERS.map((partner) => {
+  return LAAMBAD_PARTNERS.map((partner) => {
     const name = settingValue(settings, partner.nameKey, partner.name);
     return {
       ...partner,
@@ -140,10 +140,10 @@ export function resolvePartners(settings?: SettingsMap): PartnerLogo[] {
   });
 }
 
-export const TEAM_CMS_TEXT_KEYS = SODEMY_TEAM.flatMap((m) => [
+export const TEAM_CMS_TEXT_KEYS = LAAMBAD_TEAM.flatMap((m) => [
   m.nameKey,
   m.titleKey,
   m.bioKey,
 ]);
 
-export const PARTNER_CMS_TEXT_KEYS = SODEMY_PARTNERS.map((p) => p.nameKey);
+export const PARTNER_CMS_TEXT_KEYS = LAAMBAD_PARTNERS.map((p) => p.nameKey);

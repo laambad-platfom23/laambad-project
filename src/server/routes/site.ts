@@ -14,7 +14,7 @@ import * as campaigns from "@/server/services/campaigns";
 import { type RouteContext, readJson, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
-  const { req, method, path, v1, url, meta } = ctx;
+  const { req, method, path, v1, meta } = ctx;
   // home page: the 5 longest running learning streaks (first name + photo only; CDN 5 min)
   if (path === "public/top-streaks" && method === "GET") {
     return publicJson(await leaderboard.publicTopStreaks(5), 300);

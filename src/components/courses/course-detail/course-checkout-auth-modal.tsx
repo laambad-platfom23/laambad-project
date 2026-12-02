@@ -37,7 +37,7 @@ const GENDER_OPTIONS = [
 
 /** White fields on blue dark body — readable in both themes */
 const fieldBase =
-  "border-[#0B1F3A]/20 bg-white text-[#0f172a] placeholder:text-slate-500 focus-visible:ring-[#0B1F3A]/30 dark:border-white/30 dark:bg-white dark:text-[#0f172a] dark:placeholder:text-slate-500 dark:focus-visible:ring-[#E84A27]/40";
+  "border-brand-navy/20 bg-white text-[#0f172a] placeholder:text-slate-500 focus-visible:ring-brand-navy/30 dark:border-white/30 dark:bg-white dark:text-[#0f172a] dark:placeholder:text-slate-500 dark:focus-visible:ring-brand-orange/40";
 
 type Props = {
   open: boolean;
@@ -186,7 +186,7 @@ export function CourseCheckoutAuthModal({
           "max-h-[min(92vh,900px)] gap-0 overflow-hidden border-0 p-0 shadow-2xl sm:max-w-[440px]",
           "z-[200] data-[state=open]:animate-in",
           /* Avoid default near-black dialog shell in dark mode */
-          "bg-transparent dark:!bg-[#0B1F3A]",
+          "bg-transparent dark:!bg-brand-navy",
         )}
         onPointerDownOutside={(e) => {
           if (signInLoading || signUpLoading) e.preventDefault();
@@ -195,7 +195,7 @@ export function CourseCheckoutAuthModal({
           if (signInLoading || signUpLoading) e.preventDefault();
         }}
       >
-        <div className="relative border-b border-white/15 bg-[#0B1F3A] px-6 pb-5 pt-6 text-white">
+        <div className="relative border-b border-white/15 bg-brand-navy px-6 pb-5 pt-6 text-white">
           <div className="absolute inset-x-0 bottom-0 h-px bg-white/20" aria-hidden />
           <div className="flex flex-col items-center gap-3">
             <Logo size="sm" href="/" variant="dark" />
@@ -207,7 +207,7 @@ export function CourseCheckoutAuthModal({
                 {courseTitle ? (
                   <>
                     Sign in or create an account to continue with{" "}
-                    <span className="font-medium text-[#FF6B45]">{courseTitle}</span>
+                    <span className="font-medium text-brand-orange-bright">{courseTitle}</span>
                     {accountRequiredForFree ? (
                       <span className="mt-2 block text-[13px] text-white/85">
                         This course is free, but you still need an account to enroll and watch lessons.
@@ -222,22 +222,22 @@ export function CourseCheckoutAuthModal({
           </div>
         </div>
 
-        <div className="bg-[#f8fafc] px-4 pb-5 pt-4 dark:bg-[#0B1F3A] sm:px-6">
+        <div className="bg-[#f8fafc] px-4 pb-5 pt-4 dark:bg-brand-navy sm:px-6">
           <Tabs
             value={tab}
             onValueChange={(v) => setTab(v as "signin" | "signup")}
             className="w-full"
           >
-            <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl border border-[#0B1F3A]/15 bg-white p-1 shadow-sm dark:border-white/35 dark:bg-[#0B1F3A]/70">
+            <TabsList className="grid h-11 w-full grid-cols-2 rounded-xl border border-brand-navy/15 bg-white p-1 shadow-sm dark:border-white/35 dark:bg-brand-navy/70">
               <TabsTrigger
                 value="signin"
-                className="rounded-lg text-sm font-semibold text-[#64748b] data-[state=active]:bg-[#0B1F3A] data-[state=active]:text-white data-[state=inactive]:text-muted-foreground dark:text-white/70 dark:data-[state=active]:bg-[#0B1F3A] dark:data-[state=active]:text-white dark:data-[state=inactive]:text-white/65"
+                className="rounded-lg text-sm font-semibold text-[#64748b] data-[state=active]:bg-brand-navy data-[state=active]:text-white data-[state=inactive]:text-muted-foreground dark:text-white/70 dark:data-[state=active]:bg-brand-navy dark:data-[state=active]:text-white dark:data-[state=inactive]:text-white/65"
               >
                 Sign in
               </TabsTrigger>
               <TabsTrigger
                 value="signup"
-                className="rounded-lg text-sm font-semibold text-[#64748b] data-[state=active]:bg-[#0B1F3A] data-[state=active]:text-white data-[state=inactive]:text-muted-foreground dark:text-white/70 dark:data-[state=active]:bg-[#0B1F3A] dark:data-[state=active]:text-white dark:data-[state=inactive]:text-white/65"
+                className="rounded-lg text-sm font-semibold text-[#64748b] data-[state=active]:bg-brand-navy data-[state=active]:text-white data-[state=inactive]:text-muted-foreground dark:text-white/70 dark:data-[state=active]:bg-brand-navy dark:data-[state=active]:text-white dark:data-[state=inactive]:text-white/65"
               >
                 Sign up
               </TabsTrigger>
@@ -289,7 +289,7 @@ export function CourseCheckoutAuthModal({
                 <Button
                   type="submit"
                   disabled={signInLoading}
-                  className="h-11 w-full bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-md transition hover:bg-[#061528]"
+                  className="h-11 w-full bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-md transition hover:bg-brand-navy-deep"
                 >
                   {signInLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Sign in
@@ -352,7 +352,7 @@ export function CourseCheckoutAuthModal({
                       <SelectTrigger id="su-gender" className={cn("h-10 sm:h-11", fieldBase)}>
                         <SelectValue placeholder="Select" />
                       </SelectTrigger>
-                      <SelectContent className="z-[250] dark:border-white/20 dark:bg-[#0B1F3A] dark:text-white">
+                      <SelectContent className="z-[250] dark:border-white/20 dark:bg-brand-navy dark:text-white">
                         {GENDER_OPTIONS.map((o) => (
                           <SelectItem key={o.value} value={o.value}>
                             {o.label}
@@ -406,7 +406,7 @@ export function CourseCheckoutAuthModal({
                   </div>
                 </div>
                 <label className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]" />
+                  <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-orange" />
                   <span>
                     I agree to the{" "}
                     <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Terms of Use</a>{" "}
@@ -417,7 +417,7 @@ export function CourseCheckoutAuthModal({
                 <Button
                   type="submit"
                   disabled={signUpLoading}
-                  className="mt-1 h-11 w-full bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-md transition hover:bg-[#061528]"
+                  className="mt-1 h-11 w-full bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-[15px] font-bold text-white shadow-md transition hover:bg-brand-navy-deep"
                 >
                   {signUpLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Create account

@@ -143,7 +143,7 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
           "flex w-full items-center justify-center rounded-xl border border-dashed text-center text-sm",
           fillHeight ? "h-full min-h-[10rem] flex-1" : "aspect-video",
           "border-border bg-muted text-muted-foreground",
-          "dark:border-white/30 dark:bg-[#061528]/80 dark:text-[#c4d4f4]",
+          "dark:border-white/30 dark:bg-brand-navy-deep/80 dark:text-[#c4d4f4]",
           className,
         )}
       >
@@ -237,7 +237,7 @@ function UnsupportedVideo({ className, fillHeight }: { className?: string; fillH
         "flex w-full items-center justify-center rounded-xl border px-4 text-center text-sm",
         fillHeight ? "h-full min-h-[10rem] flex-1" : "aspect-video",
         "border-border bg-muted/50 text-muted-foreground",
-        "dark:border-white/30 dark:bg-[#0B1F3A]/70 dark:text-[#c4d4f4]",
+        "dark:border-white/30 dark:bg-brand-navy/70 dark:text-[#c4d4f4]",
         className,
       )}
     >

@@ -103,7 +103,7 @@ export function SmartSearch({
         }}
         className={cn(
           navMerged
-            ? "flex h-12 w-full max-w-full items-stretch overflow-hidden rounded-full border border-gray-200/90 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-shadow duration-200 focus-within:border-gray-300 focus-within:shadow-[0_4px_20px_rgba(15,23,42,0.12)] dark:border-2 dark:border-white/40 dark:bg-[#061528] dark:shadow-lg dark:focus-within:border-white dark:focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.2)]"
+            ? "flex h-12 w-full max-w-full items-stretch overflow-hidden rounded-full border border-gray-200/90 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-shadow duration-200 focus-within:border-gray-300 focus-within:shadow-[0_4px_20px_rgba(15,23,42,0.12)] dark:border-2 dark:border-white/40 dark:bg-brand-navy-deep dark:shadow-lg dark:focus-within:border-white dark:focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.2)]"
             : "relative"
         )}
       >
@@ -114,11 +114,11 @@ export function SmartSearch({
                 <button
                   type="button"
                   aria-label="Browse categories"
-                  className="flex h-12 w-[8.5rem] shrink-0 items-center gap-1.5 border-r border-slate-200 bg-slate-50 px-3 text-left text-[13px] font-semibold text-[#0B1F3A] transition hover:bg-slate-100 dark:border-white/20 dark:bg-[#123252] dark:text-white dark:hover:bg-[#1E4A8A] sm:w-[10rem] sm:gap-2 sm:pl-4"
+                  className="flex h-12 w-[8.5rem] shrink-0 items-center gap-1.5 border-r border-slate-200 bg-slate-50 px-3 text-left text-[13px] font-semibold text-brand-navy transition hover:bg-slate-100 dark:border-white/20 dark:bg-brand-navy-soft dark:text-white dark:hover:bg-[#1E4A8A] sm:w-[10rem] sm:gap-2 sm:pl-4"
                 >
-                  <LayoutGrid className="h-4 w-4 shrink-0 text-[#0B1F3A] dark:text-white" aria-hidden />
+                  <LayoutGrid className="h-4 w-4 shrink-0 text-brand-navy dark:text-white" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">Categories</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-[#0B1F3A]/70 dark:text-white/70" aria-hidden />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-brand-navy/70 dark:text-white/70" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -172,7 +172,7 @@ export function SmartSearch({
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className="relative flex min-h-0 min-w-0 flex-1 basis-0 items-center bg-white dark:bg-[#061528]">
+            <div className="relative flex min-h-0 min-w-0 flex-1 basis-0 items-center bg-white dark:bg-brand-navy-deep">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-white/70"
                 aria-hidden
@@ -223,8 +223,8 @@ export function SmartSearch({
                 "w-full rounded-full border pl-10 transition-all placeholder:text-muted-foreground/70",
                 variant === "header"
                   ? headerTone === "nav"
-                    ? "h-11 border-gray-300 bg-white pr-24 text-[15px] text-gray-900 shadow-sm focus-visible:border-[#E84A27]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#E84A27]/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-[#E84A27]/30"
-                    : "h-11 border-gray-300 bg-white pr-24 text-[15px] shadow-sm focus-visible:border-[#E84A27]/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-[#E84A27]/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
+                    ? "h-11 border-gray-300 bg-white pr-24 text-[15px] text-gray-900 shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-brand-orange/30"
+                    : "h-11 border-gray-300 bg-white pr-24 text-[15px] shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
                   : "h-10 border-gray-200/80 bg-gray-50/90 pr-4 shadow-inner dark:border-gray-700/80 dark:bg-gray-900/90 dark:focus:bg-gray-900",
                 compact && "h-10",
                 inputClassName
@@ -238,13 +238,13 @@ export function SmartSearch({
         <div
           id="search-suggestions"
           role="listbox"
-          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl ring-1 ring-black/[0.04] dark:border-white/25 dark:bg-[#0A1830] dark:ring-[#E84A27]/10"
+          className="absolute left-0 right-0 top-[calc(100%+8px)] z-50 overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl ring-1 ring-black/[0.04] dark:border-white/25 dark:bg-[#0A1830] dark:ring-brand-orange/10"
         >
           <div className="flex items-center gap-2 border-b border-gray-100 px-3 py-2 text-xs font-medium text-muted-foreground dark:border-white/20">
             {query.trim() ? (
-              <Search className="h-3.5 w-3.5 text-[#0B1F3A] dark:text-[#FF8A66]" />
+              <Search className="h-3.5 w-3.5 text-brand-navy dark:text-brand-orange-light" />
             ) : (
-              <TrendingUp className="h-3.5 w-3.5 text-[#0B1F3A] dark:text-[#FF8A66]" />
+              <TrendingUp className="h-3.5 w-3.5 text-brand-navy dark:text-brand-orange-light" />
             )}
             {query.trim() ? "Matching suggestions" : "Trending searches"}
           </div>
@@ -258,7 +258,7 @@ export function SmartSearch({
                     type="button"
                     role="option"
                     aria-selected={false}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-[#E84A27]/10 dark:hover:bg-[#123252]/15"
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm text-foreground transition-colors hover:bg-brand-orange/10 dark:hover:bg-brand-navy-soft/15"
                     onClick={() => {
                       setQuery(label);
                       goSearch(label);
@@ -271,9 +271,9 @@ export function SmartSearch({
               ))
             )}
           </ul>
-          <div className="border-t border-gray-100 bg-gray-50/80 px-3 py-2 text-[11px] text-muted-foreground dark:border-white/15 dark:bg-[#0B1F3A]/90">
+          <div className="border-t border-gray-100 bg-gray-50/80 px-3 py-2 text-[11px] text-muted-foreground dark:border-white/15 dark:bg-brand-navy/90">
             <span className="font-medium text-foreground/80 dark:text-[#EEF2F9]/85">Pro tip:</span> press{" "}
-            <kbd className="rounded bg-white px-1 font-mono text-[10px] shadow dark:border dark:border-white/30 dark:bg-[#061528] dark:text-[#FF8A66]">Enter</kbd> to search the catalog
+            <kbd className="rounded bg-white px-1 font-mono text-[10px] shadow dark:border dark:border-white/30 dark:bg-brand-navy-deep dark:text-brand-orange-light">Enter</kbd> to search the catalog
           </div>
         </div>
       )}

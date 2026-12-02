@@ -101,7 +101,7 @@ export default function ProvidersAdminPage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={p.logo_url} alt="" className="h-14 w-14 rounded-xl border bg-white object-contain p-1" />
                 ) : (
-                  <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#0B1F3A] text-white">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-brand-navy text-white">
                     <Building2 className="h-6 w-6" />
                   </span>
                 )}

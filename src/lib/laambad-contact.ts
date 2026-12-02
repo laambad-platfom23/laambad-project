@@ -1,6 +1,6 @@
 /** Shared contact + social links for marketing pages (Laambad). */
 
-export const SODEMY_CONTACT = {
+export const LAAMBAD_CONTACT = {
   email: "Laambad99@gmail.com",
   phonePrimaryDisplay: "+252 61 0887755",
   phoneSecondaryDisplay: "+252 61 0887755",
@@ -19,31 +19,31 @@ export const SODEMY_CONTACT = {
   tiktokUrl: "https://www.tiktok.com/@laambad_elearning",
 } as const;
 
-export const SODEMY_SOCIAL_LINKS = [
+export const LAAMBAD_SOCIAL_LINKS = [
   {
     id: "whatsapp",
     label: "WhatsApp",
-    href: SODEMY_CONTACT.whatsappUrl,
+    href: LAAMBAD_CONTACT.whatsappUrl,
   },
   {
     id: "facebook",
     label: "Facebook",
-    href: SODEMY_CONTACT.facebookUrl,
+    href: LAAMBAD_CONTACT.facebookUrl,
   },
   {
     id: "youtube",
     label: "YouTube",
-    href: SODEMY_CONTACT.youtubeUrl,
+    href: LAAMBAD_CONTACT.youtubeUrl,
   },
   {
     id: "linkedin",
     label: "LinkedIn",
-    href: SODEMY_CONTACT.linkedinUrl,
+    href: LAAMBAD_CONTACT.linkedinUrl,
   },
   {
     id: "tiktok",
     label: "TikTok",
-    href: SODEMY_CONTACT.tiktokUrl,
+    href: LAAMBAD_CONTACT.tiktokUrl,
   },
 ] as const;
 

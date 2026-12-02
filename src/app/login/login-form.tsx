@@ -57,7 +57,7 @@ const fieldShell =
   "flex h-[52px] items-center overflow-hidden rounded-full border border-[#B8C4D0] bg-white transition [--autofill-bg:#ffffff] focus-within:border-brand focus-within:shadow-[0_0_0_3px_rgba(232,74,39,0.15)] dark:border-white/25 dark:bg-[#050f1e] dark:[--autofill-bg:#050f1e] dark:focus-within:border-brand";
 
 const fieldInput =
-  "h-[52px] flex-1 rounded-none border-0 bg-transparent px-3.5 text-[15px] text-[#0B1F3A] shadow-none placeholder:text-[#A0AAB4] focus-visible:ring-0 dark:text-white dark:placeholder:text-white/45";
+  "h-[52px] flex-1 rounded-none border-0 bg-transparent px-3.5 text-[15px] text-brand-navy shadow-none placeholder:text-[#A0AAB4] focus-visible:ring-0 dark:text-white dark:placeholder:text-white/45";
 
 export function LoginForm() {
   const router = useRouter();
@@ -185,11 +185,11 @@ export function LoginForm() {
   const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : "/register";
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#EEF1F5] dark:bg-[#030A14]">
+    <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-[#EEF1F5] dark:bg-brand-navy-ink">
       <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0B1F3A] transition hover:opacity-80 dark:text-white"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-navy transition hover:opacity-80 dark:text-white"
         >
           <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden />
           Home
@@ -199,7 +199,7 @@ export function LoginForm() {
           variant="ghost"
           size="icon"
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className="rounded-full text-[#0B1F3A] hover:bg-black/5 dark:text-white dark:hover:bg-white/15"
+          className="rounded-full text-brand-navy hover:bg-black/5 dark:text-white dark:hover:bg-white/15"
           aria-label="Toggle theme"
         >
           <Sun className="h-5 w-5 dark:hidden" />
@@ -213,7 +213,7 @@ export function LoginForm() {
             className={cn(
               "relative overflow-hidden rounded-[1.85rem] border border-black/[0.04] bg-white px-8 pb-9 pt-11",
               "shadow-[0_22px_55px_-20px_rgba(11,31,58,0.35)]",
-              "dark:border-white/15 dark:bg-[#061528] dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]",
+              "dark:border-white/15 dark:bg-brand-navy-deep dark:shadow-[0_24px_60px_-20px_rgba(0,0,0,0.65)]",
               "sm:px-10 sm:pb-10 sm:pt-12",
             )}
           >
@@ -243,17 +243,17 @@ export function LoginForm() {
                 </Link>
 
                 <div className="mt-3 flex w-full max-w-[17rem] items-center gap-2.5">
-                  <span className="h-px flex-1 bg-[#0B1F3A] dark:bg-white/70" aria-hidden />
-                  <p className="shrink-0 text-[13px] font-bold tracking-wide text-[#E84A27]">
+                  <span className="h-px flex-1 bg-brand-navy dark:bg-white/70" aria-hidden />
+                  <p className="shrink-0 text-[13px] font-bold tracking-wide text-brand-orange">
                     E-learning platform
                   </p>
-                  <span className="h-px flex-1 bg-[#0B1F3A] dark:bg-white/70" aria-hidden />
+                  <span className="h-px flex-1 bg-brand-navy dark:bg-white/70" aria-hidden />
                 </div>
               </div>
 
               <form onSubmit={handleSubmit} className="w-full space-y-3.5">
                 <div className={fieldShell}>
-                  <span className="flex h-full w-12 shrink-0 items-center justify-center text-[#0B1F3A] dark:text-brand">
+                  <span className="flex h-full w-12 shrink-0 items-center justify-center text-brand-navy dark:text-brand">
                     <Mail className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />
                   </span>
                   <span className="h-5 w-px shrink-0 bg-[#C5CED8] dark:bg-white/25" aria-hidden />
@@ -273,7 +273,7 @@ export function LoginForm() {
                 </div>
 
                 <div className={fieldShell}>
-                  <span className="flex h-full w-12 shrink-0 items-center justify-center text-[#0B1F3A] dark:text-brand">
+                  <span className="flex h-full w-12 shrink-0 items-center justify-center text-brand-navy dark:text-brand">
                     <Lock className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />
                   </span>
                   <span className="h-5 w-px shrink-0 bg-[#C5CED8] dark:bg-white/25" aria-hidden />
@@ -290,7 +290,7 @@ export function LoginForm() {
                   />
                   <button
                     type="button"
-                    className="flex h-full w-11 shrink-0 items-center justify-center text-[#0B1F3A] transition hover:opacity-70 dark:text-white/70"
+                    className="flex h-full w-11 shrink-0 items-center justify-center text-brand-navy transition hover:opacity-70 dark:text-white/70"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
                   >
@@ -335,7 +335,7 @@ export function LoginForm() {
                   variant="outline"
                   onClick={handlePasskey}
                   disabled={passkeyLoading || loading}
-                  className="mt-3 h-[48px] w-full rounded-full border-[#B8C4D0] text-[14px] font-semibold text-[#0B1F3A] dark:border-white/25 dark:text-white"
+                  className="mt-3 h-[48px] w-full rounded-full border-[#B8C4D0] text-[14px] font-semibold text-brand-navy dark:border-white/25 dark:text-white"
                 >
                   {passkeyLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Fingerprint className="mr-2 h-4 w-4" />}
                   Sign in with a passkey
@@ -344,7 +344,7 @@ export function LoginForm() {
 
               <div className="relative z-20 mt-8 flex w-full items-center gap-2.5">
                 <span className="h-px flex-1 bg-[#D0D7DE] dark:bg-white/20" aria-hidden />
-                <p className="shrink-0 text-center text-[13px] text-[#0B1F3A] dark:text-white/75">
+                <p className="shrink-0 text-center text-[13px] text-brand-navy dark:text-white/75">
                   Don&apos;t have an account?{" "}
                   <Link
                     href={registerHref}

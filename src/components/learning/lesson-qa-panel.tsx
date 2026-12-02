@@ -78,12 +78,12 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
   return (
     <section
       className={cn(
-        "mt-4 flex min-h-0 flex-col rounded-2xl border border-[#0B1F3A]/12 bg-white/95 shadow-[0_12px_40px_-24px_rgba(11,31,58,0.18)]",
+        "mt-4 flex min-h-0 flex-col rounded-2xl border border-brand-navy/12 bg-white/95 shadow-[0_12px_40px_-24px_rgba(11,31,58,0.18)]",
         "dark:border-white/25 dark:bg-[#132948]/90",
       )}
     >
-      <div className="flex items-center gap-2 border-b border-[#0B1F3A]/10 px-4 py-3 dark:border-white/20">
-        <MessageCircleQuestion className="h-5 w-5 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" aria-hidden />
+      <div className="flex items-center gap-2 border-b border-brand-navy/10 px-4 py-3 dark:border-white/20">
+        <MessageCircleQuestion className="h-5 w-5 shrink-0 text-brand-navy dark:text-brand-orange-light" aria-hidden />
         <div>
           <h3 className="text-sm font-bold tracking-tight text-[#0f172a] dark:text-white">Lesson Q&amp;A</h3>
           <p className="text-[11px] text-muted-foreground dark:text-[#c4d4f4]/85">
@@ -99,13 +99,13 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             rows={3}
-            className="resize-y border-[#0B1F3A]/15 bg-[#f8fafc] text-sm dark:border-white/25 dark:bg-[#0d1f35]/80"
+            className="resize-y border-brand-navy/15 bg-[#f8fafc] text-sm dark:border-white/25 dark:bg-[#0d1f35]/80"
             disabled={askMutation.isPending}
           />
           <Button
             type="button"
             size="sm"
-            className="mt-2 gap-1.5 bg-[#0B1F3A] font-semibold text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white dark:hover:bg-[#123252]"
+            className="mt-2 gap-1.5 bg-brand-navy font-semibold text-white hover:bg-brand-navy/90 dark:bg-brand-navy dark:text-white dark:hover:bg-brand-navy-soft"
             disabled={askMutation.isPending || !draft.trim()}
             onClick={() => askMutation.mutate()}
           >
@@ -114,7 +114,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
           </Button>
         </div>
 
-        <div className="border-t border-dashed border-[#0B1F3A]/12 pt-3 dark:border-white/20">
+        <div className="border-t border-dashed border-brand-navy/12 pt-3 dark:border-white/20">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             Questions &amp; answers
           </p>
@@ -133,10 +133,10 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
               {paged.slice.map((q) => (
                 <li
                   key={q.id}
-                  className="rounded-xl border border-[#0B1F3A]/10 bg-[#f8fafc]/90 p-3 dark:border-white/20 dark:bg-[#0d1f35]/60"
+                  className="rounded-xl border border-brand-navy/10 bg-[#f8fafc]/90 p-3 dark:border-white/20 dark:bg-[#0d1f35]/60"
                 >
                   <div className="flex gap-2">
-                    <UserCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#0B1F3A]/60 dark:text-white/75" />
+                    <UserCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-navy/60 dark:text-white/75" />
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] text-muted-foreground">
                         <span className="font-medium text-foreground">{q.author_name}</span>
@@ -144,8 +144,8 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
                       </p>
                       <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-foreground">{q.body}</p>
                       {q.answer ? (
-                        <div className="mt-3 rounded-lg border border-l-4 border-[#E84A27]/40 bg-[#0B1F3A]/[0.06] px-3 py-2.5 dark:bg-[#E84A27]/10">
-                          <p className="text-[11px] font-semibold text-[#0B1F3A] dark:text-[#FF8A66]">
+                        <div className="mt-3 rounded-lg border border-l-4 border-brand-orange/40 bg-brand-navy/[0.06] px-3 py-2.5 dark:bg-brand-orange/10">
+                          <p className="text-[11px] font-semibold text-brand-navy dark:text-brand-orange-light">
                             {q.answerer_name ?? "Instructor"}
                             {q.answered_at ? (
                               <span className="font-normal text-muted-foreground">
@@ -171,7 +171,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
                             type="button"
                             size="sm"
                             variant="secondary"
-                            className="border-[#E84A27]/40 bg-[#0B1F3A]/15 font-semibold text-white hover:bg-[#123252]/25 dark:text-[#FF8A66]"
+                            className="border-brand-orange/40 bg-brand-navy/15 font-semibold text-white hover:bg-brand-navy-soft/25 dark:text-brand-orange-light"
                             disabled={
                               answerMutation.isPending || !(answerDrafts[q.id] ?? "").trim()
                             }

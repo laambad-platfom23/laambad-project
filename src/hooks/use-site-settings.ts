@@ -5,7 +5,7 @@ import { siteSettingsApi, type SiteSettingsMap } from "@/services/api/site-setti
 import {
   SITE_IMAGE_DEFAULTS,
   type SiteImageKey,
-} from "@/lib/sodemy-contact";
+} from "@/lib/laambad-contact";
 
 export function useSiteSettings() {
   return useQuery({

@@ -131,43 +131,18 @@
    * Brand CTAs — primary navy (#0B1F3A). Logo orange-red (#E84A27) is accent only.
    */
   .btn-brand-contrast {
-    @apply bg-[#0B1F3A] font-semibold text-white shadow-md transition hover:bg-[#061528];
+    @apply bg-brand-navy font-semibold text-white shadow-md transition hover:bg-brand-navy-deep;
   }
   .btn-brand-solid {
-    @apply bg-[#0B1F3A] font-semibold text-white shadow-md transition hover:bg-[#061528];
+    @apply bg-brand-navy font-semibold text-white shadow-md transition hover:bg-brand-navy-deep;
   }
   .btn-brand-soft {
-    @apply bg-[#123252] font-semibold text-white shadow-md transition hover:bg-[#0B1F3A];
+    @apply bg-brand-navy-soft font-semibold text-white shadow-md transition hover:bg-brand-navy;
   }
   /* dark mode: navy buttons would vanish on navy surfaces → brand orange */
   .dark .btn-brand-contrast,
   .dark .btn-brand-solid {
-    @apply bg-[#E84A27] hover:bg-[#FF6B45];
-  }
-
-  /** Top header promo marquee — scrolls right only (continuous loop) */
-  .sodemy-marquee {
-    mask-image: linear-gradient(to right, transparent, black 3%, black 97%, transparent);
-  }
-  .sodemy-marquee-track {
-    display: inline-flex;
-    width: max-content;
-    will-change: transform;
-    animation: sodemy-marquee-scroll 32s linear infinite;
-    animation-direction: normal;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sodemy-marquee-track {
-      animation: none;
-      white-space: normal !important;
-      text-align: center;
-      padding-inline: 1rem;
-      width: 100%;
-      display: block;
-    }
-    .sodemy-marquee-track span[aria-hidden] {
-      display: none;
-    }
+    @apply bg-brand-orange hover:bg-brand-orange-bright;
   }
 
   .glass {
@@ -326,28 +301,18 @@
   display: none;
 }
 
-/* Positive X = rightward only; -50% → 0 loops the duplicated span seamlessly */
-@keyframes sodemy-marquee-scroll {
-  from {
-    transform: translate3d(-50%, 0, 0);
-  }
-  to {
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 /** Clients & partners logo strip */
-.sodemy-partners-marquee {
+.laambad-partners-marquee {
   mask-image: linear-gradient(to right, transparent, black 4%, black 96%, transparent);
 }
-.sodemy-partners-track {
+.laambad-partners-track {
   will-change: transform;
-  animation: sodemy-partners-scroll 40s linear infinite;
+  animation: laambad-partners-scroll 40s linear infinite;
 }
-.sodemy-partners-marquee:hover .sodemy-partners-track {
+.laambad-partners-marquee:hover .laambad-partners-track {
   animation-play-state: paused;
 }
-@keyframes sodemy-partners-scroll {
+@keyframes laambad-partners-scroll {
   from {
     transform: translate3d(0, 0, 0);
   }
@@ -356,7 +321,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sodemy-partners-track {
+  .laambad-partners-track {
     animation: none;
     flex-wrap: wrap;
     width: 100% !important;

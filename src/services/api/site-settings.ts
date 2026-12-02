@@ -1,5 +1,5 @@
 import apiClient from "./client";
-import type { SiteImageKey } from "@/lib/sodemy-contact";
+import type { SiteImageKey } from "@/lib/laambad-contact";
 
 export type SiteSettingsMap = Partial<Record<SiteImageKey | string, string>>;
 

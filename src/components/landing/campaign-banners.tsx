@@ -65,7 +65,7 @@ function Countdown({ iso, tone, compact }: { iso: string; tone: "dark" | "light"
           key={l}
           className={cn(
             "flex min-w-[3rem] flex-col items-center rounded-xl px-2 py-1.5 backdrop-blur",
-            tone === "dark" ? "bg-white/10 ring-1 ring-white/20" : "bg-white ring-1 ring-[#0B1F3A]/10 shadow-sm dark:bg-white/10"
+            tone === "dark" ? "bg-white/10 ring-1 ring-white/20" : "bg-white ring-1 ring-brand-navy/10 shadow-sm dark:bg-white/10"
           )}
         >
           <span className="text-lg font-extrabold leading-none tabular-nums sm:text-xl">{String(v).padStart(2, "0")}</span>
@@ -110,7 +110,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
             key={d}
             type="button"
             onClick={() => go!(index + d)}
-            className={cn("flex h-9 w-9 items-center justify-center rounded-full transition", dark ? "bg-white/10 hover:bg-white/20" : "bg-[#0B1F3A]/5 hover:bg-[#0B1F3A]/10 dark:bg-white/10")}
+            className={cn("flex h-9 w-9 items-center justify-center rounded-full transition", dark ? "bg-white/10 hover:bg-white/20" : "bg-brand-navy/5 hover:bg-brand-navy/10 dark:bg-white/10")}
             aria-label={d < 0 ? "Previous offer" : "Next offer"}
           >
             {d < 0 ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
@@ -126,7 +126,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
             key={k}
             type="button"
             onClick={() => go!(k)}
-            className={cn("h-1.5 rounded-full transition-all", k === index ? "w-6 bg-[#E84A27]" : cn("w-1.5", dark ? "bg-white/40" : "bg-[#0B1F3A]/20"))}
+            className={cn("h-1.5 rounded-full transition-all", k === index ? "w-6 bg-brand-orange" : cn("w-1.5", dark ? "bg-white/40" : "bg-brand-navy/20"))}
             aria-label={`Offer ${k + 1}`}
           />
         ))}
@@ -141,14 +141,14 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
 
   if (style === "strip") {
     return (
-      <section aria-label="Offers" className="relative overflow-hidden bg-[#E84A27] text-white animate-in fade-in duration-500">
+      <section aria-label="Offers" className="relative overflow-hidden bg-brand-orange text-white animate-in fade-in duration-500">
         <div className="relative mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-4 py-2.5 text-center sm:px-6">
-          {badge ? <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-black text-[#E84A27] shadow-sm">{badge}</span> : null}
+          {badge ? <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-black text-brand-orange shadow-sm">{badge}</span> : null}
           <span className="text-sm font-bold">{c.headline}</span>
           <span className="rounded-full bg-black/15 px-2.5 py-0.5">
             <Countdown iso={c.ends_at} tone="dark" compact />
           </span>
-          <Link href={c.cta_link} className="inline-flex items-center gap-1 rounded-full bg-[#0B1F3A] px-3.5 py-1 text-xs font-bold transition hover:bg-[#13325c]" {...ext}>
+          <Link href={c.cta_link} className="inline-flex items-center gap-1 rounded-full bg-brand-navy px-3.5 py-1 text-xs font-bold transition hover:bg-[#13325c]" {...ext}>
             {c.cta_label} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           {nav ? <span className="ml-1">{dots(true)}</span> : null}
@@ -159,19 +159,19 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
 
   if (style === "image" && c.image_url) {
     return (
-      <section aria-label="Offers" className="relative overflow-hidden bg-[#0B1F3A] text-white animate-in fade-in duration-500">
+      <section aria-label="Offers" className="relative overflow-hidden bg-brand-navy text-white animate-in fade-in duration-500">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={c.image_url} alt="" className="absolute inset-0 h-full w-full scale-105 object-cover" />
-        <div className="absolute inset-0 bg-[#0B1F3A]/75" />
+        <div className="absolute inset-0 bg-brand-navy/75" />
         <div className="relative mx-auto flex min-h-[300px] max-w-7xl flex-col justify-center gap-4 px-4 py-10 sm:min-h-[340px] sm:px-6">
           {badge ? (
-            <span className="w-fit rounded-full bg-[#E84A27] px-4 py-1.5 text-lg font-black shadow-[0_10px_30px_-10px_rgba(232,74,39,1)]">{badge}</span>
+            <span className="w-fit rounded-full bg-brand-orange px-4 py-1.5 text-lg font-black shadow-[0_10px_30px_-10px_rgba(232,74,39,1)]">{badge}</span>
           ) : null}
           <h2 className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">{c.headline}</h2>
           {c.message ? <p className="max-w-xl text-base text-white/85 sm:text-lg">{c.message}</p> : null}
           <Countdown iso={c.ends_at} tone="dark" />
           <div className="flex flex-wrap items-center gap-4">
-            {cta("bg-[#E84A27] text-white hover:bg-[#d63f1e]")}
+            {cta("bg-brand-orange text-white hover:bg-[#d63f1e]")}
             {dots(true)}
             <span className="ml-auto">{arrows(true)}</span>
           </div>
@@ -187,23 +187,23 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
       className={cn(
         "relative overflow-hidden animate-in fade-in duration-500",
         light
-          ? "border-b border-[#E84A27]/15 bg-[#FFF4EE] text-[#0B1F3A] dark:bg-[#0B1F3A] dark:text-white"
+          ? "border-b border-brand-orange/15 bg-[#FFF4EE] text-brand-navy dark:bg-brand-navy dark:text-white"
           : "bg-brand-navy text-white"
       )}
     >
       <div className="relative mx-auto grid max-w-7xl items-center gap-6 px-4 py-8 sm:px-6 md:grid-cols-[1fr_auto] md:py-10">
         <div className="min-w-0 space-y-3.5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider", light ? "bg-[#E84A27]/10 text-[#E84A27]" : "bg-white/10 text-[#FF8A66]")}>
+            <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider", light ? "bg-brand-orange/10 text-brand-orange" : "bg-white/10 text-brand-orange-light")}>
               <Sparkles className="h-3.5 w-3.5" /> Limited offer
             </span>
-            {badge ? <span className="rounded-full bg-[#E84A27] px-3 py-1 text-xs font-black text-white md:hidden">{badge}</span> : null}
+            {badge ? <span className="rounded-full bg-brand-orange px-3 py-1 text-xs font-black text-white md:hidden">{badge}</span> : null}
           </div>
           <h2 className="text-2xl font-extrabold leading-tight sm:text-4xl">{c.headline}</h2>
-          {c.message ? <p className={cn("max-w-2xl text-sm sm:text-base", light ? "text-[#0B1F3A]/75 dark:text-white/80" : "text-white/80")}>{c.message}</p> : null}
+          {c.message ? <p className={cn("max-w-2xl text-sm sm:text-base", light ? "text-brand-navy/75 dark:text-white/80" : "text-white/80")}>{c.message}</p> : null}
           <Countdown iso={c.ends_at} tone={light ? "light" : "dark"} />
           <div className="flex flex-wrap items-center gap-4 pt-1">
-            {cta(light ? "bg-[#E84A27] text-white hover:bg-[#d63f1e]" : "bg-white text-[#0B1F3A] hover:bg-white/90")}
+            {cta(light ? "bg-brand-orange text-white hover:bg-[#d63f1e]" : "bg-white text-brand-navy hover:bg-white/90")}
             {dots(!light)}
             <span className="ml-auto md:hidden">{arrows(!light)}</span>
           </div>
@@ -214,7 +214,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
             <img src={c.image_url} alt="" className="h-44 w-72 rounded-2xl object-cover shadow-2xl ring-4 ring-white/20" />
           ) : badge ? (
             <div className="relative flex h-40 w-40 items-center justify-center">
-              <div className="absolute inset-0 animate-[spin_18s_linear_infinite] rounded-full border-2 border-dashed border-[#E84A27]/60" />
+              <div className="absolute inset-0 animate-[spin_18s_linear_infinite] rounded-full border-2 border-dashed border-brand-orange/60" />
               <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-brand-orange text-white shadow-[0_20px_45px_-15px_rgba(232,74,39,1)]">
                 <span className="text-3xl font-black leading-none">{badge}</span>
                 <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/85">{c.discount_type === "fixed_price" ? "only" : "off"}</span>
@@ -304,44 +304,44 @@ export function CampaignPopupBody({ c, onAction, preview }: { c: PublicCampaign;
         )}
         <div className="space-y-3 p-6 text-left">
           {offText(c) ? (
-            <span className="inline-block rounded-full bg-[#E84A27]/10 px-3 py-1 text-xs font-bold text-[#E84A27]">{offText(c)}</span>
+            <span className="inline-block rounded-full bg-brand-orange/10 px-3 py-1 text-xs font-bold text-brand-orange">{offText(c)}</span>
           ) : null}
           <Title className="text-2xl font-bold leading-tight">{c.headline}</Title>
           {c.message ? <p className="text-sm text-muted-foreground">{c.message}</p> : null}
           {time("text-muted-foreground")}
-          {cta("bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/85 dark:bg-white dark:text-[#0B1F3A]")}
+          {cta("bg-brand-navy text-white hover:bg-brand-navy/85 dark:bg-white dark:text-brand-navy")}
         </div>
       </div>
     );
   }
   if (style === "dark") {
     return (
-      <div className="space-y-3 bg-[#0B1F3A] p-8 text-center text-white">
+      <div className="space-y-3 bg-brand-navy p-8 text-center text-white">
         {c.image_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.image_url} alt="" className="mx-auto h-28 w-28 rounded-2xl object-cover ring-4 ring-white/10" />
         ) : null}
-        <p className="text-6xl font-black text-[#E84A27]">{big}</p>
+        <p className="text-6xl font-black text-brand-orange">{big}</p>
         <Title className="text-xl font-bold text-white">{c.headline}</Title>
         {c.message ? <p className="text-sm text-white/75">{c.message}</p> : null}
         {time("justify-center text-white/60")}
-        {cta("bg-[#E84A27] text-white hover:bg-[#D03F1F]")}
+        {cta("bg-brand-orange text-white hover:bg-brand-orange-hover")}
       </div>
     );
   }
   if (style === "coupon") {
     return (
-      <div className="bg-[#FFF4EE] p-5 dark:bg-[#0B1F3A]">
-        <div className="relative rounded-2xl border-2 border-dashed border-[#E84A27] bg-white p-6 text-center dark:bg-[#061528]">
-          <span className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[#FFF4EE] dark:bg-[#0B1F3A]" />
-          <span className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[#FFF4EE] dark:bg-[#0B1F3A]" />
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E84A27]">Special offer</p>
-          <p className="my-2 text-5xl font-black text-[#0B1F3A] dark:text-white">{big}</p>
+      <div className="bg-[#FFF4EE] p-5 dark:bg-brand-navy">
+        <div className="relative rounded-2xl border-2 border-dashed border-brand-orange bg-white p-6 text-center dark:bg-brand-navy-deep">
+          <span className="absolute -left-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[#FFF4EE] dark:bg-brand-navy" />
+          <span className="absolute -right-3 top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-[#FFF4EE] dark:bg-brand-navy" />
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-orange">Special offer</p>
+          <p className="my-2 text-5xl font-black text-brand-navy dark:text-white">{big}</p>
           <Title className="text-lg font-bold">{c.headline}</Title>
           {c.message ? <p className="mt-1 text-sm text-muted-foreground">{c.message}</p> : null}
-          <div className="my-3 border-t border-dashed border-[#E84A27]/40" />
+          <div className="my-3 border-t border-dashed border-brand-orange/40" />
           {time()}
-          <div className="mt-3">{cta("bg-[#E84A27] text-white hover:bg-[#D03F1F]")}</div>
+          <div className="mt-3">{cta("bg-brand-orange text-white hover:bg-brand-orange-hover")}</div>
         </div>
       </div>
     );
@@ -358,7 +358,7 @@ export function CampaignPopupBody({ c, onAction, preview }: { c: PublicCampaign;
         <Title className="text-xl font-bold">{c.headline}</Title>
         {c.message ? <p className="text-sm text-muted-foreground">{c.message}</p> : null}
         {time()}
-        {cta("bg-[#E84A27] text-white hover:bg-[#D03F1F]")}
+        {cta("bg-brand-orange text-white hover:bg-brand-orange-hover")}
       </div>
     </>
   );

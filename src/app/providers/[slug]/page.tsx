@@ -47,7 +47,7 @@ export default async function ProviderPage({ params }: Props) {
             </span>
           )}
           <div className="min-w-0">
-            <p className="text-sm font-semibold uppercase tracking-wider text-[#FF8A66]">Training provider</p>
+            <p className="text-sm font-semibold uppercase tracking-wider text-brand-orange-light">Training provider</p>
             <h1 className="text-3xl font-extrabold">{p.name}</h1>
             {p.website ? (
               <a href={p.website} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm text-white/80 hover:text-white">

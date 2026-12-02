@@ -257,7 +257,7 @@ export function DashboardSearch() {
   let lastGroup = "";
   return (
     <div ref={boxRef} className="relative min-w-0 max-w-md flex-1">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B1F3A]/50 dark:text-white/70" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-navy/50 dark:text-white/70" />
       <Input
         ref={inputRef}
         type="search"
@@ -279,10 +279,10 @@ export function DashboardSearch() {
         role="combobox"
         autoComplete="off"
         className={cn(
-          "border border-[#0B1F3A]/10 bg-white/80 pl-9 shadow-sm sm:pr-14",
+          "border border-brand-navy/10 bg-white/80 pl-9 shadow-sm sm:pr-14",
           "placeholder:text-muted-foreground/80",
-          "focus-visible:border-[#0B1F3A]/25 focus-visible:ring-2 focus-visible:ring-[#E84A27]/45",
-          "dark:border-white/30 dark:bg-[#061528] dark:text-white dark:placeholder:text-white/50",
+          "focus-visible:border-brand-navy/25 focus-visible:ring-2 focus-visible:ring-brand-orange/45",
+          "dark:border-white/30 dark:bg-brand-navy-deep dark:text-white dark:placeholder:text-white/50",
           "[&::-webkit-search-cancel-button]:hidden",
         )}
       />

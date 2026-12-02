@@ -2,7 +2,7 @@
 
 import { Facebook, Linkedin, MessageCircle, Youtube } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { SODEMY_SOCIAL_LINKS } from "@/lib/sodemy-contact";
+import { LAAMBAD_SOCIAL_LINKS } from "@/lib/laambad-contact";
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -40,7 +40,7 @@ export function HomeSocialDock({ className }: { className?: string }) {
       )}
       aria-label="Social media"
     >
-      {SODEMY_SOCIAL_LINKS.map((link) => {
+      {LAAMBAD_SOCIAL_LINKS.map((link) => {
         const Icon = iconFor[link.id];
         return (
           <a
@@ -52,7 +52,7 @@ export function HomeSocialDock({ className }: { className?: string }) {
             title={link.label}
             className={cn(
               "pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full shadow-lg transition duration-300 sm:h-12 sm:w-12",
-              "hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B1F3A] focus-visible:ring-offset-2",
+              "hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-navy focus-visible:ring-offset-2",
               "motion-safe:animate-fade-in-up",
               accentFor[link.id],
             )}

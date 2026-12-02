@@ -11,7 +11,7 @@ import { growthApi } from "@/services/api/growth";
 import { formatMoney } from "@/components/dashboard/orders-table";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 import { getApiErrorMessage } from "@/lib/utils";
-import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
 
 /** A25: printable invoice / receipt of one paid order (Print → Save as PDF). */
 export default function InvoicePage() {
@@ -29,24 +29,24 @@ export default function InvoicePage() {
         <Link href="/dashboard/payments" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> My payments
         </Link>
-        <Button onClick={() => window.print()} className="bg-[#0B1F3A] text-white hover:bg-[#13325c]">
+        <Button onClick={() => window.print()} className="bg-brand-navy text-white hover:bg-[#13325c]">
           <Printer className="h-4 w-4" /> Print / Save as PDF
         </Button>
       </div>
-      <article className="overflow-hidden rounded-2xl border bg-white text-[#0B1F3A] shadow-sm print:rounded-none print:border-0 print:shadow-none">
+      <article className="overflow-hidden rounded-2xl border bg-white text-brand-navy shadow-sm print:rounded-none print:border-0 print:shadow-none">
         <div className="h-2 bg-brand-orange" />
         <div className="space-y-8 p-6 sm:p-10">
           <header className="flex flex-wrap items-start justify-between gap-6">
             <div>
               <Logo className="h-10 w-auto" />
-              <p className="mt-3 text-sm text-[#0B1F3A]/70">Laambad E-learning Platform</p>
-              <p className="text-sm text-[#0B1F3A]/70">{SODEMY_CONTACT.email}</p>
-              <p className="text-sm text-[#0B1F3A]/70">laambad.online</p>
+              <p className="mt-3 text-sm text-brand-navy/70">Laambad E-learning Platform</p>
+              <p className="text-sm text-brand-navy/70">{LAAMBAD_CONTACT.email}</p>
+              <p className="text-sm text-brand-navy/70">laambad.online</p>
             </div>
             <div className="text-right">
               <h1 className="text-3xl font-extrabold tracking-tight">{refunded ? "Refunded receipt" : "Receipt"}</h1>
               <p className="mt-1 font-mono text-sm">{inv.number}</p>
-              <p className="text-sm text-[#0B1F3A]/70">{new Date(inv.issued_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
+              <p className="text-sm text-brand-navy/70">{new Date(inv.issued_at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}</p>
               <span
                 className={
                   refunded
@@ -59,21 +59,21 @@ export default function InvoicePage() {
             </div>
           </header>
           <section>
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]/50">Billed to</p>
+            <p className="text-xs font-bold uppercase tracking-wider text-brand-navy/50">Billed to</p>
             <p className="mt-1 font-semibold">{inv.customer.name}</p>
-            {inv.customer.email ? <p className="text-sm text-[#0B1F3A]/70">{inv.customer.email}</p> : null}
-            {inv.customer.phone ? <p className="text-sm text-[#0B1F3A]/70">{inv.customer.phone}</p> : null}
+            {inv.customer.email ? <p className="text-sm text-brand-navy/70">{inv.customer.email}</p> : null}
+            {inv.customer.phone ? <p className="text-sm text-brand-navy/70">{inv.customer.phone}</p> : null}
           </section>
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b-2 border-[#0B1F3A] text-left text-xs uppercase tracking-wider">
+              <tr className="border-b-2 border-brand-navy text-left text-xs uppercase tracking-wider">
                 <th className="py-2">Item</th>
                 <th className="py-2">Type</th>
                 <th className="py-2 text-right">Amount</th>
               </tr>
             </thead>
             <tbody>
-              <tr className="border-b border-[#0B1F3A]/10">
+              <tr className="border-b border-brand-navy/10">
                 <td className="py-3 pr-3 font-medium">{inv.item_title}</td>
                 <td className="py-3 capitalize">{inv.kind}</td>
                 <td className="py-3 text-right font-semibold tabular-nums">{formatMoney(inv.amount, inv.currency)}</td>
@@ -84,30 +84,30 @@ export default function InvoicePage() {
             <dl className="w-full max-w-xs space-y-1.5 text-sm">
               {inv.coupon_code ? (
                 <div className="flex justify-between">
-                  <dt className="text-[#0B1F3A]/70">Coupon</dt>
+                  <dt className="text-brand-navy/70">Coupon</dt>
                   <dd className="font-mono">{inv.coupon_code}</dd>
                 </div>
               ) : null}
-              <div className="flex justify-between border-t-2 border-[#0B1F3A] pt-2 text-base font-extrabold">
+              <div className="flex justify-between border-t-2 border-brand-navy pt-2 text-base font-extrabold">
                 <dt>Total paid</dt>
                 <dd className="tabular-nums">{formatMoney(inv.amount, inv.currency)}</dd>
               </div>
             </dl>
           </div>
-          <section className="grid gap-4 rounded-xl bg-[#0B1F3A]/[0.04] p-4 text-sm sm:grid-cols-2">
+          <section className="grid gap-4 rounded-xl bg-brand-navy/[0.04] p-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]/50">Payment method</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-brand-navy/50">Payment method</p>
               <p className="mt-0.5 font-medium">{paymentMethodLabel(inv.provider)}</p>
             </div>
             {inv.transaction_id ? (
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-[#0B1F3A]/50">Transaction ID</p>
+                <p className="text-xs font-bold uppercase tracking-wider text-brand-navy/50">Transaction ID</p>
                 <p className="mt-0.5 break-all font-mono">{inv.transaction_id}</p>
               </div>
             ) : null}
           </section>
-          <footer className="border-t border-[#0B1F3A]/10 pt-4 text-center text-xs text-[#0B1F3A]/60">
-            Thank you for learning with Laambad. Questions about this payment? Contact us on WhatsApp {SODEMY_CONTACT.phonePrimaryTel} — see our{" "}
+          <footer className="border-t border-brand-navy/10 pt-4 text-center text-xs text-brand-navy/60">
+            Thank you for learning with Laambad. Questions about this payment? Contact us on WhatsApp {LAAMBAD_CONTACT.phonePrimaryTel} — see our{" "}
             <a href="/refund-policy" className="underline">
               refund policy
             </a>

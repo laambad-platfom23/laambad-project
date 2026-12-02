@@ -57,7 +57,7 @@ export default function WalletPage() {
                 <p className="text-sm text-white/70">Your balance</p>
                 <p className="text-4xl font-black tracking-tight">{money(d.balance)}</p>
               </div>
-              <Button asChild className="bg-[#E84A27] text-white hover:bg-[#D03F1F]">
+              <Button asChild className="bg-brand-orange text-white hover:bg-brand-orange-hover">
                 <Link href="/courses">Spend it on a course</Link>
               </Button>
             </CardContent>

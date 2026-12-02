@@ -446,7 +446,7 @@ export async function submitAttempt(
   let certificate_id: string | null = null;
   if (passed) {
     try {
-      const { completeCourseAndIssue } = await import("./misc");
+      const { completeCourseAndIssue } = await import("./certificates");
       certificate_id = (await completeCourseAndIssue(user.user_id, quiz.courseId))?.id ?? null;
     } catch {
       /* other requirements are not met yet */

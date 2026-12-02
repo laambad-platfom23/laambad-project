@@ -22,7 +22,7 @@ export function ProgramCover({ url, kind, className }: { url: string | null; kin
   const [broken, setBroken] = useState(false);
   const Icon = kind === "diploma" ? Layers : Route;
   return (
-    <div className={cn("relative overflow-hidden bg-[#0B1F3A]", className)}>
+    <div className={cn("relative overflow-hidden bg-brand-navy", className)}>
       {url && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -46,8 +46,8 @@ function Tag({ children, tone = "light" }: { children: React.ReactNode; tone?: "
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide shadow-sm",
-        tone === "light" && "bg-white/95 text-[#0B1F3A]",
-        tone === "brand" && "bg-[#E84A27] text-white",
+        tone === "light" && "bg-white/95 text-brand-navy",
+        tone === "brand" && "bg-brand-orange text-white",
         tone === "success" && "bg-success text-success-foreground"
       )}
     >
@@ -103,7 +103,7 @@ export function DiplomaCard({ b }: { b: Bundle }) {
               {save ? <span className="text-sm text-muted-foreground line-through">{money(b.courses_value, b.currency)}</span> : null}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0B1F3A] px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-[#E84A27] dark:bg-white dark:text-[#0B1F3A] dark:group-hover:bg-[#E84A27] dark:group-hover:text-white">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-navy px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-brand-orange dark:bg-white dark:text-brand-navy dark:group-hover:bg-brand-orange dark:group-hover:text-white">
             {b.owned ? "Open" : "View"} <ArrowRight className="h-4 w-4" />
           </span>
         </div>

@@ -68,11 +68,11 @@ function ForgotPasswordInner() {
 
   return (
     <div className="mx-auto w-full max-w-[400px]">
-      <div className="rounded-[1.75rem] border border-black/[0.04] bg-white p-7 shadow-[0_22px_55px_-20px_rgba(11,31,58,0.35)] dark:border-white/15 dark:bg-[#061528] sm:p-8">
+      <div className="rounded-[1.75rem] border border-black/[0.04] bg-white p-7 shadow-[0_22px_55px_-20px_rgba(11,31,58,0.35)] dark:border-white/15 dark:bg-brand-navy-deep sm:p-8">
         {step === "done" ? (
           <div className="text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
-            <h1 className="mt-3 text-xl font-bold text-[#0B1F3A] dark:text-white">Password changed</h1>
+            <h1 className="mt-3 text-xl font-bold text-brand-navy dark:text-white">Password changed</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               You can now sign in with your new password. For your safety you were signed out on every device.
             </p>
@@ -86,7 +86,7 @@ function ForgotPasswordInner() {
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand/10">
                 {step === "request" ? <Mail className="h-6 w-6 text-brand" /> : <KeyRound className="h-6 w-6 text-brand" />}
               </span>
-              <h1 className="mt-3 text-xl font-bold text-[#0B1F3A] dark:text-white">
+              <h1 className="mt-3 text-xl font-bold text-brand-navy dark:text-white">
                 {step === "request" ? "Forgot your password?" : "Set a new password"}
               </h1>
               <p className="mt-1.5 text-sm text-muted-foreground">
@@ -181,7 +181,7 @@ function ForgotPasswordInner() {
               </form>
             )}
 
-            <Link href="/login" className="mt-6 inline-flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-[#0B1F3A] hover:underline dark:text-white">
+            <Link href="/login" className="mt-6 inline-flex w-full items-center justify-center gap-1.5 text-[13px] font-semibold text-brand-navy hover:underline dark:text-white">
               <ArrowLeft className="h-4 w-4" /> Back to sign in
             </Link>
           </>

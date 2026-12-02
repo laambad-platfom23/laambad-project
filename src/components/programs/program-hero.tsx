@@ -15,11 +15,11 @@ export function ProgramHero({
   chips: string[];
 }) {
   return (
-    <section className="relative overflow-hidden bg-[#0B1F3A] text-white dark:bg-[#061528]">
+    <section className="relative overflow-hidden bg-brand-navy text-white dark:bg-brand-navy-deep">
       <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full border border-white/10" aria-hidden />
-      <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full border border-[#E84A27]/30" aria-hidden />
+      <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full border border-brand-orange/30" aria-hidden />
       <div className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
-        <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#FF8A66]">
+        <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-orange-light">
           <Icon className="h-4 w-4" /> {eyebrow}
         </p>
         <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-5xl">{title}</h1>

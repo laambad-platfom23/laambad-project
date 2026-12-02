@@ -105,7 +105,7 @@ export function Logo({
         <span className="flex flex-col leading-none">
           <span
             className={cn(
-              "font-extrabold tracking-tight text-[#0B1F3A]",
+              "font-extrabold tracking-tight text-brand-navy",
               s.title,
               dark && "text-white",
               !dark && !light && "dark:text-white",
@@ -115,10 +115,10 @@ export function Logo({
           </span>
           <span
             className={cn(
-              "mt-1 font-semibold uppercase tracking-[0.12em] text-[#E84A27]",
+              "mt-1 font-semibold uppercase tracking-[0.12em] text-brand-orange",
               s.sub,
-              dark && "text-[#FF6B45]",
-              !dark && !light && "dark:text-[#FF6B45]",
+              dark && "text-brand-orange-bright",
+              !dark && !light && "dark:text-brand-orange-bright",
             )}
           >
             E-learning platform

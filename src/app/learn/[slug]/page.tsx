@@ -399,7 +399,7 @@ function LearnCoursePageInner() {
     return (
       <div className="px-4 py-16 text-center text-muted-foreground">
         Invalid course link.{" "}
-        <Link href="/dashboard/my-courses" className="font-medium text-[#0B1F3A] underline dark:text-[#FF8A66]">
+        <Link href="/dashboard/my-courses" className="font-medium text-brand-navy underline dark:text-brand-orange-light">
           My courses
         </Link>
       </div>
@@ -432,7 +432,7 @@ function LearnCoursePageInner() {
           </p>
           <Button
             asChild
-            className="mt-6 bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-[#123252]"
+            className="mt-6 bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-brand-navy-soft"
           >
             <Link href={`/courses/${encodeURIComponent(slug)}`}>View course page</Link>
           </Button>
@@ -460,10 +460,10 @@ function LearnCoursePageInner() {
           access.
         </p>
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Button asChild className="bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-[#123252]">
+          <Button asChild className="bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-brand-navy-soft">
             <Link href={`/courses/${encodeURIComponent(slug)}`}>View course &amp; enroll</Link>
           </Button>
-          <Button asChild variant="outline" className="border-[#0B1F3A]/30 dark:border-white/35">
+          <Button asChild variant="outline" className="border-brand-navy/30 dark:border-white/35">
             <Link href="/dashboard/my-courses">My courses</Link>
           </Button>
         </div>
@@ -486,11 +486,11 @@ function LearnCoursePageInner() {
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Button
             asChild
-            className="bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-[#123252]"
+            className="bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover font-semibold text-white hover:bg-brand-navy-soft"
           >
             <Link href={`/courses/${encodeURIComponent(slug)}`}>Course page</Link>
           </Button>
-          <Button asChild variant="outline" className="border-[#0B1F3A]/30 dark:border-white/35">
+          <Button asChild variant="outline" className="border-brand-navy/30 dark:border-white/35">
             <Link href="/dashboard/my-courses">My courses</Link>
           </Button>
         </div>
@@ -502,7 +502,7 @@ function LearnCoursePageInner() {
     return (
       <div className="mx-auto max-w-lg px-4 py-20 text-center">
         <p className="text-muted-foreground">This course has no lessons yet.</p>
-        <Button asChild variant="outline" className="mt-4 border-[#0B1F3A]/30 dark:border-white/35">
+        <Button asChild variant="outline" className="mt-4 border-brand-navy/30 dark:border-white/35">
           <Link href="/dashboard/my-courses">Back to My courses</Link>
         </Button>
       </div>
@@ -572,7 +572,7 @@ function LearnCoursePageInner() {
       <aside
         className={cn(
           "hidden min-h-0 shrink-0 flex-col overflow-hidden lg:flex",
-          "lg:h-full lg:w-[min(100%,400px)] lg:max-w-[34vw] lg:border-r lg:border-[#0B1F3A]/12",
+          "lg:h-full lg:w-[min(100%,400px)] lg:max-w-[34vw] lg:border-r lg:border-brand-navy/12",
           "bg-white dark:bg-[#0c1829] dark:lg:border-white/15",
           "lg:shadow-[4px_0_32px_-16px_rgba(232,93,4,0.14)] dark:lg:shadow-[6px_0_40px_-16px_rgba(0,0,0,0.45)]",
         )}
@@ -582,7 +582,7 @@ function LearnCoursePageInner() {
 
       <main
         ref={mainRef}
-        className={cn("flex min-h-0 min-w-0 flex-1 flex-col lg:h-full lg:overflow-y-auto", "bg-[#f7f9fd] dark:bg-[#030A14]")}
+        className={cn("flex min-h-0 min-w-0 flex-1 flex-col lg:h-full lg:overflow-y-auto", "bg-[#f7f9fd] dark:bg-brand-navy-ink")}
       >
         <div className="mx-auto w-full max-w-[1180px] px-4 pb-12 pt-3 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-3 pb-2">
@@ -614,13 +614,13 @@ function LearnCoursePageInner() {
             <>
               <div
                 className={cn(
-                  "relative w-full max-w-full overflow-hidden rounded-2xl border border-[#0B1F3A]/10 bg-black shadow-[0_24px_56px_-28px_rgba(232,93,4,0.45)] ring-1 ring-black/5",
+                  "relative w-full max-w-full overflow-hidden rounded-2xl border border-brand-navy/10 bg-black shadow-[0_24px_56px_-28px_rgba(232,93,4,0.45)] ring-1 ring-black/5",
                   "dark:border-white/30 dark:shadow-[0_28px_64px_-24px_rgba(0,0,0,0.75)] dark:ring-white/10",
                 )}
               >
                 <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-px bg-white/20" />
                 {selected?.lesson.locked ? (
-                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-[#0B1F3A] px-6 text-center text-white">
+                  <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 bg-brand-navy px-6 text-center text-white">
                     <Lock className="h-10 w-10 text-white/70" aria-hidden />
                     <p className="text-lg font-semibold">This lesson is locked</p>
                     <p className="max-w-md text-sm text-white/75">
@@ -651,8 +651,8 @@ function LearnCoursePageInner() {
               <div
                 className={cn(
                   "mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3",
-                  "border-[#0B1F3A]/10 bg-white/85 shadow-[0_12px_40px_-20px_rgba(232,93,4,0.2)] backdrop-blur-md",
-                  "dark:border-white/25 dark:bg-[#061528] dark:shadow-[0_16px_48px_-24px_rgba(0,0,0,0.55)]",
+                  "border-brand-navy/10 bg-white/85 shadow-[0_12px_40px_-20px_rgba(232,93,4,0.2)] backdrop-blur-md",
+                  "dark:border-white/25 dark:bg-brand-navy-deep dark:shadow-[0_16px_48px_-24px_rgba(0,0,0,0.55)]",
                 )}
               >
                 <Button
@@ -662,8 +662,8 @@ function LearnCoursePageInner() {
                   disabled={!canGoPrevious}
                   onClick={handlePreviousLesson}
                   className={cn(
-                    "rounded-xl border-[#0B1F3A]/18 bg-white/95 text-[13px] text-[#0B1F3A] shadow-sm transition-all hover:bg-[#0B1F3A]/8",
-                    "dark:border-white/40 dark:bg-[#143d6e]/90 dark:text-[#FF8A66] dark:hover:bg-[#0B1F3A]/70 dark:hover:text-white",
+                    "rounded-xl border-brand-navy/18 bg-white/95 text-[13px] text-brand-navy shadow-sm transition-all hover:bg-brand-navy/8",
+                    "dark:border-white/40 dark:bg-[#143d6e]/90 dark:text-brand-orange-light dark:hover:bg-brand-navy/70 dark:hover:text-white",
                   )}
                 >
                   <ChevronLeft className="mr-1 h-4 w-4 opacity-70" aria-hidden />
@@ -674,8 +674,8 @@ function LearnCoursePageInner() {
                   disabled={completeMutation.isPending || !selected?.lesson || !!selected?.lesson.locked}
                   onClick={() => completeMutation.mutate()}
                   className={cn(
-                    "gap-1.5 rounded-xl bg-[#0B1F3A] px-6 text-sm font-bold text-white shadow-lg dark:bg-brand dark:hover:bg-brand-hover",
-                    "shadow-[#0B1F3A]/35 ring-1 ring-[#0B1F3A]/40 hover:bg-[#061528]",
+                    "gap-1.5 rounded-xl bg-brand-navy px-6 text-sm font-bold text-white shadow-lg dark:bg-brand dark:hover:bg-brand-hover",
+                    "shadow-brand-navy/35 ring-1 ring-brand-navy/40 hover:bg-brand-navy-deep",
                     "disabled:opacity-60 sm:min-w-[210px]",
                   )}
                 >
@@ -713,7 +713,7 @@ function LearnCoursePageInner() {
 
               {/* lesson title + tabs: Content · Notes · Q&A · Lesson resources (+ the section opened from "More") */}
               <div ref={tabsRef} className="scroll-mt-4 pt-5">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#0B1F3A]/65 dark:text-[#FF8A66]/85">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-navy/65 dark:text-brand-orange-light/85">
                   {selected?.section.title}
                 </p>
                 <h2 className="mt-1 text-lg font-semibold tracking-tight text-[#0f172a] dark:text-white sm:text-xl">
@@ -723,7 +723,7 @@ function LearnCoursePageInner() {
                   role="tablist"
                   aria-label="Lesson and course sections"
                   // phones: one row that scrolls sideways; large screens: every tab visible (wraps when needed)
-                  className="mt-3 flex gap-1 overflow-x-auto border-b border-[#0B1F3A]/10 [scrollbar-width:none] dark:border-white/15 lg:flex-wrap lg:gap-x-0.5 lg:overflow-visible [&::-webkit-scrollbar]:hidden"
+                  className="mt-3 flex gap-1 overflow-x-auto border-b border-brand-navy/10 [scrollbar-width:none] dark:border-white/15 lg:flex-wrap lg:gap-x-0.5 lg:overflow-visible [&::-webkit-scrollbar]:hidden"
                 >
                   {tabButtons.map((t) => {
                     const active = tab === t.key;
@@ -855,7 +855,7 @@ function MoreMenu({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="flex w-full items-center gap-3 rounded-xl bg-[#0B1F3A]/[0.04] px-4 py-3 text-left text-[15px] font-semibold text-[#0f172a] transition hover:bg-[#0B1F3A]/[0.08] dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+          className="flex w-full items-center gap-3 rounded-xl bg-brand-navy/[0.04] px-4 py-3 text-left text-[15px] font-semibold text-[#0f172a] transition hover:bg-brand-navy/[0.08] dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
         >
           <MoreHorizontal className="h-5 w-5 text-muted-foreground" />
           More

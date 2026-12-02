@@ -19,7 +19,7 @@ export function PageHeader({ icon: I, title, description, actions, className }: 
           <I className="h-6 w-6" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white">{title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-brand-navy dark:text-white">{title}</h1>
           {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
         </div>
       </div>
@@ -31,7 +31,7 @@ export function PageHeader({ icon: I, title, description, actions, className }: 
 /** Just the page title with its Laambad icon tile (for pages that lay out their own header). */
 export function PageTitle({ icon: I, children, className }: { icon: Icon; children: React.ReactNode; className?: string }) {
   return (
-    <h1 className={cn("flex items-center gap-3 text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white", className)}>
+    <h1 className={cn("flex items-center gap-3 text-2xl font-bold tracking-tight text-brand-navy dark:text-white", className)}>
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-[0_10px_24px_-12px_rgba(11,31,58,0.8)] dark:bg-brand-orange">
         <I className="h-5 w-5" />
       </span>
@@ -65,12 +65,12 @@ export const CreateButton = React.forwardRef<HTMLButtonElement, ButtonProps & { 
 /** Solid tiles (no gradients): the two logo colours, plus the status colours for good / warning / bad. */
 const TONES = {
   orange: "bg-brand-orange text-white",
-  navy: "bg-brand-navy text-white dark:bg-[#123252]",
+  navy: "bg-brand-navy text-white dark:bg-brand-navy-soft",
   green: "bg-success text-success-foreground",
   amber: "bg-warning text-warning-foreground",
   red: "bg-destructive text-destructive-foreground",
   /** kept so existing callers still compile; violet is not a Laambad colour, so it shows the brand navy */
-  violet: "bg-brand-navy text-white dark:bg-[#123252]",
+  violet: "bg-brand-navy text-white dark:bg-brand-navy-soft",
 } as const;
 export type Tone = keyof typeof TONES;
 
@@ -82,7 +82,7 @@ export function StatTile({ icon: I, label, value, hint, tone = "navy", className
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="mt-1 truncate text-2xl font-extrabold tabular-nums tracking-tight text-[#0B1F3A] dark:text-white">{value}</p>
+          <p className="mt-1 truncate text-2xl font-extrabold tabular-nums tracking-tight text-brand-navy dark:text-white">{value}</p>
           {hint ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p> : null}
         </div>
         <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm", TONES[tone])}>
@@ -99,8 +99,8 @@ export function Panel({ title, icon: I, action, children, className, bodyClassNa
     <section className={cn("overflow-hidden rounded-2xl border bg-card shadow-sm", className)}>
       {title ? (
         <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-[#0B1F3A] dark:text-white">
-            {I ? <I className="h-4 w-4 shrink-0 text-[#E84A27]" /> : null}
+          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
+            {I ? <I className="h-4 w-4 shrink-0 text-brand-orange" /> : null}
             <span className="truncate">{title}</span>
           </p>
           {action}

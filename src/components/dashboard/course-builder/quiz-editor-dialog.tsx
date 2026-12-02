@@ -517,7 +517,7 @@ export function QuizEditorDialog({
                 </Button>
                 {/* A25: copy questions from my other quizzes */}
                 <Button type="button" variant="ghost" onClick={() => setBankOpen(true)}>
-                  <Library className="h-4 w-4 text-[#E84A27]" /> From question bank
+                  <Library className="h-4 w-4 text-brand-orange" /> From question bank
                 </Button>
               </div>
               <QuestionBankDialog

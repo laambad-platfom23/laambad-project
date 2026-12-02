@@ -107,11 +107,11 @@ export function MobileSiteMenu({ className }: { className?: string }) {
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {/* ── account: the most important buttons first ── */}
           {user ? (
-            <div className="rounded-2xl bg-[#0B1F3A] p-4 text-white">
+            <div className="rounded-2xl bg-brand-navy p-4 text-white">
               <div className="flex items-center gap-3">
                 <Avatar className="h-11 w-11 ring-2 ring-white/20">
                   {user.avatar_url ? <AvatarImage src={user.avatar_url} alt="" className="object-cover" /> : null}
-                  <AvatarFallback className="bg-[#E84A27] text-sm font-bold text-white">{getInitials(user.name || "?")}</AvatarFallback>
+                  <AvatarFallback className="bg-brand-orange text-sm font-bold text-white">{getInitials(user.name || "?")}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
                   <p className="truncate font-bold">{user.name}</p>
@@ -121,27 +121,27 @@ export function MobileSiteMenu({ className }: { className?: string }) {
               <Link
                 href={home}
                 onClick={close}
-                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-[#E84A27] text-sm font-semibold text-white transition hover:bg-[#D03F1F]"
+                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-orange text-sm font-semibold text-white transition hover:bg-brand-orange-hover"
               >
                 <GraduationCap className="h-4 w-4" /> {staff ? "Open the dashboard" : "Continue learning"}
               </Link>
             </div>
           ) : (
-            <div className="space-y-2.5 rounded-2xl bg-[#0B1F3A] p-4 text-white">
+            <div className="space-y-2.5 rounded-2xl bg-brand-navy p-4 text-white">
               <p className="font-bold">Welcome to Laambad</p>
               <p className="-mt-1.5 text-xs text-white/70">Sign in to continue your courses, or create a free account.</p>
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Link
                   href="/login"
                   onClick={close}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#E84A27] text-sm font-semibold text-white transition hover:bg-[#D03F1F]"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-brand-orange text-sm font-semibold text-white transition hover:bg-brand-orange-hover"
                 >
                   <LogIn className="h-4 w-4" /> Sign in
                 </Link>
                 <Link
                   href="/register"
                   onClick={close}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-semibold text-[#0B1F3A] transition hover:bg-white/90"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-semibold text-brand-navy transition hover:bg-white/90"
                 >
                   <UserPlus className="h-4 w-4" /> Sign up
                 </Link>
@@ -162,7 +162,7 @@ export function MobileSiteMenu({ className }: { className?: string }) {
                 >
                   <q.icon className="h-4 w-4 text-brand" /> {q.label}
                   {"count" in q && q.count ? (
-                    <span className="ml-auto rounded-full bg-[#E84A27] px-1.5 text-[11px] font-bold text-white">{q.count}</span>
+                    <span className="ml-auto rounded-full bg-brand-orange px-1.5 text-[11px] font-bold text-white">{q.count}</span>
                   ) : null}
                 </Link>
               ))}
@@ -207,7 +207,7 @@ export function MobileSiteMenu({ className }: { className?: string }) {
                 <ShoppingCart className="h-[18px] w-[18px]" />
               </span>
               Cart
-              {cartCount ? <span className="ml-auto rounded-full bg-[#E84A27] px-2 text-xs font-bold text-white">{cartCount}</span> : null}
+              {cartCount ? <span className="ml-auto rounded-full bg-brand-orange px-2 text-xs font-bold text-white">{cartCount}</span> : null}
             </Link>
           ) : null}
         </div>
@@ -218,7 +218,7 @@ export function MobileSiteMenu({ className }: { className?: string }) {
             <Link
               href="/instructor/apply"
               onClick={close}
-              className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-[#E84A27] text-sm font-semibold text-[#E84A27] transition hover:bg-[#E84A27] hover:text-white"
+              className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-brand-orange text-sm font-semibold text-brand-orange transition hover:bg-brand-orange hover:text-white"
             >
               <GraduationCap className="h-4 w-4" /> Be Instructor
             </Link>

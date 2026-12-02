@@ -26,18 +26,18 @@ export function HeroRotatingTitle() {
 
   return (
     <span className="block text-pretty">
-      <span className="block font-extrabold tracking-[-0.02em] text-[#0B1F3A] drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] dark:text-white dark:drop-shadow-none">
+      <span className="block font-extrabold tracking-[-0.02em] text-brand-navy drop-shadow-[0_1px_0_rgba(255,255,255,0.8)] dark:text-white dark:drop-shadow-none">
         <span className="sm:hidden">Laambad</span>
         <span className="hidden sm:inline">Laambad E-learning platform</span>
       </span>
 
-      <span className="mt-1 block font-extrabold tracking-[-0.015em] text-[#E84A27] dark:text-[#FF6B45] sm:mt-1.5">
+      <span className="mt-1 block font-extrabold tracking-[-0.015em] text-brand-orange dark:text-brand-orange-bright sm:mt-1.5">
         <span className="relative inline-block min-h-[1.15em] min-w-[14ch] align-baseline">
           {WORDS.map((w, i) => (
             <span
               key={w}
               className={cn(
-                "absolute left-0 top-0 whitespace-nowrap font-extrabold text-[#E84A27] dark:text-[#FF6B45]",
+                "absolute left-0 top-0 whitespace-nowrap font-extrabold text-brand-orange dark:text-brand-orange-bright",
                 "transition-all duration-500 ease-out",
                 i === active
                   ? "translate-y-0 opacity-100"

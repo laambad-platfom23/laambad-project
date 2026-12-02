@@ -38,8 +38,8 @@ export function ShoppingCartSheet({
           className={cn(
             "relative rounded-full p-2",
             variant === "gold"
-              ? "text-[#0B1F3A] hover:bg-[#0B1F3A]/10"
-              : "text-foreground hover:bg-muted dark:text-[#EEF2F9]/90 dark:hover:bg-[#123252]/15 dark:hover:text-white",
+              ? "text-brand-navy hover:bg-brand-navy/10"
+              : "text-foreground hover:bg-muted dark:text-[#EEF2F9]/90 dark:hover:bg-brand-navy-soft/15 dark:hover:text-white",
             className
           )}
           aria-label={count > 0 ? `Shopping cart, ${count} items` : "Shopping cart"}

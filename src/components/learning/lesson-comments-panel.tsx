@@ -48,20 +48,20 @@ export function LessonCommentsPanel({ lessonId }: { lessonId: string }) {
     <div className={cn("flex gap-3", child && "mt-3")}>
       <Avatar className={cn("shrink-0", child ? "h-8 w-8" : "h-10 w-10")}>
         {c.author_avatar_url ? <AvatarImage src={c.author_avatar_url} alt={c.author_name} className="object-cover" /> : null}
-        <AvatarFallback className="bg-[#0B1F3A]/10 text-xs font-semibold text-[#0B1F3A]">{getInitials(c.author_name)}</AvatarFallback>
+        <AvatarFallback className="bg-brand-navy/10 text-xs font-semibold text-brand-navy">{getInitials(c.author_name)}</AvatarFallback>
       </Avatar>
       <div className="min-w-0 flex-1">
-        <div className={cn("rounded-2xl px-3.5 py-2.5", c.is_instructor ? "bg-[#E84A27]/[0.07] ring-1 ring-[#E84A27]/20" : "bg-muted/60")}>
+        <div className={cn("rounded-2xl px-3.5 py-2.5", c.is_instructor ? "bg-brand-orange/[0.07] ring-1 ring-brand-orange/20" : "bg-muted/60")}>
           <p className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
             {c.author_name}
-            {c.is_instructor ? <span className="rounded-full bg-[#E84A27] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Instructor</span> : null}
+            {c.is_instructor ? <span className="rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Instructor</span> : null}
             <span className="text-xs font-normal text-muted-foreground">{when(c.created_at)}</span>
           </p>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed">{c.body}</p>
         </div>
         <div className="mt-1 flex gap-3 pl-2 text-xs font-semibold text-muted-foreground">
           {!child ? (
-            <button type="button" className="hover:text-[#E84A27]" onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}>
+            <button type="button" className="hover:text-brand-orange" onClick={() => setReplyTo(replyTo === c.id ? null : c.id)}>
               Reply
             </button>
           ) : null}
@@ -107,7 +107,7 @@ export function LessonCommentsPanel({ lessonId }: { lessonId: string }) {
     <div className="space-y-5">
       <div>
         <h3 className="flex items-center gap-2 text-lg font-bold">
-          <MessageCircle className="h-5 w-5 text-[#E84A27]" /> Lesson discussion
+          <MessageCircle className="h-5 w-5 text-brand-orange" /> Lesson discussion
         </h3>
         <p className="text-sm text-muted-foreground">Talk about this lesson with the other students. A question for the instructor? Use the Q&amp;A tab.</p>
       </div>
@@ -120,7 +120,7 @@ export function LessonCommentsPanel({ lessonId }: { lessonId: string }) {
       >
         <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} maxLength={3000} placeholder="Share a thought, a tip or what you learned…" />
         <div className="flex justify-end">
-          <Button type="submit" disabled={!draft.trim() || send.isPending} className="bg-[#E84A27] hover:bg-[#d63f1e]">
+          <Button type="submit" disabled={!draft.trim() || send.isPending} className="bg-brand-orange hover:bg-[#d63f1e]">
             {send.isPending && !replyTo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Post comment
           </Button>
         </div>

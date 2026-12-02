@@ -75,9 +75,9 @@ export default function CertificatesPage() {
                   className="group relative flex flex-col overflow-hidden rounded-2xl border bg-card shadow-[0_10px_30px_-18px_rgba(11,31,58,0.45)] transition hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-18px_rgba(11,31,58,0.5)]"
                 >
                   <div className="relative overflow-hidden bg-brand-navy px-5 pb-8 pt-5 text-white">
-                    <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full border-[14px] border-[#E84A27]/25" />
-                    <div className="pointer-events-none absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-[#E84A27]/15" />
-                    <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#FF8A66]">Certificate of completion</p>
+                    <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full border-[14px] border-brand-orange/25" />
+                    <div className="pointer-events-none absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-brand-orange/15" />
+                    <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-brand-orange-light">Certificate of completion</p>
                     <h3 className="relative mt-2 line-clamp-2 min-h-[2.6em] text-lg font-bold leading-snug" title={title}>
                       {title}
                     </h3>
@@ -95,14 +95,14 @@ export default function CertificatesPage() {
                     <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
                       <Link
                         href={`/dashboard/certificates/${cert.id}`}
-                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E84A27] px-3 text-sm font-semibold text-white hover:bg-[#d63f1e]"
+                        className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-orange px-3 text-sm font-semibold text-white hover:bg-[#d63f1e]"
                       >
                         <Award className="h-4 w-4" /> View certificate
                       </Link>
                       <button
                         type="button"
                         onClick={() => share(cert.verification_id)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold hover:border-[#E84A27]/50 hover:text-[#E84A27]"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold hover:border-brand-orange/50 hover:text-brand-orange"
                         title="Copy the link to check this certificate"
                       >
                         <Link2 className="h-4 w-4" /> Share
@@ -110,7 +110,7 @@ export default function CertificatesPage() {
                       {slug ? (
                         <Link
                           href={`/courses/${encodeURIComponent(slug)}`}
-                          className="inline-flex h-9 items-center rounded-xl border px-3 text-sm font-semibold hover:border-[#0B1F3A]/40"
+                          className="inline-flex h-9 items-center rounded-xl border px-3 text-sm font-semibold hover:border-brand-navy/40"
                           title="Open the course"
                         >
                           Course

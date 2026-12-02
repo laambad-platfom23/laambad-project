@@ -8,6 +8,8 @@ import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
 import * as books from "@/server/services/books";
+import { parseBody } from "@/server/validation";
+import { manualPaymentBody, waafiPaymentBody } from "@/server/validation/payments";
 import { type RouteContext, readJson } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -42,13 +44,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^bundles\/[^/]+\/pay\/waafi$/) && method === "POST") {
     const user = await requireAuth(req);
     await auth.requireVerifiedEmail(user);
-    const body = await readJson<{ phone?: string }>(req);
+    const body = parseBody(waafiPaymentBody, await readJson(req));
     return json(await bundles.payWithWaafi(user, v1.split("/")[1], body ?? {}));
   }
   if (v1.match(/^bundles\/[^/]+\/pay\/manual$/) && method === "POST") {
     const user = await requireAuth(req);
     await auth.requireVerifiedEmail(user);
-    const body = await readJson<{ sender_phone?: string; reference?: string }>(req);
+    const body = parseBody(manualPaymentBody, await readJson(req));
     return json(await bundles.requestManual(user, v1.split("/")[1], body ?? {}), 201);
   }
   if (v1 === "admin/bundles" && method === "POST") {

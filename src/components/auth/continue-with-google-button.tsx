@@ -26,8 +26,8 @@ export function ContinueWithGoogleButton({ className, next, label = "Continue wi
       variant="outline"
       disabled={busy}
       className={cn(
-        "h-11 w-full gap-2 border border-[#0B1F3A]/25 bg-white font-semibold text-[#0B1F3A] shadow-sm",
-        "hover:bg-[#F5F8FD] dark:border-white/40 dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/95",
+        "h-11 w-full gap-2 border border-brand-navy/25 bg-white font-semibold text-brand-navy shadow-sm",
+        "hover:bg-[#F5F8FD] dark:border-white/40 dark:bg-white dark:text-brand-navy dark:hover:bg-white/95",
         className
       )}
       onClick={() => {

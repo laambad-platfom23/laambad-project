@@ -50,9 +50,9 @@ function HeroBackdropDark() {
         <rect width="1600" height="900" fill="url(#hero-fine)" />
         <rect width="1600" height="900" fill="url(#hero-diag)" opacity="0.85" />
       </svg>
-      <div className="absolute -left-28 top-12 h-64 w-64 rounded-full bg-[#E84A27]/9 hidden" />
-      <div className="absolute -right-24 bottom-8 h-72 w-72 rounded-full bg-[#E84A27]/8 hidden" />
-      <div className="absolute bottom-0 left-1/3 h-px w-1/3 bg-[#E84A27]/15" />
+      <div className="absolute -left-28 top-12 h-64 w-64 rounded-full bg-brand-orange/9 hidden" />
+      <div className="absolute -right-24 bottom-8 h-72 w-72 rounded-full bg-brand-orange/8 hidden" />
+      <div className="absolute bottom-0 left-1/3 h-px w-1/3 bg-brand-orange/15" />
     </div>
   );
 }

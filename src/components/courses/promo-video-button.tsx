@@ -36,9 +36,9 @@ export function PromoVideoButton({ url, title }: { url: string; title: string })
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-[#0B1F3A] shadow-lg transition hover:bg-white hover:shadow-xl"
+        className="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-brand-navy shadow-lg transition hover:bg-white hover:shadow-xl"
       >
-        <PlayCircle className="h-5 w-5 text-[#E84A27]" /> Watch preview
+        <PlayCircle className="h-5 w-5 text-brand-orange" /> Watch preview
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl overflow-hidden border-0 bg-black p-0">

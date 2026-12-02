@@ -156,7 +156,7 @@ export default function BackupsPage() {
             <Button variant="outline" onClick={() => setAsking(false)}>
               Cancel
             </Button>
-            <Button className="bg-[#E84A27] text-white hover:bg-[#d63f1e]" disabled={run.isPending || reason.trim().length < 3} onClick={() => run.mutate()}>
+            <Button className="bg-brand-orange text-white hover:bg-[#d63f1e]" disabled={run.isPending || reason.trim().length < 3} onClick={() => run.mutate()}>
               {run.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <DatabaseBackup className="h-4 w-4" />} Start the backup
             </Button>
           </div>

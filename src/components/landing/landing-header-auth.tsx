@@ -45,7 +45,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
       <div
         className={cn(
           "h-9 w-[7.25rem] shrink-0 animate-pulse rounded-full",
-          gold ? "bg-[#0B1F3A]/15" : navBlue ? "bg-white/15" : "bg-gray-200/80 dark:bg-gray-800"
+          gold ? "bg-brand-navy/15" : navBlue ? "bg-white/15" : "bg-gray-200/80 dark:bg-gray-800"
         )}
         aria-hidden
       />
@@ -64,7 +64,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
         className={cn(
           "group inline-flex h-9 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-3 text-sm font-semibold transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
-          gold && "text-[#0B1F3A] hover:bg-[#0B1F3A]/10",
+          gold && "text-brand-navy hover:bg-brand-navy/10",
           navBlue && "text-white hover:bg-white/15",
           !gold && !navBlue && "text-foreground hover:bg-accent"
         )}
@@ -72,7 +72,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
         <Avatar
           className={cn(
             "h-8 w-8 border transition-colors group-hover:border-brand",
-            gold && "border-[#0B1F3A]/30",
+            gold && "border-brand-navy/30",
             navBlue && "border-white/35",
             !gold && !navBlue && "border-border"
           )}
@@ -81,7 +81,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
           <AvatarFallback
             className={cn(
               "text-xs font-semibold",
-              gold ? "bg-[#0B1F3A]/15 text-[#0B1F3A]" : navBlue ? "bg-white/15 text-white" : "bg-brand-soft text-brand"
+              gold ? "bg-brand-navy/15 text-brand-navy" : navBlue ? "bg-white/15 text-white" : "bg-brand-soft text-brand"
             )}
           >
             {getInitials(user.name || "?")}
@@ -99,10 +99,10 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
         size="sm"
         className={cn(
           "rounded-full border px-4 font-semibold shadow-sm transition sm:px-5",
-          gold && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90",
+          gold && "border-brand-navy bg-brand-navy text-white hover:bg-brand-navy/90",
           navBlue &&
-            "border-white bg-white text-[#0B1F3A] hover:bg-white/90 dark:border-white dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/90",
-          !gold && !navBlue && "border-[#0B1F3A] bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90"
+            "border-white bg-white text-brand-navy hover:bg-white/90 dark:border-white dark:bg-white dark:text-brand-navy dark:hover:bg-white/90",
+          !gold && !navBlue && "border-brand-navy bg-brand-navy text-white hover:bg-brand-navy/90"
         )}
         asChild
       >
@@ -112,9 +112,9 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
       <Button
         size="sm"
         className={cn(
-          "group hidden rounded-full border border-[#E84A27] bg-[#E84A27] px-5 font-semibold text-white md:inline-flex",
-          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-[#D03F1F] hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
-          "focus-visible:ring-2 focus-visible:ring-[#FF8A66] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1F3A]"
+          "group hidden rounded-full border border-brand-orange bg-brand-orange px-5 font-semibold text-white md:inline-flex",
+          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-orange-hover hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
+          "focus-visible:ring-2 focus-visible:ring-brand-orange-light focus-visible:ring-offset-2 focus-visible:ring-offset-brand-navy"
         )}
         asChild
       >

@@ -5,7 +5,7 @@
 import { json, paginated } from "@/lib/api/response";
 import { requireAuth, requirePerm } from "@/lib/auth/request";
 import * as dashboard from "@/server/services/dashboard";
-import * as misc from "@/server/services/misc";
+import * as userAdmin from "@/server/services/user-admin";
 import * as instructor from "@/server/services/instructor";
 import * as presence from "@/server/services/presence";
 import * as studentNav from "@/server/services/student-nav";
@@ -18,7 +18,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requirePerm(user, "users.read");
     const { page, pageSize } = pageParams(url);
-    const result = await misc.listUsers(page, pageSize, {
+    const result = await userAdmin.listUsers(page, pageSize, {
       q: url.searchParams.get("q") ?? undefined,
       role: url.searchParams.get("role") ?? undefined,
     });
@@ -27,14 +27,14 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path.match(/^users\/[^/]+$/) && method === "GET") {
     const user = await requireAuth(req);
     requirePerm(user, "users.read");
-    return json(await misc.getUser(path.split("/")[1]));
+    return json(await userAdmin.getUser(path.split("/")[1]));
   }
   if (path.match(/^users\/[^/]+\/role$/) && method === "PATCH") {
     const user = await requireAuth(req);
     requirePerm(user, "users.write");
     const body = await readJson<{ role: string; role_slug?: string }>(req);
     return json(
-      await misc.updateUserRole(path.split("/")[1], body.role_slug || body.role)
+      await userAdmin.updateUserRole(path.split("/")[1], body.role_slug || body.role)
     );
   }
   if (path.match(/^users\/[^/]+\/active$/) && method === "PATCH") {
@@ -42,7 +42,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     requirePerm(user, "users.write");
     const body = await readJson<{ active?: boolean; is_active?: boolean }>(req);
     return json(
-      await misc.setUserActive(
+      await userAdmin.setUserActive(
         path.split("/")[1],
         body.active ?? body.is_active ?? true
       )
@@ -53,7 +53,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requirePerm(user, "users.write");
     const body = await readJson<{ password?: string }>(req);
-    return json(await misc.setUserPassword(path.split("/")[1], body.password));
+    return json(await userAdmin.setUserPassword(path.split("/")[1], body.password));
   }
 
   // dashboard

@@ -34,7 +34,7 @@ export function EnrolledCourseCoverImage({ description, coverUrl }: { descriptio
 
   if (!raw) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-muted dark:bg-[#061528]">
+      <div className="flex h-full w-full items-center justify-center bg-muted dark:bg-brand-navy-deep">
         <BookOpen className="h-10 w-10 text-muted-foreground/35 sm:h-12 sm:w-12" strokeWidth={1.25} />
       </div>
     );
@@ -46,7 +46,7 @@ export function EnrolledCourseCoverImage({ description, coverUrl }: { descriptio
 
   if (!src || failed || broken) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-muted dark:bg-[#061528]">
+      <div className="flex h-full w-full items-center justify-center bg-muted dark:bg-brand-navy-deep">
         <BookOpen className="h-10 w-10 text-muted-foreground/35 sm:h-12 sm:w-12" strokeWidth={1.25} />
       </div>
     );

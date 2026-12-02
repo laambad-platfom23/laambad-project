@@ -659,7 +659,7 @@ export async function gradeSubmission(user: AuthUser, submissionId: string, inpu
   let certificate_issued = false;
   if (grade >= (pass ?? 0)) {
     try {
-      const { completeCourseAndIssue } = await import("./misc");
+      const { completeCourseAndIssue } = await import("./certificates");
       certificate_issued = !!(await completeCourseAndIssue(s.studentId, s.assignment.courseId));
     } catch {
       /* other requirements are not met yet */

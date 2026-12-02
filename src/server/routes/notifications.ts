@@ -5,10 +5,8 @@
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, noContent, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
-import * as auth from "@/server/services/auth";
-import * as misc from "@/server/services/misc";
+import * as notifications from "@/server/services/notifications";
 import * as systemAdmin from "@/server/services/system-admin";
-import * as reminders from "@/server/services/reminders";
 import { checkUnsubscribeToken } from "@/server/notify";
 import { isUuid } from "@/lib/uuid";
 import { prisma } from "@/lib/db";
@@ -41,16 +39,16 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "notifications" && method === "GET") {
     const user = await optionalAuth(req);
     if (!user) return json([]);
-    return json(await misc.listNotifications(user.user_id));
+    return json(await notifications.listNotifications(user.user_id));
   }
 
   // notifications
   if (v1 === "notifications" && method === "GET") {
     const user = await requireAuth(req);
-    if (!url.searchParams.get("page")) return json(await misc.listNotifications(user.user_id));
+    if (!url.searchParams.get("page")) return json(await notifications.listNotifications(user.user_id));
     const { page, pageSize } = pageParams(url);
     return json(
-      await misc.pagedNotifications(user.user_id, {
+      await notifications.pagedNotifications(user.user_id, {
         page,
         pageSize: url.searchParams.get("page_size") ? pageSize : 12,
         unreadOnly: url.searchParams.get("unread") === "1",
@@ -59,16 +57,16 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "notifications/unread-count" && method === "GET") {
     const user = await requireAuth(req);
-    return json(await misc.unreadNotificationCount(user.user_id));
+    return json(await notifications.unreadNotificationCount(user.user_id));
   }
   if (v1.match(/^notifications\/[^/]+\/read$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    await misc.markNotificationRead(user.user_id, v1.split("/")[1]);
+    await notifications.markNotificationRead(user.user_id, v1.split("/")[1]);
     return noContent();
   }
   if (v1 === "notifications/read-all" && method === "POST") {
     const user = await requireAuth(req);
-    await misc.markAllNotificationsRead(user.user_id);
+    await notifications.markAllNotificationsRead(user.user_id);
     return noContent();
   }
   if (v1 === "admin/notification-center" && method === "GET") {

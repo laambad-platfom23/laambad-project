@@ -63,7 +63,7 @@ export default function DiplomasPage() {
             <p className="font-bold">Prefer a guided order?</p>
             <p className="text-sm text-muted-foreground">Learning paths take you through the courses step by step.</p>
           </div>
-          <Link href="/learning-paths" className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0B1F3A] px-5 py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-[#0B1F3A] hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-[#0B1F3A]">
+          <Link href="/learning-paths" className="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-navy px-5 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-brand-navy">
             See learning paths <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

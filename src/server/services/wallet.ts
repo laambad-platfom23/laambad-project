@@ -18,7 +18,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { fromMinor, toMinor } from "@/server/money";
 import { decodeHtmlEntities } from "@/lib/html-entities";
-import { activateEnrollment, adminSetPaymentStatus, checkoutAmount } from "@/server/services/misc";
+import { activateEnrollment, adminSetPaymentStatus, checkoutAmount } from "./payments";
 import * as coupons from "@/server/services/coupons";
 import * as prerequisites from "@/server/services/prerequisites";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
 import { MessageCircle } from "lucide-react";
-import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
 
 const CONSENT_KEY = "lb_consent";
 
@@ -68,7 +68,7 @@ export function MarketingAnalytics() {
         </>
       ) : null}
       {consent === null ? (
-        <div className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-xl rounded-2xl border bg-white p-4 text-sm text-[#0B1F3A] shadow-2xl dark:bg-[#0c1829] dark:text-white sm:inset-x-auto sm:left-4">
+        <div className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-xl rounded-2xl border bg-white p-4 text-sm text-brand-navy shadow-2xl dark:bg-[#0c1829] dark:text-white sm:inset-x-auto sm:left-4">
           <p className="font-semibold">Cookies on Laambad</p>
           <p className="mt-1 text-muted-foreground">
             We use cookies to measure visits and improve our ads (Meta and Google). You can say no — the site works the same.{" "}
@@ -80,7 +80,7 @@ export function MarketingAnalytics() {
             <button type="button" onClick={() => decide("denied")} className="h-9 rounded-lg border px-3 font-semibold hover:bg-muted">
               No thanks
             </button>
-            <button type="button" onClick={() => decide("granted")} className="h-9 rounded-lg bg-[#E84A27] px-4 font-semibold text-white hover:bg-[#d63f1e]">
+            <button type="button" onClick={() => decide("granted")} className="h-9 rounded-lg bg-brand-orange px-4 font-semibold text-white hover:bg-[#d63f1e]">
               Accept
             </button>
           </div>
@@ -118,7 +118,7 @@ export function WhatsappSupport() {
   const text = encodeURIComponent("Salaan Laambad, waxaan u baahanahay caawimaad.");
   return (
     <a
-      href={`${SODEMY_CONTACT.whatsappUrl}?text=${text}`}
+      href={`${LAAMBAD_CONTACT.whatsappUrl}?text=${text}`}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Chat with Laambad support on WhatsApp"
@@ -126,7 +126,7 @@ export function WhatsappSupport() {
       className="group fixed bottom-5 right-5 z-[60] flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_10px_30px_-8px_rgba(37,211,102,0.8)] transition hover:scale-105 print:hidden"
     >
       <MessageCircle className="h-7 w-7" fill="currentColor" />
-      <span className="pointer-events-none absolute right-16 hidden whitespace-nowrap rounded-lg bg-[#0B1F3A] px-3 py-1.5 text-sm font-semibold opacity-0 shadow-lg transition group-hover:opacity-100 sm:block">
+      <span className="pointer-events-none absolute right-16 hidden whitespace-nowrap rounded-lg bg-brand-navy px-3 py-1.5 text-sm font-semibold opacity-0 shadow-lg transition group-hover:opacity-100 sm:block">
         Need help? Chat with us
       </span>
     </a>

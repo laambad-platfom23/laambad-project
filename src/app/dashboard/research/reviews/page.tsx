@@ -24,7 +24,7 @@ import type { ResearchPaper } from "@/types";
 
 const STATUS_CFG: Record<string, { label: string; variant: "success" | "warning" | "outline" | "secondary" | "destructive"; dot: string }> = {
   draft: { label: "Draft", variant: "outline", dot: "bg-gray-400" },
-  submitted: { label: "Submitted", variant: "secondary", dot: "bg-[#0B1F3A]" },
+  submitted: { label: "Submitted", variant: "secondary", dot: "bg-brand-navy" },
   in_review: { label: "In Review", variant: "warning", dot: "bg-amber-500" },
   approved: { label: "Published", variant: "success", dot: "bg-emerald-500" },
   rejected: { label: "Rejected", variant: "destructive", dot: "bg-red-500" },

@@ -42,7 +42,7 @@ export default function VerifyCertificatePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1F3A] p-4">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-brand-navy p-4">
         <div className="w-full max-w-md space-y-4">
           <Skeleton className="h-40 rounded-2xl" />
           <Skeleton className="h-64 rounded-2xl" />
@@ -56,7 +56,7 @@ export default function VerifyCertificatePage() {
     const day = (iso?: string) =>
       iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—";
     return (
-      <div className="min-h-screen bg-slate-50 px-4 py-8 dark:bg-[#0B1F3A] sm:py-12">
+      <div className="min-h-screen bg-slate-50 px-4 py-8 dark:bg-brand-navy sm:py-12">
         <div className="mx-auto max-w-5xl space-y-6">
           {/* Phase 2: what a QR scan must show first — who, which programme, when, with their photo */}
           <div className="mx-auto max-w-xl overflow-hidden rounded-3xl border bg-white shadow-xl dark:border-white/10 dark:bg-[#132948]">
@@ -66,12 +66,12 @@ export default function VerifyCertificatePage() {
             <div className="flex flex-col items-center gap-3 p-6 text-center sm:p-8">
               <Avatar className="h-28 w-28 ring-4 ring-emerald-500/30">
                 {cert.student_photo ? <AvatarImage src={cert.student_photo} alt="" className="object-cover" /> : null}
-                <AvatarFallback className="bg-[#0B1F3A] text-3xl font-bold text-white">{getInitials(name || "?")}</AvatarFallback>
+                <AvatarFallback className="bg-brand-navy text-3xl font-bold text-white">{getInitials(name || "?")}</AvatarFallback>
               </Avatar>
               <div>
-                <p className="text-2xl font-extrabold text-[#0B1F3A] dark:text-white">{name}</p>
+                <p className="text-2xl font-extrabold text-brand-navy dark:text-white">{name}</p>
                 <p className="mt-1 text-sm text-muted-foreground">has successfully completed</p>
-                <p className="mt-1 text-lg font-bold leading-snug text-[#0B1F3A] dark:text-white">{cert.course_title ?? cert.course?.title}</p>
+                <p className="mt-1 text-lg font-bold leading-snug text-brand-navy dark:text-white">{cert.course_title ?? cert.course?.title}</p>
               </div>
               <dl className="mt-2 grid w-full grid-cols-1 gap-3 text-left text-sm sm:grid-cols-2">
                 <div className="flex items-center gap-3 rounded-xl bg-muted/50 p-3">
@@ -110,7 +110,7 @@ export default function VerifyCertificatePage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#0B1F3A] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-brand-navy p-4">
       <div className="w-full max-w-md">
         <Card className="overflow-hidden shadow-2xl border-none">
           {/* Header */}

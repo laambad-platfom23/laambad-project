@@ -265,7 +265,7 @@ export function RegisterForm() {
                   type="checkbox"
                   checked={accepted}
                   onChange={(e) => setAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand-orange"
                   required
                 />
                 <span>

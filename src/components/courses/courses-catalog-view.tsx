@@ -119,7 +119,7 @@ function applySort(list: Course[], sort: string): Course[] {
 export function CoursesCatalogSkeleton() {
   return (
     <div className="min-h-[50vh]">
-      <div className="relative overflow-hidden border-b border-white/10 bg-[#0B1F3A] px-4 py-10 sm:px-6 sm:py-12">
+      <div className="relative overflow-hidden border-b border-white/10 bg-brand-navy px-4 py-10 sm:px-6 sm:py-12">
         <div className="mx-auto max-w-7xl">
           <Skeleton className="h-4 w-28 rounded bg-white/20" />
           <Skeleton className="mt-4 h-11 max-w-lg rounded-lg bg-white/20" />
@@ -222,13 +222,13 @@ export function CoursesCatalogView() {
   return (
     <div className="min-h-[60vh]">
       {/* Hero — grid texture, glow orbs, balanced layout */}
-      <section className="relative overflow-hidden border-b border-white/10 bg-[#0B1F3A] text-white">
+      <section className="relative overflow-hidden border-b border-white/10 bg-brand-navy text-white">
         <div
           className="pointer-events-none absolute inset-0 bg-white/[0.03]"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-[#E84A27]/15 hidden motion-safe:animate-hero-glow"
+          className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-brand-orange/15 hidden motion-safe:animate-hero-glow"
           aria-hidden
         />
         <div
@@ -239,8 +239,8 @@ export function CoursesCatalogView() {
         <div className="relative mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-11 lg:py-12">
           <div className="lg:grid lg:grid-cols-[1fr_min(22rem,100%)] lg:items-center lg:gap-10">
             <div className="motion-safe:animate-fade-in-up">
-              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-[#FF6B45]">
-                <GraduationCap className="h-3.5 w-3.5 text-[#FF6B45] motion-safe:animate-hero-live" aria-hidden />
+              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.22em] text-brand-orange-bright">
+                <GraduationCap className="h-3.5 w-3.5 text-brand-orange-bright motion-safe:animate-hero-live" aria-hidden />
                 Course catalog
               </p>
               <h1 className="mt-3 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl lg:text-[2.35rem] lg:leading-tight">
@@ -253,7 +253,7 @@ export function CoursesCatalogView() {
             </div>
             <div className="mt-8 flex flex-wrap gap-3 lg:mt-0 lg:flex-col lg:items-stretch">
               <div className="flex min-w-[10rem] flex-1 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.07] px-4 py-3 backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.1] motion-safe:animate-fade-in-up sm:flex-initial">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E84A27]/20 text-[#FF6B45]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-orange/20 text-brand-orange-bright">
                   <GraduationCap className="h-5 w-5" aria-hidden />
                 </div>
                 <div>
@@ -267,7 +267,7 @@ export function CoursesCatalogView() {
                 className="flex min-w-[10rem] flex-1 items-center gap-3 rounded-xl border border-white/15 bg-white/[0.07] px-4 py-3 backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.1] motion-safe:animate-fade-in-up sm:flex-initial"
                 style={{ animationDelay: "0.1s" }}
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#E84A27]/20 text-[#FF6B45]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-orange/20 text-brand-orange-bright">
                   <SlidersHorizontal className="h-5 w-5" aria-hidden />
                 </div>
                 <div>
@@ -285,13 +285,13 @@ export function CoursesCatalogView() {
       <div className="relative z-10 mx-auto max-w-7xl px-4 pb-12 pt-5 sm:px-6 sm:pb-14 sm:pt-6">
         <div
           className={cn(
-            "mb-6 flex flex-col gap-3 rounded-2xl border border-[#0B1F3A]/12 bg-white/95 p-3 shadow-[0_12px_40px_-12px_rgba(11,31,58,0.18)] backdrop-blur-sm dark:border-white/20 dark:bg-[#132948]/95 dark:shadow-[0_16px_48px_-16px_rgba(0,0,0,0.45)]",
+            "mb-6 flex flex-col gap-3 rounded-2xl border border-brand-navy/12 bg-white/95 p-3 shadow-[0_12px_40px_-12px_rgba(11,31,58,0.18)] backdrop-blur-sm dark:border-white/20 dark:bg-[#132948]/95 dark:shadow-[0_16px_48px_-16px_rgba(0,0,0,0.45)]",
             "sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:p-4",
           )}
         >
           <div className="relative min-w-0 flex-1 md:min-w-[16rem]">
             <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B1F3A]/50 dark:text-white/70"
+              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-navy/50 dark:text-white/70"
               aria-hidden
             />
             <Input
@@ -300,9 +300,9 @@ export function CoursesCatalogView() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className={cn(
-                "h-11 rounded-xl border-[#0B1F3A]/18 bg-[#f5f8fd] pl-10 shadow-inner shadow-[#0B1F3A]/[0.04] dark:border-white/25 dark:bg-[#1a3f6b]/80",
+                "h-11 rounded-xl border-brand-navy/18 bg-[#f5f8fd] pl-10 shadow-inner shadow-brand-navy/[0.04] dark:border-white/25 dark:bg-[#1a3f6b]/80",
                 "text-[#0f172a] placeholder:text-[#64748b] dark:text-white dark:placeholder:text-white/45",
-                "focus-visible:ring-2 focus-visible:ring-[#0B1F3A]/25 dark:focus-visible:ring-[#E84A27]/25",
+                "focus-visible:ring-2 focus-visible:ring-brand-navy/25 dark:focus-visible:ring-brand-orange/25",
               )}
               autoComplete="off"
               aria-label="Search courses"
@@ -310,13 +310,13 @@ export function CoursesCatalogView() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <span className="hidden items-center gap-1.5 pr-1 text-[10px] font-bold uppercase tracking-wider text-[#0B1F3A]/55 dark:text-white/75 sm:inline-flex">
+            <span className="hidden items-center gap-1.5 pr-1 text-[10px] font-bold uppercase tracking-wider text-brand-navy/55 dark:text-white/75 sm:inline-flex">
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
               Refine
             </span>
 
             <Select value={category} onValueChange={onCategorySelect}>
-              <SelectTrigger className="h-11 w-[min(100vw-2rem,10.5rem)] rounded-xl border-[#0B1F3A]/15 bg-white dark:border-white/25 dark:bg-[#061528]">
+              <SelectTrigger className="h-11 w-[min(100vw-2rem,10.5rem)] rounded-xl border-brand-navy/15 bg-white dark:border-white/25 dark:bg-brand-navy-deep">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -330,7 +330,7 @@ export function CoursesCatalogView() {
             </Select>
 
             <Select value={priceFilter} onValueChange={setPriceFilter}>
-              <SelectTrigger className="h-11 w-[min(100vw-2rem,9rem)] rounded-xl border-[#0B1F3A]/15 bg-white dark:border-white/25 dark:bg-[#061528]">
+              <SelectTrigger className="h-11 w-[min(100vw-2rem,9rem)] rounded-xl border-brand-navy/15 bg-white dark:border-white/25 dark:bg-brand-navy-deep">
                 <SelectValue placeholder="Price" />
               </SelectTrigger>
               <SelectContent>
@@ -341,7 +341,7 @@ export function CoursesCatalogView() {
             </Select>
 
             <Select value={sort} onValueChange={setSort}>
-              <SelectTrigger className="h-11 w-[min(100vw-2rem,11.5rem)] rounded-xl border-[#0B1F3A]/15 bg-white dark:border-white/25 dark:bg-[#061528]">
+              <SelectTrigger className="h-11 w-[min(100vw-2rem,11.5rem)] rounded-xl border-brand-navy/15 bg-white dark:border-white/25 dark:bg-brand-navy-deep">
                 <SelectValue placeholder="Sort" />
               </SelectTrigger>
               <SelectContent>
@@ -358,7 +358,7 @@ export function CoursesCatalogView() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-11 gap-1.5 rounded-xl border-[#0B1F3A]/25 dark:border-white/30"
+                className="h-11 gap-1.5 rounded-xl border-brand-navy/25 dark:border-white/30"
                 onClick={clearFilters}
               >
                 <X className="h-3.5 w-3.5" aria-hidden />
@@ -368,14 +368,14 @@ export function CoursesCatalogView() {
           </div>
         </div>
 
-        <p className="mb-4 flex flex-wrap items-baseline gap-x-2 text-sm text-[#0B1F3A]/80 dark:text-white/75">
+        <p className="mb-4 flex flex-wrap items-baseline gap-x-2 text-sm text-brand-navy/80 dark:text-white/75">
           {isLoading ? (
             <span className="inline-flex items-center gap-2">
-              <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-[#0B1F3A]/15 dark:bg-white/10" />
+              <span className="inline-block h-3.5 w-24 animate-pulse rounded bg-brand-navy/15 dark:bg-white/10" />
             </span>
           ) : (
             <>
-              <span className="font-semibold tabular-nums text-[#0B1F3A] dark:text-[#FF8A66]">
+              <span className="font-semibold tabular-nums text-brand-navy dark:text-brand-orange-light">
                 {filtered.length}
               </span>{" "}
               {filtered.length === 1 ? "course" : "courses"}
@@ -393,16 +393,16 @@ export function CoursesCatalogView() {
             ))}
           </div>
         ) : isError ? (
-          <div className="rounded-2xl border border-dashed border-[#0B1F3A]/25 bg-[#0B1F3A]/[0.04] px-6 py-14 text-center dark:border-white/25 dark:bg-white/5">
-            <p className="font-medium text-[#0B1F3A] dark:text-white">Could not load courses</p>
+          <div className="rounded-2xl border border-dashed border-brand-navy/25 bg-brand-navy/[0.04] px-6 py-14 text-center dark:border-white/25 dark:bg-white/5">
+            <p className="font-medium text-brand-navy dark:text-white">Could not load courses</p>
             <p className="mt-2 text-sm text-[#64748b] dark:text-white/70">
               {(error as Error)?.message || "Check your connection and try again."}
             </p>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#0B1F3A]/20 py-16 text-center dark:border-white/15">
-            <BookOpen className="mx-auto h-12 w-12 text-[#0B1F3A]/35 dark:text-white/35" />
-            <p className="mt-4 text-[#0B1F3A]/80 dark:text-white/80">No courses match your filters.</p>
+          <div className="rounded-2xl border border-dashed border-brand-navy/20 py-16 text-center dark:border-white/15">
+            <BookOpen className="mx-auto h-12 w-12 text-brand-navy/35 dark:text-white/35" />
+            <p className="mt-4 text-brand-navy/80 dark:text-white/80">No courses match your filters.</p>
             {hasActiveFilters ? (
               <Button type="button" variant="secondary" className="mt-4" onClick={clearFilters}>
                 Clear filters

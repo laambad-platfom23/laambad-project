@@ -20,7 +20,7 @@ export default async function ProvidersPage() {
       <MarketingSiteHeader showPromo={false} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-14">
         <p className="text-sm font-semibold uppercase tracking-wider text-brand">Partners</p>
-        <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-4xl">
+        <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">
           <Building2 className="h-8 w-8 text-brand" /> Training providers
         </h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">Institutions and training centres that offer their courses on Laambad.</p>
@@ -39,7 +39,7 @@ export default async function ProvidersPage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.logo_url} alt={p.name} className="h-16 w-16 rounded-xl border bg-white object-contain p-1" />
                   ) : (
-                    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-[#0B1F3A] text-white">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-brand-navy text-white">
                       <Building2 className="h-7 w-7" />
                     </span>
                   )}

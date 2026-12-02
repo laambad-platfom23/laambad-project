@@ -35,22 +35,22 @@ export function RouteStops({ p, max = 6, dark }: { p: LearningPath; max?: number
               c.finished
                 ? "bg-success text-white ring-success/30"
                 : dark
-                  ? "bg-white text-[#0B1F3A] ring-white/20"
-                  : "bg-[#0B1F3A] text-white ring-[#0B1F3A]/10 dark:bg-white dark:text-[#0B1F3A]"
+                  ? "bg-white text-brand-navy ring-white/20"
+                  : "bg-brand-navy text-white ring-brand-navy/10 dark:bg-white dark:text-brand-navy"
             )}
           >
             {c.finished ? <CheckCircle2 className="h-4 w-4" /> : i + 1}
           </span>
-          <span className={cn("mx-1 h-0.5 min-w-3 flex-1 border-t-2 border-dashed", dark ? "border-white/35" : "border-[#0B1F3A]/25 dark:border-white/25")} />
+          <span className={cn("mx-1 h-0.5 min-w-3 flex-1 border-t-2 border-dashed", dark ? "border-white/35" : "border-brand-navy/25 dark:border-white/25")} />
         </div>
       ))}
       {more > 0 ? (
         <>
           <span className={cn("shrink-0 rounded-full px-2 py-1 text-[11px] font-bold", dark ? "bg-white/15 text-white" : "bg-muted text-muted-foreground")}>+{more}</span>
-          <span className={cn("mx-1 h-0.5 w-4 border-t-2 border-dashed", dark ? "border-white/35" : "border-[#0B1F3A]/25 dark:border-white/25")} />
+          <span className={cn("mx-1 h-0.5 w-4 border-t-2 border-dashed", dark ? "border-white/35" : "border-brand-navy/25 dark:border-white/25")} />
         </>
       ) : null}
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E84A27] text-white ring-2 ring-[#E84A27]/25" title="Finish">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white ring-2 ring-brand-orange/25" title="Finish">
         <Flag className="h-4 w-4" />
       </span>
     </div>
@@ -72,9 +72,9 @@ export function PathCard({ p }: { p: LearningPath }) {
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full border-[18px] border-white/[0.04]" aria-hidden />
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-[0.14em]">
-            <Route className="h-3.5 w-3.5 text-[#FF8A66]" /> Learning path
+            <Route className="h-3.5 w-3.5 text-brand-orange-light" /> Learning path
           </span>
-          {level ? <span className="rounded-full bg-[#E84A27] px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide">{level}</span> : null}
+          {level ? <span className="rounded-full bg-brand-orange px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide">{level}</span> : null}
         </div>
         <p className="mt-4 text-[13px] font-medium text-white/70">{p.course_count} courses · one route</p>
         <div className="mt-3">
@@ -117,7 +117,7 @@ export function PathCard({ p }: { p: LearningPath }) {
         ) : null}
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-4">
           <span className="text-xs font-medium text-muted-foreground">Follow the courses in order</span>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#E84A27] px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-[#D03F1F]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors group-hover:bg-brand-orange-hover">
             {started ? (
               <>
                 <PlayCircle className="h-4 w-4" /> Continue

@@ -42,10 +42,10 @@ export default function InstructorApplyPage() {
     <div className="flex min-h-screen flex-col bg-[#F5F8FC] dark:bg-background">
       <MarketingSiteHeader showPromo={false} />
       <main className="flex-1">
-        <section className="bg-[#0B1F3A] text-white">
+        <section className="bg-brand-navy text-white">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-center lg:py-16">
             <div>
-              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#FF8A66]">
+              <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-orange-light">
                 <GraduationCap className="h-4 w-4" /> Become an instructor
               </p>
               <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-5xl">Teach what you know on Laambad</h1>
@@ -61,7 +61,7 @@ export default function InstructorApplyPage() {
               ].map((x) => (
                 <div key={x.t} className="flex gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10">
-                    <x.icon className="h-[18px] w-[18px] text-[#FF8A66]" />
+                    <x.icon className="h-[18px] w-[18px] text-brand-orange-light" />
                   </span>
                   <span>
                     <span className="block font-semibold">{x.t}</span>
@@ -130,7 +130,7 @@ export default function InstructorApplyPage() {
                 <Input id="links" value={f.links} onChange={set("links")} maxLength={1000} />
               </div>
               <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
-                <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E84A27]" required />
+                <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-orange" required />
                 <span>
                   I agree to the{" "}
                   <Link href="/instructor-terms" target="_blank" className="font-semibold text-brand hover:underline">

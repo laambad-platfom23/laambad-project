@@ -79,9 +79,9 @@ export default function SettingsPage() {
         <CardContent className="space-y-4">
           {/* Profile photo */}
           <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16 ring-2 ring-[#0B1F3A]/15">
+            <Avatar className="h-16 w-16 ring-2 ring-brand-navy/15">
               {avatarUrl ? <AvatarImage src={avatarUrl} alt={name} className="object-cover" /> : null}
-              <AvatarFallback className="bg-[#0B1F3A]/12 text-lg font-semibold text-[#0B1F3A]">
+              <AvatarFallback className="bg-brand-navy/12 text-lg font-semibold text-brand-navy">
                 {getInitials(name || "U")}
               </AvatarFallback>
             </Avatar>

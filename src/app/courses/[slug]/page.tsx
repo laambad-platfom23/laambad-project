@@ -68,7 +68,7 @@ const CONTENT_LANE = cn(
 function CourseHeroBackdrop() {
   return (
     <div
-      className="pointer-events-none absolute inset-0 bg-[#0B1F3A]"
+      className="pointer-events-none absolute inset-0 bg-brand-navy"
       aria-hidden
     />
   );
@@ -207,8 +207,8 @@ function fieldIcon(label: string) {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="flex items-start gap-3 text-base font-bold tracking-tight text-[#0B1F3A] sm:text-lg md:text-xl dark:text-white">
-      <span className="mt-1 h-6 w-1 shrink-0 rounded-full bg-[#E84A27] sm:h-7" aria-hidden />
+    <h2 className="flex items-start gap-3 text-base font-bold tracking-tight text-brand-navy sm:text-lg md:text-xl dark:text-white">
+      <span className="mt-1 h-6 w-1 shrink-0 rounded-full bg-brand-orange sm:h-7" aria-hidden />
       <span className="min-w-0 leading-snug">{children}</span>
     </h2>
   );
@@ -278,12 +278,12 @@ function PurchasePlanPanel({
   if (p.is_free || isFree) {
     return (
       <div className="space-y-3">
-        <div className="rounded-lg border border-[#0B1F3A]/20 bg-[#0B1F3A]/[0.06] px-3 py-2.5 dark:border-white/30 dark:bg-[#0B1F3A]/70">
-          <p className="text-sm font-semibold text-[#0B1F3A] dark:text-white">This course is free</p>
-          <p className="mt-1 text-xs text-[#0B1F3A]/80 dark:text-white/80">
+        <div className="rounded-lg border border-brand-navy/20 bg-brand-navy/[0.06] px-3 py-2.5 dark:border-white/30 dark:bg-brand-navy/70">
+          <p className="text-sm font-semibold text-brand-navy dark:text-white">This course is free</p>
+          <p className="mt-1 text-xs text-brand-navy/80 dark:text-white/80">
             {guest ? (
               <>
-                <span className="font-semibold text-[#0B1F3A] dark:text-[#FF8A66]">Account required.</span>{" "}
+                <span className="font-semibold text-brand-navy dark:text-brand-orange-light">Account required.</span>{" "}
                 Sign in or create a free account, enroll, then watch — guests cannot play lessons, even
                 for free courses.
               </>
@@ -313,12 +313,12 @@ function PurchasePlanPanel({
 
   return (
     <div className="space-y-3">
-      <label className="flex cursor-default items-center gap-2.5 rounded-lg border border-[#0B1F3A]/15 bg-[#f5f8fd]/90 px-3 py-2.5 dark:border-white/25 dark:bg-muted/55">
+      <label className="flex cursor-default items-center gap-2.5 rounded-lg border border-brand-navy/15 bg-[#f5f8fd]/90 px-3 py-2.5 dark:border-white/25 dark:bg-muted/55">
         <span
-          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-[#0B1F3A] bg-[#0B1F3A] shadow-sm dark:border-[#FF6B45] dark:bg-[#0B1F3A]"
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-brand-navy bg-brand-navy shadow-sm dark:border-brand-orange-bright dark:bg-brand-navy"
           aria-hidden
         >
-          <span className="h-1.5 w-1.5 rounded-full bg-white dark:bg-[#0B1F3A]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-white dark:bg-brand-navy" />
         </span>
         <span className="text-sm font-semibold leading-tight text-gray-900 dark:text-foreground">
           Buy individual course
@@ -327,7 +327,7 @@ function PurchasePlanPanel({
 
       <div>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-2xl font-bold tabular-nums tracking-tight text-[#0B1F3A] dark:text-white">
+          <span className="text-2xl font-bold tabular-nums tracking-tight text-brand-navy dark:text-white">
             {formatMoney(effective, cur)}
           </span>
           {showStrike ? (
@@ -336,7 +336,7 @@ function PurchasePlanPanel({
             </span>
           ) : null}
           {pctOff != null && pctOff > 0 ? (
-            <span className="rounded bg-[#0B1F3A]/25 px-2 py-0.5 text-sm font-bold text-white dark:bg-[#E84A27]/20 dark:text-[#FF8A66]">
+            <span className="rounded bg-brand-navy/25 px-2 py-0.5 text-sm font-bold text-white dark:bg-brand-orange/20 dark:text-brand-orange-light">
               {pctOff}% off
             </span>
           ) : null}
@@ -345,7 +345,7 @@ function PurchasePlanPanel({
           Taxes where applicable
         </p>
         {pctOff != null && pctOff > 0 ? (
-          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-[#0B1F3A] dark:text-[#FF8A66]">
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-brand-navy dark:text-brand-orange-light">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3 w-3 shrink-0" aria-hidden />
               Save {pctOff}% today
@@ -357,7 +357,7 @@ function PurchasePlanPanel({
 
       <ul className="space-y-2 border-t border-gray-100 pt-3 dark:border-border">
         <li className="flex gap-2 text-[12px] leading-snug text-gray-700 dark:text-foreground/85">
-          <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]" strokeWidth={2} />
+          <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-navy dark:text-brand-orange-light" strokeWidth={2} />
           14-day refund to balance
         </li>
         <li className="flex gap-2 text-[12px] leading-snug text-gray-700 dark:text-foreground/85">
@@ -387,9 +387,9 @@ function StarRow({
           className={cn(
             starClass,
             i < full
-              ? "fill-[#E84A27] text-[#E84A27]"
+              ? "fill-brand-orange text-brand-orange"
               : i === full && partial > 0
-                ? "fill-[#E84A27]/60 text-[#E84A27]"
+                ? "fill-brand-orange/60 text-brand-orange"
                 : "fill-gray-200 text-gray-200 dark:fill-white/20 dark:text-white/20"
           )}
         />
@@ -420,11 +420,11 @@ function SidebarCover({ description, coverUrl }: { description: string | undefin
   }
   if (!src || failed || broken) {
     return (
-      <div className="flex aspect-video max-h-[200px] min-h-[120px] w-full items-center justify-center rounded-t-xl bg-[#0B1F3A]">
+      <div className="flex aspect-video max-h-[200px] min-h-[120px] w-full items-center justify-center rounded-t-xl bg-brand-navy">
         <div className="flex flex-col items-center gap-2 text-white/90">
           <div className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/40 bg-white/10 shadow-lg backdrop-blur-sm transition-transform duration-300 hover:scale-105">
-            <span className="absolute inset-0 rounded-full bg-[#E84A27]/25 opacity-75 blur-md transition group-hover:opacity-100" aria-hidden />
-            <Play className="relative ml-0.5 h-8 w-8 fill-[#E84A27] text-[#E84A27] drop-shadow-md transition group-hover:scale-110" />
+            <span className="absolute inset-0 rounded-full bg-brand-orange/25 opacity-75 blur-md transition group-hover:opacity-100" aria-hidden />
+            <Play className="relative ml-0.5 h-8 w-8 fill-brand-orange text-brand-orange drop-shadow-md transition group-hover:scale-110" />
           </div>
           <span className="text-xs font-semibold tracking-wide text-white">Preview this course</span>
         </div>
@@ -432,7 +432,7 @@ function SidebarCover({ description, coverUrl }: { description: string | undefin
     );
   }
   return (
-    <div className="relative aspect-video max-h-[200px] min-h-[120px] w-full overflow-hidden rounded-t-xl bg-[#0B1F3A]">
+    <div className="relative aspect-video max-h-[200px] min-h-[120px] w-full overflow-hidden rounded-t-xl bg-brand-navy">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
@@ -446,13 +446,13 @@ function SidebarCover({ description, coverUrl }: { description: string | undefin
           setBroken(true);
         }}
       />
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0B1F3A]/55">
+          <div className="absolute inset-0 flex items-center justify-center bg-brand-navy/55">
         <div className="flex flex-col items-center gap-2">
-          <div className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/45 bg-[#0B1F3A]/55 shadow-xl backdrop-blur-md transition-transform duration-300 hover:scale-105">
-            <span className="absolute inset-0 rounded-full bg-[#E84A27]/20 opacity-60 blur-md group-hover:opacity-90" aria-hidden />
-            <Play className="relative ml-0.5 h-8 w-8 fill-[#E84A27] text-[#E84A27] drop-shadow-md transition group-hover:scale-110" />
+          <div className="group relative flex h-16 w-16 items-center justify-center rounded-full border-2 border-white/45 bg-brand-navy/55 shadow-xl backdrop-blur-md transition-transform duration-300 hover:scale-105">
+            <span className="absolute inset-0 rounded-full bg-brand-orange/20 opacity-60 blur-md group-hover:opacity-90" aria-hidden />
+            <Play className="relative ml-0.5 h-8 w-8 fill-brand-orange text-brand-orange drop-shadow-md transition group-hover:scale-110" />
           </div>
-          <span className="rounded-full bg-[#0B1F3A] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white shadow-md backdrop-blur-sm">
+          <span className="rounded-full bg-brand-navy px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white shadow-md backdrop-blur-sm">
             Preview
           </span>
         </div>
@@ -714,14 +714,14 @@ export default function PublicCourseDetailPage() {
   // the purchase card: in the page on small screens, in a sticky rail on large screens
   const purchaseCard = (
               <div
-                className="overflow-hidden rounded-2xl border border-white/20 bg-white/95 shadow-[0_24px_64px_-16px_rgba(11,31,58,0.28)] ring-1 ring-[#0B1F3A]/10 backdrop-blur-md dark:border-white/30 dark:bg-[#0B1F3A]/90 dark:shadow-[0_28px_70px_-20px_rgba(0,0,0,0.45)] dark:backdrop-blur-xl dark:ring-[#E84A27]/15"
+                className="overflow-hidden rounded-2xl border border-white/20 bg-white/95 shadow-[0_24px_64px_-16px_rgba(11,31,58,0.28)] ring-1 ring-brand-navy/10 backdrop-blur-md dark:border-white/30 dark:bg-brand-navy/90 dark:shadow-[0_28px_70px_-20px_rgba(0,0,0,0.45)] dark:backdrop-blur-xl dark:ring-brand-orange/15"
                 style={{ maxWidth: 400 }}
               >
                 <SidebarCover description={course.description} coverUrl={course.cover_image_url} />
-                <div className="border-b border-[#0B1F3A]/[0.08] bg-[#f5f8fd]/90 px-3 py-2 dark:border-border dark:bg-[#061528]/80">
+                <div className="border-b border-brand-navy/[0.08] bg-[#f5f8fd]/90 px-3 py-2 dark:border-border dark:bg-brand-navy-deep/80">
                   {course.prerequisites?.length ? (
                     <p className="text-[11px] leading-snug text-gray-700 dark:text-white/80">
-                      <span className="font-semibold text-[#0B1F3A] dark:text-[#FF8A66]">Finish first: </span>
+                      <span className="font-semibold text-brand-navy dark:text-brand-orange-light">Finish first: </span>
                       {course.prerequisites.map((p, i) => (
                         <span key={p.id}>
                           {i ? ", " : ""}
@@ -733,7 +733,7 @@ export default function PublicCourseDetailPage() {
                     </p>
                   ) : (
                     <p className="text-[11px] leading-snug text-gray-700 dark:text-white/80">
-                      <span className="font-semibold text-[#0B1F3A] dark:text-[#FF8A66]">Diplomas</span>
+                      <span className="font-semibold text-brand-navy dark:text-brand-orange-light">Diplomas</span>
                       <span className="text-gray-500 dark:text-white/60"> — save by taking several courses together. </span>
                       <Link href="/dashboard/bundles" className="font-semibold underline underline-offset-2">
                         See diplomas
@@ -741,22 +741,22 @@ export default function PublicCourseDetailPage() {
                     </p>
                   )}
                 </div>
-                <div className="border-b border-[#0B1F3A]/[0.08] bg-white/90 px-4 py-4 dark:border-border dark:bg-white/5">
+                <div className="border-b border-brand-navy/[0.08] bg-white/90 px-4 py-4 dark:border-border dark:bg-white/5">
                   <PurchasePlanPanel course={course} isFree={isFree} guest={!user} />
                 </div>
-                <div className="space-y-2.5 bg-white px-4 pb-4 pt-3 dark:bg-[#061528]/90">
+                <div className="space-y-2.5 bg-white px-4 pb-4 pt-3 dark:bg-brand-navy-deep/90">
                   {userHasCourseAccess ? (
                     <>
                       <Button
                         asChild
-                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-[#0B1F3A]/25 transition hover:bg-[#123252] hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)]"
+                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-soft hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)]"
                       >
                         <Link href={learnHref}>
                           <Play className="mr-2 h-5 w-5 shrink-0 fill-current" aria-hidden />
                           Continue learning
                         </Link>
                       </Button>
-                      <p className="text-center text-xs text-[#0B1F3A]/90 dark:text-[#FF8A66]/90">
+                      <p className="text-center text-xs text-brand-navy/90 dark:text-brand-orange-light/90">
                         You have full access to this course.
                       </p>
                     </>
@@ -764,7 +764,7 @@ export default function PublicCourseDetailPage() {
                     <>
                       <Button
                         type="button"
-                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-[#0B1F3A]/25 transition hover:bg-[#123252] hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)] disabled:opacity-60"
+                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-soft hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)] disabled:opacity-60"
                         disabled={!live || (isFree && !!user && enrollMutation.isPending)}
                         onClick={handleBuyNow}
                       >
@@ -776,7 +776,7 @@ export default function PublicCourseDetailPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-11 w-full rounded-xl border-2 border-[#0B1F3A]/25 bg-white text-sm font-semibold text-[#0B1F3A] transition hover:bg-[#0B1F3A]/5 dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                        className="h-11 w-full rounded-xl border-2 border-brand-navy/25 bg-white text-sm font-semibold text-brand-navy transition hover:bg-brand-navy/5 dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
                         disabled={!live}
                         onClick={handleAddToCart}
                       >
@@ -799,22 +799,22 @@ export default function PublicCourseDetailPage() {
                     </p>
                   )}
                 </div>
-                <div className="border-t border-[#0B1F3A]/[0.08] bg-[#f5f8fd]/80 px-4 py-3 dark:border-border dark:bg-muted/40">
-                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#0B1F3A]/80 dark:text-gray-400">
-                    <Gift className="h-3.5 w-3.5 text-[#0B1F3A] dark:text-[#FF8A66]" aria-hidden />
+                <div className="border-t border-brand-navy/[0.08] bg-[#f5f8fd]/80 px-4 py-3 dark:border-border dark:bg-muted/40">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-brand-navy/80 dark:text-gray-400">
+                    <Gift className="h-3.5 w-3.5 text-brand-navy dark:text-brand-orange-light" aria-hidden />
                     Apply coupon
                   </p>
                   <div className="flex max-w-full gap-2">
                     <Input
                       placeholder="Code"
-                      className="h-9 min-w-0 flex-1 rounded-md border-[#0B1F3A]/15 bg-white text-xs focus-visible:ring-[#0B1F3A]/30 dark:border-border dark:bg-card"
+                      className="h-9 min-w-0 flex-1 rounded-md border-brand-navy/15 bg-white text-xs focus-visible:ring-brand-navy/30 dark:border-border dark:bg-card"
                       disabled
                     />
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="h-9 shrink-0 rounded-md border-[#0B1F3A]/25 px-3 text-xs"
+                      className="h-9 shrink-0 rounded-md border-brand-navy/25 px-3 text-xs"
                       disabled
                     >
                       Apply
@@ -828,27 +828,27 @@ export default function PublicCourseDetailPage() {
     <>
       <div className="relative">
       {/* ── Hero: compact blue band; card absolutely positioned on lg+ so it overlaps the light section below (reference-style) ── */}
-      <section className="overflow-visible text-white selection:bg-[#0B1F3A]/25 selection:text-white dark:bg-[hsl(var(--background))]">
-        <div className="w-full bg-[#0B1F3A] dark:bg-[hsl(var(--background))]">
+      <section className="overflow-visible text-white selection:bg-brand-navy/25 selection:text-white dark:bg-[hsl(var(--background))]">
+        <div className="w-full bg-brand-navy dark:bg-[hsl(var(--background))]">
           <div className={cn("relative", SHELL, "pb-3 pt-4 sm:pb-4 sm:pt-5")}>
             <div className={cn(HERO_INTRO, CONTENT_LANE)}>
               <nav
                 className="mb-2 flex flex-wrap items-center gap-1 text-[12px] font-normal leading-snug text-[#c4d4f4] dark:text-white/55"
                 aria-label="Breadcrumb"
               >
-                <Link href="/" className="transition-colors hover:text-[#FF8A66] hover:underline">
+                <Link href="/" className="transition-colors hover:text-brand-orange-light hover:underline">
                   Home
                 </Link>
                 <span className="text-white/35" aria-hidden>
                   ›
                 </span>
-                <Link href="/courses" className="transition-colors hover:text-[#FF8A66] hover:underline">
+                <Link href="/courses" className="transition-colors hover:text-brand-orange-light hover:underline">
                   Courses
                 </Link>
                 <span className="text-white/35" aria-hidden>
                   ›
                 </span>
-                <span className="line-clamp-1 text-[#FF6B45]">{breadcrumbMid}</span>
+                <span className="line-clamp-1 text-brand-orange-bright">{breadcrumbMid}</span>
               </nav>
 
               <h1 className="text-balance text-2xl font-bold leading-[1.15] tracking-tight text-white sm:text-3xl lg:text-[2.125rem] lg:leading-[1.12]">
@@ -861,12 +861,12 @@ export default function PublicCourseDetailPage() {
 
               <div className="mt-4 flex flex-wrap items-center gap-2 gap-y-2">
                 {bestseller ? (
-                  <span className="rounded-sm bg-[#0B1F3A] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
+                  <span className="rounded-sm bg-brand-navy px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white shadow-sm">
                     Bestseller
                   </span>
                 ) : null}
                 {levelLabel ? (
-                  <span className="rounded-sm border border-[#E84A27]/50 bg-[#0B1F3A]/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#FF6B45] shadow-sm">
+                  <span className="rounded-sm border border-brand-orange/50 bg-brand-navy/80 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-brand-orange-bright shadow-sm">
                     {levelLabel}
                   </span>
                 ) : null}
@@ -887,7 +887,7 @@ export default function PublicCourseDetailPage() {
                       title="See the reviews"
                     >
                       <StarRow rating={rating.average} size="sm" />
-                      <span className="font-bold tabular-nums text-[#FF6B45]">{rating.average.toFixed(1)}</span>
+                      <span className="font-bold tabular-nums text-brand-orange-bright">{rating.average.toFixed(1)}</span>
                       <span className="text-[#c4d4f4]/90">
                         ({rating.count.toLocaleString()} {rating.count === 1 ? "rating" : "ratings"})
                       </span>
@@ -896,7 +896,7 @@ export default function PublicCourseDetailPage() {
                   </>
                 ) : null}
                 <div className="flex items-center gap-1.5">
-                  <Users className="h-4 w-4 shrink-0 text-[#FF6B45]" aria-hidden />
+                  <Users className="h-4 w-4 shrink-0 text-brand-orange-bright" aria-hidden />
                   <span className="tabular-nums">{enrolled.toLocaleString()} students</span>
                 </div>
               </div>
@@ -908,7 +908,7 @@ export default function PublicCourseDetailPage() {
                     {/* A25: the instructor's public profile */}
                     <Link
                       href={`/instructors/${course.instructor_id}`}
-                      className="font-semibold text-[#FF6B45] underline decoration-[#FF6B45]/40 underline-offset-2 hover:decoration-[#FF6B45]"
+                      className="font-semibold text-brand-orange-bright underline decoration-brand-orange-bright/40 underline-offset-2 hover:decoration-brand-orange-bright"
                     >
                       {course.instructor_name}
                     </Link>
@@ -927,7 +927,7 @@ export default function PublicCourseDetailPage() {
                 ) : null}
                 {course.updated_at ? (
                   <span className="inline-flex items-center gap-2">
-                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#FF6B45]" aria-hidden />
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-brand-orange-bright" aria-hidden />
                     Last updated {formatMonthYear(course.updated_at)}
                   </span>
                 ) : null}
@@ -940,7 +940,7 @@ export default function PublicCourseDetailPage() {
               ) : null}
               <a
                 href="#course-main"
-                className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#c4d4f4] underline-offset-4 transition-colors hover:text-[#FF8A66]"
+                className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[#c4d4f4] underline-offset-4 transition-colors hover:text-brand-orange-light"
               >
                 View course details
                 <ChevronDown className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
@@ -989,7 +989,7 @@ export default function PublicCourseDetailPage() {
                   className={cn(
                     "-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors",
                     infoTab === key
-                      ? "border-[#E84A27] text-gray-900 dark:text-white"
+                      ? "border-brand-orange text-gray-900 dark:text-white"
                       : "border-transparent text-gray-500 hover:text-gray-900 dark:text-muted-foreground dark:hover:text-white",
                   )}
                 >
@@ -1014,7 +1014,7 @@ export default function PublicCourseDetailPage() {
                   >
                     {bullets.map((b, i) => (
                       <li key={i} className="flex gap-3 text-[14px] leading-snug text-gray-800 dark:text-foreground/90">
-                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-white dark:bg-[#0B1F3A] dark:text-white">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-navy text-white dark:bg-brand-navy dark:text-white">
                           <Check className="h-3 w-3" strokeWidth={3} aria-hidden />
                         </span>
                         <span className="min-w-0">{polishLessonTitle(b)}</span>
@@ -1025,7 +1025,7 @@ export default function PublicCourseDetailPage() {
               ) : null}
 
               {about.length > 0 ? (
-                <div className="rounded-2xl border border-[#0B1F3A]/10 bg-white p-4 shadow-[0_2px_12px_rgba(232,93,4,0.04)] ring-1 ring-[#0B1F3A]/[0.04] dark:border-white/20 dark:bg-card dark:ring-[#E84A27]/10 sm:p-5">
+                <div className="rounded-2xl border border-brand-navy/10 bg-white p-4 shadow-[0_2px_12px_rgba(232,93,4,0.04)] ring-1 ring-brand-navy/[0.04] dark:border-white/20 dark:bg-card dark:ring-brand-orange/10 sm:p-5">
                   <SectionTitle>About this course</SectionTitle>
                   {aboutParsed.fields.length > 0 ? (
                     <div
@@ -1041,18 +1041,18 @@ export default function PublicCourseDetailPage() {
                             key={f.label}
                             role="listitem"
                             className={cn(
-                              "flex min-h-0 min-w-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm transition hover:border-[#E84A27]/35",
+                              "flex min-h-0 min-w-0 items-center gap-2 rounded-xl border px-2.5 py-1.5 shadow-sm transition hover:border-brand-orange/35",
                               isGold
-                                ? "border-[#E84A27]/25 bg-[#fffbeb] dark:border-white/30 dark:bg-[#0B1F3A]/65"
-                                : "border-[#0B1F3A]/12 bg-card dark:border-white/20 dark:bg-[#0B1F3A]/55",
+                                ? "border-brand-orange/25 bg-[#fffbeb] dark:border-white/30 dark:bg-brand-navy/65"
+                                : "border-brand-navy/12 bg-card dark:border-white/20 dark:bg-brand-navy/55",
                             )}
                           >
                             <div
                               className={cn(
                                 "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
                                 isGold
-                                  ? "bg-[#0B1F3A] text-[#FF6B45]"
-                                  : "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-[#061528] dark:text-[#FF8A66]",
+                                  ? "bg-brand-navy text-brand-orange-bright"
+                                  : "bg-brand-navy/10 text-brand-navy dark:bg-brand-navy-deep dark:text-brand-orange-light",
                               )}
                             >
                               <Icon className="h-3 w-3" strokeWidth={2.25} />
@@ -1062,14 +1062,14 @@ export default function PublicCourseDetailPage() {
                                 className={cn(
                                   "text-[8px] font-bold uppercase tracking-[0.14em]",
                                   isGold
-                                    ? "text-[#0B1F3A]/70 dark:text-[#FF8A66]/85"
-                                    : "text-[#0B1F3A]/55 dark:text-white/75",
+                                    ? "text-brand-navy/70 dark:text-brand-orange-light/85"
+                                    : "text-brand-navy/55 dark:text-white/75",
                                 )}
                               >
                                 {f.label}
                               </p>
                               <p
-                                className="mt-0.5 truncate text-[13px] font-semibold leading-tight text-[#0B1F3A] dark:text-white"
+                                className="mt-0.5 truncate text-[13px] font-semibold leading-tight text-brand-navy dark:text-white"
                                 title={f.value}
                               >
                                 {f.value}
@@ -1087,7 +1087,7 @@ export default function PublicCourseDetailPage() {
                     <div
                       className={cn(
                         "max-w-prose text-[14px] leading-relaxed text-[#475569] dark:text-muted-foreground",
-                        aboutParsed.fields.length > 0 && "mt-3 border-t border-[#0B1F3A]/10 pt-3 dark:border-border"
+                        aboutParsed.fields.length > 0 && "mt-3 border-t border-brand-navy/10 pt-3 dark:border-border"
                       )}
                     >
                       <p className="whitespace-pre-wrap text-pretty">
@@ -1116,7 +1116,7 @@ export default function PublicCourseDetailPage() {
                     </p>
                   </div>
                   <div
-                    className="mt-4 overflow-hidden rounded-2xl border border-[#0B1F3A]/12 bg-card text-card-foreground shadow-md ring-1 ring-[#0B1F3A]/[0.04] transition-shadow duration-300 hover:shadow-lg dark:border-white/20 dark:ring-[#E84A27]/10 sm:mt-5"
+                    className="mt-4 overflow-hidden rounded-2xl border border-brand-navy/12 bg-card text-card-foreground shadow-md ring-1 ring-brand-navy/[0.04] transition-shadow duration-300 hover:shadow-lg dark:border-white/20 dark:ring-brand-orange/10 sm:mt-5"
                     role="region"
                     aria-label="Course curriculum"
                   >
@@ -1129,7 +1129,7 @@ export default function PublicCourseDetailPage() {
                         <div
                           key={sec.id}
                           className={cn(
-                            "border-b border-[#0B1F3A]/[0.08] last:border-b-0 dark:border-border",
+                            "border-b border-brand-navy/[0.08] last:border-b-0 dark:border-border",
                             isOpen && "bg-muted",
                           )}
                         >
@@ -1139,15 +1139,15 @@ export default function PublicCourseDetailPage() {
                             aria-expanded={isOpen}
                             aria-controls={`panel-${sec.id}`}
                             onClick={() => setOpenSectionId((prev) => (prev === sec.id ? null : sec.id))}
-                            className="flex w-full flex-col gap-2 bg-transparent px-3 py-3 text-left transition-colors hover:bg-[#0B1F3A]/[0.04] dark:hover:bg-[#0B1F3A]/20 sm:px-4 sm:py-3.5"
+                            className="flex w-full flex-col gap-2 bg-transparent px-3 py-3 text-left transition-colors hover:bg-brand-navy/[0.04] dark:hover:bg-brand-navy/20 sm:px-4 sm:py-3.5"
                           >
                             <div className="flex w-full items-center justify-between gap-3">
                               <div className="flex min-w-0 items-center gap-3">
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0B1F3A]/10 text-xs font-bold tabular-nums text-[#0B1F3A] shadow-sm dark:bg-[#E84A27]/15 dark:text-[#FF8A66]">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-navy/10 text-xs font-bold tabular-nums text-brand-navy shadow-sm dark:bg-brand-orange/15 dark:text-brand-orange-light">
                                   {secIdx + 1}
                                 </span>
                                 <div className="min-w-0">
-                                  <span className="block text-[15px] font-semibold leading-snug text-[#0B1F3A] dark:text-white">
+                                  <span className="block text-[15px] font-semibold leading-snug text-brand-navy dark:text-white">
                                     {polishLessonTitle(sec.title)}
                                   </span>
                                   <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -1164,16 +1164,16 @@ export default function PublicCourseDetailPage() {
                               </div>
                               <ChevronDown
                                 className={cn(
-                                  "h-5 w-5 shrink-0 text-[#0B1F3A] transition-transform duration-200 dark:text-[#FF8A66]",
+                                  "h-5 w-5 shrink-0 text-brand-navy transition-transform duration-200 dark:text-brand-orange-light",
                                   isOpen && "rotate-180",
                                 )}
                                 aria-hidden
                               />
                             </div>
                             <div className="w-full px-0.5 pb-0.5">
-                              <div className="h-1 w-full overflow-hidden rounded-full bg-[#0B1F3A]/10 dark:bg-white/10">
+                              <div className="h-1 w-full overflow-hidden rounded-full bg-brand-navy/10 dark:bg-white/10">
                                 <div
-                                  className="h-full rounded-full bg-[#E84A27] transition-all duration-500"
+                                  className="h-full rounded-full bg-brand-orange transition-all duration-500"
                                   style={{ width: `${curriculumShare}%` }}
                                 />
                               </div>
@@ -1188,7 +1188,7 @@ export default function PublicCourseDetailPage() {
                           >
                             <div className="min-h-0 overflow-hidden">
                               {lessonList.length > 0 || (course.curriculum_items ?? []).some((x) => x.section_id === sec.id) ? (
-                                <ul className="space-y-0 border-t border-[#0B1F3A]/[0.06] bg-muted/40 px-2 py-1 dark:border-border sm:px-3">
+                                <ul className="space-y-0 border-t border-brand-navy/[0.06] bg-muted/40 px-2 py-1 dark:border-border sm:px-3">
                                   {[
                                     ...lessonList.flatMap((l) => [
                                       { type: "lesson" as const, l },
@@ -1206,10 +1206,10 @@ export default function PublicCourseDetailPage() {
                                       return (
                                         <li key={`${it.kind}-${it.id}`}>
                                           <div className="flex items-start gap-3 rounded-lg px-2 py-2.5 text-[13px] leading-snug text-gray-700 dark:text-foreground/90 sm:px-3">
-                                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#E84A27]" aria-hidden />
+                                            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" aria-hidden />
                                             <span className="min-w-0 flex-1">
                                               <span className="font-medium text-gray-800 dark:text-foreground/90">{polishLessonTitle(it.title)}</span>
-                                              <span className="ml-2 rounded-full bg-[#E84A27]/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#E84A27]">
+                                              <span className="ml-2 rounded-full bg-brand-orange/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-orange">
                                                 {it.kind === "quiz" ? "Quiz" : "Assignment"}
                                               </span>
                                               {it.kind === "quiz" && it.questions ? (
@@ -1240,7 +1240,7 @@ export default function PublicCourseDetailPage() {
                                             }
                                           >
                                             <Lock
-                                              className="mt-0.5 h-4 w-4 shrink-0 text-[#FF6B45]"
+                                              className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange-bright"
                                               strokeWidth={2.5}
                                               aria-hidden
                                             />
@@ -1263,10 +1263,10 @@ export default function PublicCourseDetailPage() {
                                         ) : (
                                           <Link
                                             href={learnHref}
-                                            className="flex items-start gap-3 rounded-lg px-2 py-2.5 text-[13px] leading-snug text-gray-700 transition-colors hover:bg-[#0B1F3A]/[0.06] dark:text-foreground/90 dark:hover:bg-[#0B1F3A]/15 sm:px-3"
+                                            className="flex items-start gap-3 rounded-lg px-2 py-2.5 text-[13px] leading-snug text-gray-700 transition-colors hover:bg-brand-navy/[0.06] dark:text-foreground/90 dark:hover:bg-brand-navy/15 sm:px-3"
                                           >
                                             <Play
-                                              className="mt-0.5 h-4 w-4 shrink-0 text-[#0B1F3A] dark:text-[#FF8A66]"
+                                              className="mt-0.5 h-4 w-4 shrink-0 text-brand-navy dark:text-brand-orange-light"
                                               aria-hidden
                                             />
                                             <span className="min-w-0 flex-1 font-medium">
@@ -1277,7 +1277,7 @@ export default function PublicCourseDetailPage() {
                                                 </span>
                                               ) : null}
                                             </span>
-                                            <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[#0B1F3A]/40 dark:text-white/65" />
+                                            <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-brand-navy/40 dark:text-white/65" />
                                           </Link>
                                         )}
                                       </li>
@@ -1285,7 +1285,7 @@ export default function PublicCourseDetailPage() {
                                   })}
                                 </ul>
                               ) : (
-                                <p className="border-t border-[#0B1F3A]/[0.06] px-4 py-3 text-sm text-gray-500 dark:border-border dark:text-muted-foreground">
+                                <p className="border-t border-brand-navy/[0.06] px-4 py-3 text-sm text-gray-500 dark:border-border dark:text-muted-foreground">
                                   Nothing in this module yet.
                                 </p>
                               )}
@@ -1295,13 +1295,13 @@ export default function PublicCourseDetailPage() {
                       );
                     })}
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-[#0B1F3A]/8 bg-[#f5f8fd]/90 px-4 py-3 text-[13px] font-medium text-[#0B1F3A]/85 dark:border-white/20 dark:bg-muted/45 dark:text-muted-foreground sm:mt-5">
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-brand-navy/8 bg-[#f5f8fd]/90 px-4 py-3 text-[13px] font-medium text-brand-navy/85 dark:border-white/20 dark:bg-muted/45 dark:text-muted-foreground sm:mt-5">
                     <span>{course.section_count ?? sortedOutlineSections.length} sections</span>
-                    <span className="text-gray-300 dark:text-[#FF8A66]/35" aria-hidden>
+                    <span className="text-gray-300 dark:text-brand-orange-light/35" aria-hidden>
                       ·
                     </span>
                     <span>{lessons} lectures</span>
-                    <span className="text-gray-300 dark:text-[#FF8A66]/35" aria-hidden>
+                    <span className="text-gray-300 dark:text-brand-orange-light/35" aria-hidden>
                       ·
                     </span>
                     <span>All levels</span>

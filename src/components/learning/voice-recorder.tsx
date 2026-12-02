@@ -182,7 +182,7 @@ export function VoiceNote({ src, seconds, mine }: { src: string; seconds: number
       <button
         type="button"
         onClick={() => (playing ? audio.current?.pause() : void audio.current?.play())}
-        className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", mine ? "bg-[#0B1F3A] text-white" : "bg-brand text-white")}
+        className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", mine ? "bg-brand-navy text-white" : "bg-brand text-white")}
         aria-label={playing ? "Pause" : "Play voice message"}
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}

@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { bundleApi, money, type Bundle } from "@/services/api/course-features";
-import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
 import { MANUAL_PAYMENT_TEXT, WAAFI_WALLETS } from "@/lib/payment-info";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
@@ -52,7 +52,7 @@ export function BuyDiplomaDialog({ bundle, onClose, onDone }: { bundle: Bundle; 
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Payment failed")),
   });
-  const wa = `https://wa.me/${SODEMY_CONTACT.whatsappUrl.replace(/\D/g, "")}?text=${encodeURIComponent(
+  const wa = `https://wa.me/${LAAMBAD_CONTACT.whatsappUrl.replace(/\D/g, "")}?text=${encodeURIComponent(
     [`Asc, waxaan iibsaday diploma Laambad (Manual payment).`, `Diploma: ${bundle.title}`, `Lacagta: ${price}`, phone ? `Lambarka: ${phone}` : "", reference ? `Transaction ID: ${reference}` : ""]
       .filter(Boolean)
       .join("\n")

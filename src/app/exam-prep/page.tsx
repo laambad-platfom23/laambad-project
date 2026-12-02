@@ -26,7 +26,7 @@ export default function ExamPrepCatalogPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
       <p className="text-sm font-semibold uppercase tracking-wider text-brand">Practice</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-4xl">Exam prep</h1>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">Exam prep</h1>
       <p className="mt-2 max-w-2xl text-muted-foreground">
         Practice exams with multiple choice, true / false, fill-in-the-blank and matching questions. See your score and the right answers
         with explanations, and try again as often as you like.
@@ -93,7 +93,7 @@ function ExamCard({ e }: { e: ExamPrepCard }) {
             <span className="text-sm font-semibold text-success">You have it</span>
           ) : (
             <span className="flex items-baseline gap-2">
-              <span className="text-lg font-extrabold text-[#0B1F3A] dark:text-white">{examPrice(e.effective_price)}</span>
+              <span className="text-lg font-extrabold text-brand-navy dark:text-white">{examPrice(e.effective_price)}</span>
               {e.sale_price != null && e.effective_price < e.price ? (
                 <span className="text-xs text-muted-foreground line-through">{examPrice(e.price)}</span>
               ) : null}

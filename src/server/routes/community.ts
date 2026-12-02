@@ -5,7 +5,7 @@
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, noContent, wrapped, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole } from "@/lib/auth/request";
-import * as misc from "@/server/services/misc";
+import * as lessonQuestions from "@/server/services/lesson-questions";
 import * as quizzes from "@/server/services/quizzes";
 import * as announcements from "@/server/services/announcements";
 import * as reviews from "@/server/services/reviews";
@@ -24,7 +24,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (path.match(/^lessons\/[^/]+\/questions$/) && method === "GET") {
     const lessonId = path.split("/")[1];
-    return wrapped(await misc.listLessonQuestions(lessonId));
+    return wrapped(await lessonQuestions.listLessonQuestions(lessonId));
   }
   if (v1 === "admin/course-reviews" && method === "GET") {
     const user = await requireAuth(req);
@@ -37,7 +37,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/reviews$/) && method === "GET") {
     await requireAuth(req);
-    return json(await misc.listReviews(v1.split("/")[1]));
+    return json(await reviews.listReviews(v1.split("/")[1]));
   }
   // A7: only a student with access reviews a course, once (posting again updates the review)
   if (v1.match(/^courses\/[^/]+\/reviews$/) && method === "POST") {
@@ -47,7 +47,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/reviews\/stats$/) && method === "GET") {
     await requireAuth(req);
-    return json(await misc.reviewStats(v1.split("/")[1]));
+    return json(await reviews.reviewStats(v1.split("/")[1]));
   }
   if (v1.match(/^courses\/[^/]+\/reviews\/summary$/) && method === "GET") {
     const user = await requireAuth(req);
@@ -66,13 +66,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^lessons\/[^/]+\/questions$/) && method === "POST") {
     const user = await requireAuth(req);
     const body = await readJson<{ body: string }>(req);
-    return json({ data: await misc.createLessonQuestion(user, v1.split("/")[1], body.body) }, 201);
+    return json({ data: await lessonQuestions.createLessonQuestion(user, v1.split("/")[1], body.body) }, 201);
   }
   if (v1.match(/^lesson-questions\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
     // the Q&A panel sends { answer }; older callers sent { answer_body }
     const body = await readJson<{ answer?: string; answer_body?: string }>(req);
-    return wrapped(await misc.answerLessonQuestion(user, v1.split("/")[1], body.answer ?? body.answer_body ?? ""));
+    return wrapped(await lessonQuestions.answerLessonQuestion(user, v1.split("/")[1], body.answer ?? body.answer_body ?? ""));
   }
 
   // A17: staff → Reviews: every review of my courses (old + new), with an overview
@@ -102,7 +102,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^reviews\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
     if (!isUuid(v1.split("/")[1])) throw Err.notFound("review not found");
-    await misc.deleteReview(user, v1.split("/")[1]);
+    await reviews.deleteReview(user, v1.split("/")[1]);
     return noContent();
   }
   // A7: dashboard → Reviews (my open courses) / Announcements

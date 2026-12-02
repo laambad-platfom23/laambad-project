@@ -24,11 +24,15 @@ const config: Config = {
           hover: "hsl(var(--brand-hover))",
           soft: "hsl(var(--brand-soft))",
           navy: "#0B1F3A",
+          /** lighter navy for hover / raised navy surfaces */
+          "navy-soft": "#123252",
           "navy-deep": "#061528",
           "navy-ink": "#030A14",
           orange: "#E84A27",
           "orange-hover": "#D03F1F",
           "orange-bright": "#FF6B45",
+          /** soft orange: text / icons on navy and in dark mode */
+          "orange-light": "#FF8A66",
         },
         success: {
           DEFAULT: "hsl(var(--success))",

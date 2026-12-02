@@ -26,7 +26,7 @@ const GROUPS: { key: NotificationRule["audience"]; title: string; text: string; 
   { key: "new_users", title: "New users", text: "Sent right after someone signs up.", icon: UserPlus, tone: "bg-success" },
   { key: "students", title: "Students", text: "About their courses, payments and progress.", icon: GraduationCap, tone: "bg-brand-orange" },
   { key: "instructors", title: "Instructors", text: "About their courses, books, students and payouts.", icon: Presentation, tone: "bg-brand-navy" },
-  { key: "admins", title: "Admins", text: "Work waiting for an admin.", icon: ShieldCheck, tone: "bg-[#123252]" },
+  { key: "admins", title: "Admins", text: "Work waiting for an admin.", icon: ShieldCheck, tone: "bg-brand-navy-soft" },
 ];
 
 /** A18: notification management — every kind on / off (bell and e-mail), and messages to everyone. */
@@ -72,11 +72,11 @@ export default function NotificationSettingsPage() {
       />
       {data ? (
         <div className="flex flex-wrap gap-2 text-xs">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/[0.06] px-3 py-1 font-medium text-[#0B1F3A] dark:bg-white/10 dark:text-white">
-            <Bell className="h-3.5 w-3.5 text-[#E84A27]" /> {on} of {data.length} on in the bell
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy/[0.06] px-3 py-1 font-medium text-brand-navy dark:bg-white/10 dark:text-white">
+            <Bell className="h-3.5 w-3.5 text-brand-orange" /> {on} of {data.length} on in the bell
           </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/[0.06] px-3 py-1 font-medium text-[#0B1F3A] dark:bg-white/10 dark:text-white">
-            <Mail className="h-3.5 w-3.5 text-[#E84A27]" /> {mailOn} of {data.filter((r) => r.email).length} on by e-mail
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy/[0.06] px-3 py-1 font-medium text-brand-navy dark:bg-white/10 dark:text-white">
+            <Mail className="h-3.5 w-3.5 text-brand-orange" /> {mailOn} of {data.filter((r) => r.email).length} on by e-mail
           </span>
           {channels.data ? (
             <>
@@ -113,12 +113,12 @@ export default function NotificationSettingsPage() {
                       <g.icon className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#0B1F3A] dark:text-white">{g.title}</p>
+                      <p className="font-semibold text-brand-navy dark:text-white">{g.title}</p>
                       <p className="text-xs text-muted-foreground">{g.text}</p>
                     </div>
                     <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{rows.length}</span>
                   </div>
-                  <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] gap-1 border-b bg-[#0B1F3A]/[0.03] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:bg-white/5">
+                  <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] gap-1 border-b bg-brand-navy/[0.03] px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground dark:bg-white/5">
                     <span>Notification</span>
                     <span className="flex items-center justify-center gap-1">
                       <Bell className="h-3.5 w-3.5" /> Bell
@@ -135,7 +135,7 @@ export default function NotificationSettingsPage() {
                   </div>
                   <ul className="divide-y">
                     {rows.map((r) => (
-                      <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] items-center gap-1 px-4 py-3 transition hover:bg-[#E84A27]/[0.03]">
+                      <li key={r.kind} className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem_3.5rem_3.5rem] items-center gap-1 px-4 py-3 transition hover:bg-brand-orange/[0.03]">
                         <span className="text-sm font-medium">{r.label}</span>
                         <span className="flex justify-center">
                           <Switch checked={r.in_app} onCheckedChange={(v) => save.mutate({ kind: r.kind, patch: { in_app: v } })} aria-label={`${r.label}: bell`} />
@@ -166,8 +166,8 @@ export default function NotificationSettingsPage() {
           })}
         </div>
       )}
-      <p className="flex items-start gap-2 rounded-xl border border-[#0B1F3A]/10 bg-[#0B1F3A]/[0.03] px-3.5 py-2.5 text-xs text-muted-foreground dark:bg-white/5">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#E84A27]" /> Sign-in codes and password-reset e-mails are always sent; they cannot be turned off.
+      <p className="flex items-start gap-2 rounded-xl border border-brand-navy/10 bg-brand-navy/[0.03] px-3.5 py-2.5 text-xs text-muted-foreground dark:bg-white/5">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" /> Sign-in codes and password-reset e-mails are always sent; they cannot be turned off.
       </p>
     </div>
   );
@@ -250,7 +250,7 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
             Cancel
           </Button>
           <Button
-            className="bg-[#E84A27] text-white hover:bg-[#d63f1e]"
+            className="bg-brand-orange text-white hover:bg-[#d63f1e]"
             onClick={() => window.confirm("Send this message now?") && send.mutate()}
             disabled={send.isPending || !title.trim() || !body.trim() || (audience === "course" && !courseId)}
           >

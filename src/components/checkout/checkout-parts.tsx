@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
-import { SODEMY_CONTACT } from "@/lib/sodemy-contact";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
 import { useAuth } from "@/hooks/use-auth";
 import { MANUAL_PAYMENT, WAAFI_WALLETS } from "@/lib/payment-info";
 
@@ -69,7 +69,7 @@ function MethodButton({
       <span
         className={cn(
           "mt-0.5 flex h-4 w-4 shrink-0 rounded-full border-2",
-          active ? "border-[#E84A27] bg-[#E84A27] dark:border-[#FF6B45] dark:bg-[#FF6B45]" : "border-muted-foreground/40"
+          active ? "border-brand-orange bg-brand-orange dark:border-brand-orange-bright dark:bg-brand-orange-bright" : "border-muted-foreground/40"
         )}
       >
         {active ? <span className="m-auto block h-1.5 w-1.5 rounded-full bg-white" /> : null}
@@ -79,7 +79,7 @@ function MethodButton({
         <span className="flex items-center gap-2 font-medium text-foreground">
           {title}
           {badge ? (
-            <span className="rounded-full bg-[#E84A27]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E84A27] dark:bg-[#FF6B45]/15 dark:text-[#FF8A66]">
+            <span className="rounded-full bg-brand-orange/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand-orange dark:bg-brand-orange-bright/15 dark:text-brand-orange-light">
               {badge}
             </span>
           ) : null}
@@ -105,21 +105,21 @@ export type PaymentForm = ReturnType<typeof usePaymentForm>;
 export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: PaymentForm; amountLabel: string; itemNoun: "course" | "book" }) {
   const { method, setMethod, wafiPhone, setWafiPhone, wafiPhoneTouched, setWafiPhoneTouched, senderPhone, setSenderPhone, payRef, setPayRef } = form;
   return (
-    <section className="rounded-2xl border border-[#0B1F3A]/10 bg-white/90 p-4 shadow-sm ring-1 ring-black/[0.03] dark:border-white/20 dark:bg-[#132948]/80 dark:ring-white/[0.04] sm:p-5">
+    <section className="rounded-2xl border border-brand-navy/10 bg-white/90 p-4 shadow-sm ring-1 ring-black/[0.03] dark:border-white/20 dark:bg-[#132948]/80 dark:ring-white/[0.04] sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold text-[#0B1F3A] dark:text-white">Payment method</h2>
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0B1F3A] dark:text-[#FF8A66]">
+        <h2 className="text-base font-semibold text-brand-navy dark:text-white">Payment method</h2>
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-brand-navy dark:text-brand-orange-light">
           <Lock className="h-3 w-3" />
           Encrypted
         </span>
       </div>
 
-      <div className="mt-4 divide-y divide-[#0B1F3A]/10 overflow-hidden rounded-xl border border-[#0B1F3A]/12 bg-white shadow-sm dark:divide-white/10 dark:border-white/20 dark:bg-[#061528]/80">
+      <div className="mt-4 divide-y divide-brand-navy/10 overflow-hidden rounded-xl border border-brand-navy/12 bg-white shadow-sm dark:divide-white/10 dark:border-white/20 dark:bg-brand-navy-deep/80">
         {/* 1 — WaafiPay: USSD prompt + PIN on the phone */}
         <div
           className={cn(
             "border-l-[3px] border-l-transparent transition-colors",
-            method === "wafi" && "border-l-[#E84A27] bg-[#0B1F3A]/[0.03] dark:bg-[#061528]"
+            method === "wafi" && "border-l-brand-orange bg-brand-navy/[0.03] dark:bg-brand-navy-deep"
           )}
         >
           <MethodButton
@@ -131,13 +131,13 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
             badge="Instant"
           />
           {method === "wafi" ? (
-            <div className="space-y-2.5 border-t border-[#0B1F3A]/10 bg-[#f8fafc] px-3 py-3 dark:border-white/15 dark:bg-[#0c1929]/55 sm:px-4">
+            <div className="space-y-2.5 border-t border-brand-navy/10 bg-[#f8fafc] px-3 py-3 dark:border-white/15 dark:bg-[#0c1929]/55 sm:px-4">
               <div className="space-y-1.5">
                 <Label htmlFor="wafi-phone" className="text-xs font-medium">
                   Mobile wallet number
                 </Label>
                 <div className="flex">
-                  <span className="inline-flex h-11 items-center rounded-l-md border border-r-0 border-[#0B1F3A]/20 bg-muted px-3 text-sm font-medium text-muted-foreground dark:border-white/15">
+                  <span className="inline-flex h-11 items-center rounded-l-md border border-r-0 border-brand-navy/20 bg-muted px-3 text-sm font-medium text-muted-foreground dark:border-white/15">
                     +252
                   </span>
                   <Input
@@ -151,7 +151,7 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
                     onChange={(e) => setWafiPhone(e.target.value)}
                     onBlur={() => setWafiPhoneTouched(true)}
                     className={cn(
-                      "h-11 rounded-l-none border-[#0B1F3A]/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70",
+                      "h-11 rounded-l-none border-brand-navy/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70",
                       wafiPhoneTouched && wafiPhone.trim() && !isValidSomaliMobile(wafiPhone) && "border-destructive focus-visible:ring-destructive"
                     )}
                   />
@@ -168,7 +168,7 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
         <div
           className={cn(
             "border-l-[3px] border-l-transparent transition-colors",
-            method === "offline" && "border-l-[#E84A27] bg-[#0B1F3A]/[0.03] dark:bg-[#061528]"
+            method === "offline" && "border-l-brand-orange bg-brand-navy/[0.03] dark:bg-brand-navy-deep"
           )}
         >
           <MethodButton
@@ -185,17 +185,17 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
             }
           />
           {method === "offline" ? (
-            <div className="space-y-3 border-t border-[#0B1F3A]/10 bg-[#f8fafc] px-3 py-3 dark:border-white/15 dark:bg-[#0c1929]/55 sm:px-4">
+            <div className="space-y-3 border-t border-brand-navy/10 bg-[#f8fafc] px-3 py-3 dark:border-white/15 dark:bg-[#0c1929]/55 sm:px-4">
               <p className="text-[13px] leading-snug text-muted-foreground">
                 Send <strong className="text-foreground">{amountLabel}</strong> to one of these, then submit this form. We check the transfer and
                 open your {itemNoun} — usually within a few business hours.
               </p>
               <ul className="grid gap-2 sm:grid-cols-2">
-                <li className="rounded-lg border border-[#0B1F3A]/12 bg-white px-3 py-2 dark:border-white/15 dark:bg-[#143d6e]/40">
+                <li className="rounded-lg border border-brand-navy/12 bg-white px-3 py-2 dark:border-white/15 dark:bg-[#143d6e]/40">
                   <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{MANUAL_PAYMENT.evc.label}</span>
                   <span className="font-mono text-[15px] font-semibold text-foreground">{MANUAL_PAYMENT.evc.number}</span>
                 </li>
-                <li className="rounded-lg border border-[#0B1F3A]/12 bg-white px-3 py-2 dark:border-white/15 dark:bg-[#143d6e]/40">
+                <li className="rounded-lg border border-brand-navy/12 bg-white px-3 py-2 dark:border-white/15 dark:bg-[#143d6e]/40">
                   <span className="block text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {MANUAL_PAYMENT.bank.label} · account
                   </span>
@@ -216,7 +216,7 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
                     value={senderPhone}
                     onChange={(e) => setSenderPhone(e.target.value)}
                     className={cn(
-                      "h-10 border-[#0B1F3A]/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70",
+                      "h-10 border-brand-navy/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70",
                       senderPhone.trim() && !isValidSomaliMobile(senderPhone) && "border-destructive"
                     )}
                   />
@@ -231,7 +231,7 @@ export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: Pa
                     maxLength={64}
                     value={payRef}
                     onChange={(e) => setPayRef(e.target.value)}
-                    className="h-10 border-[#0B1F3A]/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70"
+                    className="h-10 border-brand-navy/20 bg-white dark:border-white/15 dark:bg-[#143d6e]/70"
                   />
                 </div>
               </div>
@@ -345,7 +345,7 @@ function WhatsAppIcon({ className }: { className?: string }) {
 
 /** After a manual (EVC to the institute number) order: one tap opens WhatsApp with the order details filled in. */
 export function ManualOrderDialog({ order, onClose, closeLabel }: { order: ManualOrder | null; onClose: () => void; closeLabel: string }) {
-  const waNumber = SODEMY_CONTACT.whatsappUrl.replace(/\D/g, "");
+  const waNumber = LAAMBAD_CONTACT.whatsappUrl.replace(/\D/g, "");
   const book = order?.kind === "book";
   const text = order
     ? [
@@ -387,12 +387,12 @@ export function ManualOrderDialog({ order, onClose, closeLabel }: { order: Manua
 
 export function CheckoutHeader({ cancelHref }: { cancelHref: string }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#0B1F3A]/12 bg-white/90 shadow-[0_1px_0_rgba(232,93,4,0.06)] backdrop-blur-md dark:border-white/20 dark:bg-[#1a2f4a]/90 dark:shadow-[0_1px_0_rgba(232,93,4,0.08)]">
+    <header className="sticky top-0 z-40 border-b border-brand-navy/12 bg-white/90 shadow-[0_1px_0_rgba(232,93,4,0.06)] backdrop-blur-md dark:border-white/20 dark:bg-[#1a2f4a]/90 dark:shadow-[0_1px_0_rgba(232,93,4,0.08)]">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
         <Logo size="sm" href="/" />
         <Link
           href={cancelHref}
-          className="text-sm font-semibold text-[#0B1F3A] transition-colors hover:text-[#FF8A66] dark:text-[#FF8A66] dark:hover:text-white"
+          className="text-sm font-semibold text-brand-navy transition-colors hover:text-brand-orange-light dark:text-brand-orange-light dark:hover:text-white"
         >
           Cancel
         </Link>

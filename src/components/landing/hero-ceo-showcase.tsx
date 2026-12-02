@@ -17,12 +17,12 @@ export function HeroCeoShowcase() {
           {/* Decorative rings */}
           <div
             className={cn(
-              "pointer-events-none absolute inset-[5%] rounded-full border border-dashed border-[#0B1F3A]/25 dark:border-[#FF6B45]/40",
+              "pointer-events-none absolute inset-[5%] rounded-full border border-dashed border-brand-navy/25 dark:border-brand-orange-bright/40",
             )}
             aria-hidden
           />
           <div
-            className="pointer-events-none absolute inset-[10%] rounded-full border border-[#E84A27]/35 dark:border-[#FF6B45]/40"
+            className="pointer-events-none absolute inset-[10%] rounded-full border border-brand-orange/35 dark:border-brand-orange-bright/40"
             aria-hidden
           />
 
@@ -31,7 +31,7 @@ export function HeroCeoShowcase() {
             className={cn(
               "absolute inset-[16%] rounded-full sm:inset-[15%]",
               "p-[3px] sm:p-1",
-              "bg-[#0B1F3A] dark:bg-[#E84A27]",
+              "bg-brand-navy dark:bg-brand-orange",
               "shadow-[0_12px_28px_-12px_rgba(11,31,58,0.28)] dark:shadow-[0_12px_28px_-12px_rgba(0,0,0,0.5)]",
               "motion-safe:animate-hero-float",
             )}
@@ -39,8 +39,8 @@ export function HeroCeoShowcase() {
             <div
               className={cn(
                 "relative h-full w-full overflow-hidden rounded-full",
-                "border-[3px] border-white dark:border-[#0B1F3A]",
-                "ring-1 ring-[#E84A27]/40 dark:ring-white/25",
+                "border-[3px] border-white dark:border-brand-navy",
+                "ring-1 ring-brand-orange/40 dark:ring-white/25",
               )}
             >
               {heroSrc && !heroSrc.includes("sodemy") && !heroSrc.includes("laambad-logo") ? (
@@ -60,7 +60,7 @@ export function HeroCeoShowcase() {
                   />
                 </>
               ) : (
-                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#0B1F3A] px-4 dark:bg-[#061528]">
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-brand-navy px-4 dark:bg-brand-navy-deep">
                   <div className="scale-110 sm:scale-125">
                     <LogoIcon size="lg" onDark />
                   </div>

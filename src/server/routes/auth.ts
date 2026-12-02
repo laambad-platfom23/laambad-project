@@ -8,46 +8,39 @@ import * as auth from "@/server/services/auth";
 import * as passkeys from "@/server/services/passkeys";
 import * as googleOAuth from "@/server/google";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { parseBody } from "@/server/validation";
+import { forgotPasswordBody, loginBody, refreshTokenBody, registerBody, resetPasswordBody } from "@/server/validation/auth";
 import { type RouteContext, readJson, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
   // ── Auth ──
   if (path === "auth/register" && method === "POST") {
-    const body = await readJson<{
-      name: string;
-      email: string;
-      username?: string;
-      phone?: string;
-      address?: string;
-      gender?: string;
-      password: string;
-      accept_terms?: boolean;
-    }>(req);
+    const body = parseBody(registerBody, await readJson(req));
     return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
   }
   if (path === "auth/login" && method === "POST") {
-    const body = await readJson<{ email: string; password: string }>(req);
+    const body = parseBody(loginBody, await readJson(req));
     return json(await auth.login({ ...body, ...meta }));
   }
   if (path === "auth/refresh" && method === "POST") {
-    const body = await readJson<{ refresh_token: string }>(req);
-    return json(await auth.refresh(body.refresh_token, meta.ip, meta.userAgent));
+    const body = parseBody(refreshTokenBody, await readJson(req));
+    return json(await auth.refresh(body.refresh_token ?? "", meta.ip, meta.userAgent));
   }
   if (path === "auth/logout" && method === "POST") {
-    const body = await readJson<{ refresh_token: string }>(req);
-    await auth.logout(body.refresh_token);
+    const body = parseBody(refreshTokenBody, await readJson(req));
+    await auth.logout(body.refresh_token ?? "");
     return noContent();
   }
   // password reset by e-mail code (public; same answer whether or not the account exists)
   if (path === "auth/forgot-password" && method === "POST") {
     ipLimit(`forgot:${meta.ip}`, 10, 3_600_000);
-    const body = await readJson<{ email?: string }>(req);
+    const body = parseBody(forgotPasswordBody, await readJson(req));
     return json(await auth.forgotPassword({ email: body?.email ?? "", ip: meta.ip, origin: req.headers.get("origin") ?? undefined }));
   }
   if (path === "auth/reset-password" && method === "POST") {
     ipLimit(`reset:${meta.ip}`, 20, 3_600_000);
-    const body = await readJson<{ email?: string; code?: string; password?: string }>(req);
+    const body = parseBody(resetPasswordBody, await readJson(req));
     return json(await auth.resetPassword({ email: body?.email ?? "", code: body?.code ?? "", password: body?.password ?? "" }));
   }
 

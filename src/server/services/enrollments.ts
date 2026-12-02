@@ -10,7 +10,7 @@ import * as coupons from "./coupons";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { fromMinor, toMinor } from "@/server/money";
 import { decodeHtmlEntities } from "@/lib/html-entities";
-import { completeCourseAndIssue } from "./misc";
+import { completeCourseAndIssue } from "./certificates";
 import { recordLearningActivity } from "./learning";
 import { notifyEnrolled } from "@/server/notify";
 

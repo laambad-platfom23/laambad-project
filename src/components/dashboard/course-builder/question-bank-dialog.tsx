@@ -72,7 +72,7 @@ export function QuestionBankDialog({ open, onOpenChange, onAdd }: { open: boolea
       <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b px-5 py-4">
           <DialogTitle className="flex items-center gap-2">
-            <Library className="h-5 w-5 text-[#E84A27]" /> Question bank
+            <Library className="h-5 w-5 text-brand-orange" /> Question bank
           </DialogTitle>
           <DialogDescription>Questions from all your quizzes. Pick the ones to copy into this quiz.</DialogDescription>
         </DialogHeader>
@@ -112,10 +112,10 @@ export function QuestionBankDialog({ open, onOpenChange, onAdd }: { open: boolea
                     onClick={() => toggle(b)}
                     className={cn(
                       "flex w-full gap-3 rounded-xl border p-3 text-left transition",
-                      on ? "border-[#E84A27] bg-[#E84A27]/[0.06]" : "hover:border-[#0B1F3A]/30 hover:bg-muted/40"
+                      on ? "border-brand-orange bg-brand-orange/[0.06]" : "hover:border-brand-navy/30 hover:bg-muted/40"
                     )}
                   >
-                    <CheckCircle2 className={cn("mt-0.5 h-5 w-5 shrink-0", on ? "text-[#E84A27]" : "text-muted-foreground/30")} />
+                    <CheckCircle2 className={cn("mt-0.5 h-5 w-5 shrink-0", on ? "text-brand-orange" : "text-muted-foreground/30")} />
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 text-sm font-medium">{b.text}</span>
                       <span className="mt-1 block truncate text-xs text-muted-foreground">
@@ -135,7 +135,7 @@ export function QuestionBankDialog({ open, onOpenChange, onAdd }: { open: boolea
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="button" disabled={!picked.size} onClick={add} className="bg-[#E84A27] text-white hover:bg-[#d63f1e]">
+            <Button type="button" disabled={!picked.size} onClick={add} className="bg-brand-orange text-white hover:bg-[#d63f1e]">
               Add {picked.size || ""} to quiz
             </Button>
           </div>

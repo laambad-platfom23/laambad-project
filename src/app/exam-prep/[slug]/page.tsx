@@ -79,7 +79,7 @@ export default function ExamPrepPage() {
       <div className="mt-4 grid gap-8 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-5">
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white">{e.title}</h1>
+            <h1 className="text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white">{e.title}</h1>
             {e.instructor_name ? <p className="mt-1 text-sm text-muted-foreground">by {e.instructor_name}</p> : null}
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
@@ -120,12 +120,12 @@ export default function ExamPrepPage() {
           {e.sections.length ? (
             <section className="space-y-2">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <Layers className="h-5 w-5 text-[#E84A27]" /> What&apos;s inside
+                <Layers className="h-5 w-5 text-brand-orange" /> What&apos;s inside
               </h2>
               <ol className="divide-y rounded-xl border">
                 {e.sections.map((x, k) => (
                   <li key={x.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E84A27]/10 text-xs font-bold text-[#E84A27]">{k + 1}</span>
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-xs font-bold text-brand-orange">{k + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{x.title}</span>
                     {x.page_from ? <span className="shrink-0 text-xs text-muted-foreground">pages {x.page_from}–{x.page_to ?? x.page_from}</span> : null}
                   </li>
@@ -177,7 +177,7 @@ export default function ExamPrepPage() {
             ) : (
               <>
                 <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black text-[#0B1F3A] dark:text-white">{examPrice(e.effective_price)}</span>
+                  <span className="text-3xl font-black text-brand-navy dark:text-white">{examPrice(e.effective_price)}</span>
                   {e.sale_price != null && e.effective_price < e.price ? <span className="text-muted-foreground line-through">{examPrice(e.price)}</span> : null}
                 </div>
                 {!user ? (
@@ -209,7 +209,7 @@ export default function ExamPrepPage() {
                       <Input id="ep-phone" inputMode="tel" value={phone} onChange={(ev) => setPhone(ev.target.value)} placeholder="61 234 5678" />
                     </div>
                     <Button
-                      className="h-11 w-full bg-[#0B1F3A] font-bold text-white hover:bg-[#123252] dark:bg-brand"
+                      className="h-11 w-full bg-brand-navy font-bold text-white hover:bg-brand-navy-soft dark:bg-brand"
                       disabled={buy.isPending || !isMobile(phone)}
                       onClick={() => buy.mutate("waafi")}
                     >

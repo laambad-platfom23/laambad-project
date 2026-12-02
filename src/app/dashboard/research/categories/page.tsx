@@ -56,15 +56,15 @@ export default function ResearchCategoriesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F3A] dark:bg-[#E84A27]/20">
-            <FolderOpen className="h-5 w-5 text-white dark:text-[#FF8A66]" />
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy dark:bg-brand-orange/20">
+            <FolderOpen className="h-5 w-5 text-white dark:text-brand-orange-light" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Research Categories</h1>
             <p className="text-sm text-muted-foreground">Manage categories for organizing research papers</p>
           </div>
         </div>
-        <CreateButton className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white" onClick={() => setAddSheet(true)}>Add Category</CreateButton>
+        <CreateButton className="gap-1.5 bg-brand-navy text-white hover:bg-brand-navy/90 dark:bg-brand-navy dark:text-white" onClick={() => setAddSheet(true)}>Add Category</CreateButton>
       </div>
 
       {/* Search */}
@@ -99,8 +99,8 @@ export default function ResearchCategoriesPage() {
             <div key={cat.id} className="group rounded-xl border bg-card p-4 transition-all hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#0B1F3A]/10 dark:bg-[#E84A27]/10">
-                    <Tag className="h-5 w-5 text-[#0B1F3A] dark:text-[#FF8A66]" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-navy/10 dark:bg-brand-orange/10">
+                    <Tag className="h-5 w-5 text-brand-navy dark:text-brand-orange-light" />
                   </div>
                   <div>
                     <p className="font-medium">{cat.name}</p>

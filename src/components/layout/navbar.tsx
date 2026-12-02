@@ -41,15 +41,15 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
     <header
       className={cn(
         "sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 backdrop-blur-md sm:px-6",
-        "border-[#0B1F3A]/12 bg-white/95",
+        "border-brand-navy/12 bg-white/95",
         "shadow-[0_1px_0_0_rgba(11,31,58,0.06)]",
-        "dark:border-white/20 dark:bg-[#030A14]/98",
+        "dark:border-white/20 dark:bg-brand-navy-ink/98",
       )}
     >
       <Button
         variant="ghost"
         size="icon"
-        className="shrink-0 rounded-full text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15 lg:hidden"
+        className="shrink-0 rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15 lg:hidden"
         onClick={onOpenMenu}
         aria-label="Open menu"
       >
@@ -64,7 +64,7 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
           variant="ghost"
           size="icon"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="rounded-full text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15"
+          className="rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15"
         >
           <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
           <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
@@ -72,19 +72,19 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
         </Button>
 
         {/* Cart (courses and books) */}
-        <ShoppingCartSheet className="flex h-10 w-10 items-center justify-center text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15" />
+        <ShoppingCartSheet className="flex h-10 w-10 items-center justify-center text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15" />
 
         {/* Notifications */}
         <Button
           asChild
           variant="ghost"
           size="icon"
-          className="relative rounded-full text-[#0B1F3A] hover:bg-[#0B1F3A]/10 dark:text-white dark:hover:bg-white/15"
+          className="relative rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15"
         >
           <Link href="/dashboard/notifications" aria-label={unread ? `Notifications (${unread} unread)` : "Notifications"}>
             <Bell className="h-5 w-5" />
             {unread ? (
-              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#E84A27] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-[#030A14]">
+              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-orange px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-brand-navy-ink">
                 {unread > 99 ? "99+" : unread}
               </span>
             ) : null}
@@ -96,13 +96,13 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className="relative h-9 w-9 rounded-full ring-2 ring-[#0B1F3A]/15 ring-offset-2 hover:ring-[#E84A27]/40 dark:ring-white/40 dark:ring-offset-[#030A14]"
+              className="relative h-9 w-9 rounded-full ring-2 ring-brand-navy/15 ring-offset-2 hover:ring-brand-orange/40 dark:ring-white/40 dark:ring-offset-brand-navy-ink"
             >
               <Avatar className="h-9 w-9">
                 {user?.avatar_url ? (
                   <AvatarImage src={user.avatar_url} alt={user.name} className="object-cover" />
                 ) : null}
-                <AvatarFallback className="bg-[#0B1F3A] text-sm font-semibold text-white dark:bg-white dark:text-[#0B1F3A]">
+                <AvatarFallback className="bg-brand-navy text-sm font-semibold text-white dark:bg-white dark:text-brand-navy">
                   {user ? getInitials(user.name) : "U"}
                 </AvatarFallback>
               </Avatar>

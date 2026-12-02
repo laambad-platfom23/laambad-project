@@ -57,7 +57,7 @@ function Filters({ q, setQ, from, setFrom, to, setTo, failed, setFailed, failedL
       <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 w-40" aria-label="To" />
       {extra}
       <label className="flex items-center gap-1.5 text-sm">
-        <input type="checkbox" checked={failed} onChange={(e) => setFailed(e.target.checked)} className="accent-[#E84A27]" /> {failedLabel}
+        <input type="checkbox" checked={failed} onChange={(e) => setFailed(e.target.checked)} className="accent-brand-orange" /> {failedLabel}
       </label>
     </div>
   );

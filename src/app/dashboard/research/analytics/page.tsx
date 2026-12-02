@@ -48,12 +48,12 @@ export default function ResearchAnalyticsPage() {
   const recentPapers = [...papers].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 5);
 
   const statCards = [
-    { label: "Total Papers", value: papers.length, icon: FileText, color: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white", iconBg: "bg-[#0B1F3A]/10" },
+    { label: "Total Papers", value: papers.length, icon: FileText, color: "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white", iconBg: "bg-brand-navy/10" },
     { label: "Published", value: approved, icon: CheckCircle, color: "bg-emerald-500/10 text-emerald-600", iconBg: "bg-emerald-500/10" },
     { label: "Pending Review", value: submitted + inReview, icon: Clock, color: "bg-amber-500/10 text-amber-600", iconBg: "bg-amber-500/10" },
     { label: "Drafts", value: draft, icon: Send, color: "bg-gray-500/10 text-gray-600", iconBg: "bg-gray-500/10" },
     { label: "Rejected", value: rejected, icon: XCircle, color: "bg-red-500/10 text-red-600", iconBg: "bg-red-500/10" },
-    { label: "Categories", value: categories.length, icon: FolderOpen, color: "bg-orange-500/10 text-[#0B1F3A]", iconBg: "bg-orange-500/10" },
+    { label: "Categories", value: categories.length, icon: FolderOpen, color: "bg-orange-500/10 text-brand-navy", iconBg: "bg-orange-500/10" },
   ];
 
   return (
@@ -61,7 +61,7 @@ export default function ResearchAnalyticsPage() {
       {/* Header */}
       <div className="flex items-center gap-2">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-orange-500/10">
-          <BarChart3 className="h-5 w-5 text-[#0B1F3A]" />
+          <BarChart3 className="h-5 w-5 text-brand-navy" />
         </div>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Research Analytics</h1>
@@ -102,7 +102,7 @@ export default function ResearchAnalyticsPage() {
             <div className="space-y-3">
               {[
                 { label: "Draft", count: draft, color: "bg-gray-400", total: papers.length },
-                { label: "Submitted", count: submitted, color: "bg-[#0B1F3A]", total: papers.length },
+                { label: "Submitted", count: submitted, color: "bg-brand-navy", total: papers.length },
                 { label: "In Review", count: inReview, color: "bg-amber-500", total: papers.length },
                 { label: "Published", count: approved, color: "bg-emerald-500", total: papers.length },
                 { label: "Rejected", count: rejected, color: "bg-red-500", total: papers.length },
@@ -148,7 +148,7 @@ export default function ResearchAnalyticsPage() {
                       <span className="font-medium">{count}</span>
                     </div>
                     <div className="h-2 w-full rounded-full bg-muted">
-                      <div className="h-2 rounded-full bg-[#0B1F3A] dark:bg-[#0B1F3A] transition-all duration-500" style={{ width: `${pct}%` }} />
+                      <div className="h-2 rounded-full bg-brand-navy dark:bg-brand-navy transition-all duration-500" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );

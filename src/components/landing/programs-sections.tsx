@@ -35,7 +35,7 @@ function SectionHead({
       </div>
       <Link
         href={href}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#0B1F3A] px-5 py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-[#0B1F3A] hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-[#0B1F3A]"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-brand-navy px-5 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-brand-navy"
       >
         {link} <ArrowRight className="h-4 w-4" />
       </Link>

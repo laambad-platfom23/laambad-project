@@ -144,7 +144,7 @@ function ReportsInner() {
             : "Sales, completion and student performance of your courses — filter by dates and course, and download."
         }
         actions={
-          <Button onClick={download} disabled={downloading || !r} className="h-11 rounded-xl bg-[#0B1F3A] px-4 font-semibold text-white hover:bg-[#13325c]">
+          <Button onClick={download} disabled={downloading || !r} className="h-11 rounded-xl bg-brand-navy px-4 font-semibold text-white hover:bg-[#13325c]">
             {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download Excel (CSV)
           </Button>
         }
@@ -158,17 +158,17 @@ function ReportsInner() {
             onClick={() => router.replace(`/dashboard/reports?tab=${t.id}`)}
             className={cn(
               "flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition",
-              tab === t.id ? "bg-[#0B1F3A] text-white shadow-md dark:bg-[#E84A27]" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              tab === t.id ? "bg-brand-navy text-white shadow-md dark:bg-brand-orange" : "text-muted-foreground hover:bg-muted hover:text-foreground"
             )}
           >
-            <t.icon className={cn("h-4 w-4", tab === t.id ? "text-[#FF8A66] dark:text-white" : "")} /> {t.label}
+            <t.icon className={cn("h-4 w-4", tab === t.id ? "text-brand-orange-light dark:text-white" : "")} /> {t.label}
           </button>
         ))}
       </div>
 
       <div className="rounded-2xl border bg-card p-4 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <CalendarRange className="h-4 w-4 text-[#E84A27]" />
+          <CalendarRange className="h-4 w-4 text-brand-orange" />
           <span className="mr-1 text-sm font-semibold">Dates</span>
           {PRESETS.map((p) => (
             <button
@@ -177,7 +177,7 @@ function ReportsInner() {
               onClick={() => set({ from: day(new Date(Date.now() - (p.days - 1) * 86_400_000)), to: day(new Date()) })}
               className={cn(
                 "rounded-full border px-3 py-1 text-xs font-medium transition",
-                activePreset?.days === p.days ? "border-[#E84A27] bg-[#E84A27] text-white" : "hover:border-[#E84A27]/50 hover:text-[#E84A27]"
+                activePreset?.days === p.days ? "border-brand-orange bg-brand-orange text-white" : "hover:border-brand-orange/50 hover:text-brand-orange"
               )}
             >
               {p.label}
@@ -240,7 +240,7 @@ function FilterSelect({ label, value, options, onChange, disabled }: { label: st
 function ReportView({ r, fetching }: { r: Report; fetching: boolean }) {
   return (
     <div className={cn("space-y-5 transition-opacity", fetching && "opacity-60")}>
-      {r.note ? <p className="rounded-xl border border-[#0B1F3A]/10 bg-[#0B1F3A]/[0.03] px-3.5 py-2.5 text-xs text-muted-foreground">{r.note}</p> : null}
+      {r.note ? <p className="rounded-xl border border-brand-navy/10 bg-brand-navy/[0.03] px-3.5 py-2.5 text-xs text-muted-foreground">{r.note}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {r.summary.map((s, i) => {
           const look = kpiLook(s.label, i);
@@ -341,7 +341,7 @@ function DonutCard({ title, data, money }: { title: string; data: { name: string
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-lg font-extrabold tabular-nums text-[#0B1F3A] dark:text-white">{short(total, money)}</span>
+              <span className="text-lg font-extrabold tabular-nums text-brand-navy dark:text-white">{short(total, money)}</span>
               <span className="text-[10px] uppercase tracking-wide text-muted-foreground">total</span>
             </div>
           </div>
@@ -353,7 +353,7 @@ function DonutCard({ title, data, money }: { title: string; data: { name: string
                   {d.name}
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">{fmtValue(d.value, money ? "money" : undefined)}</span>
-                <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-[#E84A27]">{Math.round((100 * d.value) / total)}%</span>
+                <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-brand-orange">{Math.round((100 * d.value) / total)}%</span>
               </li>
             ))}
           </ul>
@@ -422,7 +422,7 @@ const STATUS_TONE: Record<string, string> = {
   completed: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
   published: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300",
   pending: "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300",
-  refunded: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
+  refunded: "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
   failed: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
   cancelled: "bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300",
   draft: "bg-muted text-muted-foreground",
@@ -468,7 +468,7 @@ function DataTable({ r }: { r: Report }) {
           {/* desktop */}
           <div className="hidden md:block">
             <table className="w-full table-auto text-[13px]">
-              <thead className="bg-[#0B1F3A]/[0.04] text-left text-[11px] uppercase tracking-wide text-muted-foreground dark:bg-white/5">
+              <thead className="bg-brand-navy/[0.04] text-left text-[11px] uppercase tracking-wide text-muted-foreground dark:bg-white/5">
                 <tr>
                   {cols.map((c, k) => (
                     <th key={c.key} className={cn("px-3 py-2.5 align-bottom font-semibold", k === 0 && c.key !== "date" ? "w-[28%]" : "")}>
@@ -479,11 +479,11 @@ function DataTable({ r }: { r: Report }) {
               </thead>
               <tbody className="divide-y">
                 {rows.map((row, i) => (
-                  <tr key={String(row.id ?? i)} className="transition hover:bg-[#E84A27]/[0.04]">
+                  <tr key={String(row.id ?? i)} className="transition hover:bg-brand-orange/[0.04]">
                     {cols.map((c, k) => (
                       <td key={c.key} className={cn("px-3 py-2.5", k === 0 && c.key !== "date" ? "max-w-0" : k === 0 ? "whitespace-nowrap tabular-nums" : "tabular-nums")}>
                         {k === 0 ? (
-                          <span className="block truncate font-medium text-[#0B1F3A] dark:text-white" title={String(row[c.key] ?? "")}>
+                          <span className="block truncate font-medium text-brand-navy dark:text-white" title={String(row[c.key] ?? "")}>
                             {render(row, c.key)}
                           </span>
                         ) : (
@@ -500,7 +500,7 @@ function DataTable({ r }: { r: Report }) {
           <ul className="divide-y md:hidden">
             {rows.map((row, i) => (
               <li key={String(row.id ?? i)} className="space-y-1.5 px-4 py-3">
-                <p className="truncate font-semibold text-[#0B1F3A] dark:text-white">{cell(cols[0].key, row[cols[0].key])}</p>
+                <p className="truncate font-semibold text-brand-navy dark:text-white">{cell(cols[0].key, row[cols[0].key])}</p>
                 <dl className="grid grid-cols-1 gap-y-1 text-xs">
                   {cols.slice(1).map((c) => (
                     <div key={c.key} className="flex min-w-0 justify-between gap-2">
@@ -514,7 +514,7 @@ function DataTable({ r }: { r: Report }) {
           </ul>
           {r.table.rows.length > shown ? (
             <div className="border-t p-2.5 text-center">
-              <Button size="sm" variant="ghost" className="text-[#E84A27] hover:text-[#E84A27]" onClick={() => setShown((x) => x + 50)}>
+              <Button size="sm" variant="ghost" className="text-brand-orange hover:text-brand-orange" onClick={() => setShown((x) => x + 50)}>
                 Show more ({(r.table.rows.length - shown).toLocaleString()} left) — or download the Excel file
               </Button>
             </div>

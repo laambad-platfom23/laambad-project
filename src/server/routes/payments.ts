@@ -6,10 +6,12 @@ import { json, paginated, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as courses from "@/server/services/courses";
-import * as misc from "@/server/services/misc";
+import * as payments from "@/server/services/payments";
 import * as wallet from "@/server/services/wallet";
 import * as orders from "@/server/services/orders";
 import * as coupons from "@/server/services/coupons";
+import { parseBody } from "@/server/validation";
+import { coursePaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -17,7 +19,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1 === "admin/payments/pending" && method === "GET") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
-    return json(await misc.adminPendingPayments());
+    return json(await payments.adminPendingPayments());
   }
   if (v1 === "admin/payments/pending-count" && method === "GET") {
     const user = await requireAuth(req);
@@ -73,7 +75,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const { page, pageSize } = pageParams(url);
-    const result = await misc.adminListPayments(page, pageSize);
+    const result = await payments.adminListPayments(page, pageSize);
     return paginated(result.data, result.total, result.page);
   }
   // ── A11: coupons (courses and books) ──
@@ -134,7 +136,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/payments\/wallet$/) && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{ coupon_code?: string }>(req).catch(() => ({}) as { coupon_code?: string });
+    const body = parseBody(walletPaymentBody, await readJson(req).catch(() => ({})));
     await auth.requireVerifiedEmail(user);
     return json(await wallet.buyCourse(user, v1.split("/")[1], body ?? {}));
   }
@@ -148,40 +150,40 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/payments$/) && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{ coupon_code?: string; provider?: string; sender_phone?: string; reference?: string }>(req);
+    const body = parseBody(coursePaymentBody, await readJson(req));
     await auth.requireVerifiedEmail(user);
-    return json(await misc.createPayment(user, v1.split("/")[1], body), 201);
+    return json(await payments.createPayment(user, v1.split("/")[1], body), 201);
   }
   // WaafiPay USSD purchase: blocks until the payer confirms with the PIN on the phone (≈ up to 1–2 min)
   if (v1.match(/^courses\/[^/]+\/payments\/waafi$/) && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{ phone?: string; coupon_code?: string }>(req);
+    const body = parseBody(waafiPaymentBody, await readJson(req));
     await auth.requireVerifiedEmail(user);
-    return json(await misc.payWithWaafi(user, v1.split("/")[1], body ?? {}));
+    return json(await payments.payWithWaafi(user, v1.split("/")[1], body ?? {}));
   }
 
   // payments
   if (v1 === "payments" && method === "GET") {
     const user = await requireAuth(req);
-    return json(await misc.listMyPayments(user.user_id));
+    return json(await payments.listMyPayments(user.user_id));
   }
   if (v1.match(/^payments\/[^/]+\/complete$/) && method === "POST") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const body = await readJson<{ reference?: string }>(req).catch(() => ({ reference: undefined }));
-    return json(await misc.completePayment(v1.split("/")[1], body?.reference));
+    return json(await payments.completePayment(v1.split("/")[1], body?.reference));
   }
   if (v1.match(/^payments\/[^/]+\/reject$/) && method === "POST") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const body = await readJson<{ reason?: string }>(req).catch(() => ({ reason: undefined }));
-    return json(await misc.rejectPayment(v1.split("/")[1], body?.reason));
+    return json(await payments.rejectPayment(v1.split("/")[1], body?.reason));
   }
   if (v1.match(/^payments\/[^/]+\/refund$/) && method === "POST") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const body = await readJson<{ reason?: string }>(req).catch(() => ({ reason: undefined }));
-    return json(await misc.refundPayment(v1.split("/")[1], body.reason));
+    return json(await payments.refundPayment(v1.split("/")[1], body.reason));
   }
   // ── A25: invoice, password, instructor profile ──
   if (v1.match(/^my\/orders\/(course|book)\/[^/]+\/invoice$/) && method === "GET") {

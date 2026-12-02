@@ -172,7 +172,7 @@ export default function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {isLoading &&
           [0, 1, 2, 3].map((i) => (
-            <Card key={i} className="border-[#0B1F3A]/10 shadow-sm dark:border-white/20">
+            <Card key={i} className="border-brand-navy/10 shadow-sm dark:border-white/20">
               <CardContent className="p-6">
                 <div className="h-20 animate-pulse rounded-lg bg-muted" />
               </CardContent>
@@ -246,7 +246,7 @@ export default function DashboardPage() {
               <ul className="divide-y">
                 {data.top_courses.map((c, i) => (
                   <li key={c.id} className="flex items-center gap-3 py-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/[0.07] text-xs font-bold text-[#0B1F3A] dark:bg-white/10 dark:text-white">{i + 1}</span>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-navy/[0.07] text-xs font-bold text-brand-navy dark:bg-white/10 dark:text-white">{i + 1}</span>
                     <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-brand">
                       {c.title}
                     </Link>

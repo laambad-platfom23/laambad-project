@@ -193,7 +193,7 @@ export default function EditExamPrepPage() {
                           {e.sections.find((y) => y.id === x.section_id)?.title ?? "section"}
                         </span>
                       ) : null}
-                      {x.ref_page ? <span className="rounded-full bg-[#E84A27]/10 px-2 py-0.5 font-medium text-[#E84A27]">p. {x.ref_page}</span> : null}
+                      {x.ref_page ? <span className="rounded-full bg-brand-orange/10 px-2 py-0.5 font-medium text-brand-orange">p. {x.ref_page}</span> : null}
                     </p>
                     <p className="line-clamp-2 text-sm">{x.prompt}</p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{answerSummary(x)}</p>

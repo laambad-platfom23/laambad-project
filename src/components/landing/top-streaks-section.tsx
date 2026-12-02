@@ -39,11 +39,11 @@ export function TopStreaksSection() {
   });
   if (!isLoading && !data?.length) return null;
   return (
-    <section className="border-b border-[#0B1F3A]/[0.06] bg-[#FFF6F2] py-14 dark:border-white/5 dark:bg-[#0B1F3A]/40 sm:py-16">
+    <section className="border-b border-brand-navy/[0.06] bg-[#FFF6F2] py-14 dark:border-white/5 dark:bg-brand-navy/40 sm:py-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand">Learning streaks</p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#0B1F3A] dark:text-white sm:text-3xl">Our most consistent learners</h2>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-brand-navy dark:text-white sm:text-3xl">Our most consistent learners</h2>
           <p className="mt-2 text-muted-foreground">They study every single day. Watch one lesson a day to keep your own streak going.</p>
         </Reveal>
 
@@ -66,13 +66,13 @@ export function TopStreaksSection() {
                 <span
                   className={cn(
                     "absolute left-3 top-3 flex h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold",
-                    p.rank === 1 ? "bg-amber-400 text-[#0B1F3A]" : "bg-muted text-muted-foreground"
+                    p.rank === 1 ? "bg-amber-400 text-brand-navy" : "bg-muted text-muted-foreground"
                   )}
                 >
                   {p.rank === 1 ? <Crown className="h-4 w-4" /> : `#${p.rank}`}
                 </span>
                 <Photo name={p.name} src={p.avatar_url} big={p.rank === 1} />
-                <p className="font-semibold text-[#0B1F3A] dark:text-white">{p.name}</p>
+                <p className="font-semibold text-brand-navy dark:text-white">{p.name}</p>
                 <p className="flex items-center gap-1.5 text-2xl font-extrabold text-brand">
                   <Flame className="h-6 w-6" aria-hidden /> {p.streak}
                   <span className="text-sm font-semibold text-muted-foreground">{p.streak === 1 ? "day" : "days"}</span>
@@ -87,7 +87,7 @@ export function TopStreaksSection() {
         )}
 
         <div className="mt-8 text-center">
-          <Link href="/dashboard/leaderboard" className="inline-flex items-center gap-2 rounded-full border border-[#0B1F3A]/15 bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] transition hover:bg-[#0B1F3A] hover:text-white dark:bg-white/10 dark:text-white">
+          <Link href="/dashboard/leaderboard" className="inline-flex items-center gap-2 rounded-full border border-brand-navy/15 bg-white px-5 py-2.5 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:bg-white/10 dark:text-white">
             <Trophy className="h-4 w-4 text-amber-500" /> See the full leaderboard
           </Link>
         </div>

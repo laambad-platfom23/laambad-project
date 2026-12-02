@@ -51,7 +51,7 @@ export default async function InstructorProfilePage({ params }: Props) {
           style={p.cover_url ? { backgroundImage: `url(${p.cover_url})` } : undefined}
         >
           {/* a flat navy tint over the photo (no gradient) keeps the avatar ring readable */}
-          {p.cover_url ? <div className="absolute inset-0 bg-[#0B1F3A]/30" aria-hidden /> : null}
+          {p.cover_url ? <div className="absolute inset-0 bg-brand-navy/30" aria-hidden /> : null}
         </div>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="-mt-16 flex flex-col gap-5 sm:-mt-20 sm:flex-row sm:items-end">
@@ -59,13 +59,13 @@ export default async function InstructorProfilePage({ params }: Props) {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={p.avatar_url} alt={p.name} className="h-32 w-32 rounded-3xl object-cover shadow-xl ring-4 ring-white dark:ring-background sm:h-40 sm:w-40" />
             ) : (
-              <span className="flex h-32 w-32 items-center justify-center rounded-3xl bg-[#0B1F3A] text-4xl font-bold text-white shadow-xl ring-4 ring-white sm:h-40 sm:w-40">
+              <span className="flex h-32 w-32 items-center justify-center rounded-3xl bg-brand-navy text-4xl font-bold text-white shadow-xl ring-4 ring-white sm:h-40 sm:w-40">
                 {initials}
               </span>
             )}
             <div className="min-w-0 pb-1">
               <p className="text-sm font-semibold uppercase tracking-wider text-brand">Instructor</p>
-              <h1 className="text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-4xl">{p.name}</h1>
+              <h1 className="text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">{p.name}</h1>
               {p.headline ? <p className="mt-1 text-muted-foreground">{p.headline}</p> : null}
             </div>
           </div>
@@ -92,7 +92,7 @@ export default async function InstructorProfilePage({ params }: Props) {
               <p className="mt-3 whitespace-pre-line leading-relaxed text-muted-foreground">{p.bio || `${p.name} teaches on Laambad.`}</p>
             </section>
             {p.qualifications.length ? (
-              <aside className="rounded-2xl border bg-[#0B1F3A]/[0.03] p-5 dark:bg-white/5">
+              <aside className="rounded-2xl border bg-brand-navy/[0.03] p-5 dark:bg-white/5">
                 <h2 className="flex items-center gap-2 font-bold">
                   <Award className="h-5 w-5 text-brand" /> Qualifications
                 </h2>

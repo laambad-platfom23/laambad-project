@@ -97,9 +97,9 @@ export default function PublicResearchPage() {
       </nav>
 
       {/* Hero */}
-      <div className="relative overflow-hidden bg-[#0B1F3A] px-4 pb-10 pt-12 sm:px-6">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#E84A27]/10 hidden" />
-        <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-[#E84A27]/10 hidden" />
+      <div className="relative overflow-hidden bg-brand-navy px-4 pb-10 pt-12 sm:px-6">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-brand-orange/10 hidden" />
+        <div className="pointer-events-none absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-brand-orange/10 hidden" />
         <div className="relative mx-auto max-w-3xl text-center">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/80">
             <GraduationCap className="h-3.5 w-3.5" /> Laambad
@@ -116,9 +116,9 @@ export default function PublicResearchPage() {
                 placeholder="Search papers by title, abstract, or author…"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                className="h-12 w-full rounded-xl border-0 bg-white pl-12 pr-28 text-sm text-gray-900 shadow-lg placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#E84A27]/50 dark:bg-card dark:text-white dark:focus:ring-[#E84A27]/50"
+                className="h-12 w-full rounded-xl border-0 bg-white pl-12 pr-28 text-sm text-gray-900 shadow-lg placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-brand-orange/50 dark:bg-card dark:text-white dark:focus:ring-brand-orange/50"
               />
-              <Button type="submit" size="sm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-[#0B1F3A] dark:bg-brand dark:hover:bg-brand-hover px-4 font-medium text-white hover:bg-[#0B1F3A]/80">
+              <Button type="submit" size="sm" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover px-4 font-medium text-white hover:bg-brand-navy/80">
                 <Search className="mr-1.5 h-3.5 w-3.5" /> Search
               </Button>
             </div>
@@ -140,9 +140,9 @@ export default function PublicResearchPage() {
               <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold"><Filter className="h-4 w-4" /> Filters</h3>
               <div className="space-y-2">
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Category</p>
-                <button onClick={() => { setCategoryFilter("all"); setPage(1); }} className={`flex w-full rounded-lg px-3 py-1.5 text-sm transition-colors ${categoryFilter === "all" ? "bg-[#0B1F3A]/10 font-medium text-[#0B1F3A] dark:text-[#FF8A66]" : "text-muted-foreground hover:bg-muted"}`}>All categories</button>
+                <button onClick={() => { setCategoryFilter("all"); setPage(1); }} className={`flex w-full rounded-lg px-3 py-1.5 text-sm transition-colors ${categoryFilter === "all" ? "bg-brand-navy/10 font-medium text-brand-navy dark:text-brand-orange-light" : "text-muted-foreground hover:bg-muted"}`}>All categories</button>
                 {categories.map((cat) => (
-                  <button key={cat.id} onClick={() => { setCategoryFilter(cat.id); setPage(1); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${categoryFilter === cat.id ? "bg-[#0B1F3A]/10 font-medium text-[#0B1F3A] dark:text-[#FF8A66]" : "text-muted-foreground hover:bg-muted"}`}>
+                  <button key={cat.id} onClick={() => { setCategoryFilter(cat.id); setPage(1); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-sm transition-colors ${categoryFilter === cat.id ? "bg-brand-navy/10 font-medium text-brand-navy dark:text-brand-orange-light" : "text-muted-foreground hover:bg-muted"}`}>
                     <Tag className="h-3 w-3 shrink-0" /> {cat.name}
                   </button>
                 ))}
@@ -260,7 +260,7 @@ function PublicPaperCard({ paper, onView, onCite }: { paper: ResearchPaper; onVi
   return (
     <article className="group rounded-xl border bg-white p-5 transition-all hover:shadow-md dark:bg-gray-900">
       <div className="flex items-start justify-between gap-3">
-        <button onClick={onView} className="text-left text-base font-semibold text-[#0B1F3A] hover:text-[#0B1F3A]/80 dark:text-[#FF8A66] dark:hover:text-[#FF8A66]/80 transition-colors leading-snug">{paper.title}</button>
+        <button onClick={onView} className="text-left text-base font-semibold text-brand-navy hover:text-brand-navy/80 dark:text-brand-orange-light dark:hover:text-brand-orange-light/80 transition-colors leading-snug">{paper.title}</button>
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
         {paper.author_name && <span className="flex items-center gap-1"><User className="h-3 w-3" /> {paper.author_name}</span>}

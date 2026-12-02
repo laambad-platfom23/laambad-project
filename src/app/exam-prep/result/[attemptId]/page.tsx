@@ -33,7 +33,7 @@ export default function ExamPrepResultPage() {
           {right} of {r.questions.length} right · {r.score}/{r.max_score} points
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Button asChild className="bg-white text-[#0B1F3A] hover:bg-white/90">
+          <Button asChild className="bg-white text-brand-navy hover:bg-white/90">
             <Link href={`/exam-prep/${encodeURIComponent(r.slug)}/take`}>
               <RotateCcw className="mr-2 h-4 w-4" /> Try again
             </Link>
@@ -74,7 +74,7 @@ function ReviewCard({ q, n }: { q: ReviewedQuestion; n: number }) {
               href={q.read_url}
               className={cn(
                 "mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition",
-                q.correct ? "bg-muted text-foreground hover:bg-muted/70" : "bg-[#E84A27]/10 text-[#E84A27] hover:bg-[#E84A27]/15"
+                q.correct ? "bg-muted text-foreground hover:bg-muted/70" : "bg-brand-orange/10 text-brand-orange hover:bg-brand-orange/15"
               )}
             >
               <BookOpen className="h-3.5 w-3.5" /> Read page {q.ref_page} in the book

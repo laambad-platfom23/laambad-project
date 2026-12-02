@@ -157,7 +157,7 @@ function Row({
         className={cn(
           "flex h-8 w-8 shrink-0 items-center justify-center rounded-md",
           tone === "quiz" && "bg-brand-soft text-brand",
-          tone === "assignment" && "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white"
+          tone === "assignment" && "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white"
         )}
       >
         {icon}

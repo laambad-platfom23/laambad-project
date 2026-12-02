@@ -7,14 +7,13 @@ import { requireAuth, requireRole, requirePerm } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as courses from "@/server/services/courses";
 import * as enrollments from "@/server/services/enrollments";
-import * as misc from "@/server/services/misc";
+import * as courseCategories from "@/server/services/course-categories";
 import * as resources from "@/server/services/resources";
 import * as courseItems from "@/server/services/course-items";
 import * as courseReview from "@/server/services/course-review";
 import * as sequencing from "@/server/services/sequencing";
 import * as certTemplates from "@/server/services/certificate-templates";
 import { isUuid } from "@/lib/uuid";
-import * as learning from "@/server/services/learning";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -36,24 +35,24 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // course categories
   if (v1 === "course-categories" && method === "GET") {
     await requireAuth(req);
-    return json(await misc.listCourseCategories());
+    return json(await courseCategories.listCourseCategories());
   }
   if (v1 === "course-categories" && method === "POST") {
     const user = await requireAuth(req);
     requireRole(user, "admin", "instructor");
     const body = await readJson<{ name: string; slug?: string; sort_order?: number }>(req);
-    return json(await misc.createCourseCategory(body), 201);
+    return json(await courseCategories.createCourseCategory(body), 201);
   }
   if (v1.match(/^course-categories\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const body = await readJson<{ name?: string; slug?: string; sort_order?: number }>(req);
-    return json(await misc.updateCourseCategory(v1.split("/")[1], body));
+    return json(await courseCategories.updateCourseCategory(v1.split("/")[1], body));
   }
   if (v1.match(/^course-categories\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
     requireRole(user, "admin");
-    await misc.deleteCourseCategory(v1.split("/")[1]);
+    await courseCategories.deleteCourseCategory(v1.split("/")[1]);
     return noContent();
   }
 

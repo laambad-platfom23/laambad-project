@@ -41,9 +41,9 @@ export function LegalPage({
     <div className="flex min-h-screen flex-col bg-white dark:bg-background">
       <MarketingSiteHeader showPromo={false} />
       <main className="flex-1">
-        <section className="bg-[#0B1F3A] text-white">
+        <section className="bg-brand-navy text-white">
           <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:py-14">
-            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#FF8A66]">
+            <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-orange-light">
               <FileText className="h-4 w-4" /> Laambad policies
             </p>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h1>

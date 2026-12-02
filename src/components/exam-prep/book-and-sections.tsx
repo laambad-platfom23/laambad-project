@@ -120,7 +120,7 @@ export function ReferenceBookCard({ e, onChanged }: { e: StaffExamPrep; onChange
         )}
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(ev) => ev.target.files?.[0] && upload(ev.target.files[0])} />
-          <Button className="bg-[#E84A27] text-white hover:bg-[#d63f1e]" disabled={!!busy} onClick={() => fileRef.current?.click()}>
+          <Button className="bg-brand-orange text-white hover:bg-[#d63f1e]" disabled={!!busy} onClick={() => fileRef.current?.click()}>
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />} {busy ?? (e.book ? "Upload another PDF" : "Upload the book (PDF)")}
           </Button>
           {!e.book ? (
@@ -241,7 +241,7 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
                   }
                   onClick={() => gen.mutate(x.id)}
                 >
-                  {gen.isPending && gen.variables === x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-[#E84A27]" />}
+                  {gen.isPending && gen.variables === x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-brand-orange" />}
                   {gen.isPending && gen.variables === x.id ? "Writing…" : "Write with AI"}
                 </Button>
                 <Button size="icon" variant="ghost" onClick={() => setEdit(x)} aria-label="Edit section">

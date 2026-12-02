@@ -121,7 +121,7 @@ export function AssignmentItemRow({ a, onOpen, showPlace }: { a: LearnAssignment
         onClick={onOpen}
         className={cn("flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/50", a.locked && "opacity-70")}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0B1F3A]/8 text-[#0B1F3A] dark:bg-white/10 dark:text-white">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-navy/8 text-brand-navy dark:bg-white/10 dark:text-white">
           {a.locked ? <Lock className="h-4 w-4" /> : <ClipboardList className="h-[18px] w-[18px]" />}
         </span>
         <span className="min-w-0 flex-1">

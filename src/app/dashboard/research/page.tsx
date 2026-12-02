@@ -33,7 +33,7 @@ import { CreateButton } from "@/components/dashboard/page-header";
 /* ── status config ── */
 const STATUS_CFG: Record<string, { label: string; variant: "success" | "warning" | "outline" | "secondary" | "destructive"; dot: string }> = {
   draft: { label: "Draft", variant: "outline", dot: "bg-gray-400" },
-  submitted: { label: "Submitted", variant: "secondary", dot: "bg-[#0B1F3A]" },
+  submitted: { label: "Submitted", variant: "secondary", dot: "bg-brand-navy" },
   in_review: { label: "In Review", variant: "warning", dot: "bg-amber-500" },
   approved: { label: "Published", variant: "success", dot: "bg-emerald-500" },
   rejected: { label: "Rejected", variant: "destructive", dot: "bg-red-500" },
@@ -106,8 +106,8 @@ export default function ResearchPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B1F3A] dark:bg-[#E84A27]/20">
-              <GraduationCap className="h-5 w-5 text-white dark:text-[#FF8A66]" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-navy dark:bg-brand-orange/20">
+              <GraduationCap className="h-5 w-5 text-white dark:text-brand-orange-light" />
             </div>
             <div>
               <h1 className="text-2xl font-bold tracking-tight">Research</h1>
@@ -119,7 +119,7 @@ export default function ResearchPage() {
           <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setCatSheet(true)}>
             <Tag className="h-4 w-4" /> Add Category
           </Button>
-          <CreateButton className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white dark:hover:bg-[#123252]" onClick={() => setPaperSheet(true)}>New Paper</CreateButton>
+          <CreateButton className="gap-1.5 bg-brand-navy text-white hover:bg-brand-navy/90 dark:bg-brand-navy dark:text-white dark:hover:bg-brand-navy-soft" onClick={() => setPaperSheet(true)}>New Paper</CreateButton>
         </div>
       </div>
 
@@ -334,7 +334,7 @@ function CreatePaperSheet({ open, onClose, categories }: { open: boolean; onClos
               <Label>Categories</Label>
               <div className="flex flex-wrap gap-2">
                 {categories.map((cat) => (
-                  <button key={cat.id} type="button" onClick={() => toggleCat(cat.id)} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${selectedCats.includes(cat.id) ? "border-[#0B1F3A] bg-[#0B1F3A]/10 text-[#0B1F3A] dark:border-[#FF6B45] dark:bg-[#E84A27]/10 dark:text-[#FF8A66]" : "border-border text-muted-foreground hover:border-foreground/30"}`}>
+                  <button key={cat.id} type="button" onClick={() => toggleCat(cat.id)} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-all ${selectedCats.includes(cat.id) ? "border-brand-navy bg-brand-navy/10 text-brand-navy dark:border-brand-orange-bright dark:bg-brand-orange/10 dark:text-brand-orange-light" : "border-border text-muted-foreground hover:border-foreground/30"}`}>
                     {selectedCats.includes(cat.id) && <CheckCircle className="mr-1 inline h-3 w-3" />}{cat.name}
                   </button>
                 ))}
@@ -344,7 +344,7 @@ function CreatePaperSheet({ open, onClose, categories }: { open: boolean; onClos
           <Separator />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={mutation.isPending} className="gap-1.5 bg-[#0B1F3A] text-white hover:bg-[#0B1F3A]/90 dark:bg-[#0B1F3A] dark:text-white">
+            <Button type="submit" disabled={mutation.isPending} className="gap-1.5 bg-brand-navy text-white hover:bg-brand-navy/90 dark:bg-brand-navy dark:text-white">
               {mutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} Submit Paper
             </Button>
           </div>

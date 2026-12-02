@@ -238,10 +238,10 @@ interface SidebarProps {
 const navInactive =
   "text-white/85 hover:bg-white/15 hover:text-white";
 const navActive =
-  "bg-white font-semibold text-[#0B1F3A] shadow-md";
+  "bg-white font-semibold text-brand-navy shadow-md";
 const subNavInactive = "text-white/75 hover:bg-white/12 hover:text-white";
 const subNavActive =
-  "bg-white font-semibold text-[#0B1F3A] shadow-sm";
+  "bg-white font-semibold text-brand-navy shadow-sm";
 const parentOpenStyle =
   "border border-white/25 bg-white/15 text-white shadow-inner";
 
@@ -358,9 +358,9 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
       className={cn(
         "fixed left-0 top-0 z-40 flex h-[100dvh] flex-col border-r transition-all duration-300 ease-in-out",
         mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-        "border-[#061528] bg-[#0B1F3A]",
+        "border-brand-navy-deep bg-brand-navy",
         "shadow-[6px_0_32px_-12px_rgba(11,31,58,0.55)]",
-        "dark:border-white/10 dark:bg-[#061528]",
+        "dark:border-white/10 dark:bg-brand-navy-deep",
         collapsed ? "w-[70px]" : "w-[268px]",
       )}
     >
@@ -438,7 +438,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
                   )}
                 </button>
                 {!collapsed && isOpen && (
-                  <div className="ml-3 mt-1.5 space-y-0.5 border-l-2 border-[#0B1F3A]/55 pl-3 pt-0.5">
+                  <div className="ml-3 mt-1.5 space-y-0.5 border-l-2 border-brand-navy/55 pl-3 pt-0.5">
                     {item.children.map((child) => {
                       const isChildActive = pathMatchesChild(pathname, child.href);
                       return (
@@ -474,12 +474,12 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
               <span className="relative shrink-0">
                 <item.icon className="h-5 w-5" />
                 {collapsed && badgeValue(item.badge) ? (
-                  <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-[#E84A27] ring-2 ring-[#0B1F3A]" />
+                  <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-brand-orange ring-2 ring-brand-navy" />
                 ) : null}
               </span>
               {!collapsed && <span className="flex-1">{item.label}</span>}
               {!collapsed && badgeValue(item.badge) ? (
-                <span className="min-w-[1.5rem] rounded-full bg-[#E84A27] px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white">
+                <span className="min-w-[1.5rem] rounded-full bg-brand-orange px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white">
                   {badgeValue(item.badge) > 99 ? "99+" : badgeValue(item.badge)}
                 </span>
               ) : null}

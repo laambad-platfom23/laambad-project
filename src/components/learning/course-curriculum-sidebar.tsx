@@ -83,14 +83,14 @@ function ItemRow({
         aria-current={active ? "true" : undefined}
         className={cn(
           "group flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-all",
-          active ? "bg-brand/[0.08] ring-1 ring-brand/30 dark:bg-brand/15" : "hover:bg-[#0B1F3A]/[0.05] dark:hover:bg-white/5",
+          active ? "bg-brand/[0.08] ring-1 ring-brand/30 dark:bg-brand/15" : "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
           item.locked && "opacity-60",
         )}
       >
         <span
           className={cn(
             "mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md",
-            done ? "bg-success text-white" : kind === "quiz" ? "bg-brand-soft text-brand" : "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
+            done ? "bg-success text-white" : kind === "quiz" ? "bg-brand-soft text-brand" : "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
           )}
           aria-hidden
         >
@@ -132,7 +132,7 @@ function SectionStatus({ done, total }: { done: number; total: number }) {
   const frac = total ? done / total : 0;
   return (
     <svg className="h-[18px] w-[18px] shrink-0 -rotate-90" viewBox="0 0 20 20" aria-hidden>
-      <circle cx="10" cy="10" r={r} fill="none" strokeWidth="2.2" className="stroke-[#0B1F3A]/80 dark:stroke-white/70" strokeDasharray={frac > 0 ? "2.4 2.4" : undefined} />
+      <circle cx="10" cy="10" r={r} fill="none" strokeWidth="2.2" className="stroke-brand-navy/80 dark:stroke-white/70" strokeDasharray={frac > 0 ? "2.4 2.4" : undefined} />
       {frac > 0 ? (
         <circle cx="10" cy="10" r={r} fill="none" strokeWidth="2.6" strokeLinecap="round" strokeDasharray={`${len * frac} ${len}`} className="stroke-success" />
       ) : null}
@@ -225,12 +225,12 @@ export function CourseCurriculumSidebar({
       className={cn(
         "flex min-h-0 flex-col overflow-hidden bg-white dark:bg-[#0c1829]",
         isPanel
-          ? "h-full border-t border-[#0B1F3A]/10 dark:border-white/15 lg:border-r lg:border-t-0"
-          : "rounded-2xl border border-[#0B1F3A]/10 shadow-lg dark:border-white/15",
+          ? "h-full border-t border-brand-navy/10 dark:border-white/15 lg:border-r lg:border-t-0"
+          : "rounded-2xl border border-brand-navy/10 shadow-lg dark:border-white/15",
       )}
     >
       {/* progress */}
-      <div className="shrink-0 border-b border-[#0B1F3A]/8 px-5 pb-4 pt-5 dark:border-white/10">
+      <div className="shrink-0 border-b border-brand-navy/8 px-5 pb-4 pt-5 dark:border-white/10">
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-[17px] font-semibold text-[#0f172a] dark:text-white">
             <span className="tabular-nums">{totals.pct}%</span> Completed
@@ -239,7 +239,7 @@ export function CourseCurriculumSidebar({
             {totals.done}/{totals.total} lessons
           </span>
         </div>
-        <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[#0B1F3A]/10 dark:bg-white/10">
+        <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-brand-navy/10 dark:bg-white/10">
           <div className="h-full rounded-full bg-success transition-all duration-700 ease-out" style={{ width: `${totals.pct}%` }} />
         </div>
       </div>
@@ -264,7 +264,7 @@ export function CourseCurriculumSidebar({
                 aria-expanded={isOpen}
                 className={cn(
                   "flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors",
-                  "hover:bg-[#0B1F3A]/[0.05] dark:hover:bg-white/5",
+                  "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
                 )}
               >
@@ -322,7 +322,7 @@ export function CourseCurriculumSidebar({
                 )}
               >
                 <div className="min-h-0 overflow-hidden">
-                  <ul className="mb-2 ml-[21px] border-l-2 border-[#0B1F3A]/10 pl-3 dark:border-white/10">
+                  <ul className="mb-2 ml-[21px] border-l-2 border-brand-navy/10 pl-3 dark:border-white/10">
                     {lessons.map((lesson) => {
                       const isActive = lesson.id === activeLessonId && !activeItem;
                       const done = isDone(progressByLesson.get(lesson.id));
@@ -341,14 +341,14 @@ export function CourseCurriculumSidebar({
                               "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-all",
                               isActive
                                 ? "bg-brand/[0.08] ring-1 ring-brand/30 dark:bg-brand/15"
-                                : "hover:bg-[#0B1F3A]/[0.05] dark:hover:bg-white/5",
+                                : "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
                             )}
                           >
                             <span className="mt-0.5" aria-hidden>
                               {done ? (
                                 <DoneIcon className="h-[22px] w-[22px]" />
                               ) : lesson.locked ? (
-                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#0B1F3A]/10 text-[#0B1F3A]/60 dark:bg-white/10 dark:text-white/60" title="Complete the previous lesson first">
+                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand-navy/10 text-brand-navy/60 dark:bg-white/10 dark:text-white/60" title="Complete the previous lesson first">
                                   <Lock className="h-3 w-3" />
                                 </span>
                               ) : isActive ? (
@@ -356,7 +356,7 @@ export function CourseCurriculumSidebar({
                                   <Play className="ml-0.5 h-3 w-3 fill-current" />
                                 </span>
                               ) : (
-                                <Circle className="h-[22px] w-[22px] text-[#0B1F3A]/35 dark:text-white/35" strokeWidth={2} />
+                                <Circle className="h-[22px] w-[22px] text-brand-navy/35 dark:text-white/35" strokeWidth={2} />
                               )}
                             </span>
                             <span className="min-w-0 flex-1">
@@ -403,7 +403,7 @@ export function CourseCurriculumSidebar({
           </div>
         ) : null}
       </div>
-      {footer ? <div className="shrink-0 border-t border-[#0B1F3A]/8 p-2 dark:border-white/10">{footer}</div> : null}
+      {footer ? <div className="shrink-0 border-t border-brand-navy/8 p-2 dark:border-white/10">{footer}</div> : null}
     </div>
   );
 }

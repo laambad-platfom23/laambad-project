@@ -146,7 +146,7 @@ function ManualEnrollDialog({ onClose }: { onClose: () => void }) {
                 key={k}
                 type="button"
                 onClick={() => switchKind(k)}
-                className={cn("flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold transition", kind === k ? "border-[#E84A27] bg-[#E84A27]/10 text-[#E84A27]" : "hover:bg-muted")}
+                className={cn("flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold transition", kind === k ? "border-brand-orange bg-brand-orange/10 text-brand-orange" : "hover:bg-muted")}
               >
                 <Icon className="h-4 w-4" /> {label}
               </button>
@@ -293,7 +293,7 @@ function ManualEnrollDialog({ onClose }: { onClose: () => void }) {
                 placeholder="0 = free"
               />
               {amountEdited && Q && Math.round(n * 100) !== Q.total ? (
-                <button type="button" className="text-[11px] font-medium text-[#E84A27] hover:underline" onClick={() => setAmountEdited(false)}>
+                <button type="button" className="text-[11px] font-medium text-brand-orange hover:underline" onClick={() => setAmountEdited(false)}>
                   Use the price ({usd(Q.total)})
                 </button>
               ) : null}
@@ -312,7 +312,7 @@ function ManualEnrollDialog({ onClose }: { onClose: () => void }) {
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button className="bg-[#E84A27] text-white hover:bg-[#d63f1e]" onClick={() => save.mutate()} disabled={!student || !itemId || !Number.isFinite(n) || save.isPending}>
+            <Button className="bg-brand-orange text-white hover:bg-[#d63f1e]" onClick={() => save.mutate()} disabled={!student || !itemId || !Number.isFinite(n) || save.isPending}>
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} {kind === "course" ? "Enroll" : "Give the book"}
             </Button>
           </div>

@@ -41,7 +41,7 @@ export function ChangePasswordCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <KeyRound className="h-5 w-5 text-[#E84A27]" /> Change password
+          <KeyRound className="h-5 w-5 text-brand-orange" /> Change password
         </CardTitle>
         <CardDescription>
           Use at least 8 characters. Signed up with Google and never set a password?{" "}
@@ -133,7 +133,7 @@ export function PushCard() {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <BellRing className="h-5 w-5 text-[#E84A27]" /> Browser notifications
+          <BellRing className="h-5 w-5 text-brand-orange" /> Browser notifications
         </CardTitle>
         <CardDescription>Reminders, announcements, live sessions and offers pop up on this device, even when Laambad is closed.</CardDescription>
       </CardHeader>
@@ -152,7 +152,7 @@ export function PushCard() {
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Turn off
               </Button>
             ) : (
-              <Button onClick={turnOn} disabled={busy || !status.data?.public_key} className="bg-[#E84A27] hover:bg-[#d63f1e]">
+              <Button onClick={turnOn} disabled={busy || !status.data?.public_key} className="bg-brand-orange hover:bg-[#d63f1e]">
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <BellRing className="h-4 w-4" />} Turn on
               </Button>
             )}
@@ -204,7 +204,7 @@ export function InstructorProfileCard({ userId }: { userId: string }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <UserRound className="h-5 w-5 text-[#E84A27]" /> Public instructor profile
+          <UserRound className="h-5 w-5 text-brand-orange" /> Public instructor profile
         </CardTitle>
         <CardDescription>
           Students see this on your profile page and next to your courses.{" "}

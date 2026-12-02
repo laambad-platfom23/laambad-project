@@ -12,8 +12,8 @@ import {
   SITE_SETTING_KEYS,
   SITE_URL_ONLY_KEYS,
   type SiteImageKey,
-} from "@/lib/sodemy-contact";
-import { SODEMY_PARTNERS, SODEMY_TEAM } from "@/lib/sodemy-team";
+} from "@/lib/laambad-contact";
+import { LAAMBAD_PARTNERS, LAAMBAD_TEAM } from "@/lib/laambad-team";
 import { SiteImageUploadButton } from "@/components/dashboard/site-image-upload-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { MarketingSettingsCard } from "@/components/dashboard/marketing-settings-card";
@@ -157,7 +157,7 @@ function TeamEditor({
 }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      {SODEMY_TEAM.map((member) => {
+      {LAAMBAD_TEAM.map((member) => {
         const preview =
           draft[member.imageKey]?.trim() || member.imageFallback || "";
         return (
@@ -257,7 +257,7 @@ function PartnersEditor({
 }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {SODEMY_PARTNERS.map((partner) => {
+      {LAAMBAD_PARTNERS.map((partner) => {
         const preview = draft[partner.imageKey]?.trim() || "";
         const displayName = draft[partner.nameKey]?.trim() || partner.name;
         return (

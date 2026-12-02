@@ -17,7 +17,7 @@ import { cn, getApiErrorMessage } from "@/lib/utils";
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PILL: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
-  approved: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
+  approved: "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
   paid: "bg-emerald-100 text-emerald-800",
   void: "bg-muted text-muted-foreground",
 };
@@ -201,7 +201,7 @@ export default function AffiliatesAdminPage() {
                   setCStatus(s);
                   setCPage(1);
                 }}
-                className={cn("rounded-lg px-2.5 py-1 text-xs font-semibold capitalize", cStatus === s ? "bg-[#0B1F3A] text-white" : "text-muted-foreground hover:bg-muted")}
+                className={cn("rounded-lg px-2.5 py-1 text-xs font-semibold capitalize", cStatus === s ? "bg-brand-navy text-white" : "text-muted-foreground hover:bg-muted")}
               >
                 {s || "all"}
               </button>

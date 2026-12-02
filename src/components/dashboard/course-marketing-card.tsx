@@ -54,7 +54,7 @@ export function CourseMarketingCard({ course }: { course: Course }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cm-promo" className="flex items-center gap-1.5">
-          <PlayCircle className="h-4 w-4 text-[#E84A27]" /> Promotional video
+          <PlayCircle className="h-4 w-4 text-brand-orange" /> Promotional video
         </Label>
         <Input id="cm-promo" value={promo} onChange={(e) => setPromo(e.target.value)} placeholder="https://www.youtube.com/watch?v=… (YouTube, Vimeo or an .mp4 link)" />
         <p className={badVideo ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
@@ -63,7 +63,7 @@ export function CourseMarketingCard({ course }: { course: Course }) {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="cm-provider" className="flex items-center gap-1.5">
-          <Building2 className="h-4 w-4 text-[#E84A27]" /> Training provider
+          <Building2 className="h-4 w-4 text-brand-orange" /> Training provider
         </Label>
         <select id="cm-provider" value={provider} onChange={(e) => setProvider(e.target.value)} className="h-10 w-full rounded-md border bg-background px-3 text-sm">
           <option value="">— None (Laambad) —</option>
@@ -79,7 +79,7 @@ export function CourseMarketingCard({ course }: { course: Course }) {
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="cm-seo-t" className="flex items-center gap-1.5">
-              <Search className="h-4 w-4 text-[#E84A27]" /> SEO title <span className="font-normal text-muted-foreground">({seoTitle.length}/60 best)</span>
+              <Search className="h-4 w-4 text-brand-orange" /> SEO title <span className="font-normal text-muted-foreground">({seoTitle.length}/60 best)</span>
             </Label>
             <Input id="cm-seo-t" maxLength={160} value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} placeholder={`${course.title} — Laambad`} />
           </div>

@@ -23,22 +23,22 @@ export function CategoryPillarsSection() {
       id="categories"
       className={cn(
         "relative scroll-mt-20 overflow-hidden border-t py-16 sm:py-20",
-        "border-[#0B1F3A]/15 bg-[#F5F8FD]",
-        "dark:border-white/10 dark:bg-[#061528]",
+        "border-brand-navy/15 bg-[#F5F8FD]",
+        "dark:border-white/10 dark:bg-brand-navy-deep",
       )}
     >
       <div
-        className="pointer-events-none absolute left-1/2 top-0 h-[3px] w-32 -translate-x-1/2 bg-[#0B1F3A] dark:bg-white/80 sm:w-40"
+        className="pointer-events-none absolute left-1/2 top-0 h-[3px] w-32 -translate-x-1/2 bg-brand-navy dark:bg-white/80 sm:w-40"
         aria-hidden
       />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
         <Reveal className="mb-10 flex flex-col gap-6 sm:mb-12 md:flex-row md:items-end md:justify-between">
           <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0B1F3A] dark:text-white/80">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-brand-navy dark:text-white/80">
               Course categories
             </p>
-            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-3xl">
               Explore by category
             </h2>
             <p className="mt-2 text-base leading-relaxed text-[#0A1830]/90 dark:text-white/90">
@@ -49,7 +49,7 @@ export function CategoryPillarsSection() {
           </div>
           <Link
             href="/courses"
-            className="group inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full border-2 border-[#0B1F3A] bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-[#0B1F3A] hover:text-white dark:border-white dark:bg-white dark:text-[#0B1F3A] dark:hover:bg-white/90 md:self-auto"
+            className="group inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-full border-2 border-brand-navy bg-white px-5 py-2.5 text-sm font-semibold text-brand-navy shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-brand-navy hover:text-white dark:border-white dark:bg-white dark:text-brand-navy dark:hover:bg-white/90 md:self-auto"
           >
             All categories
             <ChevronRight className="h-4 w-4 transition duration-300 group-hover:translate-x-0.5" aria-hidden />

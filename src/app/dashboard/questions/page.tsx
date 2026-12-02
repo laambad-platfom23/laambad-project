@@ -70,7 +70,7 @@ export default function QuestionsPage() {
               }}
               className={cn(
                 "rounded-lg px-3 py-1.5 text-sm font-semibold transition",
-                status === s.id ? "bg-[#0B1F3A] text-white dark:bg-[#E84A27]" : "text-muted-foreground hover:bg-muted"
+                status === s.id ? "bg-brand-navy text-white dark:bg-brand-orange" : "text-muted-foreground hover:bg-muted"
               )}
             >
               {s.label}
@@ -138,7 +138,7 @@ function QuestionCard({ x }: { x: StaffQuestion }) {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not save the answer")),
   });
   return (
-    <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", !x.answer && "border-l-4 border-l-[#E84A27]")}>
+    <div className={cn("rounded-2xl border bg-card p-4 shadow-sm", !x.answer && "border-l-4 border-l-brand-orange")}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
@@ -174,7 +174,7 @@ function QuestionCard({ x }: { x: StaffQuestion }) {
                 Cancel
               </Button>
             ) : null}
-            <Button type="submit" disabled={!draft.trim() || save.isPending} className="bg-[#E84A27] hover:bg-[#d63f1e]">
+            <Button type="submit" disabled={!draft.trim() || save.isPending} className="bg-brand-orange hover:bg-[#d63f1e]">
               {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {x.answer ? "Update answer" : "Send answer"}
             </Button>
           </div>

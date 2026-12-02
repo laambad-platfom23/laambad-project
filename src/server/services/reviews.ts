@@ -15,6 +15,7 @@ import { courseCoverUrl } from "./courses";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { plain } from "@/lib/plain-text";
 import { courseContext } from "./curriculum";
+import { ser } from "@/server/serialize";
 
 type ReviewRow = { id: string; rating: bigint; comment: string | null; isApproved: boolean; createdAt: Date | null; updatedAt: Date | null };
 
@@ -308,4 +309,51 @@ export async function setApproved(user: AuthUser, id: string, approved: boolean)
   if (!r) throw Err.notFound("review not found");
   await prisma.courseReview.update({ where: { id }, data: { isApproved: !!approved, updatedAt: now() } });
   return { id, approved: !!approved };
+}
+
+// ── Older course-review reads (moved from misc.ts) ──
+export async function listReviews(courseId: string) {
+  // only approved reviews are public (as on WordPress; 18 migrated reviews are unapproved)
+  const rows = await prisma.courseReview.findMany({
+    where: { courseId, deletedAt: null, isApproved: true },
+    include: { user: { select: { id: true, name: true, avatarUrl: true } } },
+    orderBy: { createdAt: "desc" },
+  });
+  return ser(
+    rows.map((r) => ({
+      id: r.id,
+      user_id: r.userId,
+      course_id: r.courseId,
+      rating: Number(r.rating),
+      comment: r.comment,
+      user: {
+        id: r.user.id,
+        name: r.user.name,
+        avatar_url: r.user.avatarUrl,
+      },
+      created_at: r.createdAt?.toISOString(),
+    }))
+  );
+}
+
+export async function reviewStats(courseId: string) {
+  const rows = await prisma.courseReview.findMany({
+    where: { courseId, deletedAt: null, isApproved: true },
+    select: { rating: true },
+  });
+  const count = rows.length;
+  const avg = count
+    ? rows.reduce((s, r) => s + Number(r.rating), 0) / count
+    : 0;
+  return { average: avg, count };
+}
+
+export async function deleteReview(user: AuthUser, id: string) {
+  const r = await prisma.courseReview.findFirst({ where: { id, deletedAt: null } });
+  if (!r) throw Err.notFound("review not found");
+  if (r.userId !== user.user_id && user.role !== "admin") throw Err.forbidden();
+  await prisma.courseReview.update({
+    where: { id },
+    data: { deletedAt: now(), updatedAt: now() },
+  });
 }

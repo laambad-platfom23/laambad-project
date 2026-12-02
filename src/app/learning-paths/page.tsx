@@ -24,12 +24,12 @@ export default function LearningPathsPage() {
   return (
     <>
       {/* hero: what a path is */}
-      <section className="relative overflow-hidden bg-[#0B1F3A] text-white dark:bg-[#061528]">
+      <section className="relative overflow-hidden bg-brand-navy text-white dark:bg-brand-navy-deep">
         <svg className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.12]" aria-hidden preserveAspectRatio="none" viewBox="0 0 1200 400">
           <path d="M-20 330 C 200 330, 260 120, 470 160 S 760 360, 960 220 S 1140 60, 1240 90" fill="none" stroke="#FF8A66" strokeWidth="4" strokeDasharray="14 14" />
         </svg>
         <div className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-16">
-          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#FF8A66]">
+          <p className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-brand-orange-light">
             <Route className="h-4 w-4" /> Learning paths
           </p>
           <h1 className="mt-3 max-w-3xl text-3xl font-extrabold tracking-tight sm:text-5xl">Follow a route, not just a course</h1>
@@ -82,7 +82,7 @@ export default function LearningPathsPage() {
           </div>
           <Link
             href="/diplomas"
-            className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0B1F3A] px-5 py-2 text-sm font-semibold text-[#0B1F3A] transition hover:bg-[#0B1F3A] hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-[#0B1F3A]"
+            className="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-navy px-5 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-brand-navy"
           >
             See diplomas <ArrowRight className="h-4 w-4" />
           </Link>

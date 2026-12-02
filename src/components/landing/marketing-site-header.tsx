@@ -20,14 +20,14 @@ export function MarketingSiteHeader(_props: Props = {}) {
 
   /** Logo navy (#0B1F3A): white links */
   const navLink =
-    "whitespace-nowrap text-sm font-semibold text-white/90 transition-colors duration-200 hover:text-white dark:hover:text-[#FF8A66]";
+    "whitespace-nowrap text-sm font-semibold text-white/90 transition-colors duration-200 hover:text-white dark:hover:text-brand-orange-light";
 
   const iconBtn =
     "rounded-full p-2 text-white/90 transition-colors hover:bg-white/15 hover:text-white";
 
   return (
     <header className="sticky top-0 z-50 shadow-none">
-      <div className="border-b border-white/10 bg-[#0B1F3A] dark:border-b-0 dark:bg-[#030A14]">
+      <div className="border-b border-white/10 bg-brand-navy dark:border-b-0 dark:bg-brand-navy-ink">
         <div className="mx-auto min-h-[72px] max-w-[1440px] px-4 py-2.5 sm:px-6 lg:px-8 lg:py-3">
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[auto_minmax(280px,1fr)_auto] lg:items-center lg:gap-4">
             <div className="flex items-center justify-between gap-3 lg:contents">

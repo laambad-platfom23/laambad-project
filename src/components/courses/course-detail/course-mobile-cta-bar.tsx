@@ -46,7 +46,7 @@ export function CourseMobileCtaBar({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 bottom-0 z-50 border-t border-[#E84A27]/20 bg-[#0B1F3A]/95 px-4 py-3 shadow-[0_-8px_32px_-8px_rgba(0,0,0,0.35)] backdrop-blur-md dark:bg-[hsl(214_58%_22%)]/95 lg:hidden",
+        "fixed inset-x-0 bottom-0 z-50 border-t border-brand-orange/20 bg-brand-navy/95 px-4 py-3 shadow-[0_-8px_32px_-8px_rgba(0,0,0,0.35)] backdrop-blur-md dark:bg-[hsl(214_58%_22%)]/95 lg:hidden",
         "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
       )}
     >
@@ -55,7 +55,7 @@ export function CourseMobileCtaBar({
           <Button
             asChild
             size="sm"
-            className="h-11 w-full bg-white font-semibold text-[#0B1F3A] shadow-lg transition hover:bg-white/90"
+            className="h-11 w-full bg-white font-semibold text-brand-navy shadow-lg transition hover:bg-white/90"
           >
             <Link href={learnHref}>
               <Play className="mr-2 h-4 w-4 shrink-0 fill-current" aria-hidden />
@@ -85,7 +85,7 @@ export function CourseMobileCtaBar({
             size="sm"
             disabled={!live || (isFree && !!enrollPending)}
             onClick={onBuy}
-            className="h-10 shrink-0 bg-white px-5 font-semibold text-[#0B1F3A] shadow-lg transition hover:bg-white/90"
+            className="h-10 shrink-0 bg-white px-5 font-semibold text-brand-navy shadow-lg transition hover:bg-white/90"
           >
             {enrollPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
             {isFree ? (guest ? "Sign in" : "Start") : "Buy"}

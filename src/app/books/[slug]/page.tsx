@@ -85,7 +85,7 @@ export default function BookPage() {
         </div>
 
         <div className="min-w-0">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-4xl">{book.title}</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">{book.title}</h1>
           {book.author ? <p className="mt-2 text-lg text-muted-foreground">{book.author}</p> : null}
           {book.rating?.count ? (
             <a href="#reviews" className="mt-3 inline-block">

@@ -70,10 +70,10 @@ export default function DiplomaPage() {
           <div className="space-y-6">
             <ProgramCover url={b.cover_url} kind="diploma" className="aspect-[16/9] w-full rounded-2xl shadow-lg" />
             <div>
-              <p className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A] px-3 py-1 text-xs font-bold uppercase tracking-wide text-white dark:bg-white/10">
+              <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-navy px-3 py-1 text-xs font-bold uppercase tracking-wide text-white dark:bg-white/10">
                 <GraduationCap className="h-3.5 w-3.5" /> Diploma · {b.course_count} courses
               </p>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white sm:text-4xl">{b.title}</h1>
+              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">{b.title}</h1>
               {b.description ? <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-muted-foreground">{b.description}</p> : null}
             </div>
 
@@ -100,7 +100,7 @@ export default function DiplomaPage() {
                       href={`/courses/${encodeURIComponent(c.slug)}`}
                       className="group flex items-center gap-4 rounded-2xl border border-border bg-card p-3 transition hover:border-brand/40 hover:shadow-md"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0B1F3A] text-sm font-bold text-white dark:bg-white dark:text-[#0B1F3A]">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-navy text-sm font-bold text-white dark:bg-white dark:text-brand-navy">
                         {i + 1}
                       </span>
                       <ProgramCover url={c.cover_url} kind="diploma" className="hidden aspect-[16/10] w-28 shrink-0 rounded-xl sm:block" />
@@ -126,7 +126,7 @@ export default function DiplomaPage() {
           <aside className="h-fit lg:sticky lg:top-28">
             <div className="rounded-2xl border border-border bg-card p-6 shadow-[0_18px_40px_-24px_rgba(11,31,58,0.5)]">
               <p className="text-sm font-medium text-muted-foreground">Diploma price</p>
-              <p className="mt-1 text-4xl font-extrabold tracking-tight text-[#0B1F3A] dark:text-white">{price}</p>
+              <p className="mt-1 text-4xl font-extrabold tracking-tight text-brand-navy dark:text-white">{price}</p>
               {save ? (
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-muted-foreground line-through">{money(b.courses_value, b.currency)}</span>
@@ -154,11 +154,11 @@ export default function DiplomaPage() {
                     <p className="text-center text-xs text-muted-foreground">We open the courses after checking your payment.</p>
                   </div>
                 ) : !user ? (
-                  <Button asChild size="lg" className="w-full rounded-full bg-[#E84A27] text-white hover:bg-[#D03F1F]">
+                  <Button asChild size="lg" className="w-full rounded-full bg-brand-orange text-white hover:bg-brand-orange-hover">
                     <Link href={`/login?next=${encodeURIComponent(here)}`}>{free ? "Sign in to enroll" : "Sign in to buy"}</Link>
                   </Button>
                 ) : (
-                  <Button size="lg" className="w-full rounded-full bg-[#E84A27] text-white hover:bg-[#D03F1F]" onClick={() => setBuying(true)}>
+                  <Button size="lg" className="w-full rounded-full bg-brand-orange text-white hover:bg-brand-orange-hover" onClick={() => setBuying(true)}>
                     {free ? "Enroll for free" : `Buy diploma · ${price}`}
                   </Button>
                 )}

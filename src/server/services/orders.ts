@@ -13,7 +13,7 @@ import { toMinor } from "@/server/money";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid } from "@/lib/uuid";
 import { maskMobile } from "@/server/waafipay";
-import * as misc from "./misc";
+import * as payments from "./payments";
 import * as books from "./books";
 
 export type OrderKind = "course" | "book";
@@ -209,11 +209,11 @@ export async function pendingCount() {
 // ── admin actions (one place for both kinds) ──
 export async function approve(kind: OrderKind, id: string, reference?: string) {
   assertUuid(id, "order not found");
-  return kind === "book" ? books.adminApproveOrder(id, reference) : misc.completePayment(id, reference);
+  return kind === "book" ? books.adminApproveOrder(id, reference) : payments.completePayment(id, reference);
 }
 export async function reject(kind: OrderKind, id: string, reason?: string) {
   assertUuid(id, "order not found");
-  return kind === "book" ? books.adminRejectOrder(id, reason) : misc.rejectPayment(id, reason);
+  return kind === "book" ? books.adminRejectOrder(id, reason) : payments.rejectPayment(id, reason);
 }
 /** Statuses an admin can choose by hand (Phase 2 feedback: "complete, or Cancel / Pending / Refunded"). */
 export const ADMIN_STATUSES = ["paid", "pending", "cancelled", "refunded"] as const;
@@ -232,7 +232,7 @@ export async function setStatus(
   const r =
     kind === "book"
       ? await books.adminSetOrderStatus(id, to, { reference: input.reference, note: input.note })
-      : await misc.adminSetPaymentStatus(id, to, { reference: input.reference, note: input.note });
+      : await payments.adminSetPaymentStatus(id, to, { reference: input.reference, note: input.note });
   if (!r.already) {
     const t = now();
     await prisma.auditLog
@@ -258,5 +258,5 @@ export async function setStatus(
 export async function applyCoupon(kind: OrderKind, id: string, code?: string) {
   assertUuid(id, "order not found");
   if (!String(code ?? "").trim()) throw Err.invalidInput("enter a coupon code");
-  return kind === "book" ? books.adminApplyCoupon(id, String(code)) : misc.adminApplyCouponToPayment(id, String(code));
+  return kind === "book" ? books.adminApplyCoupon(id, String(code)) : payments.adminApplyCouponToPayment(id, String(code));
 }

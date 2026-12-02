@@ -131,7 +131,7 @@ export function AnnouncementCard({ a, canEdit, showCourse }: { a: Announcement; 
       <div className="flex items-start gap-3">
         <Avatar className="h-9 w-9 shrink-0">
           {a.author?.avatar_url ? <AvatarImage src={a.author.avatar_url} alt="" /> : null}
-          <AvatarFallback className="bg-[#0B1F3A] text-xs font-semibold text-white">{getInitials(a.author?.name ?? "Laambad")}</AvatarFallback>
+          <AvatarFallback className="bg-brand-navy text-xs font-semibold text-white">{getInitials(a.author?.name ?? "Laambad")}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
           {showCourse ? (

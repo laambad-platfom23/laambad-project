@@ -79,7 +79,7 @@ export default function NotificationCenterPage() {
                   <p className="mr-auto text-sm font-semibold">E-mails</p>
                   <Input value={q} onChange={(e) => (setQ(e.target.value), setPage(1))} placeholder="Search address or subject" className="h-8 w-56" />
                   <label className="flex items-center gap-1.5 text-xs">
-                    <input type="checkbox" checked={failed} onChange={(e) => (setFailed(e.target.checked), setPage(1))} className="accent-[#E84A27]" /> Not sent only
+                    <input type="checkbox" checked={failed} onChange={(e) => (setFailed(e.target.checked), setPage(1))} className="accent-brand-orange" /> Not sent only
                   </label>
                 </div>
                 <div className="overflow-x-auto">

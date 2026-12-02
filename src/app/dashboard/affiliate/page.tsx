@@ -14,7 +14,7 @@ import { getApiErrorMessage } from "@/lib/utils";
 const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<string, string> = {
   pending: "bg-amber-100 text-amber-800",
-  approved: "bg-[#0B1F3A]/10 text-[#0B1F3A] dark:bg-white/10 dark:text-white",
+  approved: "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
   paid: "bg-emerald-100 text-emerald-800",
   void: "bg-muted text-muted-foreground line-through",
 };
@@ -58,7 +58,7 @@ export default function AffiliatePage() {
       <div className="space-y-6">
         <PageHeader icon={Handshake} title="Affiliate program" description="Share Laambad and earn a commission on what your friends buy." />
         <div className="overflow-hidden rounded-3xl bg-brand-navy p-8 text-white shadow-xl sm:p-10">
-          <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#FF8A66]">Earn with Laambad</p>
+          <p className="text-sm font-bold uppercase tracking-[0.2em] text-brand-orange-light">Earn with Laambad</p>
           <h2 className="mt-2 max-w-xl text-3xl font-extrabold leading-tight">Get {a.default_rate}% of every course and book your referrals buy</h2>
           <ol className="mt-6 grid gap-4 sm:grid-cols-3">
             {[
@@ -67,7 +67,7 @@ export default function AffiliatePage() {
               [`You earn ${a.default_rate}%`, `On their purchases in the next ${a.days} days.`],
             ].map(([t, d], i) => (
               <li key={t} className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E84A27] font-bold">{i + 1}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-orange font-bold">{i + 1}</span>
                 <p className="mt-3 font-semibold">{t}</p>
                 <p className="mt-1 text-sm text-white/70">{d}</p>
               </li>
@@ -103,7 +103,7 @@ export default function AffiliatePage() {
           <p className="text-sm font-medium">Link to a course or page</p>
           <div className="flex flex-wrap gap-2">
             <Input value={path} onChange={(e) => setPath(e.target.value)} placeholder="Paste a Laambad link, e.g. https://laambad.online/courses/…" className="h-10 min-w-[240px] flex-1" />
-            <button type="button" disabled={!path.trim()} onClick={() => copy(link(path))} className="h-10 rounded-xl border px-4 text-sm font-semibold hover:border-[#E84A27]/50 disabled:opacity-50">
+            <button type="button" disabled={!path.trim()} onClick={() => copy(link(path))} className="h-10 rounded-xl border px-4 text-sm font-semibold hover:border-brand-orange/50 disabled:opacity-50">
               Copy
             </button>
           </div>

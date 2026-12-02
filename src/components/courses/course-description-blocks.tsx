@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils";
 
 function Inline({ part }: { part: ContentInline }) {
   let node: React.ReactNode = part.text;
-  if (part.bold) node = <strong className="font-semibold text-[#0B1F3A] dark:text-white">{node}</strong>;
+  if (part.bold) node = <strong className="font-semibold text-brand-navy dark:text-white">{node}</strong>;
   if (part.italic) node = <em>{node}</em>;
   if (part.href) {
     const external = /^https?:\/\//i.test(part.href);
     node = (
       <a
         href={part.href}
-        className="font-medium text-[#E84A27] underline decoration-[#E84A27]/35 underline-offset-2 hover:decoration-[#E84A27] dark:text-[#FF8A66]"
+        className="font-medium text-brand-orange underline decoration-brand-orange/35 underline-offset-2 hover:decoration-brand-orange dark:text-brand-orange-light"
         {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}
       >
         {node}
@@ -42,7 +42,7 @@ export function CourseDescriptionBlocks({ blocks, className }: { blocks: Content
         }
         const content = b.parts.map((p, j) => <Inline key={j} part={p} />);
         if (b.type === "heading") {
-          const cls = "font-bold text-[#0B1F3A] dark:text-white";
+          const cls = "font-bold text-brand-navy dark:text-white";
           if (b.level === 2) return <h3 key={i} className={cn(cls, "text-lg")}>{content}</h3>;
           if (b.level === 3) return <h4 key={i} className={cn(cls, "text-base")}>{content}</h4>;
           return <h5 key={i} className={cn(cls, "text-[15px]")}>{content}</h5>;
@@ -50,7 +50,7 @@ export function CourseDescriptionBlocks({ blocks, className }: { blocks: Content
         if (b.type === "list-item") {
           return (
             <p key={i} className="flex gap-2 pl-1">
-              <span aria-hidden className="select-none text-[#E84A27]">
+              <span aria-hidden className="select-none text-brand-orange">
                 •
               </span>
               <span>{content}</span>
