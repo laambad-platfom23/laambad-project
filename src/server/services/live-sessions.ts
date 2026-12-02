@@ -362,8 +362,8 @@ async function announce(c: { id: string; title: string; slug: string }, s: Row, 
   const when = s.startsAt.toLocaleString("en-GB", { timeZone: "Africa/Mogadishu", dateStyle: "medium", timeStyle: "short" });
   const title =
     what === "cancelled" ? `Live session cancelled: ${s.title}` : what === "moved" ? `Live session moved: ${s.title}` : `Live session: ${s.title}`;
-  // A25: WhatsApp + browser push (each channel has its own on/off rule)
-  fanOut(ids, { kind: "live_session", ref: `${s.id}:${what}:${s.startsAt.getTime()}`, title, body: `${decodeHtmlEntities(c.title)} — ${when} (Mogadishu time)`, link: "/dashboard/live-sessions" });
+  // A25: WhatsApp + browser push; A38: + e-mail (each channel has its own on/off rule)
+  fanOut(ids, { kind: "live_session", ref: `${s.id}:${what}:${s.startsAt.getTime()}`, title, body: `${decodeHtmlEntities(c.title)} — ${when} (Mogadishu time)`, link: "/dashboard/live-sessions", email: true });
   if (!(await channelOn("live_session", "in_app"))) return;
   const t = now();
   for (let i = 0; i < ids.length; i += 500) {

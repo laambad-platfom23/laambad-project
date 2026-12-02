@@ -104,13 +104,14 @@ export async function create(user: AuthUser, courseId: string, input: { title?: 
       })),
     });
   }
-  // A25: WhatsApp + browser push to the same students
+  // A25: WhatsApp + browser push to the same students; A38: + e-mail
   fanOut(students, {
     kind: "announcement",
     ref: id,
     title: `📢 ${ctx.title}: ${data.title}`,
     body: data.body.length > 300 ? `${data.body.slice(0, 297)}…` : data.body,
     link: `/learn/${encodeURIComponent(ctx.slug)}?tab=announcements`,
+    email: true, // A38
   });
   const [row] = await load({ where: { id } });
   return { ...view(row), notified: students.length };

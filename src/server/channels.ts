@@ -14,8 +14,10 @@ import { after } from "next/server";
 import { createECDH, createCipheriv, createPrivateKey, hkdfSync, randomBytes, sign } from "node:crypto";
 import { prisma, newId } from "@/lib/db";
 import { channelOn, WHATSAPP_KINDS } from "@/server/notification-rules";
+import { noticeMail, sendEmailBatch } from "@/server/email";
 
-export type ChannelEvent = { kind: string; ref: string; title: string; body: string; link?: string };
+/** A38: email = also send this event by e-mail (only announcement, live_session and broadcast kinds) */
+export type ChannelEvent = { kind: string; ref: string; title: string; body: string; link?: string; email?: boolean };
 
 const SITE = () => (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://laambad.online").replace(/\/$/, "");
 
@@ -180,15 +182,57 @@ async function pushTo(userIds: string[] | "all", ev: ChannelEvent) {
   return sent;
 }
 
-/** WhatsApp + push for these users (call after the in-app notification is written). Never throws. */
+// ───────────────────────── e-mail (A38) ─────────────────────────
+
+/** kinds that may also go by e-mail to many people at once (course announcements, live sessions, broadcasts) */
+const EMAIL_FANOUT_KINDS = new Set(["announcement", "live_session", "broadcast"]);
+/** at most this many e-mails per event, so one message cannot use up the e-mail plan (sign-in codes need it) */
+const EMAIL_FANOUT_MAX = Math.max(1, Number(process.env.EMAIL_FANOUT_MAX) || 2000);
+
+/**
+ * A38: the same notice by e-mail — only to confirmed addresses of active accounts, 100 per Resend request,
+ * each claimed in email_log first (unique user + kind + ref), so nobody gets it twice.
+ */
+async function emailTo(userIds: string[], ev: ChannelEvent) {
+  if (!ev.email || !EMAIL_FANOUT_KINDS.has(ev.kind) || !(await channelOn(ev.kind, "email"))) return 0;
+  const users = await prisma.user.findMany({
+    where: { id: { in: userIds.slice(0, EMAIL_FANOUT_MAX) }, deletedAt: null, isActive: true, emailVerifiedAt: { not: null } },
+    select: { id: true, name: true, email: true },
+  });
+  const ref = ev.ref.slice(0, 120);
+  const url = ev.link ? `${SITE()}${ev.link}` : SITE();
+  let sent = 0;
+  for (let i = 0; i < users.length; i += 100) {
+    const mails = [];
+    const claimed: string[] = [];
+    for (const u of users.slice(i, i + 100)) {
+      if (!u.email) continue;
+      try {
+        await prisma.emailLog.create({ data: { id: newId(), userId: u.id, kind: ev.kind.slice(0, 40), refKey: ref, createdAt: new Date() } });
+      } catch {
+        continue; // already sent for this event
+      }
+      claimed.push(u.id);
+      mails.push(noticeMail({ to: u.email, name: u.name ?? "", subject: ev.title, title: ev.title, lines: ev.body.split(/\n+/).slice(0, 12), cta: { label: "Open Laambad", url } }));
+    }
+    if (!mails.length) continue;
+    const r = await sendEmailBatch(mails);
+    await prisma.emailLog.updateMany({ where: { kind: ev.kind.slice(0, 40), refKey: ref, userId: { in: claimed } }, data: { ok: r.ok } });
+    if (r.ok) sent += mails.length;
+  }
+  return sent;
+}
+
+/** WhatsApp + push (+ e-mail when the event asks for it) for these users (after the in-app notification). Never throws. */
 export async function sendChannels(userIds: string[], ev: ChannelEvent) {
   const ids = [...new Set(userIds)].filter(Boolean);
-  if (!ids.length) return { whatsapp: 0, push: 0 };
-  const [whatsapp, push] = await Promise.all([
+  if (!ids.length) return { whatsapp: 0, push: 0, email: 0 };
+  const [whatsapp, push, email] = await Promise.all([
     whatsappTo(ids, ev).catch((e) => (console.error("[whatsapp]", (e as Error).message), 0)),
     pushTo(ids, ev).catch((e) => (console.error("[push]", (e as Error).message), 0)),
+    emailTo(ids, ev).catch((e) => (console.error("[email]", (e as Error).message), 0)),
   ]);
-  return { whatsapp, push };
+  return { whatsapp, push, email };
 }
 
 /** Same, queued after the response when called inside a request. */

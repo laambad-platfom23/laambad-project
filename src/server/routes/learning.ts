@@ -17,6 +17,7 @@ import * as learning from "@/server/services/learning";
 import * as certificateRules from "@/server/services/certificate-rules";
 import * as studyPlan from "@/server/services/study-plan";
 import * as leaderboard from "@/server/services/leaderboard";
+import * as badges from "@/server/services/badges";
 import * as wishlist from "@/server/services/wishlist";
 import * as manualEnroll from "@/server/services/manual-enroll";
 import { type RouteContext, readJson, pageParams } from "./context";
@@ -173,6 +174,27 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     await notes.deleteNote(user, v1.split("/")[1]);
     return noContent();
+  }
+  // ── A38: streak badges (named levels with gifts) ──
+  if (v1 === "me/badges" && method === "GET") {
+    const user = await requireAuth(req);
+    return personalJson(await badges.mine(user));
+  }
+  if (v1 === "admin/badges" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await badges.adminList(user));
+  }
+  if (v1 === "admin/badges" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await badges.create(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+  }
+  if (v1.match(/^admin\/badges\/[^/]+$/) && method === "PUT") {
+    const user = await requireAuth(req);
+    return json(await badges.update(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  if (v1.match(/^admin\/badges\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await badges.remove(user, v1.split("/")[2]));
   }
   if (v1 === "me/streak-report" && method === "GET") {
     const user = await requireAuth(req);

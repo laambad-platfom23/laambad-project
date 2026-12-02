@@ -1808,6 +1808,12 @@ model Affiliate {
   clicks    Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  /// A38: "your balance can be withdrawn" was sent (cleared by the next withdrawal)
+  balanceAlertAt DateTime? @map("balance_alert_at") @db.Timestamptz()
+  /// A38: the last payout account, filled in the next withdrawal form
+  payoutMethod  String? @map("payout_method") @db.VarChar(32)
+  payoutAccount String? @map("payout_account") @db.VarChar(255)
+  payoutName    String? @map("payout_name") @db.VarChar(255)
 
   @@map("affiliates")
 }
@@ -1826,8 +1832,68 @@ model AffiliateCommission {
   reference   String?   @db.VarChar(200)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   paidAt      DateTime? @map("paid_at") @db.Timestamptz()
+  /// A38: available since (admin approval, or 14 days after the sale); the withdrawal that pays it out
+  approvedAt   DateTime? @map("approved_at") @db.Timestamptz()
+  withdrawalId String?   @map("withdrawal_id") @db.Uuid
 
   @@unique([orderKind, orderId])
   @@index([affiliateId, createdAt])
   @@map("affiliate_commissions")
+}
+
+/// A38: an affiliate asks for their balance (pending → paid | rejected | cancelled)
+model AffiliateWithdrawal {
+  id          String    @id @db.Uuid
+  affiliateId String    @map("affiliate_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  amount      Decimal   @db.Decimal(12, 2)
+  currency    String    @default("USD") @db.VarChar(8)
+  method      String    @db.VarChar(32)
+  account     String    @db.VarChar(255)
+  accountName String?   @map("account_name") @db.VarChar(255)
+  note        String?   @db.Text
+  status      String    @default("pending") @db.VarChar(16)
+  adminNote   String?   @map("admin_note") @db.Text
+  reference   String?   @db.VarChar(255)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  processedAt DateTime? @map("processed_at") @db.Timestamptz()
+  processedBy String?   @map("processed_by") @db.Uuid
+
+  @@index([affiliateId, createdAt(sort: Desc)], map: "affiliate_withdrawals_aff_idx")
+  @@index([status, createdAt(sort: Desc)], map: "affiliate_withdrawals_status_idx")
+  @@map("affiliate_withdrawals")
+}
+
+/// A38: a streak level an admin names (7 days = "7-Day Warrior"), with an optional gift
+model StreakBadge {
+  id           String   @id @db.Uuid
+  title        String   @db.VarChar(80)
+  days         Int      @unique
+  description  String?  @db.VarChar(300)
+  icon         String   @default("flame") @db.VarChar(24)
+  /// none | coupon | course | text
+  giftType     String   @default("none") @map("gift_type") @db.VarChar(16)
+  giftPercent  Int?     @map("gift_percent")
+  giftCourseId String?  @map("gift_course_id") @db.Uuid
+  giftText     String?  @map("gift_text") @db.VarChar(500)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+
+  @@map("streak_badges")
+}
+
+/// A38: a badge a learner earned (and the gift given with it)
+model UserBadge {
+  id         String   @id @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  badgeId    String   @map("badge_id") @db.Uuid
+  earnedAt   DateTime @default(now()) @map("earned_at") @db.Timestamptz()
+  streakDays Int?     @map("streak_days")
+  giftType   String?  @map("gift_type") @db.VarChar(16)
+  giftDetail String?  @map("gift_detail") @db.VarChar(500)
+
+  @@unique([userId, badgeId], map: "user_badges_user_badge_uq")
+  @@index([userId, earnedAt(sort: Desc)], map: "user_badges_user_idx")
+  @@map("user_badges")
 }

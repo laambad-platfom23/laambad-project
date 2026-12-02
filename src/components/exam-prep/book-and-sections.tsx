@@ -214,6 +214,16 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
         ) : null}
         {e.sections.map((x) => {
           const pct = Math.min(100, Math.round((100 * x.questions) / Math.max(1, x.question_count)));
+          // A38: why "Write with AI" cannot run now — shown as text (a hover title was never seen)
+          const aiBlock = !e.ai_available
+            ? "AI question writing is not switched on (the Claude key is missing on the server)."
+            : !e.book
+              ? "Add the reference book above first."
+              : !e.book.has_file
+                ? "The reference book has no PDF yet — press “Upload another PDF” above."
+                : !x.page_from
+                  ? "Set this section's pages (pencil) so the AI knows what to read."
+                  : null;
           return (
             <div key={x.id} className="rounded-xl border p-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -237,12 +247,12 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
                           ? "Set the pages first"
                           : x.questions >= x.question_count
                             ? "This section already has all its questions"
-                            : "Claude reads these pages and writes the missing questions (about 1–2 minutes)"
+                            : "Claude reads these pages and writes up to 10 missing questions (about a minute)"
                   }
                   onClick={() => gen.mutate(x.id)}
                 >
                   {gen.isPending && gen.variables === x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-brand-orange" />}
-                  {gen.isPending && gen.variables === x.id ? "Writing…" : "Write with AI"}
+                  {gen.isPending && gen.variables === x.id ? "Writing… (about a minute)" : "Write with AI"}
                 </Button>
                 <Button size="icon" variant="ghost" onClick={() => setEdit(x)} aria-label="Edit section">
                   <Pencil className="h-4 w-4" />
@@ -260,6 +270,11 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
                 </span>
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">{x.question_types.map((t) => QUESTION_TYPE_LABEL[t]).join(" · ")}</p>
+              {aiBlock ? (
+                <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-warning-soft px-2.5 py-1.5 text-xs text-foreground">
+                  <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" /> Write with AI: {aiBlock}
+                </p>
+              ) : null}
             </div>
           );
         })}

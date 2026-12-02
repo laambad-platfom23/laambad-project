@@ -17,16 +17,26 @@ function readConsent(): "granted" | "denied" | null {
   }
 }
 
+/** A38: the footer's "Cookie settings" opens the cookie note again. */
+export const COOKIE_SETTINGS_EVENT = "lb-cookie-settings";
+
 /**
- * A25 — marketing analytics with consent. When an admin set a Meta Pixel / Google Analytics ID, visitors
- * are asked once; the scripts load only after "Accept". Page views are sent on every route change.
+ * A25 — marketing analytics. A38: opt-out (the owner's choice): when an admin set a Meta Pixel / Google
+ * Analytics ID, the scripts load by default; a small note tells visitors once and lets them turn it off
+ * (remembered in this browser; "Cookie settings" in the footer opens it again). Page views on every route change.
  */
 export function MarketingAnalytics() {
   const pathname = usePathname();
   const [ids, setIds] = useState<{ pixel: string; ga: string } | null>(null);
+  // "denied" until the stored choice is read, so nothing loads for a visitor who turned it off
   const [consent, setConsent] = useState<"granted" | "denied" | null>("denied");
+  const [note, setNote] = useState(false);
   useEffect(() => {
-    setConsent(readConsent());
+    const saved = readConsent();
+    setConsent(saved);
+    setNote(saved === null);
+    const reopen = () => setNote(true);
+    window.addEventListener(COOKIE_SETTINGS_EVENT, reopen);
     fetch("/api/v1/public/site-settings")
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
@@ -36,6 +46,7 @@ export function MarketingAnalytics() {
         if (pixel || ga) setIds({ pixel, ga });
       })
       .catch(() => undefined);
+    return () => window.removeEventListener(COOKIE_SETTINGS_EVENT, reopen);
   }, []);
   // page views on client-side navigation (the first one is sent by the init snippets)
   useEffect(() => {
@@ -51,15 +62,19 @@ export function MarketingAnalytics() {
       /* private mode */
     }
     setConsent(v);
+    setNote(false);
+    // turning it off stops the scripts that already run in this page: reload once
+    if (v === "denied" && consent !== "denied") window.location.reload();
   };
+  const on = consent !== "denied";
   return (
     <>
-      {consent === "granted" && ids.pixel ? (
+      {on && ids.pixel ? (
         <Script id="meta-pixel" strategy="afterInteractive">
           {`!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${ids.pixel}');fbq('track','PageView');`}
         </Script>
       ) : null}
-      {consent === "granted" && ids.ga ? (
+      {on && ids.ga ? (
         <>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${ids.ga}`} strategy="afterInteractive" />
           <Script id="ga4" strategy="afterInteractive">
@@ -67,21 +82,21 @@ export function MarketingAnalytics() {
           </Script>
         </>
       ) : null}
-      {consent === null ? (
+      {note ? (
         <div className="fixed inset-x-3 bottom-3 z-[70] mx-auto max-w-xl rounded-2xl border bg-white p-4 text-sm text-brand-navy shadow-2xl dark:bg-[#0c1829] dark:text-white sm:inset-x-auto sm:left-4">
           <p className="font-semibold">Cookies on Laambad</p>
           <p className="mt-1 text-muted-foreground">
-            We use cookies to measure visits and improve our ads (Meta and Google). You can say no — the site works the same.{" "}
+            We use cookies to measure visits and improve our ads (Meta and Google). {on ? "They are on" : "They are off"} — you can change this at any time, the site works the same.{" "}
             <a href="/privacy" className="underline">
               Privacy policy
             </a>
           </p>
           <div className="mt-3 flex justify-end gap-2">
-            <button type="button" onClick={() => decide("denied")} className="h-9 rounded-lg border px-3 font-semibold hover:bg-muted">
-              No thanks
+            <button type="button" onClick={() => decide(on ? "denied" : "granted")} className="h-9 rounded-lg border px-3 font-semibold hover:bg-muted">
+              {on ? "Turn off" : "Turn on"}
             </button>
-            <button type="button" onClick={() => decide("granted")} className="h-9 rounded-lg bg-brand-orange px-4 font-semibold text-white hover:bg-[#d63f1e]">
-              Accept
+            <button type="button" onClick={() => decide(on ? "granted" : "denied")} className="h-9 rounded-lg bg-brand-orange px-4 font-semibold text-white hover:bg-brand-orange-hover">
+              OK
             </button>
           </div>
         </div>
@@ -112,8 +127,6 @@ export function ReferralCapture() {
 /** A25 — WhatsApp support button on the public pages (not inside the dashboard, a lesson or a book). */
 export function WhatsappSupport() {
   const pathname = usePathname() ?? "/";
-  // the home page already has the social dock (WhatsApp first)
-  if (pathname === "/") return null;
   if (/^\/(dashboard|learn|admin|login|register|forgot-password|verify-email)(\/|$)/.test(pathname) || /\/read$/.test(pathname)) return null;
   const text = encodeURIComponent("Salaan Laambad, waxaan u baahanahay caawimaad.");
   return (

@@ -14,10 +14,10 @@ import * as courseReview from "@/server/services/course-review";
 import * as sequencing from "@/server/services/sequencing";
 import * as certTemplates from "@/server/services/certificate-templates";
 import { isUuid } from "@/lib/uuid";
-import { type RouteContext, readJson, pageParams } from "./context";
+import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
-  const { req, method, path, v1, url } = ctx;
+  const { req, method, path, v1, url, meta } = ctx;
   // ── Public courses ──
   if (path === "courses" && method === "GET") {
     const { page, pageSize } = pageParams(url);
@@ -30,6 +30,18 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path.startsWith("courses/by-slug/") && method === "GET") {
     const slug = decodeURIComponent(path.slice("courses/by-slug/".length));
     return publicJson(await courses.publicBySlug(slug), 120);
+  }
+  // A38: a "Free preview" lesson plays for anyone on the course page (Udemy-style samples)
+  if (path.match(/^lessons\/[^/]+\/preview$/) && method === "GET") {
+    ipLimit(`preview:${meta.ip}`, 120, 3_600_000);
+    let host: string | undefined;
+    try {
+      const ref = req.headers.get("referer") || req.headers.get("origin");
+      host = ref ? new URL(ref).hostname : undefined;
+    } catch {
+      host = undefined;
+    }
+    return json(await enrollments.publicLessonPreview(path.split("/")[1], host));
   }
 
   // course categories

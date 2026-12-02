@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { progressApi, type LeaderRow } from "@/services/api/progress";
 import { cn, getInitials } from "@/lib/utils";
 import { PageTitle } from "@/components/dashboard/page-header";
+import { BADGE_ICON } from "@/components/learning/badges";
 
 const PERIODS = [
   { key: "week", label: "This week" },
@@ -190,6 +191,7 @@ function PodiumCard({ r }: { r: LeaderRow }) {
           #{r.rank} {r.name}
           {r.me ? " (you)" : ""}
         </p>
+        {r.badge ? <BadgeChip badge={r.badge} /> : null}
         <p className="text-2xl font-bold text-brand">{r.points.toLocaleString()}</p>
         <p className="text-xs text-muted-foreground">
           {r.lessons} lessons · {r.minutes} min · {r.streak}🔥
@@ -213,9 +215,12 @@ function Line({ r }: { r: LeaderRow }) {
           {r.avatar_url ? <AvatarImage src={r.avatar_url} alt="" className="object-cover" /> : null}
           <AvatarFallback className="text-[10px]">{getInitials(r.name)}</AvatarFallback>
         </Avatar>
-        <span className="truncate text-sm font-semibold">
-          {r.name}
-          {r.me ? " (you)" : ""}
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">
+            {r.name}
+            {r.me ? " (you)" : ""}
+          </span>
+          {r.badge ? <BadgeChip badge={r.badge} small /> : null}
         </span>
       </span>
       <span className="hidden text-sm tabular-nums md:block">{r.lessons}</span>
@@ -225,5 +230,15 @@ function Line({ r }: { r: LeaderRow }) {
       <span className="hidden text-sm tabular-nums md:block">{r.streak}</span>
       <span className="text-right text-sm font-bold tabular-nums">{r.points.toLocaleString()}</span>
     </li>
+  );
+}
+
+/** A38: the learner's best streak badge next to the name */
+function BadgeChip({ badge, small }: { badge: { title: string; icon: string; days: number }; small?: boolean }) {
+  const I = BADGE_ICON[badge.icon] ?? Flame;
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full bg-brand-orange/10 font-semibold text-brand-orange", small ? "mt-0.5 px-1.5 py-px text-[10px]" : "px-2 py-0.5 text-xs")} title={`${badge.days} days in a row`}>
+      <I className={small ? "h-3 w-3" : "h-3.5 w-3.5"} /> {badge.title}
+    </span>
   );
 }

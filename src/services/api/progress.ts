@@ -79,6 +79,8 @@ export type LeaderRow = {
   courses: number;
   active_days: number;
   streak: number;
+  /** A38: the learner's best streak badge */
+  badge?: { title: string; icon: string; days: number } | null;
 };
 export type Leaderboard = {
   period: "week" | "month" | "all";

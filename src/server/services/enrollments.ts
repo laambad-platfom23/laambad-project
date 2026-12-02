@@ -3,6 +3,7 @@ import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isVdoCipherConfigured, requestVdoCipherOtp, VdoCipherNotConfiguredError } from "@/server/vdocipher";
 import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
+import { isUuid } from "@/lib/uuid";
 import { ser } from "@/server/serialize";
 import { mapCourseList } from "./courses";
 import type { AuthUser } from "@/lib/auth/request";
@@ -306,6 +307,36 @@ export async function vdocipherPlayback(user: AuthUser, lessonId: string, playba
     }
     throw new ApiError(502, "vdocipher_error", "could not start the video, try again");
   }
+}
+
+/**
+ * A38 (Udemy-style samples): a lesson marked "Free preview" plays for anyone on the course page, signed in or
+ * not. Only preview lessons of published courses. VdoCipher: a fresh OTP locked to the site (no viewer to
+ * watermark); other providers: their link. The lesson's text and files stay for enrolled students.
+ */
+export async function publicLessonPreview(lessonId: string, playbackHost?: string) {
+  if (!isUuid(lessonId)) throw Err.notFound("lesson not found");
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, deletedAt: null, isPreview: true, section: { deletedAt: null, course: { status: "published", deletedAt: null } } },
+    select: { id: true, title: true, videoProvider: true, videoUrl: true, vdocipherVideoId: true },
+  });
+  if (!lesson) throw Err.notFound("this lesson has no free preview");
+  const videoId =
+    lesson.vdocipherVideoId ||
+    (String(lesson.videoProvider ?? "").toLowerCase() === "vdocipher" ? vdoVideoIdFromEmbed(lesson.videoUrl) : null);
+  if (videoId) {
+    if (!isVdoCipherConfigured()) throw new ApiError(503, "vdocipher_not_configured", "VdoCipher API secret is not configured yet");
+    try {
+      const r = await requestVdoCipherOtp(videoId, undefined, playbackHost);
+      return { title: lesson.title, provider: "vdocipher", otp: r.otp, playback_info: r.playbackInfo };
+    } catch {
+      throw new ApiError(502, "vdocipher_error", "could not start the video, try again");
+    }
+  }
+  if (lesson.videoUrl && String(lesson.videoProvider ?? "").toLowerCase() !== "vdocipher") {
+    return { title: lesson.title, provider: lesson.videoProvider || "embed", url: lesson.videoUrl };
+  }
+  throw Err.notFound("this lesson has no video");
 }
 
 export async function adminList(page = 1, pageSize = 20) {

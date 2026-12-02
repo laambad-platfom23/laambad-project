@@ -22,6 +22,7 @@ import {
   Loader2,
   Lock,
   Play,
+  PlayCircle,
   ShoppingCart,
   Star,
   Users,
@@ -46,7 +47,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { useCartStore } from "@/store/cart-store";
 import { cn } from "@/lib/utils";
 import { WishlistButton } from "@/components/courses/wishlist-button";
-import { PromoVideoButton } from "@/components/courses/promo-video-button";
+import { promoEmbed } from "@/components/courses/promo-video-button";
+import { CoursePreviewDialog, PreviewChip, PreviewPlayer, type PreviewItem } from "@/components/courses/course-preview";
 import { track } from "@/lib/analytics";
 
 /**
@@ -522,6 +524,19 @@ export default function PublicCourseDetailPage() {
 
   const [openSectionId, setOpenSectionId] = useState<string | null>(null);
   const [checkoutAuthOpen, setCheckoutAuthOpen] = useState(false);
+  // A38: Udemy-style previews: the promo clip plays in place of the cover; "Free preview" lessons play for anyone
+  const [coverPlaying, setCoverPlaying] = useState(false);
+  const [preview, setPreview] = useState<{ open: boolean; start?: PreviewItem }>({ open: false });
+  const previewItems = useMemo<PreviewItem[]>(() => {
+    if (!course) return [];
+    const out: PreviewItem[] = [];
+    if (course.promo_video_url && promoEmbed(course.promo_video_url)) out.push({ kind: "promo", url: course.promo_video_url, title: "Course preview" });
+    for (const s of sortedOutlineSections)
+      for (const l of s.lessons ?? [])
+        if (l.is_preview) out.push({ kind: "lesson", id: l.id, title: polishLessonTitle(l.title), duration: formatLessonDuration(l.duration_minutes) || undefined });
+    return out;
+  }, [course, sortedOutlineSections]);
+  const sampleLessons = previewItems.filter((i) => i.kind === "lesson");
   const checkoutIntentRef = useRef<null | "buy" | "cart" | "enroll_free">(null);
 
   useEffect(() => {
@@ -717,7 +732,28 @@ export default function PublicCourseDetailPage() {
                 className="overflow-hidden rounded-2xl border border-white/20 bg-white/95 shadow-[0_24px_64px_-16px_rgba(11,31,58,0.28)] ring-1 ring-brand-navy/10 backdrop-blur-md dark:border-white/30 dark:bg-brand-navy/90 dark:shadow-[0_28px_70px_-20px_rgba(0,0,0,0.45)] dark:backdrop-blur-xl dark:ring-brand-orange/15"
                 style={{ maxWidth: 400 }}
               >
-                <SidebarCover description={course.description} coverUrl={course.cover_image_url} />
+                {coverPlaying && course.promo_video_url ? (
+                  <PreviewPlayer item={{ kind: "promo", url: course.promo_video_url, title: course.title }} />
+                ) : (
+                  <button
+                    type="button"
+                    className="block w-full text-left disabled:cursor-default"
+                    disabled={!previewItems.length}
+                    onClick={() => (previewItems[0]?.kind === "promo" ? setCoverPlaying(true) : setPreview({ open: true }))}
+                    aria-label="Preview this course"
+                  >
+                    <SidebarCover description={course.description} coverUrl={course.cover_image_url} />
+                  </button>
+                )}
+                {sampleLessons.length ? (
+                  <button
+                    type="button"
+                    onClick={() => setPreview({ open: true, start: sampleLessons[0] })}
+                    className="flex w-full items-center justify-center gap-2 border-b border-brand-navy/[0.08] bg-brand-orange/[0.08] px-3 py-2 text-sm font-semibold text-brand-navy transition hover:bg-brand-orange/15 dark:border-border dark:text-white"
+                  >
+                    <PlayCircle className="h-4 w-4 text-brand-orange" aria-hidden /> Watch {sampleLessons.length} free sample {sampleLessons.length === 1 ? "lesson" : "lessons"}
+                  </button>
+                ) : null}
                 <div className="border-b border-brand-navy/[0.08] bg-[#f5f8fd]/90 px-3 py-2 dark:border-border dark:bg-brand-navy-deep/80">
                   {course.prerequisites?.length ? (
                     <p className="text-[11px] leading-snug text-gray-700 dark:text-white/80">
@@ -935,7 +971,13 @@ export default function PublicCourseDetailPage() {
 
               {course.promo_video_url ? (
                 <div className="mt-5">
-                  <PromoVideoButton url={course.promo_video_url} title={course.title} />
+                  <button
+                    type="button"
+                    onClick={() => setPreview({ open: true, start: previewItems[0] })}
+                    className="inline-flex items-center gap-2 rounded-full bg-white/95 px-4 py-2 text-sm font-bold text-brand-navy shadow-lg transition hover:bg-white hover:shadow-xl"
+                  >
+                    <PlayCircle className="h-5 w-5 text-brand-orange" /> Watch preview
+                  </button>
                 </div>
               ) : null}
               <a
@@ -1253,12 +1295,15 @@ export default function PublicCourseDetailPage() {
                                                   {dur}
                                                 </span>
                                               ) : null}
-                                              {!user ? (
+                                              {!user && !l.is_preview ? (
                                                 <span className="mt-0.5 block text-[11px] font-normal text-gray-500 dark:text-muted-foreground">
                                                   Account required to watch — sign in or register above.
                                                 </span>
                                               ) : null}
                                             </span>
+                                            {l.is_preview ? (
+                                              <PreviewChip onClick={() => setPreview({ open: true, start: { kind: "lesson", id: l.id, title: polishLessonTitle(l.title) } })} />
+                                            ) : null}
                                           </div>
                                         ) : (
                                           <Link
@@ -1326,6 +1371,14 @@ export default function PublicCourseDetailPage() {
         </div>
       </div>
       </div>
+
+      <CoursePreviewDialog
+        open={preview.open}
+        onOpenChange={(o) => setPreview((p) => ({ ...p, open: o }))}
+        courseTitle={course.title}
+        items={previewItems}
+        start={preview.start}
+      />
 
       <CourseCheckoutAuthModal
         open={checkoutAuthOpen}

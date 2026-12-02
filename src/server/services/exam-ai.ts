@@ -17,13 +17,14 @@ import { assertUuid } from "@/lib/uuid";
 import { checkQuestion, examForStaffById, QUESTION_TYPES } from "@/server/services/exam-prep";
 
 const MODEL = "claude-opus-5-5";
-const MAX_PER_RUN = 25;
+// A38: 10 per run keeps one run near a minute (well inside the server limit); press again for the rest
+const MAX_PER_RUN = 10;
 
 let client: Anthropic | null = null;
 function anthropic() {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) throw new ApiError(503, "ai_not_configured", "AI question writing is not switched on (ANTHROPIC_API_KEY).");
-  // the API request must finish inside the server's time limit (the catch-all route allows 150 s)
-  if (!client) client = new Anthropic({ timeout: 140_000, maxRetries: 1 });
+  // the API request must finish inside the server's time limit (the catch-all route allows 300 s)
+  if (!client) client = new Anthropic({ timeout: 270_000, maxRetries: 1 });
   return client;
 }
 
@@ -125,7 +126,7 @@ export async function generateSection(user: AuthUser, sectionId: string) {
   const ai = anthropic(); // throws a clear 503 when the key is missing
   // one run at a time per section (a double click must not write the questions twice)
   const claimed = await prisma.examPrepSection.updateMany({
-    where: { id: sectionId, OR: [{ generatedAt: null }, { generatedAt: { lt: new Date(Date.now() - 3 * 60_000) } }] },
+    where: { id: sectionId, OR: [{ generatedAt: null }, { generatedAt: { lt: new Date(Date.now() - 6 * 60_000) } }] },
     data: { generatedAt: now() },
   });
   if (!claimed.count) throw Err.conflict("ai_running", "Questions for this section were just written — wait a moment, then try again.");
@@ -170,23 +171,26 @@ async function runSection(ai: Anthropic, sec: SectionRow, examId: string, bookTi
 
   let response: Anthropic.Beta.Messages.BetaMessage;
   try {
-    response = await ai.beta.messages.create({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-      system,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.base64 } },
-            { type: "text", text: instructions },
-          ],
-        },
-      ],
-    });
+    // streamed (recommended for long answers), collected into one message
+    response = await ai.beta.messages
+      .stream({
+        model: MODEL,
+        max_tokens: 16000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+        system,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.base64 } },
+              { type: "text", text: instructions },
+            ],
+          },
+        ],
+      })
+      .finalMessage();
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_busy", "The AI is busy — try again in a minute.");
     if (e instanceof Anthropic.AuthenticationError) throw new ApiError(503, "ai_not_configured", "The AI key is not valid — check ANTHROPIC_API_KEY.");

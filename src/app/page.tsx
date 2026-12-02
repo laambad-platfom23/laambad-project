@@ -15,7 +15,6 @@ import { InstructorsSection } from "@/components/landing/instructors-section";
 import { ProgramsSections } from "@/components/landing/programs-sections";
 import { ClientsPartnersSection } from "@/components/landing/clients-partners-section";
 import { AboutTeaserSection } from "@/components/landing/about-teaser-section";
-import { HomeSocialDock } from "@/components/landing/home-social-dock";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { CampaignPopup, CampaignSlider } from "@/components/landing/campaign-banners";
 import { TopStreaksSection } from "@/components/landing/top-streaks-section";
@@ -42,7 +41,6 @@ export default function LandingPage() {
       {/* A18: running discount campaigns (slide on top + a pop-up once per visitor) */}
       <CampaignSlider />
       <CampaignPopup />
-      <HomeSocialDock />
 
       {/* ─── Hero ─── */}
       <section className="relative overflow-hidden border-b border-brand-navy/[0.08] bg-[#F5F8FC] dark:border-transparent dark:bg-brand-navy-ink">

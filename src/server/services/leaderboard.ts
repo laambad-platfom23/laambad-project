@@ -19,6 +19,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { findBestEnrollment, hasCourseAccess, isCancelledStatus } from "@/server/enrollment-status";
 import { addDays, dayStart, learningDayKey, streak } from "./learning";
 import { myPlans } from "./study-plan";
+import { topBadges } from "./badges";
 
 export const POINTS = { lesson: 10, minute: 1, course: 50, active_day: 5, streak_day: 5 } as const;
 export type Period = "week" | "month" | "all";
@@ -181,7 +182,10 @@ export async function leaderboard(user: AuthUser, opts: { period?: string | null
     cached(`lb:${period}:${courseId ?? "all"}:${user.user_id}`, 60_000, () => rankRows(period, courseId, user.user_id, 50)),
     cached(`lbc:${user.user_id}`, 300_000, () => courseOptions(user)),
   ]);
+  // A38: each learner's best streak badge
+  const badges = await topBadges(rows.map((r) => r.id)).catch(() => new Map<string, { title: string; icon: string; days: number }>());
   const view = (r: BoardRow) => ({
+    badge: badges.get(r.id) ?? null,
     rank: r.rank,
     me: r.id === user.user_id,
     name: staff || r.id === user.user_id ? r.name || "Learner" : shortName(r.name),

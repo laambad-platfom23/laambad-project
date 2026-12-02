@@ -14,6 +14,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getInitials } from "@/lib/utils";
 import { PageTitle } from "@/components/dashboard/page-header";
+import { BadgesSection } from "@/components/learning/badges";
 
 /** A17: Streak report — students see their own history; instructors the students of their courses (admins: all). */
 export default function StreakReportPage() {
@@ -141,6 +142,8 @@ function MyReport() {
           </CardContent>
         </Card>
       </div>
+      {/* A38: streak badges (levels an admin names, some with a gift) */}
+      <BadgesSection />
     </div>
   );
 }

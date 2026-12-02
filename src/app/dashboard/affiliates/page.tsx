@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { growthApi, type AdminAffiliate } from "@/services/api/growth";
+import { AffiliateDetailDialog, AffiliateWithdrawalsPanel, RemindButton } from "@/components/dashboard/affiliate-admin";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
@@ -32,6 +33,8 @@ export default function AffiliatesAdminPage() {
   const [page, setPage] = useState(1);
   const [cStatus, setCStatus] = useState("pending");
   const [cPage, setCPage] = useState(1);
+  // A38: the affiliate opened in the detail window
+  const [detail, setDetail] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(text.trim());
@@ -96,13 +99,19 @@ export default function AffiliatesAdminPage() {
   };
   return (
     <div className="space-y-6">
-      <PageHeader icon={Handshake} title="Affiliates" description="People who share Laambad links, what they brought in, and their commissions." />
+      <PageHeader
+        icon={Handshake}
+        title="Affiliates"
+        description="People who share Laambad links, what they brought in, their balances and withdrawals."
+        actions={<RemindButton id="all" label="Remind everyone who can withdraw" size="default" />}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile icon={Handshake} label="Affiliates" value={list.data?.total ?? "…"} />
-        <StatTile icon={CircleDollarSign} tone="amber" label="Pending commissions" value={money(t.pending?.amount ?? 0)} hint={`${t.pending?.count ?? 0} sales`} />
-        <StatTile icon={CircleDollarSign} tone="violet" label="Approved, to pay" value={money(t.approved?.amount ?? 0)} hint={`${t.approved?.count ?? 0} sales`} />
+        <StatTile icon={CircleDollarSign} tone="amber" label="Waiting 14 days" value={money(t.pending?.amount ?? 0)} hint={`${t.pending?.count ?? 0} sales`} />
+        <StatTile icon={CircleDollarSign} tone="navy" label="In balances / requests" value={money(t.approved?.amount ?? 0)} hint={`${t.approved?.count ?? 0} sales`} />
         <StatTile icon={CircleDollarSign} tone="green" label="Paid out" value={money(t.paid?.amount ?? 0)} hint={`${t.paid?.count ?? 0} sales`} />
       </div>
+      <AffiliateWithdrawalsPanel />
       <Panel title="Program settings" icon={Settings2}>
         <form
           className="flex flex-wrap items-end gap-3"
@@ -122,7 +131,7 @@ export default function AffiliatesAdminPage() {
           <Button type="submit" disabled={saveSettings.isPending}>
             {saveSettings.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
           </Button>
-          <p className="basis-full text-xs text-muted-foreground">Commissions are counted on paid course and book orders of people who signed up through a link, within these days. Refunded orders cancel the commission.</p>
+          <p className="basis-full text-xs text-muted-foreground">Commissions are counted on paid course and book orders of people who signed up through a link, within these days. Refunded orders cancel the commission. A commission joins the affiliate&apos;s balance 14 days after the sale (or when you approve it); affiliates withdraw from the minimum set in Earnings (default 0).</p>
         </form>
       </Panel>
       <Panel title="Affiliates" icon={Handshake}>
@@ -154,7 +163,9 @@ export default function AffiliatesAdminPage() {
                   {list.data.data.map((a) => (
                     <tr key={a.id} className={cn("border-b last:border-0", a.status !== "active" && "opacity-60")}>
                       <td className="py-2.5 pr-3">
-                        <p className="font-medium">{a.name}</p>
+                        <button type="button" onClick={() => setDetail(a.id)} className="text-left font-medium hover:text-brand-orange hover:underline">
+                          {a.name}
+                        </button>
                         <p className="text-xs text-muted-foreground">{a.email}</p>
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-xs">{a.code}</td>
@@ -289,6 +300,7 @@ export default function AffiliatesAdminPage() {
           </>
         )}
       </Panel>
+      {detail ? <AffiliateDetailDialog id={detail} onClose={() => setDetail(null)} /> : null}
     </div>
   );
 }

@@ -38,11 +38,17 @@ export function dayStart(key: string): Date {
 export async function recordLearningActivity(userId: string, t: Date = now()) {
   try {
     const day = dayKeyToDate(learningDayKey(t));
-    await prisma.learningDay.upsert({
+    const row = await prisma.learningDay.upsert({
       where: { userId_day: { userId, day } },
       create: { userId, day, activityCount: 1, createdAt: t, updatedAt: t },
       update: { activityCount: { increment: 1 }, updatedAt: t },
     });
+    // A38: a new learning day can complete a streak badge (loaded late: badges.ts imports this file)
+    if (row.activityCount === 1) {
+      void import("./badges")
+        .then((m) => m.awardFor(userId))
+        .catch((e) => console.error("[learning] badges:", (e as Error).message));
+    }
   } catch (e) {
     console.error("[learning] streak write failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
   }

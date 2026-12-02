@@ -19,13 +19,15 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "certificate", label: "Certificate ready", audience: "students", email: true },
   { kind: "quiz_passed", label: "Quiz passed", audience: "students", email: true },
   { kind: "assignment_graded", label: "Assignment graded", audience: "students", email: true },
-  { kind: "announcement", label: "Course announcement", audience: "students", email: false },
-  { kind: "live_session", label: "Live session scheduled / moved / cancelled", audience: "students", email: false },
+  { kind: "announcement", label: "Course announcement", audience: "students", email: true },
+  { kind: "live_session", label: "Live session scheduled / moved / cancelled", audience: "students", email: true },
   { kind: "discussion_reply", label: "Reply in the class discussion", audience: "students", email: true },
   { kind: "discussion_instructor", label: "Instructor wrote in the class discussion", audience: "students", email: true },
   { kind: "reminder", label: "Learning reminder (not studied for a while)", audience: "students", email: true },
   { kind: "qa_answered", label: "My lesson question was answered", audience: "students", email: true },
   { kind: "lesson_comment_reply", label: "Reply to my lesson comment", audience: "students", email: false },
+  { kind: "badge_earned", label: "Streak badge earned (with its gift)", audience: "students", email: true },
+  { kind: "affiliate_balance", label: "Affiliate balance can be withdrawn / reminder", audience: "students", email: true },
   { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },
   { kind: "qa_question", label: "A student asked a lesson question", audience: "instructors", email: true },
   { kind: "course_approved", label: "Course approved", audience: "instructors", email: true },
@@ -117,12 +119,12 @@ export async function saveRule(kind: string, input: { in_app?: boolean; email?: 
 }
 
 /**
- * A18 broadcast: an admin sends one in-app message to everyone in an audience (in-app only — e-mail to
- * thousands would use up the e-mail quota needed for sign-in codes).
+ * A18 broadcast: an admin sends one in-app message to everyone in an audience (+ push / WhatsApp). A38: e-mail
+ * only when the admin asks for it ("Also send by e-mail") — e-mail to thousands can use up the e-mail plan.
  */
 export async function broadcast(
   by: string,
-  input: { audience?: unknown; course_id?: unknown; title?: unknown; body?: unknown; link?: unknown }
+  input: { audience?: unknown; course_id?: unknown; title?: unknown; body?: unknown; link?: unknown; email?: unknown }
 ): Promise<{ sent: number } | { error: string }> {
   const audience = String(input.audience ?? "");
   const title = String(input.title ?? "").trim().slice(0, 200);
@@ -166,7 +168,8 @@ export async function broadcast(
       })),
     });
   }
-  fanOut(ids, { kind: "broadcast", ref: `broadcast:${t.getTime()}`, title, body, link: link ?? undefined });
+  // A38: e-mail too when the admin ticked "Also send by e-mail" (at most EMAIL_FANOUT_MAX people)
+  fanOut(ids, { kind: "broadcast", ref: `broadcast:${t.getTime()}`, title, body, link: link ?? undefined, email: input.email === true });
   try {
     await prisma.auditLog.create({
       data: { id: newId(), createdAt: t, userId: by, roleSlug: "admin", method: "POST", path: "admin/notifications/broadcast", statusCode: BigInt(200), metadata: { audience, title, recipients: ids.length } },

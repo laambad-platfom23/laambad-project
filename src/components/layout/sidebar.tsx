@@ -175,6 +175,8 @@ const staffNavItems: NavItem[] = [
   { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
   { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
   { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+  // A38: streak badge levels and their gifts
+  { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: (u) => isAdminUser(u) },
   { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: (u) => isAdminUser(u) },
   { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
   // Phase 2: instructors add books like courses (an admin reviews them)

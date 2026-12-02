@@ -9,6 +9,7 @@ import { usePublicCategories } from "@/hooks/use-public-categories";
 import { subjectCategories } from "@/lib/category-display";
 import { LEGAL_LINKS } from "@/components/landing/legal-page";
 import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
+import { COOKIE_SETTINGS_EVENT } from "@/components/layout/site-extras";
 
 function TikTokIcon({ className }: { className?: string }) {
   return (
@@ -168,6 +169,16 @@ export function SiteFooter() {
                 <Link href="/faq#questions" className="transition-colors hover:text-brand-orange-light">
                   FAQ
                 </Link>
+              </li>
+              <li>
+                {/* A38: cookies are on by default; this opens the note to turn them off (or on again) */}
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new Event(COOKIE_SETTINGS_EVENT))}
+                  className="transition-colors hover:text-brand-orange-light"
+                >
+                  Cookie settings
+                </button>
               </li>
             </ul>
           </div>

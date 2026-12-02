@@ -4,6 +4,12 @@
  * who then signs up (e-mail or Google) is linked to the affiliate. Their paid course and book orders in
  * the next N days (default 90) earn the affiliate a commission (default 10 %, admins can set a rate per
  * affiliate). Commissions start "pending"; an admin approves and marks them paid; refunded orders void them.
+ *
+ * A38: the money collects in a balance. A commission becomes "approved" (available) when an admin approves
+ * it or 14 days after the sale (the refund window). The affiliate asks for a withdrawal of the whole balance
+ * (at least payout_settings.min_withdrawal, 0) to EVC / Zaad / Sahal / eDahab / bank; an admin pays or
+ * rejects it (rejected money goes back to the balance). "Your balance can be withdrawn" is sent once per
+ * withdrawal cycle; admins can send a reminder. Every withdrawal has an invoice.
  */
 import { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
@@ -13,6 +19,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { ORDER_UNION } from "./orders";
+import { notify } from "@/server/notify";
 
 const PAID = ["paid", "success", "completed", "wc-completed"];
 const UNDONE = ["refunded", "cancelled", "canceled", "rejected", "failed"];
@@ -90,6 +97,11 @@ export async function sync() {
     UPDATE affiliate_commissions c SET status = 'void'
     FROM (${ORDER_UNION}) o
     WHERE c.order_kind = o.kind AND c.order_id = o.id AND c.status IN ('pending', 'approved') AND lower(o.status) = ANY(${UNDONE})`;
+  // A38: after the refund window the commission is available in the balance
+  await prisma.$executeRaw`
+    UPDATE affiliate_commissions SET status = 'approved', approved_at = now()
+    WHERE status = 'pending' AND created_at < now() - make_interval(days => ${APPROVE_AFTER_DAYS}::int)`;
+  await balanceAlerts().catch((e) => console.error("[affiliate] alerts:", (e as Error).message));
 }
 
 // ── the affiliate's own page ──
@@ -118,22 +130,34 @@ export async function join(user: AuthUser) {
   return mine(user);
 }
 
+type Stats = { signups: number; orders: number; sales: number; pending: number; approved: number; paid: number; available: number; requested: number };
 async function statsFor(ids: string[]) {
-  if (!ids.length) return new Map<string, { signups: number; orders: number; sales: number; pending: number; approved: number; paid: number }>();
+  if (!ids.length) return new Map<string, Stats>();
   const [signups, money] = await Promise.all([
     prisma.user.groupBy({ by: ["referredBy"], where: { referredBy: { in: ids } }, _count: { _all: true } }),
-    prisma.$queryRaw<{ affiliate_id: string; orders: number; sales: number; pending: number; approved: number; paid: number }[]>`
+    prisma.$queryRaw<{ affiliate_id: string; orders: number; sales: number; pending: number; approved: number; paid: number; available: number; requested: number }[]>`
       SELECT affiliate_id::text, count(*) FILTER (WHERE status <> 'void')::int AS orders,
+        coalesce(sum(commission) FILTER (WHERE status = 'approved' AND withdrawal_id IS NULL), 0)::float AS available,
+        coalesce(sum(commission) FILTER (WHERE status = 'approved' AND withdrawal_id IS NOT NULL), 0)::float AS requested,
         coalesce(sum(amount) FILTER (WHERE status <> 'void'), 0)::float AS sales,
         coalesce(sum(commission) FILTER (WHERE status = 'pending'), 0)::float AS pending,
         coalesce(sum(commission) FILTER (WHERE status = 'approved'), 0)::float AS approved,
         coalesce(sum(commission) FILTER (WHERE status = 'paid'), 0)::float AS paid
       FROM affiliate_commissions WHERE affiliate_id = ANY(${ids}::uuid[]) GROUP BY 1`,
   ]);
-  const out = new Map<string, { signups: number; orders: number; sales: number; pending: number; approved: number; paid: number }>();
-  for (const id of ids) out.set(id, { signups: 0, orders: 0, sales: 0, pending: 0, approved: 0, paid: 0 });
+  const out = new Map<string, Stats>();
+  for (const id of ids) out.set(id, { signups: 0, orders: 0, sales: 0, pending: 0, approved: 0, paid: 0, available: 0, requested: 0 });
   for (const s of signups) if (s.referredBy) out.get(s.referredBy)!.signups = s._count._all;
-  for (const m of money) Object.assign(out.get(m.affiliate_id)!, { orders: m.orders, sales: n(m.sales), pending: n(m.pending), approved: n(m.approved), paid: n(m.paid) });
+  for (const m of money)
+    Object.assign(out.get(m.affiliate_id)!, {
+      orders: m.orders,
+      sales: n(m.sales),
+      pending: n(m.pending),
+      approved: n(m.approved),
+      paid: n(m.paid),
+      available: n(m.available),
+      requested: n(m.requested),
+    });
   return out;
 }
 
@@ -180,19 +204,42 @@ async function commissionRows(where: Prisma.AffiliateCommissionWhereInput, page:
         reference: r.reference,
         created_at: r.createdAt.toISOString(),
         paid_at: r.paidAt?.toISOString() ?? null,
+        withdrawal_id: r.withdrawalId,
         affiliate: a ? { id: a.id, code: a.code, name: p?.name ?? "", email: p?.email ?? "" } : null,
       };
     }),
   };
 }
 
-export async function mine(user: AuthUser, page = 1) {
+export type ActivityFilter = { status?: string | null; kind?: string | null; from?: string | null; to?: string | null };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A38: the affiliate's activity filters (state, course / book, date range in Mogadishu days) */
+function activityWhere(affiliateId: string, f: ActivityFilter): Prisma.AffiliateCommissionWhereInput {
+  const w: Prisma.AffiliateCommissionWhereInput = { affiliateId };
+  const st = String(f.status ?? "");
+  if (st === "pending") w.status = "pending";
+  else if (st === "available") Object.assign(w, { status: "approved", withdrawalId: null });
+  else if (st === "requested") Object.assign(w, { status: "approved", withdrawalId: { not: null } });
+  else if (st === "paid" || st === "void") w.status = st;
+  if (f.kind === "course" || f.kind === "book") w.orderKind = f.kind;
+  const from = f.from && DAY.test(f.from) ? new Date(`${f.from}T00:00:00+03:00`) : null;
+  const to = f.to && DAY.test(f.to) ? new Date(new Date(`${f.to}T00:00:00+03:00`).getTime() + 86_400_000) : null;
+  if (from || to) w.createdAt = { ...(from ? { gte: from } : {}), ...(to ? { lt: to } : {}) };
+  return w;
+}
+
+export async function mine(user: AuthUser, page = 1, filter: ActivityFilter = {}) {
   const cfg = await settings();
   const a = await prisma.affiliate.findUnique({ where: { userId: user.user_id } });
   if (!a) return { joined: false as const, default_rate: cfg.rate, days: cfg.days };
   await sync();
   const s = (await statsFor([a.id])).get(a.id)!;
-  const list = await commissionRows({ affiliateId: a.id }, Math.max(1, page), 10);
+  const list = await commissionRows(activityWhere(a.id, filter), Math.max(1, page), 10);
+  const [withdrawals, min] = await Promise.all([
+    prisma.affiliateWithdrawal.findMany({ where: { affiliateId: a.id }, orderBy: { createdAt: "desc" }, take: 30 }),
+    minWithdrawal(),
+  ]);
   return {
     joined: true as const,
     code: a.code,
@@ -203,6 +250,12 @@ export async function mine(user: AuthUser, page = 1) {
     ...s,
     conversion: a.clicks ? Math.round((1000 * s.signups) / a.clicks) / 10 : 0,
     commissions: { ...list, data: list.data.map(({ buyer: _b, affiliate: _a, ...r }) => (void _b, void _a, r)), page: Math.max(1, page), page_size: 10 },
+    // A38: balance + withdrawals
+    min_withdrawal: min,
+    approve_after_days: APPROVE_AFTER_DAYS,
+    methods: METHODS,
+    payout: { method: a.payoutMethod, account: a.payoutAccount, account_name: a.payoutName },
+    withdrawals: withdrawals.map(withdrawalView),
   };
 }
 
@@ -296,7 +349,7 @@ export async function adminCommission(user: AuthUser, id: string, input: { actio
   const reference = String(input.reference ?? "").trim().slice(0, 200) || null;
   if (action === "approve") {
     if (c.status !== "pending") throw Err.invalidInput("only a pending commission can be approved");
-    await prisma.affiliateCommission.update({ where: { id }, data: { status: "approved" } });
+    await prisma.affiliateCommission.update({ where: { id }, data: { status: "approved", approvedAt: now() } });
   } else if (action === "pay") {
     if (c.status !== "pending" && c.status !== "approved") throw Err.invalidInput("this commission cannot be paid");
     await prisma.affiliateCommission.update({ where: { id }, data: { status: "paid", paidAt: now(), reference } });
@@ -305,4 +358,258 @@ export async function adminCommission(user: AuthUser, id: string, input: { actio
     await prisma.affiliateCommission.update({ where: { id }, data: { status: "void", reference } });
   } else throw Err.invalidInput("unknown action");
   return { ok: true };
+}
+
+// ── A38: balance, withdrawals, alerts, details, invoice ──
+
+/** a sale's commission becomes available after the refund window (Terms: 14 days) */
+const APPROVE_AFTER_DAYS = 14;
+export const METHODS: Record<string, string> = { evc: "EVC Plus", zaad: "Zaad", sahal: "Sahal", edahab: "eDahab", bank: "Bank transfer" };
+
+/** the same minimum as instructors (Earnings → settings), $10 by default */
+async function minWithdrawal() {
+  const s = await prisma.payoutSettings.findFirst({ where: { id: 1 } });
+  return s ? Number(s.minWithdrawal) : 10;
+}
+
+type WithdrawalRow = Awaited<ReturnType<typeof prisma.affiliateWithdrawal.findMany>>[number];
+function withdrawalView(w: WithdrawalRow) {
+  return {
+    id: w.id,
+    invoice_no: `AFW-${w.createdAt.toISOString().slice(0, 10).replace(/-/g, "")}-${w.id.slice(0, 6).toUpperCase()}`,
+    amount: n(w.amount),
+    currency: w.currency,
+    method: w.method,
+    method_label: METHODS[w.method] ?? w.method,
+    account: w.account,
+    account_name: w.accountName,
+    note: w.note,
+    status: w.status,
+    admin_note: w.adminNote,
+    reference: w.reference,
+    created_at: w.createdAt.toISOString(),
+    processed_at: w.processedAt?.toISOString() ?? null,
+  };
+}
+
+const money = (v: number) => `$${v.toFixed(2)}`;
+
+/** "Your balance can be withdrawn": once when the available balance reaches the minimum (until the next withdrawal) */
+async function balanceAlerts() {
+  const min = await minWithdrawal();
+  const rows = await prisma.$queryRaw<{ id: string; user_id: string; available: number }[]>`
+    SELECT a.id::text, a.user_id::text, coalesce(sum(c.commission), 0)::float AS available
+    FROM affiliates a JOIN affiliate_commissions c ON c.affiliate_id = a.id AND c.status = 'approved' AND c.withdrawal_id IS NULL
+    WHERE a.balance_alert_at IS NULL AND a.status = 'active'
+    GROUP BY a.id HAVING coalesce(sum(c.commission), 0) >= ${min}
+    LIMIT 200`;
+  for (const r of rows) {
+    const claimed = await prisma.affiliate.updateMany({ where: { id: r.id, balanceAlertAt: null }, data: { balanceAlertAt: now() } });
+    if (!claimed.count) continue;
+    sendBalanceNotice(r.user_id, n(r.available), `balance:${r.id}:${Date.now()}`);
+  }
+}
+
+function sendBalanceNotice(userId: string, available: number, ref: string, reminder = false) {
+  const title = reminder ? `Reminder: ${money(available)} is waiting for you` : `Your affiliate balance is ${money(available)} — you can withdraw it`;
+  notify({
+    userId,
+    kind: "affiliate_balance",
+    ref,
+    title,
+    body: "Open your affiliate page and press Withdraw to get it on EVC, Zaad, Sahal, eDahab or your bank.",
+    link: "/dashboard/affiliate",
+    email: {
+      subject: title,
+      lines: [`You have ${money(available)} in your Laambad affiliate balance.`, "Press Withdraw on your affiliate page and choose how you want to be paid."],
+      cta: "Withdraw my balance",
+    },
+  });
+}
+
+/** POST me/affiliate/withdrawals — the whole available balance (at least the minimum) */
+export async function requestWithdrawal(user: AuthUser, input: { method?: unknown; account?: unknown; account_name?: unknown; note?: unknown }) {
+  const a = await prisma.affiliate.findUnique({ where: { userId: user.user_id } });
+  if (!a) throw Err.notFound("join the affiliate program first");
+  if (a.status !== "active") throw Err.forbidden();
+  const method = String(input.method ?? "");
+  const account = String(input.account ?? "").trim().slice(0, 255);
+  const accountName = String(input.account_name ?? "").trim().slice(0, 255) || null;
+  const note = String(input.note ?? "").trim().slice(0, 1000) || null;
+  if (!METHODS[method]) throw Err.invalidInput("choose how you want to be paid");
+  if (!account) throw Err.invalidInput(method === "bank" ? "write the bank account number" : "write the phone number");
+  await sync();
+  const min = await minWithdrawal();
+  const id = newId();
+  const t = now();
+  const amount = await prisma.$transaction(async (tx) => {
+    const open = await tx.affiliateCommission.findMany({ where: { affiliateId: a.id, status: "approved", withdrawalId: null }, select: { id: true, commission: true } });
+    const total = n(open.reduce((s, c) => s + Number(c.commission), 0));
+    if (total < min) throw Err.invalidInput(`you can withdraw from ${money(min)} (your balance is ${money(total)})`);
+    await tx.affiliateWithdrawal.create({
+      data: { id, affiliateId: a.id, userId: user.user_id, amount: new Prisma.Decimal(total), method, account, accountName, note, status: "pending", createdAt: t },
+    });
+    await tx.affiliateCommission.updateMany({ where: { id: { in: open.map((c) => c.id) }, withdrawalId: null }, data: { withdrawalId: id } });
+    await tx.affiliate.update({ where: { id: a.id }, data: { payoutMethod: method, payoutAccount: account, payoutName: accountName, balanceAlertAt: null, updatedAt: t } });
+    return total;
+  });
+  return { ok: true, id, amount };
+}
+
+/** DELETE me/affiliate/withdrawals/:id — only while pending; the money goes back to the balance */
+export async function cancelWithdrawal(user: AuthUser, id: string) {
+  assertUuid(id, "withdrawal not found");
+  const w = await prisma.affiliateWithdrawal.findFirst({ where: { id, userId: user.user_id } });
+  if (!w) throw Err.notFound("withdrawal not found");
+  if (w.status !== "pending") throw Err.invalidInput("only a waiting request can be cancelled");
+  await prisma.$transaction([
+    prisma.affiliateWithdrawal.update({ where: { id }, data: { status: "cancelled", processedAt: now() } }),
+    prisma.affiliateCommission.updateMany({ where: { withdrawalId: id, status: "approved" }, data: { withdrawalId: null } }),
+  ]);
+  return { ok: true };
+}
+
+async function people(ids: string[]) {
+  const rows = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true, phone: true } });
+  return new Map(rows.map((u) => [u.id, u]));
+}
+
+/** GET admin/affiliate-withdrawals?status= */
+export async function adminWithdrawals(user: AuthUser, opts: { status?: string | null; page: number }) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const status = ["pending", "paid", "rejected", "cancelled"].includes(String(opts.status)) ? String(opts.status) : undefined;
+  const where: Prisma.AffiliateWithdrawalWhereInput = status ? { status } : {};
+  const page = Math.max(1, opts.page);
+  const [rows, total, pending] = await Promise.all([
+    prisma.affiliateWithdrawal.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * 20, take: 20 }),
+    prisma.affiliateWithdrawal.count({ where }),
+    prisma.affiliateWithdrawal.aggregate({ where: { status: "pending" }, _sum: { amount: true }, _count: { _all: true } }),
+  ]);
+  const who = await people(rows.map((r) => r.userId));
+  return {
+    pending: { count: pending._count._all, amount: n(pending._sum.amount) },
+    data: rows.map((r) => ({ ...withdrawalView(r), affiliate_id: r.affiliateId, person: who.get(r.userId) ?? null })),
+    total,
+    page,
+    page_size: 20,
+  };
+}
+
+/** PATCH admin/affiliate-withdrawals/:id {action: pay | reject, reference, note} */
+export async function processWithdrawal(user: AuthUser, id: string, input: { action?: unknown; reference?: unknown; note?: unknown }) {
+  if (user.role !== "admin") throw Err.forbidden();
+  assertUuid(id, "withdrawal not found");
+  const w = await prisma.affiliateWithdrawal.findFirst({ where: { id } });
+  if (!w) throw Err.notFound("withdrawal not found");
+  if (w.status !== "pending") throw Err.invalidInput("this request was already handled");
+  const action = String(input.action ?? "");
+  const reference = String(input.reference ?? "").trim().slice(0, 255) || null;
+  const note = String(input.note ?? "").trim().slice(0, 1000) || null;
+  const t = now();
+  const where = `${METHODS[w.method] ?? w.method} ${w.account}`;
+  if (action === "pay") {
+    if (!reference) throw Err.invalidInput("write the transaction reference (e.g. the EVC message number)");
+    await prisma.$transaction([
+      prisma.affiliateWithdrawal.update({ where: { id }, data: { status: "paid", reference, adminNote: note, processedAt: t, processedBy: user.user_id } }),
+      prisma.affiliateCommission.updateMany({ where: { withdrawalId: id, status: "approved" }, data: { status: "paid", paidAt: t, reference } }),
+    ]);
+    notify({
+      userId: w.userId,
+      kind: "withdrawal",
+      ref: `aff-withdrawal:${id}:paid`,
+      title: `Your affiliate withdrawal of ${money(n(w.amount))} was paid`,
+      body: `Sent to ${where}. Reference: ${reference}.`,
+      link: `/dashboard/affiliate/withdrawals/${id}`,
+      email: {
+        subject: `Paid: ${money(n(w.amount))} affiliate withdrawal`,
+        lines: [`We sent ${money(n(w.amount))} to ${where}.`, `Reference: ${reference}`],
+        cta: "See the invoice",
+      },
+    });
+  } else if (action === "reject") {
+    await prisma.$transaction([
+      prisma.affiliateWithdrawal.update({ where: { id }, data: { status: "rejected", adminNote: note, processedAt: t, processedBy: user.user_id } }),
+      // the money goes back to the balance
+      prisma.affiliateCommission.updateMany({ where: { withdrawalId: id, status: "approved" }, data: { withdrawalId: null } }),
+    ]);
+    notify({
+      userId: w.userId,
+      kind: "withdrawal",
+      ref: `aff-withdrawal:${id}:rejected`,
+      title: "Your affiliate withdrawal was not approved",
+      body: note ? `Reason: ${note}. The money is back in your balance.` : "The money is back in your balance: check your payout details and ask again.",
+      link: "/dashboard/affiliate",
+    });
+  } else throw Err.invalidInput("unknown action");
+  return { ok: true };
+}
+
+/** GET me/affiliate/withdrawals/:id (the owner) or admin/affiliate-withdrawals/:id — the invoice */
+export async function withdrawalInvoice(user: AuthUser, id: string) {
+  assertUuid(id, "withdrawal not found");
+  const w = await prisma.affiliateWithdrawal.findFirst({ where: { id } });
+  if (!w || (user.role !== "admin" && w.userId !== user.user_id)) throw Err.notFound("withdrawal not found");
+  const [a, who] = await Promise.all([prisma.affiliate.findFirst({ where: { id: w.affiliateId } }), people([w.userId])]);
+  const items = await commissionRows({ withdrawalId: id }, 1, 500);
+  const p = who.get(w.userId);
+  return {
+    ...withdrawalView(w),
+    affiliate: { code: a?.code ?? "", name: p?.name ?? "", email: p?.email ?? "", phone: p?.phone ?? null },
+    items: items.data.map(({ affiliate: _a, buyer: _b, ...r }) => (void _a, void _b, r)),
+  };
+}
+
+/** GET admin/affiliates/:id — everything about one affiliate */
+export async function adminDetail(user: AuthUser, id: string) {
+  if (user.role !== "admin") throw Err.forbidden();
+  assertUuid(id, "affiliate not found");
+  await sync();
+  const a = await prisma.affiliate.findFirst({ where: { id } });
+  if (!a) throw Err.notFound("affiliate not found");
+  const [who, stats, cfg, withdrawals, recent, signups] = await Promise.all([
+    prisma.user.findFirst({ where: { id: a.userId }, select: { name: true, email: true, phone: true, createdAt: true } }),
+    statsFor([a.id]),
+    settings(),
+    prisma.affiliateWithdrawal.findMany({ where: { affiliateId: a.id }, orderBy: { createdAt: "desc" }, take: 50 }),
+    commissionRows({ affiliateId: a.id }, 1, 50),
+    prisma.user.findMany({ where: { referredBy: a.id }, orderBy: { referredAt: "desc" }, take: 50, select: { name: true, referredAt: true } }),
+  ]);
+  const s = stats.get(a.id)!;
+  return {
+    id: a.id,
+    code: a.code,
+    status: a.status,
+    rate: a.rate != null ? Number(a.rate) : null,
+    default_rate: cfg.rate,
+    clicks: a.clicks,
+    joined_at: a.createdAt.toISOString(),
+    person: who ? { name: who.name, email: who.email, phone: who.phone, registered_at: who.createdAt?.toISOString() ?? null } : null,
+    payout: { method: a.payoutMethod, method_label: a.payoutMethod ? METHODS[a.payoutMethod] ?? a.payoutMethod : null, account: a.payoutAccount, account_name: a.payoutName },
+    ...s,
+    conversion: a.clicks ? Math.round((1000 * s.signups) / a.clicks) / 10 : 0,
+    withdrawals: withdrawals.map(withdrawalView),
+    commissions: recent.data,
+    signups_recent: signups.map((u) => ({ name: u.name, at: u.referredAt?.toISOString() ?? null })),
+  };
+}
+
+/** POST admin/affiliates/:id/remind (or id = "all"): a notice (bell + browser push + e-mail) to withdraw */
+export async function remind(user: AuthUser, id: string) {
+  if (user.role !== "admin") throw Err.forbidden();
+  if (id !== "all") assertUuid(id, "affiliate not found");
+  await sync();
+  const min = await minWithdrawal();
+  const rows = await prisma.$queryRaw<{ id: string; user_id: string; available: number }[]>`
+    SELECT a.id::text, a.user_id::text, coalesce(sum(c.commission), 0)::float AS available
+    FROM affiliates a JOIN affiliate_commissions c ON c.affiliate_id = a.id AND c.status = 'approved' AND c.withdrawal_id IS NULL
+    WHERE a.status = 'active' AND (${id} = 'all' OR a.id::text = ${id})
+    GROUP BY a.id HAVING coalesce(sum(c.commission), 0) > 0`;
+  const day = new Date().toISOString().slice(0, 10);
+  let sent = 0;
+  for (const r of rows) {
+    if (id === "all" && r.available < min) continue;
+    sendBalanceNotice(r.user_id, n(r.available), `remind:${r.id}:${day}`, true);
+    sent++;
+  }
+  return { sent };
 }

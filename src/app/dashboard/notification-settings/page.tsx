@@ -179,6 +179,8 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
+  // A38: e-mail only when asked (it counts against the e-mail plan)
+  const [byEmail, setByEmail] = useState(false);
   const { data: courses } = useQuery({
     queryKey: ["broadcast-courses"],
     queryFn: () => coursesApi.list(1, 200, false).then((r) => r.data.data),
@@ -186,12 +188,13 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
     staleTime: 5 * 60_000,
   });
   const send = useMutation({
-    mutationFn: () => financeApi.broadcast({ audience, course_id: audience === "course" ? courseId : undefined, title: title.trim(), body: body.trim(), link: link.trim() || undefined }),
+    mutationFn: () => financeApi.broadcast({ audience, course_id: audience === "course" ? courseId : undefined, title: title.trim(), body: body.trim(), link: link.trim() || undefined, email: byEmail }),
     onSuccess: (r) => {
       toast.success(`Sent to ${r.data.sent.toLocaleString()} people`);
       setTitle("");
       setBody("");
       setLink("");
+      setByEmail(false);
       onClose();
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not send")),
@@ -206,7 +209,7 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
             </span>
             Send a message
           </DialogTitle>
-          <DialogDescription>It appears in everyone&apos;s bell. (No e-mail: thousands of e-mails would use up the quota needed for sign-in codes.)</DialogDescription>
+          <DialogDescription>It appears in everyone&apos;s bell, and as a browser notification / WhatsApp where those are on.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -244,6 +247,17 @@ function Broadcast({ open, onClose }: { open: boolean; onClose: () => void }) {
             <Label>Message</Label>
             <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={2000} />
           </div>
+          <label className="flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm sm:col-span-2">
+            <input type="checkbox" checked={byEmail} onChange={(e) => setByEmail(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[hsl(var(--brand))]" />
+            <span>
+              <span className="flex items-center gap-1.5 font-medium text-foreground">
+                <Mail className="h-4 w-4 text-brand-orange" /> Also send by e-mail
+              </span>
+              <span className="text-xs text-muted-foreground">
+                To confirmed e-mail addresses, at most 2,000 people per message. Every e-mail counts against the e-mail plan (Resend), which also sends the sign-in codes.
+              </span>
+            </span>
+          </label>
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose}>

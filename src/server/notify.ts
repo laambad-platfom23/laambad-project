@@ -43,7 +43,10 @@ export type NotifyEvent = {
     | "broadcast"
     | "qa_question"
     | "qa_answered"
-    | "lesson_comment_reply";
+    | "lesson_comment_reply"
+    // A38
+    | "affiliate_balance"
+    | "badge_earned";
   ref: string;
   title: string;
   body: string;

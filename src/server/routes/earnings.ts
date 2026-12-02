@@ -71,7 +71,42 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1 === "me/affiliate" && method === "GET") {
     const user = await requireAuth(req);
     const { page } = pageParams(url);
-    return personalJson(await affiliates.mine(user, page));
+    const sp = url.searchParams;
+    return personalJson(await affiliates.mine(user, page, { status: sp.get("status"), kind: sp.get("kind"), from: sp.get("from"), to: sp.get("to") }));
+  }
+  // A38: affiliate withdrawals (the whole balance, at least the minimum) + invoice
+  if (v1 === "me/affiliate/withdrawals" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await affiliates.requestWithdrawal(user, (await readJson<Record<string, unknown>>(req)) ?? {}), 201);
+  }
+  if (v1.match(/^me\/affiliate\/withdrawals\/[^/]+$/) && method === "GET") {
+    const user = await requireAuth(req);
+    return personalJson(await affiliates.withdrawalInvoice(user, v1.split("/")[3]));
+  }
+  if (v1.match(/^me\/affiliate\/withdrawals\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await affiliates.cancelWithdrawal(user, v1.split("/")[3]));
+  }
+  if (v1 === "admin/affiliate-withdrawals" && method === "GET") {
+    const user = await requireAuth(req);
+    const { page } = pageParams(url);
+    return json(await affiliates.adminWithdrawals(user, { status: url.searchParams.get("status"), page }));
+  }
+  if (v1.match(/^admin\/affiliate-withdrawals\/[^/]+$/) && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await affiliates.withdrawalInvoice(user, v1.split("/")[2]));
+  }
+  if (v1.match(/^admin\/affiliate-withdrawals\/[^/]+$/) && method === "PATCH") {
+    const user = await requireAuth(req);
+    return json(await affiliates.processWithdrawal(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+  }
+  if (v1.match(/^admin\/affiliates\/[^/]+$/) && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await affiliates.adminDetail(user, v1.split("/")[2]));
+  }
+  if (v1.match(/^admin\/affiliates\/[^/]+\/remind$/) && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await affiliates.remind(user, v1.split("/")[2]));
   }
   if (v1 === "me/affiliate" && method === "POST") {
     const user = await requireAuth(req);

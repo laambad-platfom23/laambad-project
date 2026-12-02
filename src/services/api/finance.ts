@@ -176,7 +176,7 @@ export const financeApi = {
 
   notificationRules: () => apiClient.get<{ data: NotificationRule[] }>("/api/v1/admin/notification-rules"),
   saveNotificationRule: (kind: string, data: { in_app?: boolean; email?: boolean; whatsapp?: boolean; push?: boolean }) => apiClient.put<NotificationRule>(`/api/v1/admin/notification-rules/${kind}`, data),
-  broadcast: (data: { audience: string; course_id?: string; title: string; body: string; link?: string }) =>
+  broadcast: (data: { audience: string; course_id?: string; title: string; body: string; link?: string; email?: boolean }) =>
     apiClient.post<{ sent: number }>("/api/v1/admin/notifications/broadcast", data),
 
   storage: () => apiClient.get<StorageStatus>("/api/v1/admin/storage"),
