@@ -10,6 +10,7 @@ import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
 import * as books from "@/server/services/books";
 import * as bookReading from "@/server/services/book-reading";
+import * as aiStudy from "@/server/services/ai-study";
 import { parseBody } from "@/server/validation";
 import { manualPaymentBody, waafiPaymentBody } from "@/server/validation/payments";
 import { type RouteContext, readJson } from "./context";
@@ -62,6 +63,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     const body = await readJson<{ code?: string }>(req);
     return json(await books.previewCoupon(v1.split("/")[1], String(body?.code ?? ""), user.user_id));
+  }
+  // ── A40: "Ask AI" in the reader — explain the page / answer a question about it ──
+  if (v1.match(/^books\/[^/]+\/ai$/) && method === "POST") {
+    const user = await requireAuth(req);
+    await auth.requireVerifiedEmail(user);
+    const body = await readJson<{ page?: unknown; question?: unknown; image?: unknown }>(req);
+    return json(await aiStudy.askBook(user, v1.split("/")[1], body ?? {}));
   }
   // ── A2: books ──
   if (v1 === "my-books" && method === "GET") {

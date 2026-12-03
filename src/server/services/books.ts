@@ -507,6 +507,18 @@ export async function uploadServerFile(user: AuthUser, bookId: string, file: Fil
  * download, and in parts — pdf.js asks for byte ranges, so a 200-page book opens without loading all of
  * it first. The storage URL never leaves the server.
  */
+/** A40: the whole PDF of a book, for the server (AI reading): Vercel Blob URL, or a `local:` file in development */
+export async function readBookPdf(fileUrl: string): Promise<Uint8Array> {
+  if (fileUrl.startsWith("local:")) {
+    const name = fileUrl.slice("local:".length);
+    if (!/^[0-9a-f]{64}\.pdf$/.test(name)) throw new Error("bad local book file");
+    return new Uint8Array(await readFile(path.join(LOCAL_DIR, name)));
+  }
+  const res = await fetch(fileUrl, { cache: "no-store", signal: AbortSignal.timeout(40_000) });
+  if (!res.ok) throw new Error(`book file ${res.status}`);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
 export async function streamFile(user: AuthUser, bookId: string, range?: string | null): Promise<Response> {
   assertUuid(bookId, "book not found");
   const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });

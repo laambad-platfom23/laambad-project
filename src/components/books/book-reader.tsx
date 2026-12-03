@@ -27,7 +27,9 @@ import {
   Play,
   Plus,
   Search,
+  Send,
   SkipBack,
+  Sparkles,
   SkipForward,
   Square,
   Type,
@@ -37,10 +39,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { booksApi } from "@/services/api/student-features";
-import { cn } from "@/lib/utils";
+import { cn, getApiErrorMessage } from "@/lib/utils";
 
 type ReaderBook = { id: string; title: string; slug: string; page_count?: number | null };
-type Panel = null | "contents" | "bookmarks" | "search" | "size" | "listen";
+type Panel = null | "contents" | "bookmarks" | "search" | "size" | "listen" | "ai";
 type OutlineRow = { title: string; page: number; depth: number };
 
 const ZOOMS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
@@ -156,6 +158,14 @@ export function BookReader({
   const [panel, setPanel] = useState<Panel>(startListening ? "listen" : null);
   const [outline, setOutline] = useState<OutlineRow[] | null>(null);
   const [visible, setVisible] = useState<Set<number>>(new Set([1, 2]));
+  // A40: the "Ask AI" button shows only when the server has an AI service switched on
+  const [aiOn, setAiOn] = useState(false);
+  useEffect(() => {
+    booksApi
+      .aiStatus()
+      .then((r) => setAiOn(!!r.data?.available))
+      .catch(() => setAiOn(false));
+  }, []);
   const saved = useRef({ page: 0, at: 0 });
   const pendingJump = useRef<number | null>(null);
   const live = useRef({ page: 1, numPages: 0 });
@@ -474,6 +484,11 @@ export function BookReader({
         <ToolButton label="Text size" active={panel === "size"} onClick={() => setPanel(panel === "size" ? null : "size")}>
           <Type className="h-5 w-5" />
         </ToolButton>
+        {aiOn ? (
+          <ToolButton label="Ask AI about this page" active={panel === "ai"} onClick={() => setPanel(panel === "ai" ? null : "ai")} disabled={!numPages}>
+            <Sparkles className={cn("h-5 w-5", panel !== "ai" && "text-brand")} />
+          </ToolButton>
+        ) : null}
         <Button
           variant="outline"
           className={cn("ml-1 h-10 gap-1.5 rounded-full px-3 sm:px-4", panel === "listen" && "border-brand text-brand")}
@@ -523,6 +538,8 @@ export function BookReader({
           <div className="absolute inset-x-0 bottom-0 top-0 z-10 flex flex-col border-l bg-background shadow-xl sm:inset-x-auto sm:right-0 sm:w-[360px]">
             {panel === "size" ? (
               <SizePanel zoom={zoom} setZoom={setZoom} onClose={() => setPanel(null)} />
+            ) : panel === "ai" ? (
+              <AskAiPanel bookId={book.id} page={page} pageImage={(n) => pageImage(pdfRef.current, n)} onClose={() => setPanel(null)} />
             ) : panel === "search" ? (
               <SearchPanel pdf={pdfRef.current} numPages={numPages} texts={texts.current} onJump={(n) => { jumpTo(n); }} onClose={() => setPanel(null)} />
             ) : (
@@ -629,6 +646,146 @@ function PanelHead({ title, onClose, children }: { title: string; onClose: () =>
         <X className="h-4 w-4" />
       </Button>
     </div>
+  );
+}
+
+/**
+ * A page as a JPEG for the AI (a scanned page has no text: a vision model reads the picture). Drawn fresh from
+ * the PDF, without the reader's name watermark, so no personal details go to the AI service.
+ */
+async function pageImage(pdf: PDFDocumentProxy | null, n: number): Promise<string | null> {
+  if (!pdf) return null;
+  try {
+    const p = await pdf.getPage(n);
+    const base = p.getViewport({ scale: 1 });
+    const vp = p.getViewport({ scale: Math.min(2.5, 1400 / base.width) });
+    const out = document.createElement("canvas");
+    out.width = Math.floor(vp.width);
+    out.height = Math.floor(vp.height);
+    const g = out.getContext("2d");
+    if (!g) return null;
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, out.width, out.height);
+    await p.render({ canvasContext: g, viewport: vp }).promise;
+    return out.toDataURL("image/jpeg", 0.75);
+  } catch {
+    return null;
+  }
+}
+
+/** the AI answer: light markdown (headings, **bold**, lists) shown as plain readable text */
+function AiAnswer({ text }: { text: string }) {
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed">
+      {text.split("\n").map((line, i) => {
+        const t = line.replace(/^#{1,6}\s*/, "").trimEnd();
+        if (!t.trim()) return <div key={i} className="h-1" />;
+        const bullet = /^\s*([-*•]|\d+[.)])\s+/.test(t);
+        const body = t.replace(/^\s*[-*•]\s+/, "");
+        const parts = body.split(/\*\*(.+?)\*\*/g);
+        return (
+          <p key={i} className={cn(bullet && "pl-4 -indent-3", /^#{1,6}\s/.test(line) && "pt-1 font-semibold")}>
+            {bullet && /^\s*[-*•]/.test(t) ? "• " : null}
+            {parts.map((p, j) => (j % 2 ? <strong key={j}>{p}</strong> : p))}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+type AiTurn = { q: string; page: number; answer?: string; error?: string };
+
+function AskAiPanel({ bookId, page, pageImage, onClose }: { bookId: string; page: number; pageImage: (n: number) => Promise<string | null>; onClose: () => void }) {
+  const [question, setQuestion] = useState("");
+  const [turns, setTurns] = useState<AiTurn[]>([]);
+  const [busy, setBusy] = useState(false);
+  const end = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns]);
+
+  const ask = async (q: string) => {
+    if (busy) return;
+    const at = page;
+    setBusy(true);
+    setTurns((t) => [...t, { q: q || `Explain page ${at}`, page: at }]);
+    setQuestion("");
+    const finish = (patch: Partial<AiTurn>) => setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, ...patch } : x)));
+    try {
+      let r;
+      try {
+        r = await booksApi.askAi(bookId, { page: at, question: q || undefined });
+      } catch (e) {
+        // a scanned page has no text: send the page picture (a vision model reads it)
+        const code = (e as { response?: { data?: { error?: { code?: string } } } }).response?.data?.error?.code;
+        const image = code === "no_text" ? await pageImage(at) : null;
+        if (!image) throw e;
+        r = await booksApi.askAi(bookId, { page: at, question: q || undefined, image });
+      }
+      finish({ answer: r.data.answer });
+    } catch (e) {
+      finish({ error: getApiErrorMessage(e, "The AI could not answer — try again.") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PanelHead title="Ask AI" onClose={onClose} />
+      <div className="scroll-visible min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {!turns.length ? (
+          <div className="space-y-3 text-sm text-muted-foreground">
+            <p>
+              The AI reads <span className="font-medium text-foreground">page {page}</span> and explains it, or answers your question about it. Ask in Somali, English or Arabic.
+            </p>
+            <Button className="w-full gap-2" onClick={() => void ask("")} disabled={busy}>
+              <Sparkles className="h-4 w-4" /> Explain page {page}
+            </Button>
+            <div className="flex flex-wrap gap-2">
+              {["Soo koob boggan", "Summarize this page", "Give me 3 practice questions on this page"].map((s) => (
+                <button key={s} type="button" className="rounded-full border px-3 py-1 text-xs hover:border-brand hover:text-brand" onClick={() => void ask(s)} disabled={busy}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {turns.map((t, i) => (
+          <div key={i} className="space-y-2">
+            <p className="ml-6 rounded-lg bg-muted px-3 py-2 text-sm">
+              {t.q} <span className="text-xs text-muted-foreground">· p. {t.page}</span>
+            </p>
+            {t.answer ? (
+              <div className="rounded-lg border px-3 py-2">
+                <AiAnswer text={t.answer} />
+              </div>
+            ) : t.error ? (
+              <p className="rounded-lg border border-destructive/40 px-3 py-2 text-sm text-destructive">{t.error}</p>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Reading page {t.page}…
+              </p>
+            )}
+          </div>
+        ))}
+        <div ref={end} />
+        <p className="text-[11px] text-muted-foreground">AI answers can be wrong — check them against the book.</p>
+      </div>
+      <form
+        className="flex gap-2 border-t p-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (question.trim()) void ask(question.trim());
+        }}
+      >
+        <Input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`Ask about page ${page}…`} maxLength={1000} disabled={busy} />
+        <Button type="submit" size="icon" disabled={busy || !question.trim()} aria-label="Ask">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        </Button>
+      </form>
+    </>
   );
 }
 

@@ -245,6 +245,10 @@ export const booksApi = {
   /** A12: the PDF address for the in-app reader (pdf.js loads it in parts with the sign-in token) */
   fileUrl: (id: string) => `/api/v1/books/${id}/file`,
   progress: (id: string) => apiClient.get<BookProgress>(`/api/v1/books/${id}/progress`),
+  /** A40: "Ask AI" — explain the page / answer a question about it (image = the page picture, for scanned pages) */
+  askAi: (id: string, data: { page: number; question?: string; image?: string }) =>
+    apiClient.post<{ answer: string; page: number; read_as: "text" | "image" }>(`/api/v1/books/${id}/ai`, data, { timeout: 180_000 }),
+  aiStatus: () => apiClient.get<{ available: boolean; provider: string | null; vision: boolean }>("/api/v1/ai/status"),
   saveProgress: (id: string, data: { last_page?: number; page_count?: number; bookmarks?: number[] }) =>
     apiClient.put<BookProgress>(`/api/v1/books/${id}/progress`, data),
   reviews: (id: string, page = 1) => apiClient.get<BookReviewList>(`/api/books/${id}/reviews`, { params: { page } }),

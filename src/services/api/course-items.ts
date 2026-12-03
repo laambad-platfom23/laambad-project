@@ -349,3 +349,21 @@ export async function uploadFile(file: File, target: UploadTarget, onProgress?: 
 export const FILE_ACCEPT =
   ".pdf,.doc,.docx,.ppt,.pptx,.pps,.ppsx,.xls,.xlsx,.xlsm,.csv,.txt,.rtf,.odt,.ods,.odp,.epub,.zip,.rar,.7z,.png,.jpg,.jpeg,.gif,.webp,.mp3,.m4a,.wav,.sav,.dta,.mtw,.mpx,.do,.psd,.ai";
 export const COURSE_FILE_ACCEPT = `${FILE_ACCEPT},.mp4,.webm`;
+
+/** A40 — "Write with AI" in the quiz editor: draft questions (in the editor's format) that the instructor reviews, then saves */
+export type AiQuizRequest = {
+  course_id: string;
+  source: "lesson" | "book" | "text";
+  lesson_id?: string;
+  book_id?: string;
+  page_from?: number;
+  page_to?: number;
+  text?: string;
+  count: number;
+  types: QuestionType[];
+};
+export const aiQuizApi = {
+  status: () => apiClient.get<{ available: boolean; provider: string | null; vision: boolean }>("/api/v1/ai/status"),
+  questions: (body: AiQuizRequest) =>
+    apiClient.post<{ questions: EditorQuestion[]; requested: number }>("/api/v1/staff/ai/quiz-questions", body, { timeout: 200_000 }),
+};

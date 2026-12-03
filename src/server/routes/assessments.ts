@@ -9,6 +9,7 @@ import * as quizzes from "@/server/services/quizzes";
 import * as quizTaking from "@/server/services/quiz-taking";
 import * as assignments from "@/server/services/assignments";
 import * as instructor from "@/server/services/instructor";
+import * as aiStudy from "@/server/services/ai-study";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -73,6 +74,17 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     const body = await readJson<{ grade?: unknown; feedback?: unknown }>(req);
     return json(await assignments.gradeSubmission(user, v1.split("/")[1], body ?? {}));
+  }
+
+  // ── A40: AI for staff — is it on; draft quiz questions for the quiz editor (not saved) ──
+  if (v1 === "ai/status" && method === "GET") {
+    await requireAuth(req);
+    return json(aiStudy.status());
+  }
+  if (v1 === "staff/ai/quiz-questions" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = await readJson<Parameters<typeof aiStudy.quizQuestions>[1]>(req);
+    return json(await aiStudy.quizQuestions(user, body ?? {}));
   }
 
   // quizzes

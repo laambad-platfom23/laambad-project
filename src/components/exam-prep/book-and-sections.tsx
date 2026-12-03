@@ -216,7 +216,7 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
           const pct = Math.min(100, Math.round((100 * x.questions) / Math.max(1, x.question_count)));
           // A38: why "Write with AI" cannot run now — shown as text (a hover title was never seen)
           const aiBlock = !e.ai_available
-            ? "AI question writing is not switched on (the Claude key is missing on the server)."
+            ? "AI question writing is not switched on (set AI_PROVIDER and its key on the server)."
             : !e.book
               ? "Add the reference book above first."
               : !e.book.has_file

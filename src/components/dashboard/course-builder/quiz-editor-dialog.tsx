@@ -13,7 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { staffQuizApi, type EditorQuestion, type QuestionType } from "@/services/api/course-items";
+import { aiQuizApi, staffQuizApi, type EditorQuestion, type QuestionType } from "@/services/api/course-items";
+import { QuizAiDialog } from "@/components/dashboard/course-builder/quiz-ai-dialog";
+import { Sparkles } from "lucide-react";
 import { booksApi } from "@/services/api/student-features";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { QuestionBankDialog } from "@/components/dashboard/course-builder/question-bank-dialog";
@@ -119,7 +121,15 @@ export function QuizEditorDialog({
   const [pos, setPos] = useState<string>("");
   const [questions, setQuestions] = useState<Q[]>([]);
   const [bankOpen, setBankOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  // A40: "Write with AI" shows when the server has an AI service switched on
+  const { data: aiStatus } = useQuery({
+    queryKey: ["ai-status"],
+    queryFn: () => aiQuizApi.status().then((r) => r.data),
+    enabled: open,
+    staleTime: 10 * 60_000,
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -519,7 +529,21 @@ export function QuizEditorDialog({
                 <Button type="button" variant="ghost" onClick={() => setBankOpen(true)}>
                   <Library className="h-4 w-4 text-brand-orange" /> From question bank
                 </Button>
+                {aiStatus?.available ? (
+                  <Button type="button" variant="outline" className="border-brand-orange/50 text-brand-orange hover:bg-brand-orange/5" onClick={() => setAiOpen(true)}>
+                    <Sparkles className="h-4 w-4" /> Write with AI
+                  </Button>
+                ) : null}
               </div>
+              <QuizAiDialog
+                open={aiOpen}
+                onOpenChange={setAiOpen}
+                courseId={courseId}
+                topics={topics}
+                books={refBooks ?? []}
+                lessonId={lessonId ?? data?.lesson_id ?? null}
+                onAdd={(qs) => setQuestions((cur) => [...cur.filter((x) => x.text.trim() || x.id), ...qs.map((x) => ({ ...x, key: key() }))])}
+              />
               <QuestionBankDialog
                 open={bankOpen}
                 onOpenChange={setBankOpen}

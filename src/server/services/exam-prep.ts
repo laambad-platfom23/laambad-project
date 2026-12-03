@@ -9,6 +9,7 @@
  *
  * The answer key never leaves the server before an attempt is submitted.
  */
+import { aiProvider } from "@/server/ai/provider";
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
@@ -552,7 +553,7 @@ export async function staffGet(user: AuthUser, id: string) {
     book_id: e.bookId,
     book: e.bookId ? await bookRef(e.bookId) : null,
     sections: sections.map((x) => sectionView(x, perSection.get(x.id) ?? 0)),
-    ai_available: !!process.env.ANTHROPIC_API_KEY?.trim(),
+    ai_available: !!aiProvider(), // A40: Claude or an OpenAI-compatible model (AI_PROVIDER)
     questions: qs.map(staffQuestion),
   };
 }

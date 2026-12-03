@@ -1,0 +1,195 @@
+/**
+ * A40 — AI for learning (provider: server/ai/provider.ts — Qwen through an OpenAI-compatible API, or Claude):
+ *  - askBook: "Ask AI" in the book reader — explains the page being read or answers a question about it.
+ *  - quizQuestions: "Write with AI" in the course quiz editor — draft questions from a lesson, book pages or
+ *    pasted text, in the editor's own format; nothing is saved until the instructor presses Save.
+ */
+import { prisma } from "@/lib/db";
+import { ApiError, Err } from "@/lib/api/errors";
+import type { AuthUser } from "@/lib/auth/request";
+import { assertUuid, isUuid } from "@/lib/uuid";
+import { plain } from "@/lib/plain-text";
+import { aiJson, aiProvider, aiText, compatModels } from "@/server/ai/provider";
+import { pagesForPrompt, pdfPageTexts } from "@/server/ai/pdf-text";
+import * as books from "./books";
+
+/** status for the UI: is AI on, and which service */
+export function status() {
+  const provider = aiProvider();
+  return { available: !!provider, provider, vision: provider === "openai-compatible" ? !!compatModels().vision : provider === "anthropic" };
+}
+
+// a learner's AI questions per hour (free models have limits, and every answer costs)
+const asked = new Map<string, number[]>();
+function limit(userId: string, max: number) {
+  const t = Date.now();
+  const list = (asked.get(userId) ?? []).filter((x) => t - x < 3_600_000);
+  if (list.length >= max) throw new ApiError(429, "too_many_requests", `You can ask the AI ${max} times an hour — try again later.`);
+  list.push(t);
+  asked.set(userId, list);
+}
+
+const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/** POST v1/books/:id/ai {page, question?, image?} — explain the page / answer about it */
+export async function askBook(user: AuthUser, bookId: string, input: { page?: unknown; question?: unknown; image?: unknown }) {
+  assertUuid(bookId, "book not found");
+  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
+  if (!b || !b.fileUrl) throw Err.notFound("book not found");
+  if (!(await books.hasAccess(user, b))) throw Err.forbidden(); // admin, the book's instructor, or a reader who has it
+  limit(user.user_id, 40);
+  const page = Math.max(1, Math.round(Number(input.page) || 1));
+  const question = String(input.question ?? "").trim().slice(0, 1000);
+  const image = typeof input.image === "string" && input.image.length < 5_000_000 && IMAGE.test(input.image) ? input.image : null;
+
+  let text = "";
+  try {
+    text = (await pdfPageTexts(b.fileUrl, page, page)).pages[0]?.text ?? "";
+  } catch (e) {
+    if (!image) throw e;
+  }
+  const useImage = text.replace(/\s/g, "").length < 40;
+  if (useImage && !image) throw new ApiError(422, "no_text", "This page is a picture (no text) — reopen the page and ask again.");
+  const system = [
+    "You are Laambad's study helper for students in Somalia.",
+    "Answer in the same language as the student's question; if there is no question, use the language of the page (Somali, English or Arabic).",
+    "Be clear and short: small paragraphs or a list, simple words, and explain key terms. Use only what the page says;",
+    "if the question is not about this page, say so in one sentence and answer briefly from general knowledge.",
+  ].join(" ");
+  const ask = question || "Explain this page: the main idea, the key terms with a short meaning, and one simple example.";
+  const answer = await aiText({
+    system,
+    user: useImage
+      ? `Book: "${b.title}", page ${page} (the page is the image).\n\n${ask}`
+      : `Book: "${b.title}", page ${page}.\n\n--- Page ${page} ---\n${text}\n\n${ask}`,
+    images: useImage && image ? [image] : undefined,
+    maxTokens: 1500,
+  });
+  return { answer: answer.trim(), page, read_as: useImage ? "image" : "text" };
+}
+
+// ───────────────────────── course quiz questions ─────────────────────────
+
+const QUIZ_TYPES = ["single_choice", "multiple_choice", "true_false", "short_answer"] as const;
+type QuizType = (typeof QUIZ_TYPES)[number];
+const TYPE_RULES: Record<QuizType, string> = {
+  single_choice: "single_choice — 4 options, exactly one correct",
+  multiple_choice: "multiple_choice — 4 or 5 options, two or more correct (the question says to choose all that apply)",
+  true_false: 'true_false — a statement; options exactly [{"text":"True"},{"text":"False"}] with the right one correct',
+  short_answer: "short_answer — a question answered with one word or a short phrase; options = the accepted answers (all correct: true)",
+};
+
+export type DraftQuestion = {
+  type: QuizType;
+  text: string;
+  explanation: string | null;
+  points: number;
+  reference_book_id: string | null;
+  reference_page: number | null;
+  options: { text: string; correct: boolean }[];
+};
+
+function cleanDraft(raw: unknown, types: QuizType[], ref: { bookId: string | null; from: number | null; to: number | null }): DraftQuestion | null {
+  const q = raw as { type?: unknown; text?: unknown; question?: unknown; explanation?: unknown; page?: unknown; options?: unknown };
+  const type = String(q?.type ?? "").toLowerCase().replace(/[^a-z_]/g, "") as QuizType;
+  if (!types.includes(type)) return null;
+  const text = String(q?.text ?? q?.question ?? "").trim().slice(0, 2000);
+  if (!text) return null;
+  const opts = (Array.isArray(q?.options) ? q.options : [])
+    .map((o: unknown) => (typeof o === "string" ? { text: o, correct: false } : { text: String((o as { text?: unknown })?.text ?? ""), correct: (o as { correct?: unknown })?.correct === true || (o as { correct?: unknown })?.correct === "true" }))
+    .map((o) => ({ text: o.text.trim().slice(0, 500), correct: o.correct }))
+    .filter((o) => o.text);
+  let options = opts;
+  const right = opts.filter((o) => o.correct).length;
+  if (type === "single_choice" && (opts.length < 2 || right !== 1)) return null;
+  if (type === "multiple_choice" && (opts.length < 2 || right < 1)) return null;
+  if (type === "true_false") {
+    const t = opts.find((o) => /^(true|run|sax)$/i.test(o.text));
+    const isTrue = t ? t.correct : opts[0]?.correct ?? true;
+    options = [
+      { text: "True", correct: isTrue },
+      { text: "False", correct: !isTrue },
+    ];
+  }
+  if (type === "short_answer") {
+    options = opts.map((o) => ({ text: o.text, correct: true }));
+    if (!options.length) return null;
+  }
+  const page = Math.round(Number(q?.page));
+  const inRange = ref.from != null && Number.isFinite(page) && page >= ref.from && page <= (ref.to ?? ref.from);
+  return {
+    type,
+    text,
+    explanation: String(q?.explanation ?? "").trim().slice(0, 1000) || null,
+    points: 1,
+    reference_book_id: ref.bookId,
+    reference_page: ref.bookId ? (inRange ? page : ref.from) : null,
+    options,
+  };
+}
+
+/** POST v1/staff/ai/quiz-questions — draft questions for the quiz editor (not saved) */
+export async function quizQuestions(
+  user: AuthUser,
+  input: { course_id?: unknown; source?: unknown; lesson_id?: unknown; book_id?: unknown; page_from?: unknown; page_to?: unknown; text?: unknown; count?: unknown; types?: unknown }
+) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const courseId = String(input.course_id ?? "");
+  assertUuid(courseId, "course not found");
+  const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null }, select: { title: true, instructorId: true } });
+  if (!course) throw Err.notFound("course not found");
+  if (user.role !== "admin" && course.instructorId !== user.user_id) throw Err.forbidden();
+  limit(user.user_id, 60);
+  const count = Math.min(15, Math.max(1, Math.round(Number(input.count) || 5)));
+  const types = (Array.isArray(input.types) ? input.types.map(String) : []).filter((t): t is QuizType => (QUIZ_TYPES as readonly string[]).includes(t));
+  if (!types.length) types.push("single_choice", "true_false");
+
+  let material = "";
+  let label = "";
+  const ref = { bookId: null as string | null, from: null as number | null, to: null as number | null };
+  const source = String(input.source ?? "");
+  if (source === "lesson") {
+    const lessonId = String(input.lesson_id ?? "");
+    if (!isUuid(lessonId)) throw Err.invalidInput("choose a lesson");
+    const l = await prisma.lesson.findFirst({ where: { id: lessonId, deletedAt: null, section: { courseId } }, select: { title: true, description: true, content: true } });
+    if (!l) throw Err.notFound("lesson not found");
+    label = `the lesson "${plain(l.title)}"`;
+    material = [plain(l.title), plain(l.description), plain(l.content)].filter(Boolean).join("\n\n");
+  } else if (source === "book") {
+    const bookId = String(input.book_id ?? "");
+    if (!isUuid(bookId)) throw Err.invalidInput("choose a book");
+    const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { id: true, title: true, fileUrl: true } });
+    if (!b?.fileUrl) throw Err.invalidInput("this book has no PDF");
+    const from = Math.max(1, Math.round(Number(input.page_from) || 1));
+    const to = Math.max(from, Math.round(Number(input.page_to) || from));
+    if (to - from > 40) throw Err.invalidInput("choose at most 40 pages at once");
+    const r = await pdfPageTexts(b.fileUrl, from, to);
+    Object.assign(ref, { bookId: b.id, from, to: r.last });
+    label = `the book "${b.title}", pages ${from}–${r.last} (each page starts with "--- Page N ---"; put that N in "page")`;
+    material = pagesForPrompt(r.pages);
+    if (r.chars < 80) throw new ApiError(422, "no_text", "These book pages have no text (a scanned book) — paste the text instead.");
+  } else if (source === "text") {
+    material = String(input.text ?? "").trim().slice(0, 40_000);
+    label = "the text below";
+  } else throw Err.invalidInput("choose where the questions come from");
+  if (material.replace(/\s/g, "").length < 80) throw Err.invalidInput("there is not enough text to write questions from");
+
+  const system = [
+    `You write quiz questions for the Laambad course "${plain(course.title)}" (an e-learning platform in Somalia).`,
+    "Use only the given material; write in the same language as the material.",
+    "Test understanding of the important ideas, not trivia. Each correct answer must be clearly right by the material, every wrong option clearly wrong.",
+    "Explanations: one or two short sentences saying why the answer is right.",
+  ].join(" ");
+  const user_ = [
+    `Write ${count} questions from ${label}, mixing these kinds:`,
+    ...types.map((t) => `- ${TYPE_RULES[t]}`),
+    'Answer with ONE JSON object: {"questions": [{"type": "...", "text": "the question", "explanation": "...", "page": number or null, "options": [{"text": "...", "correct": true or false}]}]}',
+    "",
+    "MATERIAL:",
+    material,
+  ].join("\n");
+  const out = await aiJson<{ questions?: unknown[] }>({ system, user: user_, maxTokens: 6000 });
+  const questions = (Array.isArray(out?.questions) ? out.questions : []).map((q) => cleanDraft(q, types, ref)).filter((q): q is DraftQuestion => !!q).slice(0, count);
+  if (!questions.length) throw new ApiError(502, "ai_bad_output", "The AI did not write usable questions — try again or change the material.");
+  return { questions, requested: count };
+}
