@@ -169,46 +169,98 @@ async function runSection(ai: Anthropic, sec: SectionRow, examId: string, bookTi
     .filter(Boolean)
     .join("\n");
 
-  let response: Anthropic.Beta.Messages.BetaMessage;
-  try {
-    // streamed (recommended for long answers), collected into one message
-    response = await ai.beta.messages
-      .stream({
-        model: MODEL,
-        max_tokens: 16000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",
-        output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
-        system,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "document", source: { type: "base64", media_type: "application/pdf", data: pdf.base64 } },
-              { type: "text", text: instructions },
-            ],
-          },
-        ],
-      })
-      .finalMessage();
-  } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_busy", "The AI is busy — try again in a minute.");
-    if (e instanceof Anthropic.AuthenticationError) throw new ApiError(503, "ai_not_configured", "The AI key is not valid — check ANTHROPIC_API_KEY.");
-    if (e instanceof Anthropic.APIError) {
-      console.error(`[exam-ai] API ${e.status}: ${e.message.slice(0, 200)}`);
-      throw new ApiError(502, "ai_failed", "The AI could not write the questions — try again (a shorter section helps).");
+  const doc = { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdf.base64 } };
+  const textOf = (content: { type: string; text?: string }[]) => content.map((b) => (b.type === "text" ? b.text ?? "" : "")).join("");
+  type Answer = { stop: string | null; text: string };
+  /**
+   * A39: three ways to ask, simplest last. A 400 (the API refusing the request's shape, e.g. an option this
+   * account or SDK does not accept) moves on to the next way instead of failing the whole run. All streamed
+   * (recommended for long answers) and collected into one message.
+   */
+  const attempts: { name: string; run: () => Promise<Answer> }[] = [
+    {
+      name: "structured + refusal fallback",
+      run: async () => {
+        const m = await ai.beta.messages
+          .stream({
+            model: MODEL,
+            max_tokens: 16000,
+            betas: ["server-side-fallback-2026-07-01"],
+            fallbacks: "default",
+            output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+            system,
+            messages: [{ role: "user", content: [doc, { type: "text", text: instructions }] }],
+          })
+          .finalMessage();
+        return { stop: m.stop_reason, text: textOf(m.content) };
+      },
+    },
+    {
+      name: "structured",
+      run: async () => {
+        const m = await ai.messages
+          .stream({
+            model: MODEL,
+            max_tokens: 16000,
+            output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+            system,
+            messages: [{ role: "user", content: [doc, { type: "text", text: instructions }] }],
+          })
+          .finalMessage();
+        return { stop: m.stop_reason, text: textOf(m.content) };
+      },
+    },
+    {
+      name: "plain JSON",
+      run: async () => {
+        const m = await ai.messages
+          .stream({
+            model: MODEL,
+            max_tokens: 16000,
+            output_config: { effort: "medium" },
+            system: `${system} Answer with one JSON object only (no other text), matching this JSON schema: ${JSON.stringify(SCHEMA)}`,
+            messages: [{ role: "user", content: [doc, { type: "text", text: instructions }] }],
+          })
+          .finalMessage();
+        return { stop: m.stop_reason, text: textOf(m.content) };
+      },
+    },
+  ];
+  /** the API's own words, for the staff toast and the log (never contains the key) */
+  const detail = (e: unknown) => {
+    const err = e as { status?: number; error?: { error?: { message?: string } }; message?: string };
+    return `${err.status ?? "network"}: ${String(err.error?.error?.message ?? err.message ?? "unknown error").slice(0, 220)}`;
+  };
+  let answer: Answer | null = null;
+  let lastError: unknown = null;
+  for (const a of attempts) {
+    try {
+      answer = await a.run();
+      break;
+    } catch (e) {
+      lastError = e;
+      if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_busy", "The AI is busy — try again in a minute.");
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
+        throw new ApiError(503, "ai_not_configured", `The AI key was refused (${detail(e)}) — check ANTHROPIC_API_KEY on Vercel.`);
+      }
+      console.error(`[exam-ai] ${a.name} failed ${detail(e)}`);
+      if (e instanceof Anthropic.BadRequestError) continue; // try the next, simpler way
+      if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_failed", `The AI could not write the questions (${detail(e)}). Try again in a moment.`);
+      throw e;
     }
-    throw e;
   }
-  if (response.stop_reason === "refusal") {
+  if (!answer) throw new ApiError(502, "ai_failed", `The AI could not write the questions (${detail(lastError)}).`);
+  if (answer.stop === "refusal") {
     throw new ApiError(422, "ai_refused", "The AI declined these pages — write the questions by hand.");
   }
-  const text = response.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   let parsed: z.infer<typeof Generated>;
   try {
-    parsed = Generated.parse(JSON.parse(text));
+    // plain-JSON answers may come in a ```json block: take the outer object
+    const raw = answer.text.trim();
+    const json = raw.startsWith("{") ? raw : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+    parsed = Generated.parse(JSON.parse(json));
   } catch {
-    throw new ApiError(502, "ai_bad_output", response.stop_reason === "max_tokens" ? "The answer was too long — lower the number of questions." : "The AI answer could not be read — try again.");
+    throw new ApiError(502, "ai_bad_output", answer.stop === "max_tokens" ? "The answer was too long — lower the number of questions." : "The AI answer could not be read — try again.");
   }
 
   // save the questions that pass the same checks as hand-written ones

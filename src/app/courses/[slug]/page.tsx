@@ -46,6 +46,7 @@ import { getApiErrorMessage } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useCartStore } from "@/store/cart-store";
 import { cn } from "@/lib/utils";
+import { plain as plainText } from "@/lib/plain-text";
 import { WishlistButton } from "@/components/courses/wishlist-button";
 import { promoEmbed } from "@/components/courses/promo-video-button";
 import { CoursePreviewDialog, PreviewChip, PreviewPlayer, type PreviewItem } from "@/components/courses/course-preview";
@@ -92,7 +93,7 @@ function stripMarkdownPreview(md: string) {
 
 /** Prefer the summary after `---` so hero doesn’t show raw metadata lines */
 function heroSubtitleFromDescription(md: string): string {
-  const full = stripMarkdownPreview(md);
+  const full = stripMarkdownPreview(plainText(md));
   const parts = full.split(/\s*---\s*/);
   if (parts.length > 1) {
     const rest = parts.slice(1).join(" — ").trim();
@@ -154,12 +155,14 @@ function learnBullets(course: Course): string[] {
   if (course.sections) {
     for (const sec of course.sections) {
       for (const les of sec.lessons ?? []) {
-        if (les.title && !isMetaLine(les.title)) out.push(les.title);
+        const title = plainText(les.title);
+        if (title && !isMetaLine(title)) out.push(title);
         if (out.length >= 10) return out;
       }
     }
   }
-  const plain = stripMarkdownPreview(course.description || "");
+  // A39: descriptions written in the rich-text editor are HTML: plain text first (no <p>/<strong> on the page)
+  const plain = stripMarkdownPreview(plainText(course.description));
   const first = plain
     .split(/\n+/)
     .map((l) => l.trim())
@@ -712,7 +715,7 @@ export default function PublicCourseDetailPage() {
   const bullets = learnBullets(course);
   /** Migrated WordPress HTML descriptions arrive as safe blocks; Markdown ones keep the old parsing. */
   const descriptionBlocks = course.description_blocks?.length ? course.description_blocks : null;
-  const about = descriptionBlocks ? course.summary ?? "" : stripMarkdownPreview(course.description || "");
+  const about = descriptionBlocks ? course.summary ?? "" : stripMarkdownPreview(plainText(course.description));
   const aboutParsed = parseAboutStructured(descriptionBlocks ? "" : about);
   const levelLabel = aboutParsed.fields.find((f) => f.label.toLowerCase() === "level")?.value;
   const heroBlurb = descriptionBlocks

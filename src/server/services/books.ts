@@ -553,7 +553,7 @@ function orderView(o: { id: string; bookId: string; amount: Parameters<typeof to
   return { id: o.id, book_id: o.bookId, amount: toMinor(o.amount), currency: o.currency, status: o.status, provider: o.provider };
 }
 
-async function buyable(user: AuthUser, bookId: string) {
+export async function buyable(user: AuthUser, bookId: string) {
   assertUuid(bookId, "book not found");
   const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null, status: "published" } });
   if (!b) throw Err.notFound("book not found");
@@ -563,7 +563,7 @@ async function buyable(user: AuthUser, bookId: string) {
 }
 
 /** Price after an optional coupon (A11). A code that does not apply is an error, never a silent full price. */
-async function priceWithCoupon(b: BookRow, couponCode: string | null | undefined, userId: string) {
+export async function priceWithCoupon(b: BookRow, couponCode: string | null | undefined, userId: string) {
   const list = priceMinor(b);
   if (!couponCode?.trim()) return { amount: list, couponId: null as string | null };
   const r = await coupons.evaluate(couponCode, "book", list, { bookId: b.id, userId });
@@ -580,7 +580,7 @@ export async function previewCoupon(bookId: string, code: string, userId: string
 }
 
 /** A coupon brought the price to 0: the order is settled at once. */
-async function settleFree(user: AuthUser, b: BookRow, couponId: string | null) {
+export async function settleFree(user: AuthUser, b: BookRow, couponId: string | null) {
   const t = now();
   const row = await prisma.bookOrder.create({
     data: { id: newId(), bookId: b.id, userId: user.user_id, amount: fromMinor(0), currency: b.currency, status: "paid", provider: "free", couponId, paidAt: t, createdAt: t, updatedAt: t },

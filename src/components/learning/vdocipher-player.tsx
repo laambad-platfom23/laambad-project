@@ -73,7 +73,7 @@ export function VdoCipherPlayer({
           title={title || "Lesson video"}
           src={fallbackSrc}
           className="absolute inset-0 h-full w-full border-0"
-          allow="encrypted-media; fullscreen; picture-in-picture"
+          allow="encrypted-media; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />
@@ -108,7 +108,7 @@ export function VdoCipherPlayer({
         title={title || "Lesson video"}
         src={src}
         className="absolute inset-0 h-full w-full border-0"
-        allow="encrypted-media; fullscreen; picture-in-picture"
+        allow="encrypted-media; fullscreen"
         allowFullScreen
       />
     </div>

@@ -130,7 +130,7 @@ export function LessonVideoPlayer({ videoProvider, videoUrl, title, className, f
           title={title || "Lesson video"}
           src={vdoEmbed}
           className={fillHeight ? "absolute inset-0 h-full w-full border-0" : "h-full w-full border-0"}
-          allow="encrypted-media; fullscreen; autoplay; picture-in-picture"
+          allow="encrypted-media; fullscreen"
           allowFullScreen
           referrerPolicy="strict-origin-when-cross-origin"
         />

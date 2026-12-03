@@ -20,3 +20,14 @@ export const walletPaymentBody = z.object({ coupon_code: optText() }).passthroug
 export const manualPaymentBody = z
   .object({ sender_phone: optText(), reference: optText(), coupon_code: optText() })
   .passthrough();
+
+/** A39: the whole cart — items + one coupon (+ phone / sender / reference by method) */
+export const cartBody = z
+  .object({
+    items: z.array(z.object({ kind: z.enum(["course", "book"]), id: z.string() }).passthrough(), { invalid_type_error: "must be a list" }).max(30),
+    coupon_code: optText(),
+    phone: optText(),
+    sender_phone: optText(),
+    reference: optText(),
+  })
+  .passthrough();

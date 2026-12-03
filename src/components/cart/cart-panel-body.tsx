@@ -178,8 +178,33 @@ export function CartPanelBody({ variant = "page", onNavigate }: CartPanelBodyPro
     </ul>
   );
 
+  // A39: the cart total (today's prices) and one checkout for everything
+  const paidLines = items.filter((l) => !(live.get(`${l.kind}:${l.id}`)?.isFree ?? l.isFree));
+  const total = paidLines.reduce((sum, l) => sum + (live.get(`${l.kind}:${l.id}`)?.price ?? l.priceMinor), 0);
+  const currency = paidLines[0]?.currency ?? "USD";
+  const summary =
+    paidLines.length > 0 ? (
+      <div className={variant === "drawer" ? "mt-2 border-t pt-4" : "mt-6 rounded-2xl border bg-card p-5 shadow-sm"}>
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm font-medium text-muted-foreground">Total ({paidLines.length} {paidLines.length === 1 ? "item" : "items"})</span>
+          <span className="text-2xl font-extrabold tabular-nums text-brand-navy dark:text-white">{formatMinor(total, currency)}</span>
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">Pay for everything at once — one WaafiPay PIN, one transfer, or your balance. Add a coupon on the next page.</p>
+        <Button asChild className="mt-4 h-11 w-full bg-brand-orange text-base font-bold text-white hover:bg-brand-orange-hover">
+          <Link href="/checkout?cart=1" onClick={navClick}>
+            Checkout all · {formatMinor(total, currency)}
+          </Link>
+        </Button>
+      </div>
+    ) : null;
+
   if (variant === "drawer") {
-    return list;
+    return (
+      <>
+        {list}
+        {summary}
+      </>
+    );
   }
 
   return (
@@ -187,6 +212,7 @@ export function CartPanelBody({ variant = "page", onNavigate }: CartPanelBodyPro
       <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">Shopping cart</h1>
       <p className="mt-1 text-sm text-muted-foreground">{cartCountLabel(items)}</p>
       {list}
+      {summary}
     </div>
   );
 }

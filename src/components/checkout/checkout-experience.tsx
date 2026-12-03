@@ -27,6 +27,7 @@ import { track } from "@/lib/analytics";
 import { useCartStore } from "@/store/cart-store";
 import { courseCoverRawUrl, publicCourseCoverImageUrlFromRaw } from "@/lib/course-cover";
 import { BookCheckout } from "@/components/checkout/book-checkout";
+import { CartCheckout } from "@/components/checkout/cart-checkout";
 import {
   CheckoutHeader,
   CheckoutSkeleton,
@@ -653,6 +654,9 @@ export function CheckoutExperience() {
 
 /** /checkout?book=<slug> buys a book; /checkout?slug=<slug> (or ?courseId=) a course. */
 function CheckoutSwitch() {
-  const book = useSearchParams().get("book")?.trim();
+  const sp = useSearchParams();
+  const book = sp.get("book")?.trim();
+  // A39: the whole cart at once
+  if (sp.get("cart") === "1") return <CartCheckout />;
   return book ? <BookCheckout slug={book} /> : <CheckoutInner />;
 }

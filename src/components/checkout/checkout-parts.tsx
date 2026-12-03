@@ -102,7 +102,7 @@ export function usePaymentForm() {
 export type PaymentForm = ReturnType<typeof usePaymentForm>;
 
 /** "Payment method": WaafiPay (instant, PIN on the phone) or a manual EVC transfer to the institute number. */
-export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: PaymentForm; amountLabel: string; itemNoun: "course" | "book" }) {
+export function PaymentMethodSection({ form, amountLabel, itemNoun }: { form: PaymentForm; amountLabel: string; itemNoun: "course" | "book" | "items" }) {
   const { method, setMethod, wafiPhone, setWafiPhone, wafiPhoneTouched, setWafiPhoneTouched, senderPhone, setSenderPhone, payRef, setPayRef } = form;
   return (
     <section className="rounded-2xl border border-brand-navy/10 bg-white/90 p-4 shadow-sm ring-1 ring-black/[0.03] dark:border-white/20 dark:bg-[#132948]/80 dark:ring-white/[0.04] sm:p-5">
@@ -327,7 +327,8 @@ export function WaafiDialog<R extends WaafiResultLike>({
 }
 
 export type ManualOrder = {
-  kind: "course" | "book";
+  /** A39: "cart" = several items in one request */
+  kind: "course" | "book" | "cart";
   title: string;
   amount: string;
   senderPhone: string;
@@ -349,8 +350,8 @@ export function ManualOrderDialog({ order, onClose, closeLabel }: { order: Manua
   const book = order?.kind === "book";
   const text = order
     ? [
-        `Asc, waxaan iibsaday ${book ? "buug" : "koorso"} Laambad (Manual payment).`,
-        `${book ? "Buugga" : "Koorsada"}: ${order.title}`,
+        `Asc, waxaan iibsaday ${order.kind === "cart" ? "dhowr shay" : book ? "buug" : "koorso"} Laambad (Manual payment).`,
+        `${order.kind === "cart" ? "Waxyaabaha" : book ? "Buugga" : "Koorsada"}: ${order.title}`,
         `Lacagta: ${order.amount}`,
         order.senderPhone ? `Lambarka aan ka diray: ${order.senderPhone}` : "",
         order.reference ? `Transaction ID: ${order.reference}` : "",
@@ -366,7 +367,7 @@ export function ManualOrderDialog({ order, onClose, closeLabel }: { order: Manua
         <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
         <DialogTitle className="text-lg">Order submitted</DialogTitle>
         <DialogDescription className="text-[14px] leading-relaxed">
-          Send us your payment confirmation on WhatsApp and we will open your {book ? "book" : "course"} as soon as we check the transfer.
+          Send us your payment confirmation on WhatsApp and we will open your {order?.kind === "cart" ? "items" : book ? "book" : "course"} as soon as we check the transfer.
         </DialogDescription>
         <a
           href={href}

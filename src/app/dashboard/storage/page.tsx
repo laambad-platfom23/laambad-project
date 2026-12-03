@@ -116,7 +116,7 @@ export default function StoragePage() {
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div className="rounded-xl bg-success-soft p-3">
-                    <p className="text-xs text-muted-foreground">Per-viewer link + e-mail watermark</p>
+                    <p className="text-xs text-muted-foreground">Per-viewer link, locked to Laambad (DRM)</p>
                     <p className="text-2xl font-bold text-success">{data.video_security.otp_watermark.toLocaleString()}</p>
                     <p className="text-[11px] text-muted-foreground">
                       {data.video_security.from_video_id.toLocaleString()} migrated · {data.video_security.from_embed.toLocaleString()} pasted embeds
@@ -129,7 +129,7 @@ export default function StoragePage() {
                   </div>
                   <div className="rounded-xl bg-muted/50 p-3 text-xs leading-relaxed text-muted-foreground">
                     Screen recording cannot be blocked 100% in a web browser (VdoCipher: Windows browsers block most recorders; on Mac only Safari with
-                    FairPlay — turn it on in the VdoCipher dashboard → Security). The moving e-mail watermark shows who recorded a leaked video.
+                    FairPlay — turn it on in the VdoCipher dashboard → Security). Every view gets its own short-lived link that only plays on Laambad.
                   </div>
                 </div>
                 {data.video_security.not_secured_lessons.length ? (

@@ -11,7 +11,8 @@ import * as wallet from "@/server/services/wallet";
 import * as orders from "@/server/services/orders";
 import * as coupons from "@/server/services/coupons";
 import { parseBody } from "@/server/validation";
-import { coursePaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
+import { cartBody, coursePaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
+import * as cart from "@/server/services/cart";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -160,6 +161,32 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = parseBody(waafiPaymentBody, await readJson(req));
     await auth.requireVerifiedEmail(user);
     return json(await payments.payWithWaafi(user, v1.split("/")[1], body ?? {}));
+  }
+
+  // ── A39: the whole cart at once (courses + books, one coupon) ──
+  if (v1 === "cart/quote" && method === "POST") {
+    const user = await requireAuth(req);
+    const { _lines: _l, ...q } = await cart.quote(user, parseBody(cartBody, await readJson(req)));
+    void _l;
+    return json(q);
+  }
+  if (v1 === "cart/pay/waafi" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = parseBody(cartBody, await readJson(req));
+    await auth.requireVerifiedEmail(user);
+    return json(await cart.payWaafi(user, body));
+  }
+  if (v1 === "cart/pay/manual" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = parseBody(cartBody, await readJson(req));
+    await auth.requireVerifiedEmail(user);
+    return json(await cart.payManual(user, body), 201);
+  }
+  if (v1 === "cart/pay/wallet" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = parseBody(cartBody, await readJson(req));
+    await auth.requireVerifiedEmail(user);
+    return json(await cart.payWallet(user, body));
   }
 
   // payments
