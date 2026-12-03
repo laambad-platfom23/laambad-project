@@ -141,30 +141,15 @@ export default function SettingsPage() {
       {/* A25: change password */}
       <ChangePasswordCard />
 
-      {/* A2: sign-in with passkeys + WhatsApp consent */}
-      {!isStaffUser(user) ? (
-        <>
-          <PasskeysCard />
-          <WhatsappConsentCard />
-        </>
-      ) : null}
+      {/* A2: sign-in with passkeys (students); A44: WhatsApp reminders for students and instructors */}
+      {!isStaffUser(user) ? <PasskeysCard /> : null}
+      {user && !isAdminUser(user) ? <WhatsappConsentCard /> : null}
 
       {/* Notification preferences: e-mail, browser push (A25), WhatsApp (above) */}
       <EmailPrefsCard />
       <PushCard />
 
-      {/* Danger Zone */}
-      <Card className="border-destructive/50">
-        <CardHeader>
-          <CardTitle className="text-destructive">Danger Zone</CardTitle>
-          <CardDescription>Irreversible actions for your account.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="destructive" size="sm">
-            Delete Account
-          </Button>
-        </CardContent>
-      </Card>
+      {/* A44: no "Delete account" here — only an admin deletes accounts (Dashboard → Users) */}
     </div>
   );
 }

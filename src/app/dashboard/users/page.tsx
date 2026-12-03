@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Users, Loader2, KeyRound, Eye, EyeOff, RefreshCw, Copy } from "lucide-react";
+import { Search, Users, Loader2, KeyRound, Eye, EyeOff, RefreshCw, Copy, Trash2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -35,7 +35,15 @@ import { PageTitle } from "@/components/dashboard/page-header";
 
 type RoleSlug = "admin" | "instructor" | "student";
 
-const USER_COLS = "lg:grid-cols-[minmax(0,1fr)_150px_200px_110px_40px]";
+const USER_COLS = "lg:grid-cols-[minmax(0,1fr)_150px_200px_110px_84px]";
+
+/** A44: why an account is switched off, in words */
+const OFF_REASON: Record<string, string> = {
+  inactive_3_months: "Not active for 3 months",
+  ungraded_assignments: "Assignments not graded for 3 months",
+  unanswered_questions: "Q&A not answered for 3 months",
+  admin: "Switched off by an admin",
+};
 
 function randomPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -45,6 +53,48 @@ function randomPassword() {
 }
 
 /** Admin sets a new password (e.g. a migrated instructor who lost their WordPress password). */
+/** A44: delete a user for good — the admin types DELETE to confirm */
+function DeleteUserDialog({ user, onClose, onDeleted }: { user: User | null; onClose: () => void; onDeleted: () => void }) {
+  const [typed, setTyped] = useState("");
+  useEffect(() => setTyped(""), [user?.id]);
+  const del = useMutation({
+    mutationFn: () => usersApi.remove(user!.id),
+    onSuccess: () => {
+      toast.success(`${user?.name ?? "User"} was deleted`);
+      onDeleted();
+      onClose();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not delete the user")),
+  });
+  return (
+    <Dialog open={!!user} onOpenChange={(o) => !o && !del.isPending && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-destructive">Delete {user?.name}?</DialogTitle>
+          <DialogDescription>
+            This cannot be undone. The account is closed and its personal details are erased (name, e-mail, phone, photo, sign-in methods).
+            Payments, orders and enrolments stay in the records as &ldquo;Deleted user&rdquo;. To only block sign-in for a while, switch the account off instead.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <p className="text-sm">
+            Type <strong>DELETE</strong> to confirm.
+          </p>
+          <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="DELETE" autoComplete="off" />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" onClick={onClose} disabled={del.isPending}>
+            Cancel
+          </Button>
+          <Button variant="destructive" onClick={() => del.mutate()} disabled={typed.trim() !== "DELETE" || del.isPending}>
+            {del.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} Delete for good
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function SetPasswordDialog({ user, onClose }: { user: User | null; onClose: () => void }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(true);
@@ -161,6 +211,7 @@ export default function UsersPage() {
   const [q, setQ] = useState(""); // debounced, searched on the server
   const [roleTab, setRoleTab] = useState<string>("all");
   const [pwUser, setPwUser] = useState<User | null>(null);
+  const [delUser, setDelUser] = useState<User | null>(null);
   const pageSize = 12;
 
   useEffect(() => {
@@ -384,6 +435,9 @@ export default function UsersPage() {
                       {active ? "Active" : "Disabled"}
                     </span>
                     {busy && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                    {!active && user.deactivated_reason && OFF_REASON[user.deactivated_reason] ? (
+                      <span className="w-full text-[11px] leading-tight text-muted-foreground lg:w-auto">{OFF_REASON[user.deactivated_reason]}</span>
+                    ) : null}
                   </div>
 
                   {/* joined */}
@@ -403,6 +457,17 @@ export default function UsersPage() {
                       >
                         <KeyRound className="h-4 w-4" />
                       </button>
+                    ) : null}
+                    {isAdmin && !isSelf ? (
+                      <button
+                        type="button"
+                        onClick={() => setDelUser(user)}
+                        title="Delete this user"
+                        aria-label={`Delete ${user.name}`}
+                        className="ml-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-destructive/10 text-destructive transition hover:bg-destructive/20"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
                     ) : (
                       <span className="h-9 w-9" aria-hidden />
                     )}
@@ -416,6 +481,7 @@ export default function UsersPage() {
 
       {totalPages > 1 ? <PaginationBar page={page} pageSize={pageSize} total={total} onPage={setPage} noun="users" /> : null}
       <SetPasswordDialog user={pwUser} onClose={() => setPwUser(null)} />
+      <DeleteUserDialog user={delUser} onClose={() => setDelUser(null)} onDeleted={refetch} />
     </div>
   );
 }

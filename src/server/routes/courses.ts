@@ -24,6 +24,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const result = await courses.publicList(page, pageSize);
     return publicJson({ data: result.data, total: result.total, page: result.page }, 120);
   }
+  // A44: home page "Discounts" — courses with a sale price or a campaign right now
+  if (path === "courses/on-sale" && method === "GET") {
+    return publicJson(await courses.publicOnSale(Number(url.searchParams.get("limit") || 8)), 120);
+  }
   if (path === "course-categories" && method === "GET") {
     return publicJson(await courses.publicCategories(), 600);
   }

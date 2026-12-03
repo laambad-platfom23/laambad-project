@@ -3,6 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, paginated } from "@/lib/api/response";
+import { Err } from "@/lib/api/errors";
 import { requireAuth, requirePerm } from "@/lib/auth/request";
 import * as dashboard from "@/server/services/dashboard";
 import * as userAdmin from "@/server/services/user-admin";
@@ -49,6 +50,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     );
   }
 
+  // A44: the admin deletes a user for good (personal details erased; payments / orders kept)
+  if (path.match(/^users\/[^/]+$/) && method === "DELETE") {
+    const user = await requireAuth(req);
+    if (user.role !== "admin") throw Err.forbidden();
+    return json(await userAdmin.deleteUser(user.user_id, path.split("/")[1]));
+  }
   if (path.match(/^users\/[^/]+\/password$/) && method === "PATCH") {
     const user = await requireAuth(req);
     requirePerm(user, "users.write");

@@ -317,3 +317,109 @@ export function scheduleView(s: { scheduleDays: number | null; lessons?: unknown
   return { schedule_days: s.scheduleDays ?? null, schedule_auto_days: autoDays(s.lessons?.length ?? 0, 0) };
 }
 
+
+// ───────────────────────── A44: my schedule (all courses, lesson by lesson) ─────────────────────────
+
+export type ScheduleItem = {
+  date: string;
+  course: { id: string; slug: string; title: string };
+  section: string;
+  lesson: { id: string; title: string; minutes: number | null };
+  done: boolean;
+};
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * GET me/schedule?from=&to=&course=&status=all|todo|done|overdue&q= — which lessons the study plans put on
+ * which day, over every course the learner is taking. A topic of D days and N lessons spreads its lessons
+ * evenly over its days (the same pace as "today's goal"). "overdue" = planned before today and not done.
+ */
+export async function mySchedule(user: AuthUser, opts: { from?: string | null; to?: string | null; course?: string | null; status?: string | null; q?: string | null }) {
+  const today = learningDayKey(now());
+  let from = opts.from && DAY_RE.test(opts.from) ? opts.from : today;
+  let to = opts.to && DAY_RE.test(opts.to) ? opts.to : addDays(today, 6);
+  if (to < from) to = from;
+  // at most ~2 years, kept around today (plans start at enrolment and run forward)
+  if (from < addDays(today, -400)) from = addDays(today, -400);
+  if (to > addDays(today, 800)) to = addDays(today, 800);
+  if (to < from) to = from;
+  const status = ["todo", "done", "overdue"].includes(String(opts.status)) ? String(opts.status) : "all";
+  const q = String(opts.q ?? "").trim().toLowerCase().slice(0, 100);
+
+  const enrollments = await prisma.enrollment.findMany({
+    where: { userId: user.user_id, deletedAt: null, course: { deletedAt: null } },
+    select: { courseId: true, status: true, paymentStatus: true, completedAt: true, enrolledAt: true, lastRetakeAt: true, updatedAt: true },
+    orderBy: { enrolledAt: "desc" },
+  });
+  const best = new Map<string, (typeof enrollments)[number]>();
+  for (const e of enrollments) {
+    if (isCancelledStatus(e.status) || !hasCourseAccess(e)) continue;
+    if (!best.has(e.courseId)) best.set(e.courseId, e);
+  }
+  const allIds = [...best.keys()].slice(0, 60);
+  const empty = { today, from, to, status, items: [] as ScheduleItem[], truncated: false, counts: { planned: 0, done: 0, todo: 0, overdue: 0 }, courses: [] as { id: string; title: string }[] };
+  if (!allIds.length) return empty;
+  const [sections, courses, restarts] = await Promise.all([
+    loadSections(allIds),
+    prisma.course.findMany({ where: { id: { in: allIds } }, select: { id: true, slug: true, title: true } }),
+    prisma.studyPlan.findMany({ where: { userId: user.user_id, courseId: { in: allIds } } }),
+  ]);
+  const courseList = courses.map((c) => ({ id: c.id, slug: c.slug, title: decodeHtmlEntities(c.title) }));
+  const ids = opts.course && allIds.includes(opts.course) ? [opts.course] : allIds;
+  const all = ids.flatMap((id) => sections.get(id) ?? []);
+  const { done, passed } = await loadProgress(
+    user.user_id,
+    all.flatMap((s) => s.lessonIds),
+    all.flatMap((s) => s.quizIds)
+  );
+  const restartBy = new Map(restarts.map((r) => [r.courseId, r.startedOn]));
+
+  type Raw = { date: string; courseId: string; section: string; lessonId: string; done: boolean };
+  const planned: Raw[] = [];
+  for (const courseId of ids) {
+    const list = sections.get(courseId) ?? [];
+    const plan = computePlan(list, done, passed, startOf(best.get(courseId) ?? null, restartBy.get(courseId) ?? null, today), today);
+    const byId = new Map(list.map((s) => [s.id, s]));
+    for (const ps of plan.sections) {
+      const lessonIds = byId.get(ps.id)?.lessonIds ?? [];
+      lessonIds.forEach((lessonId, i) => {
+        const day = addDays(ps.starts_on, Math.floor((i * ps.days) / Math.max(1, lessonIds.length)));
+        planned.push({ date: day, courseId, section: ps.title, lessonId, done: done.has(lessonId) });
+      });
+    }
+  }
+  const counts = {
+    planned: 0,
+    done: 0,
+    todo: 0,
+    overdue: planned.filter((r) => !r.done && r.date < today).length,
+  };
+  const inWindow = planned.filter((r) => (status === "overdue" ? !r.done && r.date < today : r.date >= from && r.date <= to));
+  for (const r of inWindow) {
+    counts.planned++;
+    if (r.done) counts.done++;
+    else counts.todo++;
+  }
+  const rows = inWindow.filter((r) => (status === "done" ? r.done : status === "todo" ? !r.done : true));
+  rows.sort((a, b) => a.date.localeCompare(b.date));
+
+  const lessonRows = rows.length
+    ? await prisma.lesson.findMany({ where: { id: { in: rows.slice(0, 3000).map((r) => r.lessonId) } }, select: { id: true, title: true, durationSeconds: true } })
+    : [];
+  const lessonBy = new Map(lessonRows.map((l) => [l.id, l]));
+  const courseBy = new Map(courseList.map((c) => [c.id, c]));
+  let items: ScheduleItem[] = rows.map((r) => {
+    const l = lessonBy.get(r.lessonId);
+    return {
+      date: r.date,
+      course: courseBy.get(r.courseId)!,
+      section: r.section,
+      lesson: { id: r.lessonId, title: decodeHtmlEntities(l?.title ?? "Lesson"), minutes: l?.durationSeconds ? Math.max(1, Math.round(l.durationSeconds / 60)) : null },
+      done: r.done,
+    };
+  });
+  if (q) items = items.filter((it) => it.lesson.title.toLowerCase().includes(q) || it.course.title.toLowerCase().includes(q) || it.section.toLowerCase().includes(q));
+  const truncated = items.length > 600;
+  return { today, from, to, status, items: items.slice(0, 600), truncated, counts, courses: courseList.map(({ id, title }) => ({ id, title })) };
+}

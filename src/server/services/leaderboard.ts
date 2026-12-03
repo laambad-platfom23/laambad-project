@@ -172,6 +172,12 @@ async function rankRows(period: Period, courseId: string | null, meId: string, l
   `;
 }
 
+/** A44: every ranked student of a period (for the weekly / monthly progress messages) */
+export async function rankAll(period: Period) {
+  const rows = await rankRows(period, null, "00000000-0000-0000-0000-000000000000", 1_000_000);
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
 /** GET leaderboard?period=week|month|all&course=<id> */
 export async function leaderboard(user: AuthUser, opts: { period?: string | null; course?: string | null }) {
   const period: Period = opts.period === "week" || opts.period === "all" ? opts.period : "month";

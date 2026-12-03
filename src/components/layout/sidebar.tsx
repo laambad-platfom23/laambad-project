@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
+  CalendarDays,
   LayoutDashboard,
   Users,
   BookOpen,
@@ -90,6 +91,8 @@ const studentNavItems: NavItem[] = [
   // flat list (the former "My Learning" group's tabs are top-level items)
   { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
   { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
+  // A44: the lessons planned for today / this week / month / year over all my courses
+  { label: "My schedule", href: "/dashboard/schedule", icon: CalendarDays },
   // A17: streak history + leaderboard
   { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
   { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },

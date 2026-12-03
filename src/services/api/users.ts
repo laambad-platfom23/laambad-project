@@ -25,4 +25,7 @@ export const usersApi = {
   /** Admin: set a new password (replaces a migrated WordPress password; signs the user out). */
   setPassword: (id: string, password: string) =>
     apiClient.patch<User>(`/api/users/${id}/password`, { password }),
+
+  /** A44 — Admin: delete a user for good (personal details erased; payments and orders kept). */
+  remove: (id: string) => apiClient.delete<{ ok: boolean }>(`/api/users/${id}`),
 };

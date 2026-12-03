@@ -28,7 +28,11 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "lesson_comment_reply", label: "Reply to my lesson comment", audience: "students", email: false },
   { kind: "badge_earned", label: "Streak badge earned (with its gift)", audience: "students", email: true },
   { kind: "affiliate_balance", label: "Affiliate balance can be withdrawn / reminder", audience: "students", email: true },
+  { kind: "weekly_progress", label: "Weekly progress: plan, streak, leaderboard, quizzes (motivation)", audience: "students", email: true },
+  { kind: "monthly_progress", label: "Monthly progress summary (motivation)", audience: "students", email: true },
   { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },
+  { kind: "instructor_weekly", label: "Weekly: assignments to grade, questions to answer, new feedback", audience: "instructors", email: true },
+  { kind: "instructor_activity", label: "3-month activity rule: warning / account switched off", audience: "instructors", email: true },
   { kind: "qa_question", label: "A student asked a lesson question", audience: "instructors", email: true },
   { kind: "course_approved", label: "Course approved", audience: "instructors", email: true },
   { kind: "course_changes", label: "Course sent back with changes", audience: "instructors", email: true },
@@ -38,6 +42,7 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "withdrawal", label: "Withdrawal paid / not approved", audience: "instructors", email: true },
   { kind: "course_review", label: "Course submitted for review", audience: "admins", email: false },
   { kind: "instructor_application", label: "New instructor application", audience: "admins", email: false },
+  { kind: "instructor_deactivated", label: "An instructor was switched off by the 3-month rule", audience: "admins", email: true },
 ];
 
 /** A25: kinds that can also go by WhatsApp (reminders, announcements and updates) */
@@ -55,6 +60,11 @@ export const WHATSAPP_KINDS = new Set([
   "bundle",
   "qa_answered",
   "qa_question",
+  // A44
+  "weekly_progress",
+  "monthly_progress",
+  "instructor_weekly",
+  "instructor_activity",
 ]);
 
 type Rule = { inApp: boolean; email: boolean; whatsapp: boolean; push: boolean };

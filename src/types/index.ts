@@ -38,6 +38,9 @@ export interface User {
   permissions?: string[];
   role_slug?: string;
   is_active?: boolean;
+  /** A44: why the account is off, e.g. the instructor 3-month activity rule */
+  deactivated_reason?: string | null;
+  deactivated_at?: string | null;
   /** GET /api/v1/me: false until the e-mail code was entered (students must verify before buying / learning) */
   email_verified?: boolean;
   created_at?: string;

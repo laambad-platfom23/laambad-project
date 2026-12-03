@@ -36,13 +36,13 @@ export function WhatsappConsentCard() {
   });
 
   return (
-    <Card>
+    <Card id="whatsapp" className="scroll-mt-20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <MessageCircle className="h-5 w-5 text-[#25D366]" /> WhatsApp reminders
         </CardTitle>
         <CardDescription>
-          Get learning reminders and payment updates from Laambad on WhatsApp. Only with your permission — turn it off at any time.
+          Get reminders and updates from Laambad on WhatsApp (learning reminders, weekly progress, new questions to answer, payments). Only with your permission — it stays on until you turn it off.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

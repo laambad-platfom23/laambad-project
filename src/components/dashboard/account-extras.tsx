@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { growthApi } from "@/services/api/growth";
 import { uploadsApi } from "@/services/api/uploads";
 import { getApiErrorMessage } from "@/lib/utils";
+import { deviceSubscribed, pushSupported, turnPushOff, turnPushOn } from "@/lib/push-client";
 
 /** A25: change the password while signed in. */
 export function ChangePasswordCard() {
@@ -76,12 +77,6 @@ export function ChangePasswordCard() {
   );
 }
 
-function keyBytes(base64url: string) {
-  const pad = "=".repeat((4 - (base64url.length % 4)) % 4);
-  const raw = atob((base64url + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
-
 /** A25: browser push notifications on this device. */
 export function PushCard() {
   const status = useQuery({ queryKey: ["push-status"], queryFn: () => growthApi.pushStatus().then((r) => r.data) });
@@ -89,25 +84,20 @@ export function PushCard() {
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    if (!pushSupported()) {
       setSupported(false);
       return;
     }
-    navigator.serviceWorker.getRegistration("/").then(async (reg) => setOn(!!(await reg?.pushManager.getSubscription())));
+    void deviceSubscribed().then(setOn);
   }, []);
   const turnOn = async () => {
     const key = status.data?.public_key;
     if (!key) return;
     setBusy(true);
     try {
-      const perm = await Notification.requestPermission();
-      if (perm !== "granted") throw new Error("Notifications are blocked for this site — allow them in the browser settings.");
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
-      await growthApi.pushSubscribe(sub.toJSON());
+      await turnPushOn(key);
       setOn(true);
-      toast.success("Browser notifications are on for this device");
+      toast.success("Browser notifications are on for this device — they stay on until you turn them off");
     } catch (e) {
       toast.error(e instanceof Error && !("response" in e) ? e.message : getApiErrorMessage(e, "Could not switch notifications on"));
     } finally {
@@ -117,12 +107,7 @@ export function PushCard() {
   const turnOff = async () => {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.getRegistration("/");
-      const sub = await reg?.pushManager.getSubscription();
-      if (sub) {
-        await growthApi.pushUnsubscribe(sub.endpoint).catch(() => undefined);
-        await sub.unsubscribe();
-      }
+      await turnPushOff();
       setOn(false);
       toast.success("Browser notifications are off for this device");
     } finally {

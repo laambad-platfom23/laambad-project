@@ -438,6 +438,36 @@ export async function publicList(page = 1, pageSize = 20) {
   return { data, total, page: Math.max(page, 1) };
 }
 
+/**
+ * A44 — the home page "Discounts" row: published courses whose price is lowered right now (a sale price in
+ * its dates, or a running campaign), biggest discount first. Cached for a minute.
+ */
+let onSaleCache: { at: number; value: unknown[] } | null = null;
+export async function publicOnSale(limit = 8) {
+  if (!onSaleCache || Date.now() - onSaleCache.at > 60_000) {
+    const rows = await prisma.course.findMany({
+      where: { status: "published", deletedAt: null },
+      orderBy: { createdAt: "desc" },
+      take: 400,
+      include: {
+        instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        category: true,
+      },
+    });
+    const mapped = (await mapCourseList(rows)).map(withoutInstructorEmail) as {
+      active_pricing?: { is_free?: boolean; price: number; effective_amount?: number | null } | null;
+    }[];
+    const off = (c: (typeof mapped)[number]) => {
+      const p = c.active_pricing;
+      if (!p || p.is_free || !(p.price > 0)) return 0;
+      const eff = p.effective_amount ?? p.price;
+      return eff < p.price ? (p.price - eff) / p.price : 0;
+    };
+    onSaleCache = { at: Date.now(), value: mapped.filter((c) => off(c) > 0).sort((a, b) => off(b) - off(a)) };
+  }
+  return { data: onSaleCache.value.slice(0, Math.min(24, Math.max(1, limit))), total: onSaleCache.value.length };
+}
+
 /** Public (anonymous, CDN-cached) responses must never expose an instructor's e-mail address. */
 function withoutInstructorEmail<T>(course: T): T {
   const c = course as { instructor?: Record<string, unknown> | null };
@@ -709,6 +739,8 @@ export async function update(
     seo_title: string | null;
     seo_description: string | null;
     provider_id: string | null;
+    /** A44: up to 3 categories, the first is the main one */
+    category_ids: string[];
   }>
 ) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
@@ -725,6 +757,17 @@ export async function update(
     if (clash) throw Err.conflict("slug_taken", "another course already uses this URL slug");
   }
   if (input.category_id && !isUuid(input.category_id)) throw Err.invalidInput("invalid category");
+  // A44: several categories (max 3): the first one is the main category
+  let categoryIds: string[] | undefined;
+  if (input.category_ids !== undefined) {
+    if (!Array.isArray(input.category_ids)) throw Err.invalidInput("invalid categories");
+    categoryIds = [...new Set(input.category_ids.map(String).filter(Boolean))];
+    if (categoryIds.length > 3) throw Err.invalidInput("choose at most 3 categories");
+    if (categoryIds.some((id) => !isUuid(id))) throw Err.invalidInput("invalid category");
+    const found = categoryIds.length ? await prisma.courseCategory.count({ where: { id: { in: categoryIds }, deletedAt: null } }) : 0;
+    if (found !== categoryIds.length) throw Err.invalidInput("category not found");
+    if (categoryIds.length) input.category_id = categoryIds[0];
+  }
   const coverUrl = input.cover_url === undefined ? undefined : cleanCoverUrl(input.cover_url);
   const opt = (v: string | null | undefined) => (v === undefined ? undefined : v?.trim() ? v : null);
   const LEVELS = ["all_levels", "beginner", "intermediate", "expert"];
@@ -781,6 +824,17 @@ export async function update(
       where: { courseId, categoryId: { not: input.category_id } },
       data: { isPrimary: false },
     });
+  }
+  // A44: the course belongs to exactly the chosen categories (the catalog filters by every one of them)
+  if (categoryIds?.length) {
+    for (const id of categoryIds.slice(1)) {
+      await prisma.courseCategoryLink.upsert({
+        where: { courseId_categoryId: { courseId, categoryId: id } },
+        create: { courseId, categoryId: id, isPrimary: false },
+        update: { isPrimary: false },
+      });
+    }
+    await prisma.courseCategoryLink.deleteMany({ where: { courseId, categoryId: { notIn: categoryIds } } });
   }
   return getById(courseId);
 }
@@ -869,6 +923,13 @@ export async function remove(user: AuthUser, courseId: string) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
   if (!canManage(user, course.instructorId)) throw Err.forbidden();
+  // A44: a course is deleted only after it was suspended (hidden first, then removed for good)
+  if (course.status !== "suspended") throw Err.invalidInput("suspend the course first, then delete it");
+  // an instructor cannot remove a course that students are enrolled in (the admin decides those)
+  if (user.role !== "admin") {
+    const learners = await prisma.enrollment.count({ where: { courseId, deletedAt: null } });
+    if (learners > 0) throw Err.forbidden();
+  }
   await prisma.course.update({
     where: { id: courseId },
     data: { deletedAt: now(), updatedAt: now() },

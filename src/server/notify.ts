@@ -46,7 +46,13 @@ export type NotifyEvent = {
     | "lesson_comment_reply"
     // A38
     | "affiliate_balance"
-    | "badge_earned";
+    | "badge_earned"
+    // A44
+    | "weekly_progress"
+    | "monthly_progress"
+    | "instructor_weekly"
+    | "instructor_activity"
+    | "instructor_deactivated";
   ref: string;
   title: string;
   body: string;

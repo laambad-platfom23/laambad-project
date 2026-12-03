@@ -200,6 +200,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     return json(await leaderboard.myStreakReport(user));
   }
+  // A44: the schedule page — planned lessons by day over all my courses (today / week / month / year / range)
+  if (v1 === "me/schedule" && method === "GET") {
+    const user = await requireAuth(req);
+    const sp = url.searchParams;
+    return json(await studyPlan.mySchedule(user, { from: sp.get("from"), to: sp.get("to"), course: sp.get("course"), status: sp.get("status"), q: sp.get("q") }));
+  }
   if (v1 === "me/study-plan" && method === "GET") {
     const user = await requireAuth(req);
     return json(await studyPlan.myPlans(user));

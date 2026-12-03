@@ -14,6 +14,7 @@ import {
   MoreVertical,
   Pencil,
   Tag,
+  Trash2,
 } from "lucide-react";
 import type { Course } from "@/types";
 import type { CourseStatusValue } from "@/services/api/courses";
@@ -96,6 +97,7 @@ export function CourseManageList({
   busyId,
   onStatus,
   onPricing,
+  onDelete,
 }: {
   courses: Course[];
   isAdmin: boolean;
@@ -103,6 +105,8 @@ export function CourseManageList({
   busyId?: string | null;
   onStatus: (course: Course, status: CourseStatusValue) => void;
   onPricing: (course: Course) => void;
+  /** A44: a suspended course can be deleted for good */
+  onDelete?: (course: Course) => void;
 }) {
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
@@ -271,6 +275,13 @@ export function CourseManageList({
                               className="text-destructive focus:text-destructive"
                             >
                               Suspend
+                            </DropdownMenuItem>
+                          </>
+                        ) : onDelete && (isAdmin || !(c.enrollment_count ?? 0)) ? (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => onDelete(c)} className="text-destructive focus:text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete course
                             </DropdownMenuItem>
                           </>
                         ) : null}

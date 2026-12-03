@@ -96,6 +96,8 @@ export default function CourseBuilderPage() {
   const [excerpt, setExcerpt] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState<string>("");
+  // A44: up to 2 more categories (ids joined with ",")
+  const [extraCats, setExtraCats] = useState<string>("");
   const [level, setLevel] = useState<string>("");
   const [benefits, setBenefits] = useState("");
   const [requirements, setRequirements] = useState("");
@@ -105,7 +107,7 @@ export default function CourseBuilderPage() {
   const [coverUrl, setCoverUrl] = useState("");
 
   // the form as it is now, and as the server sent it the last time we took the server's values
-  const form: BuilderForm = { title, slug, excerpt, description, categoryId, level, coverUrl, benefits, requirements, audience, materials, isPublic };
+  const form: BuilderForm = { title, slug, excerpt, description, categoryId, extraCats, level, coverUrl, benefits, requirements, audience, materials, isPublic };
   const applied = useRef<BuilderForm | null>(null);
   const setForm = (f: BuilderForm) => {
     setTitle(f.title);
@@ -113,6 +115,7 @@ export default function CourseBuilderPage() {
     setExcerpt(f.excerpt);
     setDescription(f.description);
     setCategoryId(f.categoryId);
+    setExtraCats(f.extraCats);
     setLevel(f.level);
     setCoverUrl(f.coverUrl);
     setBenefits(f.benefits);
@@ -156,6 +159,7 @@ export default function CourseBuilderPage() {
               excerpt: excerpt.trim() || null,
               description,
               category_id: categoryId || undefined,
+              ...(categoryId ? { category_ids: [categoryId, ...extraCats.split(",").filter((id) => id && id !== categoryId)].slice(0, 3) } : {}),
               level: level || null,
               cover_url: coverUrl.trim() || null,
             }
@@ -443,6 +447,36 @@ export default function CourseBuilderPage() {
                   </SelectContent>
                 </Select>
               </Field>
+              {/* A44: a course can be in 2 or 3 categories (the catalog shows it under each) */}
+              {categoryId ? (
+                <Field label="More categories (up to 2)" hint="The course also shows under these categories in the catalog.">
+                  <div className="flex flex-wrap gap-2">
+                    {(categories ?? [])
+                      .filter((c) => c.id !== categoryId)
+                      .map((c) => {
+                        const list = extraCats.split(",").filter((id) => id && id !== categoryId);
+                        const on = list.includes(c.id);
+                        const full = !on && list.length >= 2;
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            disabled={full}
+                            onClick={() => setExtraCats((on ? list.filter((x) => x !== c.id) : [...list, c.id]).join(","))}
+                            className={cn(
+                              "rounded-full border px-3 py-1 text-xs font-medium transition",
+                              on ? "border-brand-orange bg-brand-orange/10 text-brand-orange" : "hover:border-brand-navy/40",
+                              full && "cursor-not-allowed opacity-40"
+                            )}
+                          >
+                            {on ? "✓ " : ""}
+                            {decodeHtmlEntities(c.name)}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </Field>
+              ) : null}
               <Field label="Difficulty level">
                 <Select value={level} onValueChange={setLevel}>
                   <SelectTrigger>
@@ -576,6 +610,7 @@ type BuilderForm = {
   excerpt: string;
   description: string;
   categoryId: string;
+  extraCats: string;
   level: string;
   coverUrl: string;
   benefits: string;
@@ -584,7 +619,7 @@ type BuilderForm = {
   materials: string;
   isPublic: boolean;
 };
-const BASICS: (keyof BuilderForm)[] = ["title", "slug", "excerpt", "description", "categoryId", "level", "coverUrl"];
+const BASICS: (keyof BuilderForm)[] = ["title", "slug", "excerpt", "description", "categoryId", "extraCats", "level", "coverUrl"];
 const ADDITIONAL: (keyof BuilderForm)[] = ["benefits", "requirements", "audience", "materials", "isPublic"];
 
 function formFromCourse(course: Course): BuilderForm {
@@ -594,6 +629,11 @@ function formFromCourse(course: Course): BuilderForm {
     excerpt: course.excerpt ?? "",
     description: course.description ?? "",
     categoryId: course.category_id ?? "",
+    extraCats: (course.categories ?? [])
+      .filter((c) => c.id !== course.category_id)
+      .slice(0, 2)
+      .map((c) => c.id)
+      .join(","),
     level: course.level ?? "",
     coverUrl: course.cover_url ?? "",
     benefits: course.benefits ?? "",

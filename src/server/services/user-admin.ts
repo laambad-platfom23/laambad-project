@@ -1,5 +1,6 @@
 /** Admin user management: list, view, change role, (de)activate, set a password. (moved from misc.ts) */
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import { prisma, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 
@@ -41,6 +42,9 @@ export async function listUsers(page = 1, pageSize = 20, opts: { q?: string; rol
       phone: u.phone,
       avatar_url: u.avatarUrl,
       is_active: u.isActive,
+      // A44: why the account is off (e.g. the instructor 3-month rule) and since when
+      deactivated_reason: u.isActive ? null : u.deactivatedReason,
+      deactivated_at: u.isActive ? null : u.deactivatedAt?.toISOString() ?? null,
       role: u.role.slug,
       role_slug: u.role.slug,
       created_at: u.createdAt?.toISOString(),
@@ -65,6 +69,8 @@ export async function getUser(id: string) {
     phone: u.phone,
     avatar_url: u.avatarUrl,
     is_active: u.isActive,
+    deactivated_reason: u.isActive ? null : u.deactivatedReason,
+    deactivated_at: u.isActive ? null : u.deactivatedAt?.toISOString() ?? null,
     role: u.role.slug,
     role_slug: u.role.slug,
   };
@@ -78,8 +84,63 @@ export async function updateUserRole(id: string, roleSlug: string) {
 }
 
 export async function setUserActive(id: string, active: boolean) {
-  await prisma.user.update({ where: { id }, data: { isActive: active, updatedAt: now() } });
+  const t = now();
+  await prisma.user.update({
+    where: { id },
+    data: active
+      ? // A44: switched back on — the instructor activity rule starts a fresh 3 months
+        { isActive: true, deactivatedReason: null, deactivatedAt: null, activityClockFrom: t, updatedAt: t }
+      : { isActive: false, deactivatedReason: "admin", deactivatedAt: t, updatedAt: t },
+  });
+  // a switched-off account is signed out everywhere
+  if (!active) await prisma.session.deleteMany({ where: { userId: id } });
   return getUser(id);
+}
+
+/**
+ * A44 — the admin deletes a user for good. The person can no longer sign in and their personal details are
+ * erased (name, e-mail, phone, photo, passwords, passkeys, Google link, browser notifications, WhatsApp);
+ * payments, orders, enrolments and earnings stay in the books (accounting), under "Deleted user".
+ * The e-mail address becomes free, so the same person could sign up again as a new account.
+ */
+export async function deleteUser(adminId: string, id: string) {
+  if (id === adminId) throw Err.invalidInput("you cannot delete your own account");
+  const u = await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true, email: true } });
+  if (!u) throw Err.notFound("user not found");
+  const t = now();
+  const hash = await bcrypt.hash(randomBytes(24).toString("hex"), 10);
+  await prisma.$transaction([
+    prisma.session.deleteMany({ where: { userId: id } }),
+    prisma.userPasskey.deleteMany({ where: { userId: id } }),
+    prisma.pushSubscription.deleteMany({ where: { userId: id } }),
+    prisma.googleConnection.deleteMany({ where: { userId: id } }),
+    prisma.user.update({
+      where: { id },
+      data: {
+        name: "Deleted user",
+        email: `deleted-${id}@deleted.laambad.invalid`,
+        username: null,
+        phone: null,
+        address: null,
+        avatarUrl: null,
+        headline: null,
+        bio: null,
+        qualifications: null,
+        coverUrl: null,
+        whatsappPhone: null,
+        whatsappConsentAt: null,
+        password: hash,
+        passwordScheme: "bcrypt",
+        legacyPasswordHash: null,
+        isActive: false,
+        deactivatedReason: "deleted",
+        deactivatedAt: t,
+        deletedAt: t,
+        updatedAt: t,
+      },
+    }),
+  ]);
+  return { ok: true };
 }
 
 /**

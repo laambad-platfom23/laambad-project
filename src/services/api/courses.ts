@@ -59,6 +59,8 @@ export type CourseDetailsInput = {
   target_audience?: string | null;
   materials?: string | null;
   is_public?: boolean;
+  /** A44: up to 3 categories, the first is the main one */
+  category_ids?: string[];
 };
 
 export const coursesApi = {
@@ -67,6 +69,9 @@ export const coursesApi = {
     apiClient.get<PaginatedResponse<Course>>("/api/courses", {
       params: { page, page_size: pageSize },
     }),
+
+  /** A44: courses on sale right now (home page "Discounts"), biggest discount first. */
+  onSale: (limit = 8) => apiClient.get<{ data: Course[]; total: number }>("/api/courses/on-sale", { params: { limit } }),
 
   /** Categories with at least one published course (no auth). */
   publicCategories: () => apiClient.get<PublicCourseCategory[]>("/api/course-categories"),

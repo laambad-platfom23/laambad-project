@@ -120,6 +120,9 @@ const clean = (o: Record<string, unknown>) =>
 export const progressApi = {
   streakReport: () => apiClient.get<StreakReport>("/api/v1/me/streak-report"),
   myPlans: () => apiClient.get<MyPlans>("/api/v1/me/study-plan"),
+  /** A44: planned lessons by day over all my courses */
+  mySchedule: (params: { from?: string; to?: string; course?: string; status?: string; q?: string }) =>
+    apiClient.get<MySchedule>("/api/v1/me/schedule", { params }),
   coursePlan: (courseId: string) => apiClient.get<CoursePlan>(`/api/v1/courses/${courseId}/study-plan`),
   restartPlan: (courseId: string) => apiClient.post<CoursePlan>(`/api/v1/courses/${courseId}/study-plan/restart`),
   leaderboard: (q: { period: string; course?: string }) =>
@@ -134,3 +137,21 @@ export function shortDay(key: string, today?: string) {
   const sameYear = !today || today.slice(0, 4) === key.slice(0, 4);
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" });
 }
+
+/** A44: GET me/schedule */
+export type MySchedule = {
+  today: string;
+  from: string;
+  to: string;
+  status: "all" | "todo" | "done" | "overdue";
+  items: {
+    date: string;
+    course: { id: string; slug: string; title: string };
+    section: string;
+    lesson: { id: string; title: string; minutes: number | null };
+    done: boolean;
+  }[];
+  truncated: boolean;
+  counts: { planned: number; done: number; todo: number; overdue: number };
+  courses: { id: string; title: string }[];
+};

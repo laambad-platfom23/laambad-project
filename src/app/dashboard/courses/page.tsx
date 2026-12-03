@@ -76,6 +76,16 @@ export default function CoursesPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not change the status")),
   });
 
+  // A44: a suspended course can be deleted for good (the title is typed to confirm)
+  const deleteMut = useMutation({
+    mutationFn: (course: Course) => coursesApi.delete(course.id),
+    onSuccess: (_r, c) => {
+      toast.success(`"${c.title}" was deleted`);
+      queryClient.invalidateQueries({ queryKey: ["courses"] });
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not delete the course")),
+  });
+
   const courses = data?.data ?? [];
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -171,6 +181,14 @@ export default function CoursesPage() {
             statusMut.mutate({ course, status: s });
           }}
           onPricing={(c) => setPricingCourse(c)}
+          onDelete={(c) => {
+            const typed = globalThis.prompt(
+              `Delete "${c.title}" for good? It disappears from the dashboard and the catalog${c.enrollment_count ? ` (${c.enrollment_count} enrolled students lose it)` : ""}.
+
+Type DELETE to confirm.`
+            );
+            if (typed?.trim() === "DELETE") deleteMut.mutate(c);
+          }}
         />
       )}
 

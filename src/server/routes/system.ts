@@ -15,6 +15,7 @@ import * as resources from "@/server/services/resources";
 import * as earnings from "@/server/services/earnings";
 import * as channels from "@/server/channels";
 import * as storageStatus from "@/server/services/storage-status";
+import * as activity from "@/server/services/activity-digests";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -28,7 +29,20 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const earningsSync = dryRun ? null : await earnings.syncEarnings(true).catch(() => null);
     // A21: old page views / visits are removed (traffic analytics keeps 180 days of pages)
     const trafficPrune = dryRun ? null : await traffic.prune().catch(() => null);
-    return json({ ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune });
+    const started = Date.now();
+    const result = { ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune };
+    // A44: instructor 3-month rule, instructor weekly summary, student weekly / monthly progress
+    const instructorRule = await activity.runInstructorRule({ dryRun }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    const instructorWeekly = await activity.runInstructorWeekly({ dryRun }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    const deadline = started + 200_000; // stay inside the 300 s limit; the rest go out on the next run
+    const monthly = new Date().getUTCDate() <= 3;
+    let studentDigests: unknown = await activity
+      .runStudentDigests({ dryRun, period: monthly ? "month" : "week", deadline })
+      .catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    if (monthly && (studentDigests as { candidates?: number })?.candidates === 0 && Date.now() < deadline) {
+      studentDigests = await activity.runStudentDigests({ dryRun, period: "week", deadline }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    }
+    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests });
   }
 
   // uploads

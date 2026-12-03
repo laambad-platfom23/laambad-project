@@ -18,6 +18,7 @@ import { AboutTeaserSection } from "@/components/landing/about-teaser-section";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { CampaignPopup, CampaignSlider } from "@/components/landing/campaign-banners";
 import { TopStreaksSection } from "@/components/landing/top-streaks-section";
+import { OnSaleSection } from "@/components/landing/on-sale-section";
 import { Reveal } from "@/components/ui/reveal";
 import { cn } from "@/lib/utils";
 import { LAAMBAD_HERO_DESCRIPTION } from "@/lib/laambad-categories";
@@ -107,6 +108,9 @@ export default function LandingPage() {
 
       {/* the five learners with the longest running daily streak */}
       <TopStreaksSection />
+
+      {/* A44: courses with a discount right now (hidden when none) */}
+      <OnSaleSection />
 
       <CategoryPillarsSection />
 
