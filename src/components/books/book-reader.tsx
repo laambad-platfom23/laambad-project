@@ -94,7 +94,37 @@ async function pageText(pdf: PDFDocumentProxy, n: number, cache: Map<number, str
 }
 
 /** Speech engines cut long texts: read a page in sentence-sized pieces. */
-function chunks(text: string) {
+/**
+ * A41 — how natural a device voice sounds, for reading aloud in clear American English. Neural voices
+ * ("… Online (Natural)" in Edge, "Google US English" in Chrome, Enhanced / Premium / Siri on Apple) first;
+ * the old robotic ones last. -1 = not English.
+ */
+function voiceScore(v: SpeechSynthesisVoice) {
+  const n = v.name.toLowerCase();
+  const lang = v.lang.toLowerCase().replace("_", "-");
+  if (!lang.startsWith("en")) return -1;
+  let s = lang === "en-us" ? 50 : 20;
+  if (/natural|neural/.test(n)) s += 40;
+  if (/online/.test(n)) s += 15;
+  if (/google us english/.test(n)) s += 35;
+  if (/enhanced|premium|siri/.test(n)) s += 30;
+  if (/\b(aria|jenny|ava|samantha|guy|michelle|emma|andrew|brian|ana|christopher|eric|steffan|roger)\b/.test(n)) s += 10;
+  if (!v.localService) s += 5;
+  if (/compact|espeak|zira|david|mark|novelty|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|zarvox|albert|fred|junior|ralph|kathy/.test(n)) s -= 30;
+  return s;
+}
+function bestVoice(voices: SpeechSynthesisVoice[]) {
+  let best: SpeechSynthesisVoice | null = null;
+  for (const v of voices) if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v;
+  return best;
+}
+
+function chunks(raw: string) {
+  const text = raw
+    .replace(/(\w)-\s*\n\s*(\w)/g, "$1$2") // a word broken at the end of a line: "ener-\ngy"
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[•▪●◦■□►]/g, " ")
+    .replace(/[ \t]+/g, " ");
   const parts = text.replace(/\n+/g, " ").match(/[^.!?؟]+[.!?؟]*\s*/g) ?? [text];
   // a sentence longer than ~180 characters is cut at its commas, then at spaces
   const short: string[] = [];
@@ -1019,9 +1049,10 @@ function ListenBar({
   });
   const [rate, setRate] = useState<number>(() => {
     try {
-      return Number(localStorage.getItem("laambad-tts-rate")) || 1;
+      // A41: a little slower than normal by default — clear and easy to follow
+      return Number(localStorage.getItem("laambad-tts-rate")) || 0.9;
     } catch {
-      return 1;
+      return 0.9;
     }
   });
   const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
@@ -1067,21 +1098,22 @@ function ListenBar({
     };
   }, [supported]);
 
-  const sortedVoices = useMemo(
-    () => [...voices].sort((a, b) => (a.lang.startsWith("so") ? -1 : 0) - (b.lang.startsWith("so") ? -1 : 0) || a.lang.localeCompare(b.lang)),
-    [voices]
-  );
+  // A41: the most natural English voices first (then the rest by language)
+  const sortedVoices = useMemo(() => [...voices].sort((a, b) => voiceScore(b) - voiceScore(a) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)), [voices]);
+  const autoVoice = useMemo(() => bestVoice(voices), [voices]);
 
   /** one sentence; true = finished, false = interrupted (pause / stop / skip) */
   const speak = (text: string) =>
     new Promise<boolean>((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
-      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice);
+      // the voice the reader chose, else the most natural American English voice of the device
+      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice) ?? bestVoice(voicesRef.current);
       if (v) {
         u.voice = v;
         u.lang = v.lang;
-      }
+      } else u.lang = "en-US";
       u.rate = settings.current.rate;
+      u.pitch = 1;
       u.onend = () => resolve(true);
       u.onerror = (e) => resolve(!(e.error === "interrupted" || e.error === "canceled"));
       window.speechSynthesis.speak(u);
@@ -1118,7 +1150,12 @@ function ListenBar({
         setPos({ page: n, index: i, total: parts.length, text: parts[i] });
         const done = await speak(parts[i]);
         if (run.current !== my) return;
-        if (done) cursor.current = { page: n, index: i + 1 };
+        if (done) {
+          cursor.current = { page: n, index: i + 1 };
+          // a short breath between sentences, like a person reading
+          await new Promise((r) => setTimeout(r, 220));
+          if (run.current !== my) return;
+        }
       }
       if (run.current !== my) return;
       if (cursor.current.page === n) cursor.current = { page: n + 1, index: 0 };
@@ -1199,7 +1236,7 @@ function ListenBar({
                 (pos
                   ? pos.text
                   : state === "idle"
-                    ? `The device voice reads the book aloud from page ${page}.`
+                    ? `A natural voice reads the book aloud from page ${page}${autoVoice && !voice ? ` (${autoVoice.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*English.*$/, "")})` : ""}.`
                     : "…")}
             </p>
             {pos ? (
@@ -1229,16 +1266,17 @@ function ListenBar({
             </Button>
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <select value={rate} onChange={(e) => changeRate(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Speed">
-                {[0.75, 1, 1.25, 1.5, 1.75].map((r) => (
+                {[0.75, 0.9, 1, 1.25, 1.5, 1.75].map((r) => (
                   <option key={r} value={r}>
                     {r}×
                   </option>
                 ))}
               </select>
               <select value={voice} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
-                <option value="">Device voice</option>
+                <option value="">Best natural voice (auto)</option>
                 {sortedVoices.map((v) => (
                   <option key={v.voiceURI} value={v.voiceURI}>
+                    {voiceScore(v) >= 80 ? "★ " : ""}
                     {v.name} ({v.lang})
                   </option>
                 ))}

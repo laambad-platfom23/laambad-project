@@ -163,6 +163,8 @@ const TYPES = Object.keys(QUESTION_TYPE_LABEL) as QuestionType[];
 /** A22: the sections of an exam prep — a range of pages and how many questions of which kinds. */
 export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep; onChanged: () => void; onAddQuestion: (sectionId: string, page: number | null) => void }) {
   const [edit, setEdit] = useState<Partial<ExamSection> | null>(null);
+  // A41: "Write with AI" on a section without pages asks for the pages first, then writes at once
+  const [writeAfter, setWriteAfter] = useState(false);
   const save = useMutation({
     mutationFn: () => {
       const body = {
@@ -174,9 +176,12 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
       };
       return edit?.id ? examPrepApi.updateSection(edit.id, body) : examPrepApi.addSection(e.id, body);
     },
-    onSuccess: () => {
+    onSuccess: (r) => {
+      const id = r.data?.id ?? edit?.id;
       setEdit(null);
       onChanged();
+      if (writeAfter && id) gen.mutate(id);
+      setWriteAfter(false);
     },
     onError: (err) => toast.error(getApiErrorMessage(err, "Could not save the section")),
   });
@@ -221,9 +226,7 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
               ? "Add the reference book above first."
               : !e.book.has_file
                 ? "The reference book has no PDF yet — press “Upload another PDF” above."
-                : !x.page_from
-                  ? "Set this section's pages (pencil) so the AI knows what to read."
-                  : null;
+                : null;
           return (
             <div key={x.id} className="rounded-xl border p-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -237,19 +240,24 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!e.ai_available || !e.book?.has_file || !x.page_from || gen.isPending || x.questions >= x.question_count}
+                  disabled={!e.ai_available || !e.book?.has_file || gen.isPending || x.questions >= x.question_count}
                   title={
                     !e.ai_available
                       ? "AI question writing is not switched on yet"
                       : !e.book?.has_file
                         ? "Upload the book first"
                         : !x.page_from
-                          ? "Set the pages first"
+                          ? "Choose the pages the AI reads, then it writes the questions"
                           : x.questions >= x.question_count
                             ? "This section already has all its questions"
                             : "Claude reads these pages and writes up to 10 missing questions (about a minute)"
                   }
-                  onClick={() => gen.mutate(x.id)}
+                  onClick={() => {
+                    if (x.page_from) return gen.mutate(x.id);
+                    // no pages yet: open the section with suggested pages; Save writes the questions
+                    setWriteAfter(true);
+                    setEdit({ ...x, page_from: 1, page_to: pages ? Math.min(pages, 20) : 20 });
+                  }}
                 >
                   {gen.isPending && gen.variables === x.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-brand-orange" />}
                   {gen.isPending && gen.variables === x.id ? "Writing… (about a minute)" : "Write with AI"}
@@ -279,11 +287,22 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
           );
         })}
       </div>
-      <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
+      <Dialog
+        open={!!edit}
+        onOpenChange={(o) => {
+          if (!o) {
+            setEdit(null);
+            setWriteAfter(false);
+          }
+        }}
+      >
         <DialogContent className="max-w-md overflow-x-hidden [&>*]:min-w-0">
           <DialogHeader>
             <DialogTitle>{edit?.id ? "Edit section" : "New section"}</DialogTitle>
-            <DialogDescription>{pages ? `The book has ${pages} pages.` : "Set the pages once the book is uploaded."}</DialogDescription>
+            <DialogDescription>
+              {writeAfter ? "Which pages should the AI read for this section? Save, and it writes the questions. " : ""}
+              {pages ? `The book has ${pages} pages.` : "Set the pages once the book is uploaded."}
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -326,11 +345,17 @@ export function SectionsCard({ e, onChanged, onAddQuestion }: { e: StaffExamPrep
             </div>
           </div>
           <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setEdit(null)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setEdit(null);
+                setWriteAfter(false);
+              }}
+            >
               Cancel
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending || !edit?.title?.trim() || !(edit?.question_types ?? []).length}>
-              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save
+            <Button onClick={() => save.mutate()} disabled={save.isPending || !edit?.title?.trim() || !(edit?.question_types ?? []).length || (writeAfter && !edit?.page_from)}>
+              {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : writeAfter ? <Sparkles className="h-4 w-4" /> : null} {writeAfter ? "Save & write with AI" : "Save"}
             </Button>
           </div>
         </DialogContent>
