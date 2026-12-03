@@ -113,9 +113,25 @@ function voiceScore(v: SpeechSynthesisVoice) {
   if (/compact|espeak|zira|david|mark|novelty|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|trinoids|zarvox|albert|fred|junior|ralph|kathy/.test(n)) s -= 30;
   return s;
 }
+/** A42: only American ("us") and British ("gb") English voices are offered */
+function accentOf(v: SpeechSynthesisVoice): "us" | "gb" | null {
+  const lang = v.lang.toLowerCase().replace("_", "-");
+  return lang === "en-us" ? "us" : lang === "en-gb" ? "gb" : null;
+}
+/** "Microsoft Aria Online (Natural) - English (United States)" → "Aria (Natural)" */
+function voiceLabel(v: SpeechSynthesisVoice) {
+  return (
+    v.name
+      .replace(/^(Microsoft|Google)\s+/i, "")
+      .replace(/\s*-\s*English.*$/i, "")
+      .replace(/\s*Online\s*/i, " ")
+      .replace(/\s+/g, " ")
+      .trim() || v.name
+  );
+}
 function bestVoice(voices: SpeechSynthesisVoice[]) {
   let best: SpeechSynthesisVoice | null = null;
-  for (const v of voices) if (voiceScore(v) >= 0 && (!best || voiceScore(v) > voiceScore(best))) best = v;
+  for (const v of voices) if (accentOf(v) && (!best || voiceScore(v) > voiceScore(best))) best = v;
   return best;
 }
 
@@ -1050,9 +1066,10 @@ function ListenBar({
   const [rate, setRate] = useState<number>(() => {
     try {
       // A41: a little slower than normal by default — clear and easy to follow
-      return Number(localStorage.getItem("laambad-tts-rate")) || 0.9;
+      // A42: slow and clear by default (0.75×)
+      return Number(localStorage.getItem("laambad-tts-rate")) || 0.75;
     } catch {
-      return 0.9;
+      return 0.75;
     }
   });
   const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
@@ -1099,15 +1116,21 @@ function ListenBar({
   }, [supported]);
 
   // A41: the most natural English voices first (then the rest by language)
-  const sortedVoices = useMemo(() => [...voices].sort((a, b) => voiceScore(b) - voiceScore(a) || a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name)), [voices]);
-  const autoVoice = useMemo(() => bestVoice(voices), [voices]);
+  // A42: American and British English voices only
+  const sortedVoices = useMemo(
+    () => voices.filter((v) => accentOf(v)).sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name)),
+    [voices]
+  );
+  // the voice that will read: the reader's choice (American / British), else the best American one
+  const chosen = sortedVoices.find((v) => v.voiceURI === voice);
+  const current = chosen ?? bestVoice(voices);
 
   /** one sentence; true = finished, false = interrupted (pause / stop / skip) */
   const speak = (text: string) =>
     new Promise<boolean>((resolve) => {
       const u = new SpeechSynthesisUtterance(text);
       // the voice the reader chose, else the most natural American English voice of the device
-      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice) ?? bestVoice(voicesRef.current);
+      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice && accentOf(x)) ?? bestVoice(voicesRef.current);
       if (v) {
         u.voice = v;
         u.lang = v.lang;
@@ -1236,7 +1259,7 @@ function ListenBar({
                 (pos
                   ? pos.text
                   : state === "idle"
-                    ? `A natural voice reads the book aloud from page ${page}${autoVoice && !voice ? ` (${autoVoice.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*English.*$/, "")})` : ""}.`
+                    ? `A natural voice reads the book aloud from page ${page}${current ? ` (${voiceLabel(current)}, ${accentOf(current) === "gb" ? "British" : "American"})` : ""}.`
                     : "…")}
             </p>
             {pos ? (
@@ -1272,14 +1295,21 @@ function ListenBar({
                   </option>
                 ))}
               </select>
-              <select value={voice} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
-                <option value="">Best natural voice (auto)</option>
-                {sortedVoices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI}>
-                    {voiceScore(v) >= 80 ? "★ " : ""}
-                    {v.name} ({v.lang})
-                  </option>
-                ))}
+              <select value={chosen ? voice : ""} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                <option value="">Best American voice (auto)</option>
+                {(["us", "gb"] as const).map((a) => {
+                  const list = sortedVoices.filter((v) => accentOf(v) === a);
+                  return list.length ? (
+                    <optgroup key={a} label={a === "us" ? "American English" : "British English"}>
+                      {list.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {voiceScore(v) >= 80 ? "★ " : ""}
+                          {voiceLabel(v)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
               </select>
               <Button variant="ghost" size="icon" onClick={() => (halt(), onClose())} aria-label="Close">
                 <X className="h-4 w-4" />
