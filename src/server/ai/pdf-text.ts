@@ -9,6 +9,29 @@ import { readBookPdf } from "@/server/services/books";
 /** at most this many characters of book text go into one AI request (keeps free models inside their context) */
 export const MAX_TEXT = 60_000;
 
+/**
+ * pdf.js, loaded by Node at run time (bundling it for the server breaks its worker setup). In Node it runs a
+ * "fake worker" in the same thread; it would import pdf.worker.mjs by a path the Vercel file tracer cannot see
+ * (live 2026-12-03: "Cannot find module …/pdf.worker.mjs"). Importing the worker here makes the tracer ship it,
+ * and globalThis.pdfjsWorker tells pdf.js to use it without looking for the file.
+ */
+let pdfjsReady: Promise<typeof import("pdfjs-dist/legacy/build/pdf.mjs")> | null = null;
+function loadPdfjs() {
+  if (!pdfjsReady) {
+    pdfjsReady = (async () => {
+      // @ts-expect-error the worker build ships without type declarations
+      const worker: unknown = await import(/* webpackIgnore: true */ "pdfjs-dist/legacy/build/pdf.worker.mjs");
+      (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = worker;
+      const pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs") = await import(/* webpackIgnore: true */ "pdfjs-dist/legacy/build/pdf.mjs");
+      return pdfjs;
+    })().catch((e) => {
+      pdfjsReady = null;
+      throw e;
+    });
+  }
+  return pdfjsReady;
+}
+
 export async function pdfPageTexts(fileUrl: string, from: number, to: number) {
   let data: Uint8Array;
   try {
@@ -16,8 +39,7 @@ export async function pdfPageTexts(fileUrl: string, from: number, to: number) {
   } catch {
     throw new ApiError(502, "book_unreadable", "The book's PDF could not be read — upload it again.");
   }
-  // loaded by Node at run time, not bundled (bundling pdf.js for the server breaks its worker setup)
-  const pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs") = await import(/* webpackIgnore: true */ "pdfjs-dist/legacy/build/pdf.mjs");
+  const pdfjs = await loadPdfjs();
   const doc = await pdfjs.getDocument({ data, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
   try {
     const total = doc.numPages;

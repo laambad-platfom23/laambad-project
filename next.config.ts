@@ -42,7 +42,10 @@ const nextConfig: NextConfig = {
   eslint: { ignoreDuringBuilds: true },
   // A40: the server reads book text with pdf.js, loaded at run time from node_modules (server/ai/pdf-text.ts):
   // ship its files with the API function (the reader's own client import of pdf.js is unchanged)
-  outputFileTracingIncludes: { "/api/[...path]": ["./node_modules/pdfjs-dist/legacy/build/**", "./node_modules/pdfjs-dist/package.json"] },
+  outputFileTracingIncludes: {
+    "/api/[...path]": ["./node_modules/pdfjs-dist/legacy/build/**/*", "./node_modules/pdfjs-dist/package.json"],
+    "/api/**/*": ["./node_modules/pdfjs-dist/legacy/build/**/*"],
+  },
   compress: true,
   async redirects() {
     // A25: /help is the Help Center (FAQ + WhatsApp support)
