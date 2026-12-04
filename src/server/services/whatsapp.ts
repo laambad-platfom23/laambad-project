@@ -1,7 +1,8 @@
 /**
- * A2 — WhatsApp (consent-based). Nothing is sent automatically: the student opts in with a number in
- * Settings, and staff open a pre-filled chat (https://wa.me/<number>?text=…) from the admin page.
- * Students who did not opt in (or opted out) are never listed.
+ * A2 / A46 — WhatsApp reminders. A46: they are ON for every student and instructor who has a number (the
+ * WhatsApp number from Settings, else the phone of the profile) until the person turns them off in Settings
+ * (users.whatsapp_off_at). Staff can also open a pre-filled chat (https://wa.me/<number>?text=…).
+ * People who turned WhatsApp off are never messaged or listed.
  */
 import { prisma, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
@@ -22,16 +23,32 @@ export function normalizeWhatsappNumber(raw: string | null | undefined): string 
   return /^[1-9]\d{7,14}$/.test(d) ? d : null;
 }
 
+/** A46: the number WhatsApp messages go to — the WhatsApp number, else the profile phone (digits, E.164) */
+export function whatsappNumberOf(u: { whatsappPhone: string | null; phone: string | null }): string | null {
+  return u.whatsappPhone || normalizeWhatsappNumber(u.phone);
+}
+
+/** A46: who gets WhatsApp messages — not turned off, and a number to send to */
+export const WHATSAPP_ON = {
+  deletedAt: null,
+  isActive: true,
+  whatsappOffAt: null,
+  OR: [{ whatsappPhone: { not: null } }, { phone: { not: null } }],
+};
+
 export async function getMyWhatsapp(userId: string) {
   const u = await prisma.user.findFirst({
     where: { id: userId, deletedAt: null },
-    select: { whatsappPhone: true, whatsappConsentAt: true, phone: true },
+    select: { whatsappPhone: true, whatsappConsentAt: true, whatsappOffAt: true, phone: true },
   });
   if (!u) throw Err.notFound("user not found");
+  const number = whatsappNumberOf(u);
   return {
-    consent: !!u.whatsappConsentAt,
+    // on = not turned off and a usable number (automatic for everyone with a phone)
+    consent: !u.whatsappOffAt && !!number,
     consent_at: u.whatsappConsentAt?.toISOString() ?? null,
-    whatsapp_phone: u.whatsappPhone ? `+${u.whatsappPhone}` : null,
+    off_at: u.whatsappOffAt?.toISOString() ?? null,
+    whatsapp_phone: number ? `+${number}` : null,
     suggested_phone: u.phone ?? null,
   };
 }
@@ -40,14 +57,15 @@ export async function getMyWhatsapp(userId: string) {
 export async function setMyWhatsapp(userId: string, input: { consent?: boolean; whatsapp_phone?: string }) {
   const t = now();
   if (!input.consent) {
-    await prisma.user.update({ where: { id: userId }, data: { whatsappConsentAt: null, updatedAt: t } });
+    // A46: off until the person turns it on again
+    await prisma.user.update({ where: { id: userId }, data: { whatsappConsentAt: null, whatsappOffAt: t, updatedAt: t } });
     return getMyWhatsapp(userId);
   }
   const phone = normalizeWhatsappNumber(input.whatsapp_phone);
   if (!phone) throw Err.invalidInput("enter a valid WhatsApp number (e.g. 61 234 5678 or +44 …)");
   await prisma.user.update({
     where: { id: userId },
-    data: { whatsappPhone: phone, whatsappConsentAt: t, updatedAt: t },
+    data: { whatsappPhone: phone, whatsappConsentAt: t, whatsappOffAt: null, updatedAt: t },
   });
   return getMyWhatsapp(userId);
 }
@@ -81,16 +99,14 @@ export async function adminContacts(
 
   const users = await prisma.user.findMany({
     where: {
-      deletedAt: null,
-      isActive: true,
-      whatsappConsentAt: { not: null },
-      whatsappPhone: { not: null },
-      ...(q
-        ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { email: { contains: q, mode: "insensitive" } }] }
-        : {}),
+      // A46: everyone with WhatsApp on (a number, not turned off)
+      AND: [
+        WHATSAPP_ON,
+        ...(q ? [{ OR: [{ name: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }] }] : []),
+      ],
     },
-    select: { id: true, name: true, email: true, whatsappPhone: true, whatsappConsentAt: true },
-    orderBy: { whatsappConsentAt: "desc" },
+    select: { id: true, name: true, email: true, whatsappPhone: true, phone: true, whatsappConsentAt: true },
+    orderBy: { updatedAt: "desc" },
     take: 1000,
   });
   const ids = users.map((u) => u.id);
@@ -152,13 +168,13 @@ export async function adminContacts(
           user_id: u.id,
           name: u.name,
           email: u.email,
-          whatsapp_phone: `+${u.whatsappPhone}`,
+          whatsapp_phone: `+${whatsappNumberOf(u)}`,
           consent_at: u.whatsappConsentAt?.toISOString() ?? null,
           last_active_day: last,
           active_courses: courses.length,
           pending_payments: pend.length,
           message,
-          wa_link: waLink(u.whatsappPhone!, message),
+          wa_link: waLink(whatsappNumberOf(u)!, message),
         },
       };
     })

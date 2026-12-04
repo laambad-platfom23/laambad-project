@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { CodeLoginDialog } from "@/components/auth/code-login-dialog";
+import { KeyRound } from "lucide-react";
+import type { TokenResponse } from "@/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -53,6 +56,7 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
   const copy = AUDIENCE_COPY[audience];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -67,6 +71,17 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
         email: email.trim(),
         password,
       });
+      await finish(data);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, "Invalid credentials"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  /** after the tokens arrive (password or A46 e-mail code): check the role and go on */
+  const finish = async (data: TokenResponse) => {
+    {
       login(data.access_token || data.token, data.refresh_token);
       let profile;
       try {
@@ -95,10 +110,6 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
       toast.success(audience === "admin" ? "Welcome, administrator" : "Welcome, instructor");
       const next = safeNextPath(searchParams.get("next"));
       router.push(next ?? "/dashboard");
-    } catch (err: unknown) {
-      toast.error(getApiErrorMessage(err, "Invalid credentials"));
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -238,6 +249,11 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
               Sign in to dashboard
             </Button>
           </form>
+          {/* A46: sign in without a password — a 6-digit code by e-mail */}
+          <Button type="button" variant="outline" className="mt-3 h-11 w-full" onClick={() => setCodeOpen(true)} disabled={loading}>
+            <KeyRound className="mr-2 h-4 w-4" /> Sign in with a code (no password)
+          </Button>
+          <CodeLoginDialog open={codeOpen} onOpenChange={setCodeOpen} initialEmail={email} onTokens={(t) => finish(t)} />
 
           {audience === "instructor" ? (
             <Link

@@ -17,7 +17,7 @@ import { BadgeChip, BadgeLevels, type PublicBadge } from "@/components/landing/b
 import { useAuthStore } from "@/store/auth-store";
 import { cn, getInitials } from "@/lib/utils";
 
-type Row = { rank: number; name: string; avatar_url: string | null; points: number; lessons: number; active_days: number; streak: number; badge: PublicBadge | null };
+type Row = { rank: number; name: string; avatar_url: string | null; points: number; lessons: number; active_days: number; streak: number; pages?: number; exams?: number; badge: PublicBadge | null };
 type Board = { period: string; points: Record<string, number>; ranked: number; top: Row[] };
 const PERIODS = [
   { id: "week", label: "This week" },
@@ -97,6 +97,8 @@ export default function PublicLeaderboardPage() {
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <BadgeChip badge={r.badge} />
                         <span>{r.lessons} lessons</span>
+                        {r.pages ? <span>{r.pages} book pages</span> : null}
+                        {r.exams ? <span>{r.exams} exam practices</span> : null}
                         <span>{r.active_days} active days</span>
                         {r.streak ? (
                           <span className="inline-flex items-center gap-0.5 font-semibold text-brand-orange">
@@ -117,6 +119,8 @@ export default function PublicLeaderboardPage() {
           {p ? (
             <p className="text-center text-xs text-muted-foreground">
               Points: lesson finished {p.lesson} · minute watched {p.minute} · course completed {p.course} · active day {p.active_day} · each streak day {p.streak_day}
+              {p.book_page ? ` · book page read ${p.book_page}` : ""}
+              {p.exam_practice ? ` · exam prep practice ${p.exam_practice} (+${p.exam_passed ?? 0} if passed)` : ""}
             </p>
           ) : null}
 

@@ -79,13 +79,16 @@ export type LeaderRow = {
   courses: number;
   active_days: number;
   streak: number;
+  /** A46: book pages read and exam-prep practices in the period */
+  pages?: number;
+  exams?: number;
   /** A38: the learner's best streak badge */
   badge?: { title: string; icon: string; days: number } | null;
 };
 export type Leaderboard = {
   period: "week" | "month" | "all";
   course_id: string | null;
-  points: { lesson: number; minute: number; course: number; active_day: number; streak_day: number };
+  points: { lesson: number; minute: number; course: number; active_day: number; streak_day: number; book_page?: number; exam_practice?: number; exam_passed?: number };
   ranked: number;
   top: LeaderRow[];
   me: LeaderRow | null;

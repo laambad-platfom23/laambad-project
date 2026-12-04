@@ -29,8 +29,10 @@ export default function TakeExamPrepPage() {
   useEffect(() => {
     if (!detail.data || started.current) return;
     started.current = true;
+    // A46: ?unit=<section id> practises one unit; none = the whole exam
+    const unit = new URLSearchParams(window.location.search).get("unit");
     examPrepApi
-      .start(detail.data.id)
+      .start(detail.data.id, unit)
       .then((r) => setAttempt(r.data))
       .catch((e) => setError(getApiErrorMessage(e, "The exam could not be started")));
   }, [detail.data]);

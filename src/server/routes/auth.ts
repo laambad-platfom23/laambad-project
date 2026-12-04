@@ -32,6 +32,17 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     await auth.logout(body.refresh_token ?? "");
     return noContent();
   }
+  // A46: sign in without a password — request a code by e-mail, then sign in with it
+  if (path === "auth/login-code" && method === "POST") {
+    ipLimit(`login-code:${meta.ip}`, 15, 3_600_000);
+    const body = await readJson<{ email?: string }>(req);
+    return json(await auth.requestLoginCode({ email: body?.email ?? "", ip: meta.ip }));
+  }
+  if (path === "auth/login-code/verify" && method === "POST") {
+    ipLimit(`login-code-v:${meta.ip}`, 40, 3_600_000);
+    const body = await readJson<{ email?: string; code?: string }>(req);
+    return json(await auth.loginWithCode({ email: body?.email ?? "", code: body?.code ?? "", ip: meta.ip, userAgent: meta.userAgent }));
+  }
   // password reset by e-mail code (public; same answer whether or not the account exists)
   if (path === "auth/forgot-password" && method === "POST") {
     ipLimit(`forgot:${meta.ip}`, 10, 3_600_000);

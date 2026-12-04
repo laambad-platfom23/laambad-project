@@ -14,6 +14,8 @@ import { toast } from "sonner";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { passkeysApi } from "@/services/api/student-features";
 import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
+import { CodeLoginDialog } from "@/components/auth/code-login-dialog";
+import { KeyRound } from "lucide-react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -70,6 +72,8 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  // A46: sign in with an e-mailed code (no password)
+  const [codeOpen, setCodeOpen] = useState(false);
   const [passkeySupported, setPasskeySupported] = useState(false);
   useEffect(() => setPasskeySupported(browserSupportsWebAuthn()), []);
   // A17: back from Google with an error
@@ -328,6 +332,18 @@ export function LoginForm() {
 
               {/* A17: Google sign-in (an account with that e-mail, or a new student account) */}
               <ContinueWithGoogleButton next={searchParams.get("next")} className="mt-3 h-[48px] rounded-full" />
+
+              {/* A46: no password — a 6-digit code by e-mail */}
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setCodeOpen(true)}
+                disabled={loading}
+                className="mt-3 h-[48px] w-full rounded-full border-[#B8C4D0] text-[14px] font-semibold text-brand-navy dark:border-white/25 dark:text-white"
+              >
+                <KeyRound className="mr-2 h-4 w-4" /> Sign in with a code (no password)
+              </Button>
+              <CodeLoginDialog open={codeOpen} onOpenChange={setCodeOpen} initialEmail={email} onTokens={(t) => finishLogin(t)} />
 
               {passkeySupported ? (
                 <Button

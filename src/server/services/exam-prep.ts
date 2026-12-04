@@ -10,6 +10,7 @@
  * The answer key never leaves the server before an attempt is submitted.
  */
 import { aiProvider } from "@/server/ai/provider";
+import { recordLearningActivity } from "./learning";
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
@@ -58,6 +59,15 @@ async function hasAccess(user: AuthUser | null, e: NonNullable<ExamRow>) {
   return false;
 }
 
+/** A46: "one point per line" text → the points */
+function lines(v: string | null | undefined) {
+  return String(v ?? "")
+    .split(/\r?\n/)
+    .map((x) => x.replace(/^[\s•*–-]+/, "").trim())
+    .filter(Boolean)
+    .slice(0, 30);
+}
+
 function cardView(e: NonNullable<ExamRow>, extra: { questions: number; owned?: boolean; instructor?: string | null; types?: Record<string, number> }) {
   return {
     id: e.id,
@@ -72,6 +82,9 @@ function cardView(e: NonNullable<ExamRow>, extra: { questions: number; owned?: b
     currency: e.currency,
     time_limit_minutes: e.timeLimitMinutes,
     pass_percent: e.passPercent,
+    // A46: questions in one practice (null = all), and "What you'll practise"
+    questions_per_attempt: e.questionsPerAttempt,
+    highlights: lines(e.highlights),
     course_id: e.courseId,
     status: e.status,
     question_count: extra.questions,
@@ -142,9 +155,18 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
         where: { examId: e.id, userId: user.user_id, submittedAt: { not: null } },
         orderBy: { startedAt: "desc" },
         take: 10,
-        select: { id: true, percent: true, passed: true, score: true, maxScore: true, submittedAt: true },
+        select: { id: true, percent: true, passed: true, score: true, maxScore: true, submittedAt: true, sectionId: true },
       })
     : [];
+  // A46: the units (sections) with their number of questions — a student can practise one unit
+  const units = await prisma.examPrepSection.findMany({ where: { examId: e.id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+  const perUnit = new Map(
+    (await prisma.examPrepQuestion.groupBy({ by: ["sectionId"], where: { examId: e.id, deletedAt: null, sectionId: { not: null } }, _count: { _all: true } })).map((r) => [
+      r.sectionId as string,
+      r._count._all,
+    ])
+  );
+  const unitTitle = new Map(units.map((u) => [u.id, u.title]));
   const pending = user
     ? await prisma.examPrepPurchase.count({ where: { examId: e.id, userId: user.user_id, status: "pending" } })
     : 0;
@@ -153,11 +175,12 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
     has_access: access,
     enrolled: user ? (await prisma.examPrepPurchase.count({ where: { examId: e.id, userId: user.user_id, status: PAID } })) > 0 : false,
     book: e.bookId ? await bookRef(e.bookId) : null,
-    sections: (await prisma.examPrepSection.findMany({ where: { examId: e.id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] })).map((x) => ({
+    sections: units.map((x) => ({
       id: x.id,
       title: x.title,
       page_from: x.pageFrom,
       page_to: x.pageTo,
+      questions: perUnit.get(x.id) ?? 0,
     })),
     payment_pending: pending > 0,
     attempts: attempts.map((a) => ({
@@ -167,6 +190,7 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
       score: a.score,
       max_score: a.maxScore,
       submitted_at: a.submittedAt?.toISOString() ?? null,
+      unit: a.sectionId ? unitTitle.get(a.sectionId) ?? "Unit" : null,
     })),
   };
 }
@@ -294,23 +318,51 @@ function studentQuestion(q: NonNullable<QuestionRow>) {
   return base;
 }
 
-/** POST exam-preps/:id/attempts — start (questions without the answers) */
-export async function start(user: AuthUser, id: string) {
+/**
+ * POST exam-preps/:id/attempts {section_id?} — start (questions without the answers).
+ * A46: whole exam = all questions, or the "questions per attempt" number drawn at random each time;
+ * one unit (section_id) = that unit's questions only.
+ */
+export async function start(user: AuthUser, id: string, opts: { section_id?: unknown } = {}) {
   assertUuid(id, "exam prep not found");
   const e = await prisma.examPrep.findFirst({ where: { id, deletedAt: null } });
   if (!e || (e.status !== "published" && !isStaffOf(user, e))) throw Err.notFound("exam prep not found");
   if (!(await hasAccess(user, e))) throw new ApiError(402, "payment_required", "Buy this exam prep to take it.");
   if (!isStaffOf(user, e)) await enrollFree(user.user_id, e);
-  const qs = await prisma.examPrepQuestion.findMany({ where: { examId: id, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
-  if (!qs.length) throw Err.invalidInput("this exam prep has no questions yet");
-  const ordered = e.shuffleQuestions ? shuffle(qs) : qs;
+  const sectionId = opts.section_id ? String(opts.section_id) : null;
+  let unit: { id: string; title: string } | null = null;
+  if (sectionId) {
+    assertUuid(sectionId, "unit not found");
+    unit = await prisma.examPrepSection.findFirst({ where: { id: sectionId, examId: id, deletedAt: null }, select: { id: true, title: true } });
+    if (!unit) throw Err.notFound("unit not found");
+  }
+  const qs = await prisma.examPrepQuestion.findMany({
+    where: { examId: id, deletedAt: null, ...(unit ? { sectionId: unit.id } : {}) },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+  if (!qs.length) throw Err.invalidInput(unit ? "this unit has no questions yet" : "this exam prep has no questions yet");
+  let ordered = e.shuffleQuestions ? shuffle(qs) : qs;
+  // the whole exam can draw a set number of questions (a different mix each practice)
+  if (!unit && e.questionsPerAttempt && e.questionsPerAttempt < ordered.length) {
+    const picked = new Set(shuffle(qs).slice(0, e.questionsPerAttempt).map((q) => q.id));
+    ordered = ordered.filter((q) => picked.has(q.id));
+  }
   const t = now();
   const attempt = await prisma.examPrepAttempt.create({
-    data: { id: newId(), examId: id, userId: user.user_id, questionIds: ordered.map((q) => q.id), maxScore: qs.reduce((s, q) => s + q.points, 0), startedAt: t },
+    data: {
+      id: newId(),
+      examId: id,
+      userId: user.user_id,
+      sectionId: unit?.id ?? null,
+      questionIds: ordered.map((q) => q.id),
+      maxScore: ordered.reduce((s, q) => s + q.points, 0),
+      startedAt: t,
+    },
   });
   return {
     attempt_id: attempt.id,
-    title: e.title,
+    title: unit ? `${e.title} · ${unit.title}` : e.title,
+    unit: unit?.title ?? null,
     started_at: t.toISOString(),
     ends_at: e.timeLimitMinutes ? new Date(t.getTime() + e.timeLimitMinutes * 60_000).toISOString() : null,
     pass_percent: e.passPercent,
@@ -366,6 +418,8 @@ export async function submit(user: AuthUser, attemptId: string, input: { answers
     where: { id: a.id },
     data: { answers: kept as Prisma.InputJsonValue, score, maxScore: max, percent, passed: percent >= (e?.passPercent ?? 50), submittedAt: now() },
   });
+  // A46: practising an exam counts as a learning day (streak, badges) and gives leaderboard points
+  await recordLearningActivity(user.user_id);
   return review(user, attemptId);
 }
 
@@ -435,6 +489,15 @@ function cleanExam(input: Record<string, unknown>, isAdmin: boolean) {
   if (cover && !/^https:\/\//i.test(cover) && !cover.startsWith("/")) throw Err.invalidInput("the cover must be an uploaded image");
   const courseId = text(input.course_id, 40) || null;
   if (courseId) assertUuid(courseId, "course not found");
+  // A46: questions in one practice of the whole exam (empty = all of them)
+  const perRaw = input.questions_per_attempt == null || input.questions_per_attempt === "" ? null : Math.round(Number(input.questions_per_attempt));
+  if (perRaw != null && (!Number.isFinite(perRaw) || perRaw < 1 || perRaw > 500)) throw Err.invalidInput("questions per practice must be 1–500 (or empty for all)");
+  const highlights = (Array.isArray(input.highlights) ? input.highlights.map(String) : String(input.highlights ?? "").split(/\r?\n/))
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, 30)
+    .join("\n")
+    .slice(0, 6000);
   void isAdmin;
   return {
     title,
@@ -448,6 +511,8 @@ function cleanExam(input: Record<string, unknown>, isAdmin: boolean) {
     timeLimitMinutes: limit,
     passPercent: pass,
     shuffleQuestions: input.shuffle_questions === undefined ? true : !!input.shuffle_questions,
+    questionsPerAttempt: perRaw,
+    highlights: highlights || null,
   };
 }
 
@@ -603,6 +668,8 @@ function staffInputOf(e: NonNullable<ExamRow>) {
     time_limit_minutes: e.timeLimitMinutes,
     pass_percent: e.passPercent,
     shuffle_questions: e.shuffleQuestions,
+    questions_per_attempt: e.questionsPerAttempt,
+    highlights: e.highlights,
   };
 }
 

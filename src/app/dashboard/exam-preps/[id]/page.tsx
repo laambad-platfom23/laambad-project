@@ -262,6 +262,9 @@ function SettingsCard({ e, admin, onSaved }: { e: StaffExamPrep; admin: boolean;
     sale_price: major(e.sale_price),
     time_limit_minutes: e.time_limit_minutes ? String(e.time_limit_minutes) : "",
     pass_percent: String(e.pass_percent),
+    // A46
+    questions_per_attempt: e.questions_per_attempt ? String(e.questions_per_attempt) : "",
+    highlights: (e.highlights ?? []).join("\n"),
     shuffle_questions: e.shuffle_questions,
     course_id: e.course_id ?? "",
   });
@@ -287,6 +290,8 @@ function SettingsCard({ e, admin, onSaved }: { e: StaffExamPrep; admin: boolean;
         sale_price: f.is_free ? null : cents(f.sale_price),
         time_limit_minutes: f.time_limit_minutes.trim() ? Number(f.time_limit_minutes) : null,
         pass_percent: Number(f.pass_percent) || 50,
+        questions_per_attempt: f.questions_per_attempt.trim() ? Number(f.questions_per_attempt) : null,
+        highlights: f.highlights.trim() || null,
         shuffle_questions: f.shuffle_questions,
         course_id: f.course_id || null,
       }),
@@ -319,6 +324,10 @@ function SettingsCard({ e, admin, onSaved }: { e: StaffExamPrep; admin: boolean;
           <Label htmlFor="ep-d">Description</Label>
           <Textarea id="ep-d" rows={3} value={f.description} onChange={(ev) => set({ description: ev.target.value })} placeholder="What the exam covers and who it is for" />
         </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ep-hl">What you&apos;ll practise (one point per line)</Label>
+          <Textarea id="ep-hl" rows={3} value={f.highlights} onChange={(ev) => set({ highlights: ev.target.value })} placeholder={"Cells and genetics\nEcology\nPast-paper style questions"} />
+        </div>
         <div className="flex items-center gap-3 sm:col-span-2">
           <ExamCover url={f.cover_url} title={f.title} className="h-16 w-28 shrink-0 rounded-md object-cover" compact />
           <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={(ev) => ev.target.files?.[0] && upload(ev.target.files[0])} />
@@ -350,6 +359,10 @@ function SettingsCard({ e, admin, onSaved }: { e: StaffExamPrep; admin: boolean;
         <div className="space-y-1.5">
           <Label htmlFor="ep-tl">Time limit in minutes (empty = none)</Label>
           <Input id="ep-tl" inputMode="numeric" value={f.time_limit_minutes} onChange={(ev) => set({ time_limit_minutes: ev.target.value.replace(/[^0-9]/g, "").slice(0, 3) })} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ep-qpa">Questions per practice (empty = all)</Label>
+          <Input id="ep-qpa" inputMode="numeric" value={f.questions_per_attempt} onChange={(ev) => set({ questions_per_attempt: ev.target.value.replace(/[^0-9]/g, "").slice(0, 3) })} placeholder="All" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="ep-pp">Pass mark (%)</Label>

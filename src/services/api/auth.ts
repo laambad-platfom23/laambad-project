@@ -31,6 +31,10 @@ export const authApi = {
   resetPassword: (data: { email: string; code: string; password: string }) =>
     apiClient.post<{ ok: boolean }>("/api/auth/reset-password", data),
 
+  /** A46: sign in without a password — e-mail a 6-digit code, then sign in with it */
+  requestLoginCode: (email: string) => apiClient.post<{ ok: boolean; message: string; minutes: number }>("/api/auth/login-code", { email }),
+  loginWithCode: (email: string, code: string) => apiClient.post<TokenResponse>("/api/auth/login-code/verify", { email, code }),
+
   /** Signed-in user: e-mail a verification code. */
   sendVerificationCode: () =>
     apiClient.post<{ ok: boolean; already_verified: boolean }>("/api/v1/me/verify-email/send", {}),

@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
-import { resetPasswordMail, sendEmail, verifyEmailMail } from "@/server/email";
+import { loginCodeMail, resetPasswordMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
@@ -409,6 +409,47 @@ export async function resetPassword(input: { email: string; code: string; passwo
   // sign out everywhere
   await prisma.session.deleteMany({ where: { userId: user.id } });
   return { ok: true };
+}
+
+// ── A46: sign in without a password — a 6-digit code by e-mail ──
+const LOGIN_CODE_MINUTES = 10;
+
+/** POST auth/login-code {email} — the same answer whether or not the account exists */
+export async function requestLoginCode(input: { email: string; ip: string }) {
+  const email = String(input.email ?? "").trim().toLowerCase().slice(0, 255);
+  const generic = { ok: true, message: "If an account exists for this e-mail, we sent a sign-in code to it.", minutes: LOGIN_CODE_MINUTES };
+  if (!email.includes("@")) throw Err.invalidInput("enter your e-mail address");
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
+    select: { id: true, name: true, email: true },
+  });
+  if (!user) return generic;
+  const issued = await issueEmailCode(user.id, "login", LOGIN_CODE_MINUTES, input.ip);
+  if (!issued.ok) {
+    if (issued.reason === "cooldown") throw codeLimitError(issued); // the person just asked: tell them to wait a moment
+    return generic;
+  }
+  const sent = await sendEmail(loginCodeMail({ to: user.email, name: user.name, code: issued.code, minutes: LOGIN_CODE_MINUTES }));
+  if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
+  return generic;
+}
+
+/** POST auth/login-code/verify {email, code} — signs in (the code reached the inbox, so the e-mail is confirmed) */
+export async function loginWithCode(input: { email: string; code: string; ip: string; userAgent: string }) {
+  const email = String(input.email ?? "").trim().toLowerCase();
+  const invalid = () => new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" }, deletedAt: null },
+    select: { id: true, isActive: true },
+  });
+  if (!user) throw invalid();
+  if (!(await consumeEmailCode(user.id, "login", input.code))) {
+    await recordLogin({ userId: user.id, email, method: "code", success: false, ip: input.ip, userAgent: input.userAgent });
+    throw invalid();
+  }
+  if (!user.isActive) throw Err.accountDisabled();
+  await markEmailVerified(user.id);
+  return loginVerifiedUser(user.id, input.ip, input.userAgent, "code");
 }
 
 export async function sendVerificationCode(userId: string, ip?: string) {

@@ -11,6 +11,7 @@
  * (Notification settings). WhatsApp messages are claimed in email_log first, so none is sent twice.
  */
 import { after } from "next/server";
+import { WHATSAPP_ON, whatsappNumberOf } from "@/server/services/whatsapp";
 import { createECDH, createCipheriv, createPrivateKey, hkdfSync, randomBytes, sign } from "node:crypto";
 import { prisma, newId } from "@/lib/db";
 import { channelOn, WHATSAPP_KINDS } from "@/server/notification-rules";
@@ -60,10 +61,15 @@ async function sendWhatsapp(phone: string, ev: ChannelEvent) {
 
 async function whatsappTo(userIds: string[], ev: ChannelEvent) {
   if (!whatsappConfigured() || !WHATSAPP_KINDS.has(ev.kind) || !(await channelOn(ev.kind, "whatsapp"))) return 0;
-  const users = await prisma.user.findMany({
-    where: { id: { in: userIds.slice(0, 3000) }, deletedAt: null, isActive: true, whatsappConsentAt: { not: null }, whatsappPhone: { not: null } },
-    select: { id: true, whatsappPhone: true },
-  });
+  // A46: everyone with a number who did not turn WhatsApp off
+  const users = (
+    await prisma.user.findMany({
+      where: { id: { in: userIds.slice(0, 3000) }, ...WHATSAPP_ON },
+      select: { id: true, whatsappPhone: true, phone: true },
+    })
+  )
+    .map((u) => ({ id: u.id, number: whatsappNumberOf(u) }))
+    .filter((u): u is { id: string; number: string } => !!u.number);
   let sent = 0;
   const queue = [...users];
   const worker = async () => {
@@ -76,7 +82,7 @@ async function whatsappTo(userIds: string[], ev: ChannelEvent) {
         continue;
       }
       try {
-        await sendWhatsapp(u.whatsappPhone!, ev);
+        await sendWhatsapp(u.number, ev);
         sent++;
         await prisma.emailLog.update({ where: { id: logId }, data: { ok: true } }).catch(() => undefined);
       } catch (e) {

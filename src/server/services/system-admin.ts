@@ -200,7 +200,7 @@ export async function notificationCenter(user: AuthUser, q: URLSearchParams) {
     prisma.notification.count({ where: { createdAt: { gte: since30 } } }),
     prisma.notification.count({ where: { createdAt: { gte: since30 }, readAt: null } }),
     prisma.notification.groupBy({ by: ["type"], where: { createdAt: { gte: since30 } }, _count: { _all: true }, orderBy: { _count: { type: "desc" } }, take: 12 }),
-    prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE deleted_at IS NULL AND whatsapp_consent_at IS NOT NULL`.catch(() => [{ n: 0 }]),
+    prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM users WHERE deleted_at IS NULL AND is_active AND whatsapp_off_at IS NULL AND (whatsapp_phone IS NOT NULL OR phone IS NOT NULL)`.catch(() => [{ n: 0 }]),
   ]);
   return {
     summary: {

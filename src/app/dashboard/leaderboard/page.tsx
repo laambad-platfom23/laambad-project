@@ -130,6 +130,9 @@ export default function LeaderboardPage() {
               <span>Course completed: {data.points.course}</span>
               <span>Learning day (session): {data.points.active_day}</span>
               <span>Each day of your current streak: {data.points.streak_day}</span>
+              {/* A46 */}
+              {data.points.book_page ? <span>Book page read: {data.points.book_page}</span> : null}
+              {data.points.exam_practice ? <span>Exam prep practice: {data.points.exam_practice} (+{data.points.exam_passed ?? 0} if passed)</span> : null}
             </CardContent>
           </Card>
         </>

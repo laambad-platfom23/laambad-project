@@ -36,6 +36,8 @@ model User {
   deactivatedAt       DateTime? @map("deactivated_at") @db.Timestamptz()
   /// A44: the instructor 3-month activity rule counts from here (go-live, or the admin's re-activation)
   activityClockFrom   DateTime? @map("activity_clock_from") @db.Timestamptz()
+  /// A46: WhatsApp reminders are on until the person turns them off (when)
+  whatsappOffAt       DateTime? @map("whatsapp_off_at") @db.Timestamptz()
   /// A2: WhatsApp reminders only with consent (null = no consent)
   whatsappPhone       String?   @map("whatsapp_phone") @db.VarChar(30)
   whatsappConsentAt   DateTime? @map("whatsapp_consent_at") @db.Timestamptz()
@@ -1562,6 +1564,10 @@ model ExamPrep {
   timeLimitMinutes Int?      @map("time_limit_minutes")
   passPercent      Int       @default(50) @map("pass_percent")
   shuffleQuestions Boolean   @default(true) @map("shuffle_questions")
+  /// A46: questions drawn for one practice (null = all)
+  questionsPerAttempt Int?  @map("questions_per_attempt")
+  /// A46: "What you'll practise" — one point per line
+  highlights       String?   @db.Text
   status           String    @default("draft") @db.VarChar(16)
   reviewNote       String?   @map("review_note") @db.Text
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
@@ -1625,6 +1631,8 @@ model ExamPrepAttempt {
   examId      String    @map("exam_id") @db.Uuid
   userId      String    @map("user_id") @db.Uuid
   questionIds String[]  @default([]) @map("question_ids") @db.Uuid
+  /// A46: practice of one unit (section); null = the whole exam
+  sectionId   String?   @map("section_id") @db.Uuid
   answers     Json?
   score       Int       @default(0)
   maxScore    Int       @default(0) @map("max_score")
@@ -1905,4 +1913,17 @@ model UserBadge {
   @@unique([userId, badgeId], map: "user_badges_user_badge_uq")
   @@index([userId, earnedAt(sort: Desc)], map: "user_badges_user_idx")
   @@map("user_badges")
+}
+
+/// A46: pages read in the book reader per person, book and day (streak + leaderboard)
+model BookReadingLog {
+  userId    String   @map("user_id") @db.Uuid
+  bookId    String   @map("book_id") @db.Uuid
+  day       DateTime @db.Date
+  pages     Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+
+  @@id([userId, bookId, day])
+  @@index([day])
+  @@map("book_reading_log")
 }

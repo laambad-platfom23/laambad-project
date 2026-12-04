@@ -21,7 +21,8 @@ import { addDays, dayStart, learningDayKey, streak } from "./learning";
 import { myPlans } from "./study-plan";
 import { topBadges } from "./badges";
 
-export const POINTS = { lesson: 10, minute: 1, course: 50, active_day: 5, streak_day: 5 } as const;
+// A46: book pages read and exam-prep practices count too
+export const POINTS = { lesson: 10, minute: 1, course: 50, active_day: 5, streak_day: 5, book_page: 2, exam_practice: 15, exam_passed: 10 } as const;
 export type Period = "week" | "month" | "all";
 
 const isStaff = (u: AuthUser) => u.role === "admin" || u.role === "instructor";
@@ -77,6 +78,8 @@ type BoardRow = {
   courses: number;
   active_days: number;
   streak: number;
+  pages: number;
+  exams: number;
   points: number;
   rank: number;
   total: number;
@@ -144,22 +147,40 @@ async function rankRows(period: Period, courseId: string | null, meId: string, l
         SELECT user_id, count(*) AS len FROM sd GROUP BY user_id, grp HAVING max(day) >= ${today}::date - 1
       ) runs GROUP BY user_id
     ),
+    bk AS (
+      SELECT br.user_id, sum(br.pages)::int AS pages
+      FROM book_reading_log br JOIN students st ON st.id = br.user_id
+      WHERE br.day >= ${since}::date ${courseId ? Prisma.sql`AND false` : Prisma.empty}
+      GROUP BY br.user_id
+    ),
+    ex AS (
+      SELECT a.user_id, count(*)::int AS exams, count(*) FILTER (WHERE a.passed)::int AS passed
+      FROM exam_prep_attempts a JOIN students st ON st.id = a.user_id
+      WHERE a.submitted_at >= ${sinceAt} ${courseId ? Prisma.sql`AND false` : Prisma.empty}
+      GROUP BY a.user_id
+    ),
     scored AS (
       SELECT s.id, s.name, s.avatar_url,
         COALESCE(lp.lessons, 0)::int AS lessons,
         floor(COALESCE(lp.seconds, 0) / 60)::int AS minutes,
         COALESCE(cc.courses, 0)::int AS courses,
         COALESCE(ad.days, 0)::int AS active_days,
-        COALESCE(sk.len, 0)::int AS streak
+        COALESCE(sk.len, 0)::int AS streak,
+        COALESCE(bk.pages, 0)::int AS pages,
+        COALESCE(ex.exams, 0)::int AS exams,
+        COALESCE(ex.passed, 0)::int AS exams_passed
       FROM students s
       LEFT JOIN lp ON lp.user_id = s.id
       LEFT JOIN cc ON cc.user_id = s.id
       LEFT JOIN ad ON ad.user_id = s.id
       LEFT JOIN sk ON sk.user_id = s.id
+      LEFT JOIN bk ON bk.user_id = s.id
+      LEFT JOIN ex ON ex.user_id = s.id
     ),
     pts AS (
       SELECT *, (lessons * ${POINTS.lesson} + minutes * ${POINTS.minute} + courses * ${POINTS.course}
-                 + active_days * ${POINTS.active_day} + streak * ${POINTS.streak_day})::int AS points
+                 + active_days * ${POINTS.active_day} + streak * ${POINTS.streak_day}
+                 + pages * ${POINTS.book_page} + exams * ${POINTS.exam_practice} + exams_passed * ${POINTS.exam_passed})::int AS points
       FROM scored
     ),
     ranked AS (
@@ -202,6 +223,8 @@ export async function leaderboard(user: AuthUser, opts: { period?: string | null
     courses: r.courses,
     active_days: r.active_days,
     streak: r.streak,
+    pages: r.pages,
+    exams: r.exams,
   });
   const top = rows.filter((r) => r.rank <= 50).map(view);
   const mine = rows.find((r) => r.id === user.user_id);
@@ -493,6 +516,8 @@ export async function publicLeaderboard(periodIn: string | null) {
         lessons: r.lessons,
         active_days: r.active_days,
         streak: r.streak,
+        pages: r.pages,
+        exams: r.exams,
         badge: badges.get(r.id) ?? null,
       })),
     };

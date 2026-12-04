@@ -7,6 +7,7 @@
  *   a free book — i.e. they opened it). Everyone can read the reviews of a published book.
  */
 import { prisma, newId, now } from "@/lib/db";
+import { dayKeyToDate, learningDayKey, recordLearningActivity } from "./learning";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid, isUuid } from "@/lib/uuid";
@@ -57,11 +58,30 @@ export async function saveProgress(user: AuthUser, bookId: string, input: { last
       .slice(0, 500);
   }
   const t = now();
+  // A46: pages read forward today count for the streak, badges and the leaderboard
+  const before = last
+    ? await prisma.bookProgress.findUnique({ where: { userId_bookId: { userId: user.user_id, bookId: b.id } }, select: { lastPage: true } })
+    : null;
   const p = await prisma.bookProgress.upsert({
     where: { userId_bookId: { userId: user.user_id, bookId: b.id } },
     create: { userId: user.user_id, bookId: b.id, lastPage: last ?? 1, pageCount, bookmarks: bookmarks ?? [], createdAt: t, updatedAt: t },
     update: { ...(last ? { lastPage: last } : {}), ...(pageCount ? { pageCount } : {}), ...(bookmarks ? { bookmarks } : {}), updatedAt: t },
   });
+  if (last) {
+    // forward reading only, at most 30 pages per save (jumping to the end is not reading)
+    const read = Math.min(30, Math.max(0, last - (before?.lastPage ?? 1)) + (before ? 0 : 1));
+    if (read > 0) {
+      const day = dayKeyToDate(learningDayKey(t));
+      await prisma.bookReadingLog
+        .upsert({
+          where: { userId_bookId_day: { userId: user.user_id, bookId: b.id, day } },
+          create: { userId: user.user_id, bookId: b.id, day, pages: read, updatedAt: t },
+          update: { pages: { increment: read }, updatedAt: t },
+        })
+        .catch((e) => console.error("[books] reading log:", (e as Error).message));
+      await recordLearningActivity(user.user_id, t);
+    }
+  }
   // the first reader of a book tells us how many pages it has (shown on the book page)
   if (!b.pageCount && pageCount) {
     await prisma.book.updateMany({ where: { id: b.id, pageCount: null }, data: { pageCount } });

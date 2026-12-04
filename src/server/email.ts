@@ -205,6 +205,23 @@ ${codeBlock(input.code)}
   };
 }
 
+/** A46: the 6-digit code to sign in without a password */
+export function loginCodeMail(input: { to: string; name: string; code: string; minutes: number }): Mail {
+  const hi = input.name ? `Hi ${esc(input.name)},` : "Hi,";
+  return {
+    to: input.to,
+    subject: `${input.code} is your Laambad sign-in code`,
+    html: layout(
+      "Sign in to Laambad",
+      `<p style="margin:0 0 8px;line-height:1.5">${hi}</p>
+<p style="margin:0;line-height:1.5">Enter this code on Laambad to sign in (no password needed):</p>
+${codeBlock(input.code)}
+<p style="margin:0;font-size:13px;color:#64748b;line-height:1.5">The code expires in ${input.minutes} minutes and works once. If you did not ask for it, ignore this e-mail — nobody can sign in without the code.</p>`
+    ),
+    text: `${input.name ? `Hi ${input.name},` : "Hi,"}${"\n\n"}Your Laambad sign-in code: ${input.code}${"\n\n"}It expires in ${input.minutes} minutes. If you did not ask for it, ignore this e-mail.`,
+  };
+}
+
 /**
  * A4: a general notice (enrolment, payment, certificate, book, reminder) with one button.
  * Every value is escaped; links are built by the server.

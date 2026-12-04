@@ -23,6 +23,9 @@ export type ExamPrepCard = {
   currency: string;
   time_limit_minutes: number | null;
   pass_percent: number;
+  /** A46: questions in one whole-exam practice (null = all) and "What you'll practise" */
+  questions_per_attempt?: number | null;
+  highlights?: string[];
   course_id: string | null;
   status: "draft" | "pending" | "published" | "rejected";
   question_count: number;
@@ -49,9 +52,9 @@ export type ExamPrepDetail = ExamPrepCard & {
   has_access: boolean;
   enrolled: boolean;
   book: BookRef | null;
-  sections: { id: string; title: string; page_from: number | null; page_to: number | null }[];
+  sections: { id: string; title: string; page_from: number | null; page_to: number | null; questions?: number }[];
   payment_pending: boolean;
-  attempts: { id: string; percent: number; passed: boolean; score: number; max_score: number; submitted_at: string | null }[];
+  attempts: { id: string; percent: number; passed: boolean; score: number; max_score: number; submitted_at: string | null; unit?: string | null }[];
 };
 
 export type StudentQuestion = {
@@ -69,6 +72,8 @@ export type StudentQuestion = {
 export type StartedAttempt = {
   attempt_id: string;
   title: string;
+  /** A46: the unit practised (null = whole exam) */
+  unit?: string | null;
   started_at: string;
   ends_at: string | null;
   pass_percent: number;
@@ -152,6 +157,9 @@ export type ExamPrepInput = {
   pass_percent?: number;
   shuffle_questions?: boolean;
   book_id?: string | null;
+  /** A46 */
+  questions_per_attempt?: number | null;
+  highlights?: string | null;
 };
 
 export type QuestionInput = { type: QuestionType; prompt: string; data: QuestionData; explanation?: string | null; points?: number; section_id?: string | null; ref_page?: number | null };
@@ -170,7 +178,8 @@ export const examPrepApi = {
   /** A24: the AI writes the section's questions from the book pages (takes up to ~2 minutes) */
   generateSection: (sid: string) =>
     apiClient.post<{ ok: true; created: number; skipped: number; requested: number }>(`/api/v1/staff/exam-prep-sections/${sid}/generate`, {}, { timeout: 300_000 }),
-  start: (id: string) => apiClient.post<StartedAttempt>(`/api/v1/exam-preps/${id}/attempts`, {}),
+  /** A46: sectionId = practise one unit; none = the whole exam */
+  start: (id: string, sectionId?: string | null) => apiClient.post<StartedAttempt>(`/api/v1/exam-preps/${id}/attempts`, sectionId ? { section_id: sectionId } : {}),
   submit: (attemptId: string, answers: Record<string, unknown>) => apiClient.post<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}/submit`, { answers }),
   result: (attemptId: string) => apiClient.get<AttemptResult>(`/api/v1/exam-prep-attempts/${attemptId}`),
 

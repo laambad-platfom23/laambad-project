@@ -83,7 +83,16 @@ export default function ExamPrepPage() {
             {e.instructor_name ? <p className="mt-1 text-sm text-muted-foreground">by {e.instructor_name}</p> : null}
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
-            <Fact icon={ListChecks} text={`${e.question_count} questions`} />
+            {/* A46: a whole-exam practice can draw part of the questions */}
+            <Fact
+              icon={ListChecks}
+              text={
+                e.questions_per_attempt && e.questions_per_attempt < e.question_count
+                  ? `${e.questions_per_attempt} questions per practice (from ${e.question_count})`
+                  : `${e.question_count} questions`
+              }
+            />
+            {e.sections.length ? <Fact icon={Layers} text={`${e.sections.length} units — practise one at a time`} /> : null}
             <Fact icon={Clock} text={e.time_limit_minutes ? `${e.time_limit_minutes} minutes` : "No time limit"} />
             <Fact icon={Target} text={`Pass mark ${e.pass_percent}%`} />
           </div>
@@ -97,6 +106,20 @@ export default function ExamPrepPage() {
             </div>
           ) : null}
           {e.description ? <p className="whitespace-pre-line leading-relaxed text-muted-foreground">{e.description}</p> : null}
+
+          {/* A46: "What you'll practise" */}
+          {e.highlights?.length ? (
+            <section className="rounded-xl border bg-card p-4">
+              <h2 className="text-lg font-semibold">What you&apos;ll practise</h2>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {e.highlights.map((h) => (
+                  <li key={h} className="flex items-start gap-2 text-sm">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" /> {h}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
           {e.book ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/30 p-3">
@@ -124,10 +147,17 @@ export default function ExamPrepPage() {
               </h2>
               <ol className="divide-y rounded-xl border">
                 {e.sections.map((x, k) => (
-                  <li key={x.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                  <li key={x.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-xs font-bold text-brand-orange">{k + 1}</span>
                     <span className="min-w-0 flex-1 truncate">{x.title}</span>
                     {x.page_from ? <span className="shrink-0 text-xs text-muted-foreground">pages {x.page_from}–{x.page_to ?? x.page_from}</span> : null}
+                    <span className="shrink-0 text-xs text-muted-foreground">{x.questions ?? 0} {(x.questions ?? 0) === 1 ? "question" : "questions"}</span>
+                    {/* A46: practise this unit only */}
+                    {e.has_access && user && (x.questions ?? 0) > 0 ? (
+                      <Button size="sm" variant="outline" className="h-8" onClick={() => router.push(`${nextHref}/take?unit=${x.id}`)}>
+                        <Play className="mr-1 h-3.5 w-3.5" /> Practise unit
+                      </Button>
+                    ) : null}
                   </li>
                 ))}
               </ol>
@@ -141,7 +171,10 @@ export default function ExamPrepPage() {
                 {e.attempts.map((a) => (
                   <Link key={a.id} href={`/exam-prep/result/${a.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-muted/50">
                     {a.passed ? <CheckCircle2 className="h-5 w-5 text-success" /> : <XCircle className="h-5 w-5 text-destructive" />}
-                    <span className="flex-1">{a.submitted_at ? new Date(a.submitted_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}</span>
+                    <span className="flex-1">
+                      {a.submitted_at ? new Date(a.submitted_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }) : ""}
+                      <span className="ml-2 text-xs text-muted-foreground">{a.unit ? `Unit: ${a.unit}` : "Whole exam"}</span>
+                    </span>
                     <span className="font-semibold tabular-nums">
                       {a.percent}% <span className="font-normal text-muted-foreground">({a.score}/{a.max_score})</span>
                     </span>
@@ -166,7 +199,7 @@ export default function ExamPrepPage() {
                   </Button>
                 ) : user ? (
                   <Button className="h-11 w-full bg-brand text-base font-bold text-white hover:bg-brand-hover" onClick={() => router.push(`${nextHref}/take`)}>
-                    <Play className="mr-2 h-4 w-4" /> {e.attempts.length ? "Try again" : "Start the exam"}
+                    <Play className="mr-2 h-4 w-4" /> {e.sections.length ? "Practise the whole exam" : e.attempts.length ? "Try again" : "Start the exam"}
                   </Button>
                 ) : (
                   <Button asChild className="h-11 w-full bg-brand font-bold text-white hover:bg-brand-hover">

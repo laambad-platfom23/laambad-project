@@ -54,7 +54,9 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^exam-preps\/[^/]+\/attempts$/) && method === "POST") {
     const user = await requireAuth(req);
-    return json(await examPrep.start(user, v1.split("/")[1]), 201);
+    // A46: {section_id} = practise one unit; none = the whole exam
+    const body = await readJson<{ section_id?: string }>(req).catch(() => null);
+    return json(await examPrep.start(user, v1.split("/")[1], body ?? {}), 201);
   }
   if (v1.match(/^exam-prep-attempts\/[^/]+\/submit$/) && method === "POST") {
     const user = await requireAuth(req);

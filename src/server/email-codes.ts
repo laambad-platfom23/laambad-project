@@ -9,7 +9,7 @@ import { prisma, newId } from "@/lib/db";
  * and dies after 5 wrong guesses; a new code cancels the previous ones; max 3 codes per hour and
  * one per minute per user and purpose.
  */
-export type CodePurpose = "reset_password" | "verify_email";
+export type CodePurpose = "reset_password" | "verify_email" | "login";
 
 const MAX_ATTEMPTS = 5;
 const MAX_PER_HOUR = 3;
