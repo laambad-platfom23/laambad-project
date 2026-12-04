@@ -9,7 +9,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { isUuid } from "@/lib/uuid";
-import { OPEN_ENROLLMENT, enrollmentsByMonth, learnerCount } from "@/server/audience";
+import { enrollmentCount, enrollmentsByMonth, learnerCount } from "@/server/audience";
 import { DONE, syncEarnings } from "@/server/services/earnings";
 import { apiEnrollmentStatus, apiPaymentStatus } from "@/server/enrollment-status";
 
@@ -217,7 +217,8 @@ export async function instructorStats(user: AuthUser) {
   const mine = { deletedAt: null, instructorId: user.user_id };
   const [learners, published, totalCourses, attempts, toGrade] = await Promise.all([
     // A21: learners = students with an open course of this instructor (server/audience.ts)
-    learnerCount({ instructorId: user.user_id }).then((n) => [{ n }]),
+    // A47: the dashboard card "Enrollments" = every enrollment in my courses
+    enrollmentCount({ instructorId: user.user_id }).then((n) => [{ n }]),
     prisma.course.count({ where: { ...mine, status: "published" } }),
     prisma.course.count({ where: mine }),
     prisma.quizAttempt.count({ where: { deletedAt: null, finishedAt: { not: null }, quiz: { deletedAt: null, course: mine } } }),
@@ -263,8 +264,9 @@ export async function instructorStats(user: AuthUser) {
     prisma.lessonQuestion.count({ where: { deletedAt: null, answeredAt: null, course: mine } }),
     prisma.$queryRaw<{ id: string; title: string; slug: string; learners: number; sales: number }[]>`
       SELECT c.id, c.title, c.slug,
-        (SELECT count(DISTINCT e.user_id)::int FROM enrollments e JOIN users u ON u.id = e.user_id
-          WHERE e.course_id = c.id AND ${OPEN_ENROLLMENT} AND u.role_id IN (SELECT id FROM roles WHERE slug = 'user')) AS learners,
+        -- A47: Enrollments of the course (every enrollment by a student account)
+        (SELECT count(*)::int FROM enrollments e JOIN users u ON u.id = e.user_id
+          WHERE e.course_id = c.id AND e.deleted_at IS NULL AND u.deleted_at IS NULL AND u.role_id IN (SELECT id FROM roles WHERE slug = 'user')) AS learners,
         (SELECT coalesce(sum(ie.grand_total), 0)::float FROM instructor_earnings ie WHERE ie.course_id = c.id AND ie.order_status = ANY(${DONE})) AS sales
       FROM courses c WHERE c.instructor_id = ${user.user_id}::uuid AND c.deleted_at IS NULL AND c.status = 'published'
       ORDER BY sales DESC, learners DESC LIMIT 5`,

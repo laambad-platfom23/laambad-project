@@ -73,7 +73,7 @@ export default async function InstructorProfilePage({ params }: Props) {
           <div className="mt-6 grid grid-cols-3 gap-3 sm:max-w-xl">
             {[
               { icon: Star, label: "Rating", value: p.rating.count ? `${p.rating.average.toFixed(1)} (${p.rating.count})` : "—" },
-              { icon: Users, label: "Students", value: p.student_count.toLocaleString() },
+              { icon: Users, label: "Enrollments", value: p.student_count.toLocaleString() },
               { icon: BookOpen, label: "Courses", value: String(p.course_count) },
             ].map((s) => (
               <div key={s.label} className="rounded-2xl border bg-card p-3 text-center shadow-sm">

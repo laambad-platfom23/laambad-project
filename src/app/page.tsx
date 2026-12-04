@@ -77,7 +77,7 @@ export default function LandingPage() {
               </div>
               <div className="mt-4 flex flex-wrap gap-2.5 text-xs sm:mt-5 sm:gap-3 sm:text-sm">
                 {[
-                  { icon: Users, label: stats ? `${stats.students.toLocaleString()} students` : "Students" },
+                  { icon: Users, label: stats ? `${stats.students.toLocaleString()} enrollments` : "Enrollments" },
                   { icon: BookOpen, label: categoryCount ? `${categoryCount} categories` : "Online courses" },
                   { icon: Award, label: "Certificates" },
                 ].map(({ icon: Icon, label }, i) => (

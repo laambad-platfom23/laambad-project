@@ -6,6 +6,12 @@
  *    enrollment active / completed AND paid / free (pending, cancelled and refunded enrollments do not count),
  *    on a course that still exists. A course's "enrolled" number and an instructor's "students" use the same rule.
  *  - REGISTERED ACCOUNTS = every student account, also those who never enrolled (admin pages only).
+ *
+ * A47 (the user's choice, 2026-12-04) — what the pages SHOW is "Enrollments":
+ *  - home page + admin dashboard: Enrollments = registered student accounts (studentCount);
+ *  - a course / an instructor (cards, profile, dashboard, reports): Enrollments = every enrollment in the
+ *    course(s) by a student account, whatever its status (ENROLLED below). An instructor's number is the sum
+ *    of their courses' numbers.
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -92,6 +98,46 @@ export async function learnersByInstructor(instructorIds: string[]): Promise<Map
     SELECT c.instructor_id::text, count(DISTINCT e.user_id)::int AS n
     FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
     WHERE ${OPEN_ENROLLMENT} AND ${STUDENT_ROLE} AND c.instructor_id = ANY(${instructorIds}::uuid[])
+    GROUP BY c.instructor_id`;
+  for (const r of rows) map.set(r.instructor_id, Number(r.n));
+  return map;
+}
+
+/** A47: an enrollment row that counts as an "Enrollment" (student account, course and enrollment not deleted) */
+export const ENROLLED = Prisma.sql`e.deleted_at IS NULL AND c.deleted_at IS NULL AND u.deleted_at IS NULL`;
+
+/** A47: Enrollments — every enrollment (optionally of one instructor / course) */
+export async function enrollmentCount(f: { instructorId?: string; courseId?: string } = {}): Promise<number> {
+  const rows = await prisma.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${ENROLLED} AND ${STUDENT_ROLE}
+      ${f.instructorId ? Prisma.sql`AND c.instructor_id = ${f.instructorId}::uuid` : Prisma.empty}
+      ${f.courseId ? Prisma.sql`AND c.id = ${f.courseId}::uuid` : Prisma.empty}`;
+  return Number(rows[0]?.n ?? 0);
+}
+
+/** A47: Enrollments per course (course cards / pages) */
+export async function enrollmentsByCourse(courseIds: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!courseIds.length) return map;
+  const rows = await prisma.$queryRaw<{ course_id: string; n: number }[]>`
+    SELECT e.course_id::text, count(*)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${ENROLLED} AND ${STUDENT_ROLE} AND e.course_id = ANY(${courseIds}::uuid[])
+    GROUP BY e.course_id`;
+  for (const r of rows) map.set(r.course_id, Number(r.n));
+  return map;
+}
+
+/** A47: Enrollments per instructor (all their courses) */
+export async function enrollmentsByInstructor(instructorIds: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!instructorIds.length) return map;
+  const rows = await prisma.$queryRaw<{ instructor_id: string; n: number }[]>`
+    SELECT c.instructor_id::text, count(*)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${ENROLLED} AND ${STUDENT_ROLE} AND c.instructor_id = ANY(${instructorIds}::uuid[])
     GROUP BY c.instructor_id`;
   for (const r of rows) map.set(r.instructor_id, Number(r.n));
   return map;

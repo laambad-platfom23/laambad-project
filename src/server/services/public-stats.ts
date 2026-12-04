@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { decodeHtmlEntities } from "@/lib/html-entities";
-import { learnerCount, learnersByInstructor } from "@/server/audience";
+import { enrollmentsByInstructor, studentCount } from "@/server/audience";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 
 /**
@@ -41,7 +41,8 @@ export async function publicInstructors(page = 1, pageSize = 6) {
         select: { id: true, name: true, avatarUrl: true },
       }),
       // A45: each instructor's students — the same rule as their dashboard and profile (server/audience.ts)
-      learnersByInstructor(ids),
+      // A47: Enrollments = every enrollment in the instructor's courses
+      enrollmentsByInstructor(ids),
     ]);
     const count = new Map(grouped.map((g) => [g.instructorId, g._count._all]));
     const students = learners;
@@ -68,9 +69,8 @@ export async function publicInstructors(page = 1, pageSize = 6) {
 export async function publicStats() {
   return cached("stats", async () => {
     const [students, courses, instructors, firstUser, certificates] = await Promise.all([
-      // A45: "students" = people studying at least one open course — the same rule as the dashboards,
-      // course cards and instructor pages (server/audience.ts); registered accounts are an admin number
-      learnerCount(),
+      // A47: shown as "Enrollments" = every registered student account (server/audience.ts)
+      studentCount(),
       prisma.course.count({ where: { status: "published", deletedAt: null } }),
       prisma.course
         .groupBy({ by: ["instructorId"], where: { status: "published", deletedAt: null } })

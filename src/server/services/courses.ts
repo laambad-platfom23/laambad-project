@@ -1,5 +1,5 @@
 import * as prerequisites from "./prerequisites";
-import { learnersByCourse } from "@/server/audience";
+import { enrollmentsByCourse } from "@/server/audience";
 import { isUuid } from "@/lib/uuid";
 import { applyLessonAccess, lessonAccess } from "./sequencing";
 import * as review from "./course-review";
@@ -170,7 +170,8 @@ async function courseStats(courseId: string) {
       where: { deletedAt: null, section: { courseId, deletedAt: null } },
     }),
     // A45: the same "students" rule as everywhere (server/audience.ts)
-    learnersByCourse([courseId]).then((m) => m.get(courseId) ?? 0),
+    // A47: Enrollments = every enrollment of the course (server/audience.ts)
+    enrollmentsByCourse([courseId]).then((m) => m.get(courseId) ?? 0),
   ]);
   return {
     section_count: sections,
@@ -363,7 +364,7 @@ export async function mapCourseList(rows: Parameters<typeof mapCourse>[0][]) {
       where: { courseId: { in: ids }, deletedAt: null },
       select: { courseId: true, _count: { select: { lessons: { where: { deletedAt: null } } } } },
     }),
-    learnersByCourse(ids),
+    enrollmentsByCourse(ids),
     prisma.coursePricing.findMany({
       where: { courseId: { in: ids }, isActive: true, deletedAt: null },
       orderBy: { updatedAt: "desc" },

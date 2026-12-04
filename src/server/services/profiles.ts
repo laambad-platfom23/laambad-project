@@ -3,7 +3,7 @@
  * ratings (approved reviews of those courses) and students. The instructor edits it in Settings.
  */
 import { prisma, now } from "@/lib/db";
-import { learnerCount } from "@/server/audience";
+import { enrollmentCount } from "@/server/audience";
 import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
@@ -39,7 +39,8 @@ export async function publicInstructor(id: string) {
       _count: { _all: true },
     }),
     // A45: the same "students" as the instructor's dashboard (server/audience.ts)
-    learnerCount({ instructorId: id }).then((n) => [{ n }]),
+    // A47: Enrollments = every enrollment in the instructor's courses
+    enrollmentCount({ instructorId: id }).then((n) => [{ n }]),
   ]);
   const courses = mapped.map((c) => {
     const { instructor, ...rest } = c as { instructor?: Record<string, unknown> };

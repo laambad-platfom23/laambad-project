@@ -77,7 +77,7 @@ export default function DashboardPage() {
     if (!data) return [];
     if (data.scope === "instructor") {
       return [
-        { title: "My students", value: formatCount(data.counts.learners), change: formatMomPct(data.learners_mom_pct), icon: Users, color: statStyles[0], href: "/dashboard/students" },
+        { title: "Enrollments", value: formatCount(data.counts.learners), change: formatMomPct(data.learners_mom_pct), icon: Users, color: statStyles[0], href: "/dashboard/students" },
         {
           title: "My published courses",
           value: formatCount(data.counts.programmes),
@@ -92,10 +92,10 @@ export default function DashboardPage() {
     }
     return [
       {
-        // A45: one definition everywhere — students = studying at least one open course (server/audience.ts)
-        title: "Students",
-        value: formatCount(data.counts.learners),
-        change: `${formatCount(data.counts.students ?? 0)} registered accounts`,
+        // A47: Enrollments = every registered student account (same number as the home page)
+        title: "Enrollments",
+        value: formatCount(data.counts.students ?? 0),
+        change: `${formatCount(data.counts.learners)} studying a course now`,
         icon: Users,
         color: statStyles[0],
         href: "/dashboard/reports?tab=users",
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                     <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-brand">
                       {c.title}
                     </Link>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} students</span>
+                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} enrollments</span>
                     <span className="w-20 text-right text-sm font-bold tabular-nums">{money(c.sales)}</span>
                   </li>
                 ))}

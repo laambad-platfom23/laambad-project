@@ -105,7 +105,7 @@ export function InstructorsSection() {
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5" aria-hidden />
                       <b className="font-semibold text-foreground">{ins.student_count.toLocaleString()}</b>{" "}
-                      {ins.student_count === 1 ? "learner" : "learners"}
+                      {ins.student_count === 1 ? "enrollment" : "enrollments"}
                     </span>
                   </span>
                 </span>

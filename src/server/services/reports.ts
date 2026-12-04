@@ -16,7 +16,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
-import { OPEN_ENROLLMENT, learnerCount, studentCount } from "@/server/audience";
+import { ENROLLED, OPEN_ENROLLMENT, learnerCount, studentCount } from "@/server/audience";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { paymentMethodLabel } from "@/lib/payment-labels";
 
@@ -256,7 +256,8 @@ async function courses(f: Filters): Promise<Report> {
     ),
     en AS (
       SELECT e.course_id,
-        count(DISTINCT e.user_id) FILTER (WHERE ${OPEN_ENROLLMENT})::int AS learners,
+        -- A47: Enrollments = every enrollment of the course
+        count(*) FILTER (WHERE e.deleted_at IS NULL)::int AS learners,
         count(*) FILTER (WHERE ${OPEN_ENROLLMENT} AND coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to})::int AS new_enrollments,
         -- completed = of the learners who ENROLLED in the dates, how many finished (so the date filter changes it)
         count(*) FILTER (WHERE ${OPEN_ENROLLMENT} AND coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to} AND (e.completed_at IS NOT NULL OR lower(e.status) = 'completed'))::int AS completed
@@ -328,7 +329,7 @@ async function courses(f: Filters): Promise<Report> {
         { key: "category", label: "Category" },
         { key: "status", label: "Status" },
         { key: "new_enrollments", label: "New enrollments" },
-        { key: "learners", label: "Students" },
+        { key: "learners", label: "Enrollments" },
         { key: "paid_orders", label: "Paid orders" },
         { key: "revenue", label: "Revenue (USD)" },
         { key: "completed", label: "Completed (of new)" },
@@ -429,7 +430,7 @@ async function learning(f: Filters): Promise<Report> {
       columns: [
         { key: "title", label: "Course" },
         { key: "lessons", label: "Lessons" },
-        { key: "learners", label: "Students" },
+        { key: "learners", label: "Enrollments" },
         { key: "avg_progress", label: "Average progress %" },
         { key: "completed", label: "Completed" },
         { key: "completion_rate", label: "Completion %" },
@@ -687,10 +688,11 @@ async function instructors(f: Filters): Promise<Report> {
     ),
     cs AS (SELECT c.instructor_id, count(*) FILTER (WHERE c.status = 'published')::int AS published, count(*)::int AS courses
            FROM courses c WHERE c.deleted_at IS NULL AND c.instructor_id IN (SELECT id FROM ins) ${courseWhere(f)} GROUP BY 1),
-    le AS (SELECT c.instructor_id, count(DISTINCT e.user_id)::int AS learners,
+    -- A47: an instructor's Enrollments = every enrollment in all their courses
+    le AS (SELECT c.instructor_id, count(*)::int AS learners,
              count(*) FILTER (WHERE coalesce(e.enrolled_at, e.created_at) >= ${f.from} AND coalesce(e.enrolled_at, e.created_at) < ${f.to})::int AS new_enrollments
            FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
-           WHERE ${OPEN_ENROLLMENT} AND c.instructor_id IN (SELECT id FROM ins) ${courseWhere(f)} GROUP BY 1),
+           WHERE ${ENROLLED} AND u.role_id IN (SELECT id FROM roles WHERE slug = 'user') AND c.instructor_id IN (SELECT id FROM ins) ${courseWhere(f)} GROUP BY 1),
     ea AS (SELECT ie.user_id, coalesce(sum(ie.grand_total), 0)::float AS sales, coalesce(sum(ie.instructor_amount), 0)::float AS earned,
              coalesce(sum(ie.admin_amount), 0)::float AS commission, count(*)::int AS sales_count
            FROM instructor_earnings ie WHERE ie.user_id IN (SELECT id FROM ins) AND lower(ie.order_status) IN ('completed','wc-completed')
@@ -733,7 +735,7 @@ async function instructors(f: Filters): Promise<Report> {
         { key: "name", label: "Instructor" },
         { key: "email", label: "Email" },
         { key: "published_courses", label: "Published courses" },
-        { key: "learners", label: "Students" },
+        { key: "learners", label: "Enrollments" },
         { key: "new_enrollments", label: "New enrollments" },
         { key: "sales_count", label: "Sales" },
         { key: "sales", label: "Sales (USD)" },
@@ -812,7 +814,7 @@ function withPies(r: Report): Report {
           { name: "Not started", value: notStarted },
         ]),
         pie("Activity in the dates", (r.series?.keys ?? []).map((k) => ({ name: k.label, value: (r.series?.data ?? []).reduce((t, d) => t + n(d[k.key]), 0) }))),
-        pie("Students by course", rows.map((x) => ({ name: x.title, value: x.learners })), "number", 5),
+        pie("Enrollments by course", rows.map((x) => ({ name: x.title, value: x.learners })), "number", 5),
       ],
     };
   }
@@ -871,7 +873,7 @@ function withPies(r: Report): Report {
           { name: "Instructors", value: earned },
           { name: "Laambad", value: commission },
         ], "money"),
-        pie("Students by instructor", rows.map((x) => ({ name: x.name, value: x.learners })), "number", 5),
+        pie("Enrollments by instructor", rows.map((x) => ({ name: x.name, value: x.learners })), "number", 5),
       ],
     };
   }
