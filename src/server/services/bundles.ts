@@ -46,7 +46,53 @@ async function load(where: { id?: string; slug?: string }) {
 const priceMinor = (b: { price: unknown; salePrice: unknown }) =>
   b.salePrice !== null && b.salePrice !== undefined ? toMinor(b.salePrice as never) : toMinor(b.price as never);
 
-function view(b: BundleRow, extra?: { owned?: boolean; pending?: boolean; owned_courses?: number }) {
+/**
+ * A45 — what a diploma contains: topics (sections), lessons, total hours, and the reviews of its courses
+ * (approved ones), in total and per course. A few grouped queries for all the courses at once.
+ */
+export type BundleStats = {
+  sections: number;
+  lessons: number;
+  seconds: number;
+  reviews: number;
+  rating: number | null;
+  per_course: Record<string, { sections: number; lessons: number; seconds: number; reviews: number; rating: number | null }>;
+};
+async function bundleStats(courseIds: string[]): Promise<BundleStats> {
+  const per: BundleStats["per_course"] = {};
+  for (const id of courseIds) per[id] = { sections: 0, lessons: 0, seconds: 0, reviews: 0, rating: null };
+  if (!courseIds.length) return { sections: 0, lessons: 0, seconds: 0, reviews: 0, rating: null, per_course: per };
+  const [secs, lessons, reviews] = await Promise.all([
+    prisma.section.groupBy({ by: ["courseId"], where: { courseId: { in: courseIds }, deletedAt: null }, _count: { _all: true } }),
+    prisma.$queryRaw<{ course_id: string; n: number; secs: number }[]>`
+      SELECT s.course_id::text, count(*)::int AS n, coalesce(sum(l.duration_seconds), 0)::int AS secs
+        FROM lessons l JOIN sections s ON s.id = l.section_id AND s.deleted_at IS NULL
+       WHERE l.deleted_at IS NULL AND s.course_id = ANY(${courseIds}::uuid[])
+       GROUP BY s.course_id`,
+    prisma.courseReview.groupBy({
+      by: ["courseId"],
+      where: { courseId: { in: courseIds }, deletedAt: null, isApproved: true },
+      _count: { _all: true },
+      _avg: { rating: true },
+    }),
+  ]);
+  for (const r of secs) per[r.courseId].sections = r._count._all;
+  for (const r of lessons) if (per[r.course_id]) Object.assign(per[r.course_id], { lessons: r.n, seconds: r.secs });
+  for (const r of reviews) per[r.courseId] = { ...per[r.courseId], reviews: r._count._all, rating: r._avg.rating == null ? null : Number(r._avg.rating) };
+  const list = Object.values(per);
+  const reviewCount = list.reduce((n, c) => n + c.reviews, 0);
+  const ratingSum = list.reduce((n, c) => n + (c.rating ?? 0) * c.reviews, 0);
+  return {
+    sections: list.reduce((n, c) => n + c.sections, 0),
+    lessons: list.reduce((n, c) => n + c.lessons, 0),
+    seconds: list.reduce((n, c) => n + c.seconds, 0),
+    reviews: reviewCount,
+    rating: reviewCount ? Math.round((ratingSum / reviewCount) * 10) / 10 : null,
+    per_course: per,
+  };
+}
+
+function view(b: BundleRow, extra?: { owned?: boolean; pending?: boolean; owned_courses?: number; stats?: BundleStats }) {
   const courses = b.courses
     .filter((bc) => bc.course && !bc.course.deletedAt)
     .map((bc) => {
@@ -67,6 +113,11 @@ function view(b: BundleRow, extra?: { owned?: boolean; pending?: boolean; owned_
     title: b.title,
     slug: b.slug,
     description: b.description,
+    // A45: "What will be covered" — one point per line
+    covers: (b.covers ?? "")
+      .split(/\r?\n/)
+      .map((x) => x.replace(/^[\s•*–-]+/, "").trim())
+      .filter(Boolean),
     cover_url: b.coverUrl ?? courses.find((c) => c.cover_url)?.cover_url ?? null,
     price: toMinor(b.price),
     sale_price: b.salePrice !== null ? toMinor(b.salePrice) : null,
@@ -113,7 +164,9 @@ export async function listBundles(user: AuthUser | null) {
 export async function getBundle(user: AuthUser | null, slugOrId: string) {
   const b = await load(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId });
   if (!b || (b.status !== "published" && user?.role !== "admin")) throw Err.notFound("bundle not found");
-  return user ? view(b, await ownership(user.user_id, b)) : view(b);
+  // A45: sections, lessons, hours and reviews for the landing page
+  const stats = await bundleStats(b.courses.filter((c) => c.course && !c.course.deletedAt).map((c) => c.courseId));
+  return user ? view(b, { ...(await ownership(user.user_id, b)), stats }) : view(b, { stats });
 }
 
 // ── admin ──
@@ -121,6 +174,8 @@ type BundleInput = {
   title?: string;
   slug?: string;
   description?: string | null;
+  /** A45: one point per line */
+  covers?: string | string[] | null;
   cover_url?: string | null;
   price?: number; // cents
   sale_price?: number | null; // cents
@@ -164,6 +219,13 @@ export async function saveBundle(user: AuthUser, id: string | null, input: Bundl
   }
   if (!existing && !data.title) throw Err.invalidInput("title is required");
   if (input.description !== undefined) data.description = input.description ? String(input.description).slice(0, 20_000) : null;
+  if (input.covers !== undefined) {
+    const lines = (Array.isArray(input.covers) ? input.covers.map(String) : String(input.covers ?? "").split(/\r?\n/))
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, 40);
+    data.covers = lines.length ? lines.join("\n").slice(0, 10_000) : null;
+  }
   if (input.cover_url !== undefined) {
     const c = String(input.cover_url ?? "").trim();
     if (c && !/^https?:\/\//i.test(c) && !c.startsWith("/")) throw Err.invalidInput("cover must be a URL");

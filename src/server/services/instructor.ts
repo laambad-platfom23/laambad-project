@@ -9,7 +9,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { isUuid } from "@/lib/uuid";
-import { learnerCount } from "@/server/audience";
+import { OPEN_ENROLLMENT, enrollmentsByMonth, learnerCount } from "@/server/audience";
 import { DONE, syncEarnings } from "@/server/services/earnings";
 import { apiEnrollmentStatus, apiPaymentStatus } from "@/server/enrollment-status";
 
@@ -49,14 +49,8 @@ export async function staffStudents(user: AuthUser, opts: { course?: string | nu
     ...(courseId ? { courseId } : {}),
     ...(q ? { user: userSearch(q) } : {}),
   };
-  const distinctSql =
-    user.role === "admin"
-      ? prisma.$queryRaw<{ n: number }[]>`
-          SELECT count(DISTINCT e.user_id)::int AS n FROM enrollments e JOIN courses c ON c.id = e.course_id
-          WHERE e.deleted_at IS NULL AND c.deleted_at IS NULL`
-      : prisma.$queryRaw<{ n: number }[]>`
-          SELECT count(DISTINCT e.user_id)::int AS n FROM enrollments e JOIN courses c ON c.id = e.course_id
-          WHERE e.deleted_at IS NULL AND c.deleted_at IS NULL AND c.instructor_id = ${user.user_id}::uuid`;
+  // A45: "students" = the same rule as everywhere (open enrollment, student account) — server/audience.ts
+  const distinctSql = (user.role === "admin" ? learnerCount() : learnerCount({ instructorId: user.user_id })).then((n) => [{ n }]);
   const [total, rows, distinct, courses] = await Promise.all([
     prisma.enrollment.count({ where }),
     prisma.enrollment.findMany({
@@ -231,15 +225,8 @@ export async function instructorStats(user: AuthUser) {
   ]);
 
   const now = new Date();
-  const months: { month: string; count: number }[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const next = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-    months.push({
-      month: d.toLocaleString("en", { month: "short" }),
-      count: await prisma.enrollment.count({ where: { deletedAt: null, enrolledAt: { gte: d, lt: next }, course: mine } }),
-    });
-  }
+  // A45: open enrollments of students in my courses (same rule as the student counts)
+  const months = await enrollmentsByMonth(7, user.user_id);
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const weekly: { day: string; submissions: number; quiz_attempts: number }[] = [];
   for (let i = 6; i >= 0; i--) {
@@ -276,7 +263,8 @@ export async function instructorStats(user: AuthUser) {
     prisma.lessonQuestion.count({ where: { deletedAt: null, answeredAt: null, course: mine } }),
     prisma.$queryRaw<{ id: string; title: string; slug: string; learners: number; sales: number }[]>`
       SELECT c.id, c.title, c.slug,
-        (SELECT count(DISTINCT e.user_id)::int FROM enrollments e WHERE e.course_id = c.id AND e.deleted_at IS NULL AND lower(e.status) IN ('active', 'completed')) AS learners,
+        (SELECT count(DISTINCT e.user_id)::int FROM enrollments e JOIN users u ON u.id = e.user_id
+          WHERE e.course_id = c.id AND ${OPEN_ENROLLMENT} AND u.role_id IN (SELECT id FROM roles WHERE slug = 'user')) AS learners,
         (SELECT coalesce(sum(ie.grand_total), 0)::float FROM instructor_earnings ie WHERE ie.course_id = c.id AND ie.order_status = ANY(${DONE})) AS sales
       FROM courses c WHERE c.instructor_id = ${user.user_id}::uuid AND c.deleted_at IS NULL AND c.status = 'published'
       ORDER BY sales DESC, learners DESC LIMIT 5`,

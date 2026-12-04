@@ -17,6 +17,7 @@ import { CourseManageList } from "@/components/dashboard/course-manage-list";
 import type { Course } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
+import { LessonMinutesTool } from "@/components/dashboard/lesson-minutes-tool";
 
 const STATUS_TABS: { value: string; label: string }[] = [
   { value: "all", label: "All" },
@@ -116,6 +117,9 @@ export default function CoursesPage() {
           onClick={() => setWizardOpen(true)}
         >New course</CreateButton>
       </div>
+
+      {/* A45: lesson minutes of every course, read from VdoCipher */}
+      {isAdmin ? <LessonMinutesTool /> : null}
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex max-w-full gap-1 self-start overflow-x-auto rounded-xl border border-border bg-card p-1">

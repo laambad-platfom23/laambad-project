@@ -3,7 +3,8 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { Err } from "@/lib/api/errors";
-import { json, publicJson, wrapped } from "@/lib/api/response";
+import { NextResponse } from "next/server";
+import { json, publicJson, pricedJson, wrapped } from "@/lib/api/response";
 import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
 import * as siteSettings from "@/server/services/site-settings";
 import * as traffic from "@/server/services/traffic";
@@ -11,6 +12,7 @@ import * as faqs from "@/server/services/faqs";
 import * as publicStats from "@/server/services/public-stats";
 import * as leaderboard from "@/server/services/leaderboard";
 import * as campaigns from "@/server/services/campaigns";
+import * as badges from "@/server/services/badges";
 import { type RouteContext, readJson, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -18,6 +20,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // home page: the 5 longest running learning streaks (first name + photo only; CDN 5 min)
   if (path === "public/top-streaks" && method === "GET") {
     return publicJson(await leaderboard.publicTopStreaks(5), 300);
+  }
+  // A45: public leaderboard (top 20, first names only) and the streak badge levels
+  if (path === "public/leaderboard" && method === "GET") {
+    return publicJson(await leaderboard.publicLeaderboard(ctx.url.searchParams.get("period")), 300);
+  }
+  if (path === "public/badges" && method === "GET") {
+    return publicJson(await badges.publicLevels(), 300);
   }
   if (path === "public/stats" && method === "GET") {
     return publicJson(await publicStats.publicStats(), 600);
@@ -46,7 +55,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
 
   // ── A18: running campaigns for the homepage slider / pop-up ──
   if (path === "campaigns/active" && method === "GET") {
-    return publicJson(await campaigns.publicActive(), 60);
+    return pricedJson(await campaigns.publicActive());
+  }
+  // A45: changes whenever a price, a sale or a campaign changes (or a campaign starts / ends): open pages
+  // ask every 30 s and reload their prices when it changes — no page refresh needed
+  if (path === "price-version" && method === "GET") {
+    return NextResponse.json(await campaigns.priceVersion(), { headers: { "Cache-Control": "public, max-age=0, s-maxage=5" } });
   }
   if (v1 === "admin/site-settings" && method === "GET") {
     const user = await requireAuth(req);

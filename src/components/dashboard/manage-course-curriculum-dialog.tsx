@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Lesson, Section } from "@/types";
+import { subSectionAt } from "@/lib/sub-sections";
 import {
   attachmentsToRows,
   lessonSnapshot,
@@ -447,12 +448,17 @@ function SectionCard({
         <div className="ml-2 space-y-3 border-l-2 border-primary/20 pl-4">
           {(section.lessons ?? []).map((lesson, li) => (
             <Fragment key={lesson.id}>
+              {/* A45: optional sub-section heading inside the topic */}
+              {subSectionAt(section.lessons ?? [], li) ? (
+                <p className="pt-1 text-[11px] font-bold uppercase tracking-wider text-brand-orange">{subSectionAt(section.lessons ?? [], li)}</p>
+              ) : null}
               <LessonCard
                 courseId={courseId}
                 lesson={lesson}
                 lessonIndex={li}
                 onInvalidate={onInvalidate}
                 initialCollapsed={lesson.id !== openLessonId}
+                subSectionOptions={[...new Set((section.lessons ?? []).map((x) => (x.sub_section ?? "").trim()).filter(Boolean))]}
               />
               {/* Phase 2: the topic's quizzes / assignments placed after this lesson */}
               <AfterLessonItems lessonId={lesson.id} />
@@ -495,6 +501,7 @@ function LessonCard({
   lessonIndex,
   onInvalidate,
   initialCollapsed = false,
+  subSectionOptions = [],
 }: {
   courseId: string;
   lesson: Lesson;
@@ -502,6 +509,8 @@ function LessonCard({
   onInvalidate: () => void;
   /** Newly added lessons start folded; open the chevron to edit. */
   initialCollapsed?: boolean;
+  /** A45: the sub-sections already used in this topic (suggestions) */
+  subSectionOptions?: string[];
 }) {
   const [expanded, setExpanded] = useState(!initialCollapsed);
   const [title, setTitle] = useState(lesson.title);
@@ -520,6 +529,7 @@ function LessonCard({
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : ""
   );
   const [isPreview, setIsPreview] = useState(!!lesson.is_preview);
+  const [subSection, setSubSection] = useState(lesson.sub_section ?? "");
   const [attachmentRows, setAttachmentRows] = useState<LessonFormRow[]>(() =>
     attachmentsToRows(parseLessonAttachments(lesson.attachments_json))
   );
@@ -534,9 +544,10 @@ function LessonCard({
     setVdoId((lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "");
     setDurationMin(lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "");
     setIsPreview(!!lesson.is_preview);
+    setSubSection(lesson.sub_section ?? "");
     setAttachmentRows(attachmentsToRows(parseLessonAttachments(lesson.attachments_json)));
     savedVdo.current = (lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "";
-  }, [lesson.id, lesson.title, lesson.description, lesson.content, lesson.video_provider, lesson.video_url, lesson.attachments_json, lesson.vdocipher_video_id, lesson.duration_seconds, lesson.is_preview]);
+  }, [lesson.id, lesson.title, lesson.description, lesson.content, lesson.video_provider, lesson.video_url, lesson.attachments_json, lesson.vdocipher_video_id, lesson.duration_seconds, lesson.is_preview, lesson.sub_section]);
 
   // A36: a newly pasted VdoCipher video fills "Duration" with the video's real length
   const savedVdo = useRef(vdoId);
@@ -586,6 +597,7 @@ function LessonCard({
         // the exact seconds when the length came from VdoCipher; empty = the server fills it from VdoCipher
         duration_seconds: autoMatches && autoLen ? autoLen.seconds : mins == null || Number.isNaN(mins) ? null : Math.round(mins * 60),
         is_preview: isPreview,
+        sub_section: subSection.trim() || null,
         attachments: rowsToPayload(attachmentRows),
         sort_order: lesson.sort_order,
       });
@@ -630,8 +642,9 @@ function LessonCard({
     lesson.vdocipher_video_id ?? "",
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "",
     !!lesson.is_preview,
+    (lesson.sub_section ?? "").trim(),
   ]);
-  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" && !vdoEmbedLocal ? vdoId.trim() : "", durationMin.trim(), isPreview]);
+  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" && !vdoEmbedLocal ? vdoId.trim() : "", durationMin.trim(), isPreview, subSection.trim()]);
   const dirty = localSnap !== serverSnap || extrasLocal !== extrasServer;
   // the builder lists unsaved lessons, saves them with "Save all" and before changing step
   useRegisterUnsaved(`lesson:${lesson.id}`, dirty && !!title.trim(), `Lesson “${title.trim()}”`, () => saveLesson.mutateAsync());
@@ -824,6 +837,25 @@ function LessonCard({
             <span className="block text-xs text-muted-foreground">Visitors can watch without enrolling</span>
           </span>
         </label>
+      </div>
+
+      {/* A45: optional sub-section — lessons with the same label are shown together under it */}
+      <div className="space-y-1.5">
+        <Label htmlFor={`sub-${lesson.id}`}>Sub-section (optional)</Label>
+        <Input
+          id={`sub-${lesson.id}`}
+          value={subSection}
+          onChange={(e) => setSubSection(e.target.value)}
+          placeholder="e.g. 1.1 Basics — leave empty to keep the lesson directly under the topic"
+          maxLength={160}
+          list={`sub-list-${lesson.id}`}
+        />
+        <datalist id={`sub-list-${lesson.id}`}>
+          {subSectionOptions.map((o) => (
+            <option key={o} value={o} />
+          ))}
+        </datalist>
+        <p className="text-xs text-muted-foreground">Lessons next to each other with the same sub-section appear under one heading.</p>
       </div>
 
       {attachmentRows.length ? (

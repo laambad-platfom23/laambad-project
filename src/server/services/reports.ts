@@ -10,7 +10,7 @@
  *   sessions     signed-in sessions, visits and how long they last
  *   instructors  courses, learners, sales, earnings, commission, withdrawals, rating
  *
- * "Learners" and "students" come from server/audience.ts (one definition for the whole platform).
+ * "Students" (studying an open course) and "registered accounts" come from server/audience.ts (one definition).
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -315,7 +315,7 @@ async function courses(f: Filters): Promise<Report> {
     summary: [
       { label: "Courses", value: list.length, hint: `${list.filter((r) => r.status === "published").length} published` },
       { label: "New enrollments", value: tot("new_enrollments") },
-      { label: "Learners (open course)", value: learners },
+      { label: "Students (open course)", value: learners },
       { label: "Revenue", value: money(tot("revenue")), format: "money" },
       { label: "Completion rate", value: enrollAll ? Math.round((1000 * completedAll) / enrollAll) / 10 : 0, format: "percent", hint: `${completedAll} of ${enrollAll} who enrolled in these dates finished` },
       { label: "Certificates", value: tot("certificates") },
@@ -328,7 +328,7 @@ async function courses(f: Filters): Promise<Report> {
         { key: "category", label: "Category" },
         { key: "status", label: "Status" },
         { key: "new_enrollments", label: "New enrollments" },
-        { key: "learners", label: "Learners" },
+        { key: "learners", label: "Students" },
         { key: "paid_orders", label: "Paid orders" },
         { key: "revenue", label: "Revenue (USD)" },
         { key: "completed", label: "Completed (of new)" },
@@ -425,11 +425,11 @@ async function learning(f: Filters): Promise<Report> {
       data: fill(f, [...merged.values()], ["lessons", "quiz_attempts", "certificates", "courses_completed"]),
     },
     table: {
-      title: "Progress per course (learners who enrolled in these dates)",
+      title: "Progress per course (students who enrolled in these dates)",
       columns: [
         { key: "title", label: "Course" },
         { key: "lessons", label: "Lessons" },
-        { key: "learners", label: "Learners" },
+        { key: "learners", label: "Students" },
         { key: "avg_progress", label: "Average progress %" },
         { key: "completed", label: "Completed" },
         { key: "completion_rate", label: "Completion %" },
@@ -486,10 +486,10 @@ async function users(f: Filters): Promise<Report> {
     name: "users",
     title: "Users",
     filters: filtersView(f),
-    note: "Students = registered student accounts. Learners = students with at least one open (paid or free) course. Sign-ins and active users are counted from 30 Nov 2026 (when tracking started).",
+    note: "Students = people studying at least one open (paid or free) course — the same number as the home page, the dashboards and the course cards. Registered accounts = everyone who signed up as a student. Sign-ins and active users are counted from 30 Nov 2026 (when tracking started).",
     summary: [
-      { label: "Students (registered)", value: students },
-      { label: "Learners (studying)", value: learners, hint: students ? `${Math.round((100 * learners) / students)}% of students` : undefined },
+      { label: "Registered accounts", value: students },
+      { label: "Students (studying)", value: learners, hint: students ? `${Math.round((100 * learners) / students)}% of registered accounts` : undefined },
       { label: "New registrations", value: sum("registrations") },
       { label: "Sign-ins", value: sum("sign_ins"), hint: `${sum("failed_sign_ins")} failed` },
       { label: "Active users (range)", value: n(t.active_range) },
@@ -733,7 +733,7 @@ async function instructors(f: Filters): Promise<Report> {
         { key: "name", label: "Instructor" },
         { key: "email", label: "Email" },
         { key: "published_courses", label: "Published courses" },
-        { key: "learners", label: "Learners" },
+        { key: "learners", label: "Students" },
         { key: "new_enrollments", label: "New enrollments" },
         { key: "sales_count", label: "Sales" },
         { key: "sales", label: "Sales (USD)" },
@@ -806,13 +806,13 @@ function withPies(r: Report): Report {
     return {
       ...r,
       pies: [
-        pie("Where learners are", [
+        pie("Where students are", [
           { name: "Completed", value: completed },
           { name: "In progress", value: Math.max(0, learners - completed - notStarted) },
           { name: "Not started", value: notStarted },
         ]),
         pie("Activity in the dates", (r.series?.keys ?? []).map((k) => ({ name: k.label, value: (r.series?.data ?? []).reduce((t, d) => t + n(d[k.key]), 0) }))),
-        pie("Learners by course", rows.map((x) => ({ name: x.title, value: x.learners })), "number", 5),
+        pie("Students by course", rows.map((x) => ({ name: x.title, value: x.learners })), "number", 5),
       ],
     };
   }
@@ -823,9 +823,9 @@ function withPies(r: Report): Report {
       ...r,
       breakdowns: [],
       pies: [
-        pie("Students", [
-          { name: "Studying a course", value: learners },
-          { name: "Not studying", value: Math.max(0, students - learners) },
+        pie("Registered accounts", [
+          { name: "Studying a course (students)", value: learners },
+          { name: "Never enrolled / no open course", value: Math.max(0, students - learners) },
         ]),
         pie("Sign-in method", bd("Sign-in method").map((x) => ({ name: x.method === "register" ? "sign-up" : x.method, value: x.n }))),
         pie("Sign-ins", [
@@ -871,7 +871,7 @@ function withPies(r: Report): Report {
           { name: "Instructors", value: earned },
           { name: "Laambad", value: commission },
         ], "money"),
-        pie("Learners by instructor", rows.map((x) => ({ name: x.name, value: x.learners })), "number", 5),
+        pie("Students by instructor", rows.map((x) => ({ name: x.name, value: x.learners })), "number", 5),
       ],
     };
   }

@@ -197,6 +197,8 @@ export interface Lesson {
   vdocipher_video_id?: string;
   duration_seconds?: number;
   is_preview?: boolean;
+  /** A45: optional sub-heading inside the topic (lessons with the same label are grouped) */
+  sub_section?: string;
   /** A5: sequential course — complete the earlier lessons first */
   locked?: boolean;
   /** A5: no access to the course (not enrolled) */

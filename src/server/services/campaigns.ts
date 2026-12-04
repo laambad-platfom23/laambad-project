@@ -20,7 +20,8 @@ let cache: { at: number; list: Active[] } = { at: 0, list: [] };
 
 /** refresh the running campaigns (at most once a minute; never throws) */
 export async function warmCampaigns(force = false) {
-  if (!force && Date.now() - cache.at < 60_000) return;
+  // A45: 15 s (was a minute) so a campaign switched off stops discounting on every server quickly
+  if (!force && Date.now() - cache.at < 15_000) return;
   try {
     const t = now();
     const rows = await prisma.campaign.findMany({
@@ -247,4 +248,31 @@ export async function publicActive() {
       popup_style: c.popupStyle,
     })),
   };
+}
+
+/**
+ * A45 — one short code for "the prices shown to visitors": it changes when a campaign, a course sale price, a
+ * book, a diploma or an exam prep is saved, and when a campaign or a sale starts or ends by its dates.
+ */
+let versionCache: { at: number; v: string } | null = null;
+export async function priceVersion() {
+  if (versionCache && Date.now() - versionCache.at < 5_000) return { v: versionCache.v };
+  try {
+    const rows = await prisma.$queryRaw<{ v: string }[]>`
+      SELECT md5(concat_ws('|',
+        (SELECT max(updated_at)::text FROM campaigns),
+        (SELECT string_agg(id::text, ',' ORDER BY id) FROM campaigns
+          WHERE deleted_at IS NULL AND is_active AND starts_at <= now() AND ends_at > now()),
+        (SELECT max(updated_at)::text FROM course_pricing),
+        (SELECT count(*)::text FROM course_pricing WHERE is_active AND deleted_at IS NULL AND discount_price IS NOT NULL
+          AND (start_date IS NULL OR start_date <= now()) AND (end_date IS NULL OR end_date > now())),
+        (SELECT max(updated_at)::text FROM books),
+        (SELECT max(updated_at)::text FROM bundles),
+        (SELECT max(updated_at)::text FROM exam_preps)
+      )) AS v`;
+    versionCache = { at: Date.now(), v: rows[0]?.v ?? "0" };
+  } catch {
+    versionCache = { at: Date.now(), v: versionCache?.v ?? "0" };
+  }
+  return { v: versionCache.v };
 }

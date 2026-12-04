@@ -44,6 +44,8 @@ export type LessonWritePayload = {
   vdocipher_video_id?: string | null;
   duration_seconds?: number | null;
   is_preview?: boolean;
+  /** A45: optional sub-heading inside the topic */
+  sub_section?: string | null;
 };
 
 export type CourseStatusValue = "published" | "draft" | "pending" | "private" | "suspended";
@@ -164,6 +166,14 @@ export const coursesApi = {
   /** A36 (admin): fill missing lesson durations from VdoCipher */
   fillVideoDurations: () =>
     apiClient.post<{ filled: number; failed: number; remaining: number }>(`/api/v1/admin/lessons/fill-video-durations`, {}),
+
+  /** A45 (admin): re-read the minutes of every VdoCipher lesson; call again with `cursor` until `done` */
+  refreshVideoDurations: (cursor: string | null) =>
+    apiClient.post<{ checked: number; updated: number; failed: number; total: number; left: number; cursor: string | null; done: boolean }>(
+      `/api/v1/admin/lessons/refresh-video-durations`,
+      { cursor },
+      { timeout: 60_000 }
+    ),
 
   updateLesson: (lessonId: string, data: LessonWritePayload) =>
     apiClient.patch<Lesson>(`/api/v1/lessons/${lessonId}`, data),

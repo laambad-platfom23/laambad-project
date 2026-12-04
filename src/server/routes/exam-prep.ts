@@ -2,7 +2,7 @@
  * Exam Prep: catalogue, buying, attempts and the staff editor.
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
-import { json, publicJsonVary, personalJson } from "@/lib/api/response";
+import { json, pricedJson, personalJson } from "@/lib/api/response";
 import { requireAuth, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as examPrep from "@/server/services/exam-prep";
@@ -14,12 +14,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A20: Exam Prep catalogue (public; owned flags when signed in) ──
   if (path === "exam-preps" && method === "GET") {
     const user = await optionalAuth(req);
-    return user ? personalJson(await examPrep.listPublic(user)) : publicJsonVary(await examPrep.listPublic(null), 300);
+    return user ? personalJson(await examPrep.listPublic(user)) : pricedJson(await examPrep.listPublic(null), true);
   }
   if (path.match(/^exam-preps\/[^/]+$/) && method === "GET") {
     const user = await optionalAuth(req);
     const slug = decodeURIComponent(path.split("/")[1]);
-    return user ? personalJson(await examPrep.getPublic(user, slug)) : publicJsonVary(await examPrep.getPublic(null, slug), 300);
+    return user ? personalJson(await examPrep.getPublic(user, slug)) : pricedJson(await examPrep.getPublic(null, slug), true);
   }
   // A20: Exam Prep — students
   if (v1 === "me/exam-preps" && method === "GET") {

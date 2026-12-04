@@ -92,10 +92,10 @@ export default function DashboardPage() {
     }
     return [
       {
-        // A21: one definition everywhere — students = registered, learners = studying an open course
+        // A45: one definition everywhere — students = studying at least one open course (server/audience.ts)
         title: "Students",
-        value: formatCount(data.counts.students ?? data.counts.learners),
-        change: `${formatCount(data.counts.learners)} learners studying`,
+        value: formatCount(data.counts.learners),
+        change: `${formatCount(data.counts.students ?? 0)} registered accounts`,
         icon: Users,
         color: statStyles[0],
         href: "/dashboard/reports?tab=users",
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                     <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-brand">
                       {c.title}
                     </Link>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} learners</span>
+                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} students</span>
                     <span className="w-20 text-right text-sm font-bold tabular-nums">{money(c.sales)}</span>
                   </li>
                 ))}

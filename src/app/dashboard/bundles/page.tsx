@@ -221,6 +221,7 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
   const qc = useQueryClient();
   const [title, setTitle] = useState(bundle?.title ?? "");
   const [description, setDescription] = useState(bundle?.description ?? "");
+  const [covers, setCovers] = useState((bundle?.covers ?? []).join("\n"));
   const [coverUrl, setCoverUrl] = useState(bundle?.cover_url ?? "");
   const [price, setPrice] = useState(bundle ? String(bundle.price / 100) : "");
   const [salePrice, setSalePrice] = useState(bundle?.sale_price != null ? String(bundle.sale_price / 100) : "");
@@ -237,6 +238,7 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
       const data = {
         title,
         description: description || null,
+        covers: covers.trim() || null,
         cover_url: coverUrl || null,
         price: Math.round(Number(price || 0) * 100),
         sale_price: salePrice.trim() ? Math.round(Number(salePrice) * 100) : null,
@@ -271,8 +273,18 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
             <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
           </div>
           <div className="space-y-1.5">
-            <Label>Description</Label>
-            <Textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+            <Label>Program description</Label>
+            <Textarea rows={4} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What this diploma is, who it is for, and what the learner can do after it." />
+          </div>
+          {/* A45: shown as a checklist on the diploma page */}
+          <div className="space-y-1.5">
+            <Label>What will be covered (one point per line)</Label>
+            <Textarea
+              rows={5}
+              value={covers}
+              onChange={(e) => setCovers(e.target.value)}
+              placeholder={"Research design and methods\nData collection with Kobo\nAnalysis in SPSS and Stata"}
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">

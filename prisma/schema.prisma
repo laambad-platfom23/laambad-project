@@ -318,6 +318,8 @@ model Lesson {
   vdocipherVideoId  String?   @map("vdocipher_video_id") @db.VarChar(64)
   videoParseStatus  String    @default("none") @map("video_parse_status") @db.VarChar(24)
   durationSeconds   Int?      @map("duration_seconds")
+  /// A45: optional sub-heading inside the topic (lessons with the same label are grouped)
+  subSection        String?   @map("sub_section") @db.VarChar(160)
   isPreview         Boolean   @default(false) @map("is_preview")
   attachmentsJson   String?   @map("attachments_json") @db.Text
   sortOrder         BigInt    @default(0) @map("sort_order")
@@ -1254,6 +1256,8 @@ model Bundle {
   title       String    @db.VarChar(255)
   slug        String    @unique @db.VarChar(220)
   description String?   @db.Text
+  /// A45: "What will be covered" — one point per line
+  covers      String?   @db.Text
   coverUrl    String?   @map("cover_url") @db.VarChar(1024)
   price       Decimal   @default(0) @db.Decimal(16, 2)
   salePrice   Decimal?  @map("sale_price") @db.Decimal(16, 2)

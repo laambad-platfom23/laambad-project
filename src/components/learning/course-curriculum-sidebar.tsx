@@ -6,6 +6,7 @@ import type { Course, Lesson, Section } from "@/types";
 import type { LearnAssignment, LearnQuiz } from "@/services/api/course-items";
 import { mergeByOrder, type ItemMaps } from "@/components/learning/learn-panels";
 import { cn } from "@/lib/utils";
+import { WithSubSection } from "@/lib/sub-sections";
 
 export type SectionGroup = { section: Section; lessons: Lesson[] };
 
@@ -323,7 +324,7 @@ export function CourseCurriculumSidebar({
               >
                 <div className="min-h-0 overflow-hidden">
                   <ul className="mb-2 ml-[21px] border-l-2 border-brand-navy/10 pl-3 dark:border-white/10">
-                    {lessons.map((lesson) => {
+                    {lessons.map((lesson, lessonIndex) => {
                       const isActive = lesson.id === activeLessonId && !activeItem;
                       const done = isDone(progressByLesson.get(lesson.id));
                       const dur = clock(lessonSeconds(lesson));
@@ -331,7 +332,8 @@ export function CourseCurriculumSidebar({
                       const extras = maps?.byLesson.get(lesson.id);
                       const fileCount = (extras?.files.length ?? 0) + (extras?.links.length ?? 0);
                       return (
-                        <li key={lesson.id}>
+                        <WithSubSection key={lesson.id} lessons={lessons} index={lessonIndex}>
+                        <li>
                           <button
                             ref={isActive ? activeRef : undefined}
                             type="button"
@@ -384,6 +386,7 @@ export function CourseCurriculumSidebar({
                           {/* Phase 2: the topic's quizzes / assignments placed after this lesson — rows of the topic, not under the lesson */}
                           {extras && (extras.quizzes.length || extras.assignments.length) ? <ul>{itemRows(extras.quizzes, extras.assignments)}</ul> : null}
                         </li>
+                        </WithSubSection>
                       );
                     })}
                     {/* the end of the topic */}

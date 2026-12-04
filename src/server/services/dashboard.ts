@@ -6,7 +6,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { courseIssuesCertificate } from "@/server/legacy-course-certificates";
-import { learnerCount, studentCount } from "@/server/audience";
+import { enrollmentsByMonth, learnerCount, studentCount } from "@/server/audience";
 import {
   apiEnrollmentStatus,
   apiPaymentStatus,
@@ -143,19 +143,9 @@ export async function instituteStats(user: AuthUser) {
     prisma.assignment.count({ where: { deletedAt: null } }),
   ]);
 
-  const months: { month: string; count: number }[] = [];
+  // A45: open enrollments of students (the same rule as the student counts)
+  const months = await enrollmentsByMonth(7);
   const now = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    const next = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-    const count = await prisma.enrollment.count({
-      where: { deletedAt: null, enrolledAt: { gte: d, lt: next } },
-    });
-    months.push({
-      month: d.toLocaleString("en", { month: "short" }),
-      count,
-    });
-  }
 
   const weekly: { day: string; submissions: number; reviews: number }[] = [];
   const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { Err } from "@/lib/api/errors";
-import { json, publicJson, publicJsonVary, personalJson } from "@/lib/api/response";
+import { json, publicJson, pricedJson, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
@@ -19,7 +19,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url } = ctx;
   if (path === "books" && method === "GET") {
     const user = await optionalAuth(req);
-    return user ? personalJson(await books.listBooks(user)) : publicJsonVary(await books.listBooks(null), 300);
+    return user ? personalJson(await books.listBooks(user)) : pricedJson(await books.listBooks(null), true);
   }
   // ── A12: anyone reads the reviews of a published book ──
   if (path.match(/^books\/[^/]+\/reviews$/) && method === "GET") {
@@ -28,7 +28,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path.match(/^books\/[^/]+$/) && method === "GET") {
     const user = await optionalAuth(req);
     const slug = decodeURIComponent(path.split("/")[1]);
-    return user ? personalJson(await books.getBook(user, slug)) : publicJsonVary(await books.getBook(null, slug), 300);
+    return user ? personalJson(await books.getBook(user, slug)) : pricedJson(await books.getBook(null, slug), true);
   }
 
   // ── Phase 2: the signed-in answer of the public books / diplomas / learning paths (never cached) ──

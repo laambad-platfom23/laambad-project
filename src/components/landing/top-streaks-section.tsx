@@ -8,8 +8,9 @@ import apiClient from "@/services/api/client";
 import { Reveal } from "@/components/ui/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, getInitials } from "@/lib/utils";
+import { BadgeChip, BadgeLevels, type PublicBadge } from "@/components/landing/badge-levels";
 
-type TopStreak = { rank: number; name: string; avatar_url: string | null; streak: number; best: number; active_today: boolean };
+type TopStreak = { rank: number; name: string; avatar_url: string | null; streak: number; best: number; active_today: boolean; badge?: PublicBadge | null };
 
 function Photo({ name, src, big }: { name: string; src: string | null; big?: boolean }) {
   const [broken, setBroken] = useState(false);
@@ -73,6 +74,8 @@ export function TopStreaksSection() {
                 </span>
                 <Photo name={p.name} src={p.avatar_url} big={p.rank === 1} />
                 <p className="font-semibold text-brand-navy dark:text-white">{p.name}</p>
+                {/* A45: the learner's best streak badge, public */}
+                <BadgeChip badge={p.badge} />
                 <p className="flex items-center gap-1.5 text-2xl font-extrabold text-brand">
                   <Flame className="h-6 w-6" aria-hidden /> {p.streak}
                   <span className="text-sm font-semibold text-muted-foreground">{p.streak === 1 ? "day" : "days"}</span>
@@ -86,8 +89,11 @@ export function TopStreaksSection() {
           </ol>
         )}
 
+        {/* A45: what the badges mean */}
+        <BadgeLevels compact className="mt-10" />
+
         <div className="mt-8 text-center">
-          <Link href="/dashboard/leaderboard" className="inline-flex items-center gap-2 rounded-full border border-brand-navy/15 bg-white px-5 py-2.5 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:bg-white/10 dark:text-white">
+          <Link href="/leaderboard" className="inline-flex items-center gap-2 rounded-full border border-brand-navy/15 bg-white px-5 py-2.5 text-sm font-semibold text-brand-navy transition hover:bg-brand-navy hover:text-white dark:bg-white/10 dark:text-white">
             <Trophy className="h-4 w-4 text-amber-500" /> See the full leaderboard
           </Link>
         </div>

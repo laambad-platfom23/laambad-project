@@ -1,10 +1,11 @@
 /**
- * A21 — ONE definition of "students" and "learners", used by the home page, the admin / instructor
- * dashboards and the reports (before, each page counted differently: 10,933 vs 4,943 vs 4,423).
+ * A21 / A45 — ONE definition, used by the home page, course cards, instructor pages, the admin / instructor
+ * dashboards and the reports:
  *
- *  - Students  = registered student accounts (role "user", not deleted).
- *  - Learners  = students with at least one OPEN course: enrollment active / completed AND paid / free
- *                (pending, cancelled and refunded enrollments do not count), on a course that still exists.
+ *  - STUDENTS ("learners" in code) = student accounts (role "user", not deleted) with at least one OPEN course:
+ *    enrollment active / completed AND paid / free (pending, cancelled and refunded enrollments do not count),
+ *    on a course that still exists. A course's "enrolled" number and an instructor's "students" use the same rule.
+ *  - REGISTERED ACCOUNTS = every student account, also those who never enrolled (admin pages only).
  */
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -39,7 +40,7 @@ export async function learnersByMonth(months = 7, instructorId?: string) {
       FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
       WHERE ${OPEN_ENROLLMENT} AND ${STUDENT_ROLE} ${instructorId ? Prisma.sql`AND c.instructor_id = ${instructorId}::uuid` : Prisma.empty}
       GROUP BY e.user_id
-    ) x WHERE first_at >= date_trunc('month', now()) - make_interval(months => ${months - 1})
+    ) x WHERE first_at >= date_trunc('month', now()) - make_interval(months => ${months - 1}::int)
     GROUP BY 1 ORDER BY 1`;
   const out: { month: string; count: number }[] = [];
   const now = new Date();
@@ -49,4 +50,49 @@ export async function learnersByMonth(months = 7, instructorId?: string) {
     out.push({ month: d.toLocaleString("en", { month: "short", timeZone: "UTC" }), count: hit?.n ?? 0 });
   }
   return out;
+}
+
+/** A45: students (open enrollments, distinct people) per course — the "enrolled" number on course cards */
+export async function learnersByCourse(courseIds: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!courseIds.length) return map;
+  const rows = await prisma.$queryRaw<{ course_id: string; n: number }[]>`
+    SELECT e.course_id::text, count(DISTINCT e.user_id)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${OPEN_ENROLLMENT} AND ${STUDENT_ROLE} AND e.course_id = ANY(${courseIds}::uuid[])
+    GROUP BY e.course_id`;
+  for (const r of rows) map.set(r.course_id, Number(r.n));
+  return map;
+}
+
+/** A45: new open enrollments per month (charts), optionally of one instructor's courses */
+export async function enrollmentsByMonth(months = 7, instructorId?: string) {
+  const rows = await prisma.$queryRaw<{ m: Date; n: number }[]>`
+    SELECT date_trunc('month', coalesce(e.enrolled_at, e.created_at)) AS m, count(*)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${OPEN_ENROLLMENT} AND ${STUDENT_ROLE}
+      ${instructorId ? Prisma.sql`AND c.instructor_id = ${instructorId}::uuid` : Prisma.empty}
+      AND coalesce(e.enrolled_at, e.created_at) >= date_trunc('month', now()) - make_interval(months => ${months - 1}::int)
+    GROUP BY 1 ORDER BY 1`;
+  const out: { month: string; count: number }[] = [];
+  const now = new Date();
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const hit = rows.find((r) => r.m.getUTCFullYear() === d.getUTCFullYear() && r.m.getUTCMonth() === d.getUTCMonth());
+    out.push({ month: d.toLocaleString("en", { month: "short", timeZone: "UTC" }), count: hit?.n ?? 0 });
+  }
+  return out;
+}
+
+/** A45: students per instructor (all their courses), for public instructor lists / profiles */
+export async function learnersByInstructor(instructorIds: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (!instructorIds.length) return map;
+  const rows = await prisma.$queryRaw<{ instructor_id: string; n: number }[]>`
+    SELECT c.instructor_id::text, count(DISTINCT e.user_id)::int AS n
+    FROM enrollments e JOIN users u ON u.id = e.user_id JOIN courses c ON c.id = e.course_id
+    WHERE ${OPEN_ENROLLMENT} AND ${STUDENT_ROLE} AND c.instructor_id = ANY(${instructorIds}::uuid[])
+    GROUP BY c.instructor_id`;
+  for (const r of rows) map.set(r.instructor_id, Number(r.n));
+  return map;
 }

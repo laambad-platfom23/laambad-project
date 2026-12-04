@@ -16,6 +16,7 @@ import * as earnings from "@/server/services/earnings";
 import * as channels from "@/server/channels";
 import * as storageStatus from "@/server/services/storage-status";
 import * as activity from "@/server/services/activity-digests";
+import * as coursesSvc from "@/server/services/courses";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -42,7 +43,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     if (monthly && (studentDigests as { candidates?: number })?.candidates === 0 && Date.now() < deadline) {
       studentDigests = await activity.runStudentDigests({ dryRun, period: "week", deadline }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     }
-    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests });
+    // A45: new VdoCipher lessons without minutes get their real length (about 20 s of work per night)
+    const lessonMinutes = dryRun
+      ? null
+      : await coursesSvc.fillVideoDurations({ role: "admin", user_id: "cron" } as Parameters<typeof coursesSvc.fillVideoDurations>[0]).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes });
   }
 
   // uploads

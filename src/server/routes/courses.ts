@@ -2,7 +2,7 @@
  * Courses, categories, the course builder (sections, lessons, resources) and certificate templates.
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
-import { json, publicJson, noContent, paginated } from "@/lib/api/response";
+import { json, publicJson, pricedJson, noContent, paginated } from "@/lib/api/response";
 import { requireAuth, requireRole, requirePerm } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as courses from "@/server/services/courses";
@@ -22,18 +22,18 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "courses" && method === "GET") {
     const { page, pageSize } = pageParams(url);
     const result = await courses.publicList(page, pageSize);
-    return publicJson({ data: result.data, total: result.total, page: result.page }, 120);
+    return pricedJson({ data: result.data, total: result.total, page: result.page });
   }
   // A44: home page "Discounts" — courses with a sale price or a campaign right now
   if (path === "courses/on-sale" && method === "GET") {
-    return publicJson(await courses.publicOnSale(Number(url.searchParams.get("limit") || 8)), 120);
+    return pricedJson(await courses.publicOnSale(Number(url.searchParams.get("limit") || 8)));
   }
   if (path === "course-categories" && method === "GET") {
     return publicJson(await courses.publicCategories(), 600);
   }
   if (path.startsWith("courses/by-slug/") && method === "GET") {
     const slug = decodeURIComponent(path.slice("courses/by-slug/".length));
-    return publicJson(await courses.publicBySlug(slug), 120);
+    return pricedJson(await courses.publicBySlug(slug));
   }
   // A38: a "Free preview" lesson plays for anyone on the course page (Udemy-style samples)
   if (path.match(/^lessons\/[^/]+\/preview$/) && method === "GET") {
@@ -208,6 +208,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1 === "admin/lessons/fill-video-durations" && method === "POST") {
     const user = await requireAuth(req);
     return json(await courses.fillVideoDurations(user));
+  }
+  // A45: re-read the minutes of every VdoCipher lesson in all courses (called again with the cursor until done)
+  if (v1 === "admin/lessons/refresh-video-durations" && method === "POST") {
+    const user = await requireAuth(req);
+    const body = await readJson<{ cursor?: string | null }>(req);
+    return json(await courses.refreshAllVideoDurations(user, body?.cursor ?? null));
   }
   if (v1.match(/^lessons\/[^/]+\/vdocipher$/) && method === "GET") {
     const user = await requireAuth(req);

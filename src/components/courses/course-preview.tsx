@@ -17,9 +17,17 @@ export type PreviewItem = { kind: "promo"; url: string; title: string } | { kind
 
 type LessonPreview = { title: string; provider: string; otp?: string; playback_info?: string; url?: string };
 
-function Frame({ src, title, video }: { src: string; title: string; video?: boolean }) {
+function Frame({ src, title, video, onPortrait }: { src: string; title: string; video?: boolean; onPortrait?: (p: boolean) => void }) {
   return video ? (
-    <video src={src} controls autoPlay className="absolute inset-0 h-full w-full bg-black" />
+    <video
+      src={src}
+      controls
+      autoPlay
+      playsInline
+      className="absolute inset-0 h-full w-full bg-black object-contain"
+      // A45: a vertical clip (phone video) gets a 9:16 frame
+      onLoadedMetadata={(e) => onPortrait?.(e.currentTarget.videoHeight > e.currentTarget.videoWidth)}
+    />
   ) : (
     <iframe
       src={src}
@@ -44,10 +52,19 @@ export function PreviewPlayer({ item, className }: { item: PreviewItem; classNam
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const shell = cn("relative aspect-video w-full overflow-hidden bg-black", className);
+  const [portraitVideo, setPortraitVideo] = useState(false);
+  const promo = item.kind === "promo" ? promoEmbed(item.url) : null;
+  const lessonEmbed = q.data?.url ? promoEmbed(q.data.url) : null;
+  // A45: vertical clips (Shorts / phone videos) are shown 9:16 and no taller than the screen allows
+  const portrait = !!promo?.portrait || !!lessonEmbed?.portrait || portraitVideo;
+  const shell = cn(
+    "relative overflow-hidden bg-black",
+    portrait ? "mx-auto aspect-[9/16] h-[min(70vh,640px)] max-w-full" : "aspect-video w-full",
+    className
+  );
   if (item.kind === "promo") {
-    const e = promoEmbed(item.url);
-    return <div className={shell}>{e ? <Frame src={e.src} title={item.title} video={e.kind === "video"} /> : null}</div>;
+    const e = promo;
+    return <div className={shell}>{e ? <Frame src={e.src} title={item.title} video={e.kind === "video"} onPortrait={setPortraitVideo} /> : null}</div>;
   }
   if (q.isLoading) {
     return (
@@ -72,8 +89,8 @@ export function PreviewPlayer({ item, className }: { item: PreviewItem; classNam
       </div>
     );
   }
-  const e = d.url ? promoEmbed(d.url) : null;
-  return <div className={shell}>{e ? <Frame src={e.src} title={d.title} video={e.kind === "video"} /> : null}</div>;
+  const e = lessonEmbed;
+  return <div className={shell}>{e ? <Frame src={e.src} title={d.title} video={e.kind === "video"} onPortrait={setPortraitVideo} /> : null}</div>;
 }
 
 /** The "Preview this course" window: the player on top, then the promo and every free sample lesson. */
@@ -101,14 +118,15 @@ export function CoursePreviewDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="max-h-[94vh] max-w-3xl overflow-y-auto p-0">
-        <DialogHeader className="px-5 pt-5">
+      {/* A45: on a phone the window uses the whole width and the video goes edge to edge */}
+      <DialogContent className="max-h-[92dvh] w-[calc(100vw-1rem)] max-w-3xl gap-3 overflow-y-auto p-0 sm:w-full sm:gap-4">
+        <DialogHeader className="px-4 pr-12 pt-4 text-left sm:px-5 sm:pt-5">
           <DialogDescription className="text-xs font-semibold uppercase tracking-wider text-brand-orange">Course preview</DialogDescription>
           <DialogTitle className="text-lg leading-snug">{courseTitle}</DialogTitle>
         </DialogHeader>
-        <div className="px-5">{open && current ? <PreviewPlayer key={key(current)} item={current} className="rounded-xl" /> : null}</div>
+        <div className="sm:px-5">{open && current ? <PreviewPlayer key={key(current)} item={current} className="sm:rounded-xl" /> : null}</div>
         {items.length > 1 ? (
-          <div className="px-5 pb-5">
+          <div className="px-3 pb-4 sm:px-5 sm:pb-5">
             <p className="mb-2 mt-1 text-sm font-semibold">Free sample videos</p>
             <ul className="divide-y rounded-xl border">
               {items.map((i) => {

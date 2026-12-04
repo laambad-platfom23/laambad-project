@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { decodeHtmlEntities } from "@/lib/html-entities";
-import { studentCount } from "@/server/audience";
+import { learnerCount, learnersByInstructor } from "@/server/audience";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 
 /**
@@ -40,23 +40,11 @@ export async function publicInstructors(page = 1, pageSize = 6) {
         where: { id: { in: ids }, deletedAt: null, isActive: true },
         select: { id: true, name: true, avatarUrl: true },
       }),
-      // distinct learners per instructor (across that instructor's published courses) — only enrollments that
-      // give access (active / completed and paid or free, like hasCourseAccess): cancelled, on-hold and unpaid
-      // ones are not learners; staff accounts and the instructor are not counted either
-      prisma.$queryRaw<{ instructor_id: string; n: bigint }[]>`
-        SELECT c.instructor_id, count(DISTINCT e.user_id) AS n
-        FROM enrollments e
-        JOIN courses c ON c.id = e.course_id
-        JOIN users u ON u.id = e.user_id
-        JOIN roles r ON r.id = u.role_id
-        WHERE c.status = 'published' AND c.deleted_at IS NULL AND e.deleted_at IS NULL AND u.deleted_at IS NULL
-          AND lower(e.status) IN ('active', 'completed')
-          AND lower(e.payment_status) IN ('paid', 'not_required', 'free')
-          AND r.slug = 'user' AND e.user_id <> c.instructor_id
-        GROUP BY c.instructor_id`,
+      // A45: each instructor's students — the same rule as their dashboard and profile (server/audience.ts)
+      learnersByInstructor(ids),
     ]);
     const count = new Map(grouped.map((g) => [g.instructorId, g._count._all]));
-    const students = new Map(learners.map((l) => [l.instructor_id, Number(l.n)]));
+    const students = learners;
     return users
       .map(
         (u): PublicInstructor => ({
@@ -80,8 +68,9 @@ export async function publicInstructors(page = 1, pageSize = 6) {
 export async function publicStats() {
   return cached("stats", async () => {
     const [students, courses, instructors, firstUser, certificates] = await Promise.all([
-      // A21: "students" = registered student accounts, the same number as the admin dashboard
-      studentCount(),
+      // A45: "students" = people studying at least one open course — the same rule as the dashboards,
+      // course cards and instructor pages (server/audience.ts); registered accounts are an admin number
+      learnerCount(),
       prisma.course.count({ where: { status: "published", deletedAt: null } }),
       prisma.course
         .groupBy({ by: ["instructorId"], where: { status: "published", deletedAt: null } })

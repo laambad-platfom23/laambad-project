@@ -1,4 +1,5 @@
 import * as prerequisites from "./prerequisites";
+import { learnersByCourse } from "@/server/audience";
 import { isUuid } from "@/lib/uuid";
 import { applyLessonAccess, lessonAccess } from "./sequencing";
 import * as review from "./course-review";
@@ -134,6 +135,7 @@ function mapLesson(
     vdocipherVideoId?: string | null;
     durationSeconds?: number | null;
     isPreview?: boolean;
+    subSection?: string | null;
   },
   redact = false
 ) {
@@ -151,6 +153,8 @@ function mapLesson(
     has_vdocipher: vdo,
     duration_seconds: l.durationSeconds == null ? undefined : Number(l.durationSeconds),
     is_preview: l.isPreview || undefined,
+    // A45: optional sub-heading inside the topic
+    sub_section: l.subSection || undefined,
     ...staffFields,
     attachments_json: redact ? undefined : l.attachmentsJson || undefined,
     sort_order: Number(l.sortOrder),
@@ -165,7 +169,8 @@ async function courseStats(courseId: string) {
     prisma.lesson.count({
       where: { deletedAt: null, section: { courseId, deletedAt: null } },
     }),
-    prisma.enrollment.count({ where: { courseId, deletedAt: null } }),
+    // A45: the same "students" rule as everywhere (server/audience.ts)
+    learnersByCourse([courseId]).then((m) => m.get(courseId) ?? 0),
   ]);
   return {
     section_count: sections,
@@ -358,11 +363,7 @@ export async function mapCourseList(rows: Parameters<typeof mapCourse>[0][]) {
       where: { courseId: { in: ids }, deletedAt: null },
       select: { courseId: true, _count: { select: { lessons: { where: { deletedAt: null } } } } },
     }),
-    prisma.enrollment.groupBy({
-      by: ["courseId"],
-      where: { courseId: { in: ids }, deletedAt: null },
-      _count: { _all: true },
-    }),
+    learnersByCourse(ids),
     prisma.coursePricing.findMany({
       where: { courseId: { in: ids }, isActive: true, deletedAt: null },
       orderBy: { updatedAt: "desc" },
@@ -393,7 +394,8 @@ export async function mapCourseList(rows: Parameters<typeof mapCourse>[0][]) {
     e.l += r._count.lessons;
     sec.set(r.courseId, e);
   }
-  const enr = new Map(enrollments.map((r): [string, number] => [r.courseId, r._count._all]));
+  // A45: students per course (open enrollments) — server/audience.ts
+  const enr = enrollments;
   const price = new Map<string, (typeof pricings)[number]>();
   for (const p of pricings) if (!price.has(p.courseId)) price.set(p.courseId, withLegacyPrice(p)!);
   return Promise.all(
@@ -444,7 +446,7 @@ export async function publicList(page = 1, pageSize = 20) {
  */
 let onSaleCache: { at: number; value: unknown[] } | null = null;
 export async function publicOnSale(limit = 8) {
-  if (!onSaleCache || Date.now() - onSaleCache.at > 60_000) {
+  if (!onSaleCache || Date.now() - onSaleCache.at > 15_000) {
     const rows = await prisma.course.findMany({
       where: { status: "published", deletedAt: null },
       orderBy: { createdAt: "desc" },
@@ -1100,6 +1102,13 @@ export async function deleteSection(user: AuthUser, sectionId: string) {
   });
 }
 
+/** A45: the optional sub-section label of a lesson (undefined = unchanged, "" / null = none) */
+function cleanSubSection(v: unknown): string | null | undefined {
+  if (v === undefined) return undefined;
+  const t = String(v ?? "").replace(/\s+/g, " ").trim().slice(0, 160);
+  return t || null;
+}
+
 export async function addLesson(
   user: AuthUser,
   sectionId: string,
@@ -1111,6 +1120,7 @@ export async function addLesson(
     video_url?: string;
     attachments?: { name: string; url: string }[];
     sort_order?: number;
+    sub_section?: string | null;
   }
 ) {
   const section = await prisma.section.findFirst({
@@ -1132,6 +1142,7 @@ export async function addLesson(
       videoUrl: cleanVideoUrl(input.video_provider, input.video_url),
       attachmentsJson: input.attachments ? JSON.stringify(input.attachments) : null,
       sortOrder: BigInt(input.sort_order ?? 0),
+      subSection: cleanSubSection(input.sub_section) ?? null,
       createdAt: t,
       updatedAt: t,
     },
@@ -1209,6 +1220,53 @@ export async function fillVideoDurations(user: AuthUser) {
   return { filled, failed, remaining: await prisma.lesson.count({ where }) };
 }
 
+/**
+ * A45: read the minutes of EVERY VdoCipher lesson again, in all courses (not only the empty ones) — for when
+ * videos were replaced or durations were typed wrong. Walks the lessons by id, about 18 s per call; the page
+ * calls again with `cursor` until `done`. A duration is changed only when VdoCipher answers.
+ */
+export async function refreshAllVideoDurations(user: AuthUser, cursor?: string | null) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const base = {
+    deletedAt: null,
+    OR: [{ vdocipherVideoId: { not: null } }, { videoProvider: "vdocipher", videoUrl: { not: null } }],
+  };
+  const after = cursor && isUuid(cursor) ? cursor : null;
+  const [total, rows] = await Promise.all([
+    prisma.lesson.count({ where: base }),
+    prisma.lesson.findMany({
+      where: { ...base, ...(after ? { id: { gt: after } } : {}) },
+      select: { id: true, videoProvider: true, videoUrl: true, vdocipherVideoId: true, durationSeconds: true },
+      orderBy: { id: "asc" },
+      take: 120,
+    }),
+  ]);
+  const until = Date.now() + 18_000;
+  let checked = 0;
+  let updated = 0;
+  let failed = 0;
+  let last = after;
+  for (let i = 0; i < rows.length && Date.now() < until; i += 6) {
+    const batch = rows.slice(i, i + 6);
+    await Promise.all(
+      batch.map(async (l) => {
+        const videoId = lessonVideoId({ provider: l.videoProvider, url: l.videoUrl, id: l.vdocipherVideoId });
+        const info = videoId ? await vdoCipherVideoInfo(videoId).catch(() => null) : null;
+        checked++;
+        if (!info || !(info.seconds > 0)) return void failed++;
+        if (l.durationSeconds !== info.seconds) {
+          await prisma.lesson.update({ where: { id: l.id }, data: { durationSeconds: info.seconds, updatedAt: now() } });
+          updated++;
+        }
+      })
+    );
+    last = batch[batch.length - 1].id;
+  }
+  const done = !rows.length || (last === rows[rows.length - 1]?.id && rows.length < 120);
+  const left = done ? 0 : await prisma.lesson.count({ where: { ...base, id: { gt: last ?? "" } } });
+  return { checked, updated, failed, total, left, cursor: done ? null : last, done };
+}
+
 export async function updateLesson(
   user: AuthUser,
   lessonId: string,
@@ -1223,6 +1281,7 @@ export async function updateLesson(
     vdocipher_video_id?: string | null;
     duration_seconds?: number | null;
     is_preview?: boolean;
+    sub_section?: string | null;
   }
 ) {
   if (input.vdocipher_video_id && !/^[0-9a-f]{32}$/i.test(input.vdocipher_video_id.trim())) {
@@ -1263,6 +1322,7 @@ export async function updateLesson(
         input.vdocipher_video_id === undefined ? undefined : input.vdocipher_video_id?.trim().toLowerCase() || null,
       durationSeconds,
       isPreview: input.is_preview === undefined ? undefined : !!input.is_preview,
+      subSection: cleanSubSection(input.sub_section),
       updatedAt: now(),
     },
   });

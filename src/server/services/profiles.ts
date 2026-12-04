@@ -3,6 +3,7 @@
  * ratings (approved reviews of those courses) and students. The instructor edits it in Settings.
  */
 import { prisma, now } from "@/lib/db";
+import { learnerCount } from "@/server/audience";
 import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
@@ -37,12 +38,8 @@ export async function publicInstructor(id: string) {
       _avg: { rating: true },
       _count: { _all: true },
     }),
-    prisma.$queryRaw<{ n: number }[]>`
-      SELECT count(DISTINCT e.user_id)::int AS n FROM enrollments e
-      JOIN courses c ON c.id = e.course_id JOIN users su ON su.id = e.user_id JOIN roles r ON r.id = su.role_id
-      WHERE c.instructor_id = ${id}::uuid AND c.status = 'published' AND c.deleted_at IS NULL AND e.deleted_at IS NULL
-        AND lower(e.status) IN ('active', 'completed') AND lower(e.payment_status) IN ('paid', 'not_required', 'free')
-        AND r.slug = 'user' AND e.user_id <> c.instructor_id`,
+    // A45: the same "students" as the instructor's dashboard (server/audience.ts)
+    learnerCount({ instructorId: id }).then((n) => [{ n }]),
   ]);
   const courses = mapped.map((c) => {
     const { instructor, ...rest } = c as { instructor?: Record<string, unknown> };

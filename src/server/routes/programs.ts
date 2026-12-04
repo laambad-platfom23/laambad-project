@@ -2,7 +2,7 @@
  * Learning paths and bundles (diplomas).
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
-import { json, publicJsonVary, personalJson } from "@/lib/api/response";
+import { json, pricedJson, personalJson } from "@/lib/api/response";
 import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
@@ -17,23 +17,23 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A2: learning paths + books (public lists; personal flags when signed in) ──
   if (path === "learning-paths" && method === "GET") {
     const user = await optionalAuth(req);
-    return user ? personalJson(await learningPaths.listPaths(user)) : publicJsonVary(await learningPaths.listPaths(null), 300);
+    return user ? personalJson(await learningPaths.listPaths(user)) : pricedJson(await learningPaths.listPaths(null), true);
   }
   if (path.match(/^learning-paths\/[^/]+$/) && method === "GET") {
     const user = await optionalAuth(req);
     const slug = decodeURIComponent(path.split("/")[1]);
-    return user ? personalJson(await learningPaths.getPath(user, slug)) : publicJsonVary(await learningPaths.getPath(null, slug), 300);
+    return user ? personalJson(await learningPaths.getPath(user, slug)) : pricedJson(await learningPaths.getPath(null, slug), true);
   }
 
   // ── A5: bundles (public list; owned flags when signed in) ──
   if (path === "bundles" && method === "GET") {
     const user = await optionalAuth(req);
-    return user ? personalJson(await bundles.listBundles(user)) : publicJsonVary(await bundles.listBundles(null), 300);
+    return user ? personalJson(await bundles.listBundles(user)) : pricedJson(await bundles.listBundles(null), true);
   }
   if (path.match(/^bundles\/[^/]+$/) && method === "GET") {
     const user = await optionalAuth(req);
     const slug = decodeURIComponent(path.split("/")[1]);
-    return user ? personalJson(await bundles.getBundle(user, slug)) : publicJsonVary(await bundles.getBundle(null, slug), 300);
+    return user ? personalJson(await bundles.getBundle(user, slug)) : pricedJson(await bundles.getBundle(null, slug), true);
   }
   // ── A5: bundles (buy / admin) ──
   if (v1.match(/^bundles\/[^/]+\/enroll$/) && method === "POST") {

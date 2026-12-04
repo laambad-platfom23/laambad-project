@@ -257,3 +257,26 @@ export async function topBadges(userIds: string[]) {
     ORDER BY ub.user_id, b.days DESC`;
   return new Map(rows.map((r) => [r.user_id, { title: r.title, icon: r.icon, days: r.days }]));
 }
+
+/**
+ * A45 — GET public/badges: the badge levels for everyone (the explanation on the home page and the public
+ * leaderboard): name, icon, days in a row, what it gives, and how many learners have it. No codes, no names.
+ */
+export async function publicLevels() {
+  const [levels, counts] = await Promise.all([
+    prisma.streakBadge.findMany({ where: { isActive: true }, orderBy: { days: "asc" } }),
+    prisma.userBadge.groupBy({ by: ["badgeId"], _count: { _all: true } }),
+  ]);
+  const titles = await courseTitles(levels.map((l) => l.giftCourseId));
+  const n = new Map(counts.map((c) => [c.badgeId, c._count._all]));
+  return {
+    data: levels.map((l) => ({
+      title: l.title,
+      days: l.days,
+      icon: l.icon,
+      description: l.description,
+      gift: giftLabel(l, l.giftCourseId ? titles.get(l.giftCourseId) : undefined),
+      holders: n.get(l.id) ?? 0,
+    })),
+  };
+}

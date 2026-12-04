@@ -454,14 +454,46 @@ export async function publicTopStreaks(limit = 5) {
       WHERE a.streak > 0
       ORDER BY a.streak DESC, a.longest DESC, a.last_day DESC, s.name
       LIMIT ${n}`;
+    // A45: each learner's best streak badge is public too
+    const badges = await topBadges(rows.map((r) => r.id)).catch(() => new Map<string, { title: string; icon: string; days: number }>());
     return {
       data: rows.map((r, i) => ({
         rank: i + 1,
         name: shortName(r.name),
         avatar_url: userPhotoUrl(r.id, r.avatar_url),
+        badge: badges.get(r.id) ?? null,
         streak: r.streak,
         best: r.longest,
         active_today: new Date(r.last_day).toISOString().slice(0, 10) === today,
+      })),
+    };
+  });
+}
+
+// ───────────────────────── A45: public leaderboard + badge levels ─────────────────────────
+
+/**
+ * GET public/leaderboard?period=week|month|all — the top learners for everyone to see: first name + initial,
+ * photo, points, streak and best badge (no e-mail, no id). Cached 5 minutes.
+ */
+export async function publicLeaderboard(periodIn: string | null) {
+  const period: Period = periodIn === "week" || periodIn === "all" ? periodIn : "month";
+  return cached(`public-lb:${period}`, 300_000, async () => {
+    const rows = (await rankRows(period, null, "00000000-0000-0000-0000-000000000000", 20)).filter((r) => r.rank <= 20).slice(0, 20);
+    const badges = await topBadges(rows.map((r) => r.id)).catch(() => new Map<string, { title: string; icon: string; days: number }>());
+    return {
+      period,
+      points: POINTS,
+      ranked: rows[0]?.total ?? 0,
+      top: rows.map((r) => ({
+        rank: r.rank,
+        name: shortName(r.name),
+        avatar_url: userPhotoUrl(r.id, r.avatar_url),
+        points: r.points,
+        lessons: r.lessons,
+        active_days: r.active_days,
+        streak: r.streak,
+        badge: badges.get(r.id) ?? null,
       })),
     };
   });

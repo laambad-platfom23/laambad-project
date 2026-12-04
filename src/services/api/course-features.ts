@@ -53,6 +53,17 @@ export type Bundle = {
   title: string;
   slug: string;
   description: string | null;
+  /** A45: "What will be covered" points */
+  covers?: string[];
+  /** A45: totals over the diploma's courses (detail page) */
+  stats?: {
+    sections: number;
+    lessons: number;
+    seconds: number;
+    reviews: number;
+    rating: number | null;
+    per_course: Record<string, { sections: number; lessons: number; seconds: number; reviews: number; rating: number | null }>;
+  };
   cover_url: string | null;
   price: number;
   sale_price: number | null;
@@ -69,6 +80,8 @@ export type Bundle = {
 export type BundleInput = {
   title?: string;
   description?: string | null;
+  /** A45: one point per line */
+  covers?: string | null;
   cover_url?: string | null;
   price?: number;
   sale_price?: number | null;

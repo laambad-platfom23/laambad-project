@@ -50,6 +50,7 @@ import { plain as plainText } from "@/lib/plain-text";
 import { WishlistButton } from "@/components/courses/wishlist-button";
 import { promoEmbed } from "@/components/courses/promo-video-button";
 import { CoursePreviewDialog, PreviewChip, PreviewPlayer, type PreviewItem } from "@/components/courses/course-preview";
+import { subSectionAt } from "@/lib/sub-sections";
 import { track } from "@/lib/analytics";
 
 /**
@@ -1273,8 +1274,13 @@ export default function PublicCourseDetailPage() {
                                     const locked = !userHasCourseAccess;
                                     const dur = formatLessonDuration(l.duration_minutes);
                                     const learnHref = `/learn/${encodeURIComponent(course.slug)}?lesson=${encodeURIComponent(l.id)}`;
+                                    // A45: the sub-section heading above the first lesson of each sub-section
+                                    const subHead = subSectionAt(lessonList, lessonList.indexOf(l));
                                     return (
                                       <li key={l.id}>
+                                        {subHead ? (
+                                          <p className="px-2 pb-0.5 pt-3 text-[11px] font-bold uppercase tracking-wider text-brand-orange sm:px-3">{subHead}</p>
+                                        ) : null}
                                         {locked ? (
                                           <div
                                             className="flex items-start gap-3 rounded-lg px-2 py-2.5 text-[13px] leading-snug text-gray-600 dark:text-muted-foreground sm:px-3"

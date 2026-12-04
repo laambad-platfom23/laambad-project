@@ -19,6 +19,19 @@ export function publicJson(data: unknown, sMaxAge = 300) {
 }
 
 /**
+ * A45 — a public answer that shows prices (courses, books, diplomas, exam preps, campaigns): kept only 15 s by
+ * the CDN and never by the browser, so a discount the admin switches off disappears from every page quickly.
+ */
+export function pricedJson(data: unknown, vary = false) {
+  const res = NextResponse.json(data, {
+    status: 200,
+    headers: { "Cache-Control": "public, max-age=0, s-maxage=15, stale-while-revalidate=15" },
+  });
+  if (vary) res.headers.set("Vary", "Authorization");
+  return res;
+}
+
+/**
  * A public route whose answer changes once the visitor is signed in (owned flags, progress …):
  * guests share the CDN copy, but a signed-in request must never get that guest copy back from the
  * browser or CDN cache — hence "Vary: Authorization" (Phase 2 test: "My books" came back empty).
