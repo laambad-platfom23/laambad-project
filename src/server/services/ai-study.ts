@@ -188,7 +188,8 @@ export async function quizQuestions(
     "MATERIAL:",
     material,
   ].join("\n");
-  const out = await aiJson<{ questions?: unknown[] }>({ system, user: user_, maxTokens: 6000 });
+  // A52: question writing uses the question AI (EXAM_AI_PROVIDER / OPENAI_COMPATIBLE_EXAM_MODEL)
+  const out = await aiJson<{ questions?: unknown[] }>({ system, user: user_, maxTokens: 6000, purpose: "exam" });
   const questions = (Array.isArray(out?.questions) ? out.questions : []).map((q) => cleanDraft(q, types, ref)).filter((q): q is DraftQuestion => !!q).slice(0, count);
   if (!questions.length) throw new ApiError(502, "ai_bad_output", "The AI did not write usable questions — try again or change the material.");
   return { questions, requested: count };

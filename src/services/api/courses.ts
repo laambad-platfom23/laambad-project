@@ -153,6 +153,10 @@ export const coursesApi = {
   updateSection: (sectionId: string, data: { title?: string; sort_order?: number; schedule_days?: number | null }) =>
     apiClient.patch<Section>(`/api/v1/sections/${sectionId}`, data),
 
+  /** A52: the section's lessons in order, each with its sub-section (null = directly under the section) */
+  layoutLessons: (sectionId: string, lessons: { id: string; sub_section: string | null }[]) =>
+    apiClient.put<{ ok: boolean }>(`/api/v1/sections/${sectionId}/lesson-layout`, { lessons }),
+
   deleteSection: (sectionId: string) =>
     apiClient.delete(`/api/v1/sections/${sectionId}`),
 
@@ -168,10 +172,10 @@ export const coursesApi = {
     apiClient.post<{ filled: number; failed: number; remaining: number }>(`/api/v1/admin/lessons/fill-video-durations`, {}),
 
   /** A45 (admin): re-read the minutes of every VdoCipher lesson; call again with `cursor` until `done` */
-  refreshVideoDurations: (cursor: string | null) =>
+  refreshVideoDurations: (cursor: string | null, courseId?: string | null) =>
     apiClient.post<{ checked: number; updated: number; failed: number; total: number; left: number; cursor: string | null; done: boolean }>(
       `/api/v1/admin/lessons/refresh-video-durations`,
-      { cursor },
+      { cursor, course_id: courseId ?? undefined },
       { timeout: 60_000 }
     ),
 

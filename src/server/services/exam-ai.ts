@@ -15,7 +15,7 @@ import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { checkQuestion, examForStaffById, QUESTION_TYPES } from "@/server/services/exam-prep";
-import { aiJson, requireAi, type AiProvider } from "@/server/ai/provider";
+import { aiJson, parseJsonLoose, requireAi, type AiProvider } from "@/server/ai/provider";
 import { pagesForPrompt, pdfPageTexts } from "@/server/ai/pdf-text";
 import { readBookPdf } from "@/server/services/books";
 
@@ -118,22 +118,80 @@ const FIELD_HELP = [
   '"pairs" (list of {"left": …, "right": …}; matching only, else [])',
 ].join(", ");
 
-/** A40: fill the fields a model left out (so a good question is not lost over an empty list) */
+/** A52: the many ways models name a question kind → ours */
+function kindOf(v: unknown): string {
+  const k = String(v ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  if (["mcq", "multiplechoice", "multiplechoicequestion", "choice", "singlechoice", "multipleanswer"].includes(k)) return "mcq";
+  if (["truefalse", "tf", "trueorfalse", "boolean", "yesno"].includes(k)) return "true_false";
+  if (["fillblank", "fillintheblank", "fillintheblanks", "fillblanks", "blank", "cloze", "fill"].includes(k)) return "fill_blank";
+  if (["matching", "match", "matchingpairs", "pairs", "matchthefollowing"].includes(k)) return "matching";
+  return k;
+}
+
+/** "B" / "b)" / 1 / "1" / the option's own text → its index in options */
+function optionIndex(v: unknown, options: string[]): number | null {
+  if (typeof v === "number" && Number.isFinite(v)) return Math.round(v);
+  const s = String(v ?? "").trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  const letter = /^([a-h])(?:[).:\s]|$)/i.exec(s);
+  if (letter) return letter[1].toLowerCase().charCodeAt(0) - 97;
+  const i = options.findIndex((o) => o.trim().toLowerCase() === s.toLowerCase());
+  return i >= 0 ? i : null;
+}
+
+const asList = (v: unknown): unknown[] => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
+
+/** A40 / A52: fill the fields a model left out or named differently (so a good question is not lost) */
 function normalizeGenerated(raw: unknown) {
-  const list = Array.isArray((raw as { questions?: unknown })?.questions) ? (raw as { questions: Record<string, unknown>[] }).questions : [];
+  const top = raw as { questions?: unknown } | unknown[];
+  const list = (Array.isArray(top) ? top : Array.isArray(top?.questions) ? top.questions : []) as Record<string, unknown>[];
   return {
-    questions: list.map((q) => ({
-      type: String(q?.type ?? "").toLowerCase().replace(/[^a-z_]/g, ""),
-      prompt: String(q?.prompt ?? q?.question ?? ""),
-      book_page: Math.round(Number(q?.book_page ?? q?.page ?? 0)) || 0,
-      explanation: String(q?.explanation ?? ""),
-      options: Array.isArray(q?.options) ? (q.options as unknown[]).map(String) : [],
-      correct_options: Array.isArray(q?.correct_options) ? (q.correct_options as unknown[]).map((x) => Math.round(Number(x))).filter((x) => Number.isFinite(x)) : [],
-      true_false_answer: q?.true_false_answer === true || q?.true_false_answer === "true",
-      blank_answers: Array.isArray(q?.blank_answers) ? (q.blank_answers as unknown[]).map((b) => (Array.isArray(b) ? b.map(String) : [String(b)])) : [],
-      pairs: Array.isArray(q?.pairs) ? (q.pairs as { left?: unknown; right?: unknown }[]).map((p) => ({ left: String(p?.left ?? ""), right: String(p?.right ?? "") })) : [],
-    })),
+    questions: list.map((q) => {
+      // options may come as a list or as {"A": "...", "B": "..."}; strip "A) " prefixes
+      const rawOptions = Array.isArray(q?.options) ? (q.options as unknown[]) : q?.options && typeof q.options === "object" ? Object.values(q.options as object) : [];
+      const options = rawOptions.map((o) => String((o as { text?: unknown })?.text ?? o).replace(/^\s*[A-Ha-h][).:]\s+/, "").trim());
+      const correctRaw = q?.correct_options ?? q?.correct_option ?? q?.correct_answer ?? q?.answer ?? q?.correct;
+      const tfRaw = q?.true_false_answer ?? q?.answer ?? q?.correct_answer ?? q?.correct;
+      const type = kindOf(q?.type ?? q?.kind ?? q?.question_type);
+      const pairsRaw = q?.pairs ?? q?.matches;
+      const pairList: unknown[] = Array.isArray(pairsRaw)
+        ? pairsRaw
+        : pairsRaw && typeof pairsRaw === "object"
+          ? Object.entries(pairsRaw as object).map(([left, right]) => ({ left, right }))
+          : [];
+      return {
+        type,
+        prompt: String(q?.prompt ?? q?.question ?? q?.text ?? ""),
+        book_page: Math.round(Number(String(q?.book_page ?? q?.page ?? 0).replace(/[^0-9.]/g, ""))) || 0,
+        explanation: String(q?.explanation ?? q?.reason ?? ""),
+        options,
+        correct_options:
+          type === "mcq"
+            ? asList(correctRaw)
+                .map((x) => optionIndex(x, options))
+                .filter((x): x is number => x !== null && x >= 0 && x < Math.max(1, options.length))
+            : [],
+        true_false_answer: tfRaw === true || /^(true|yes|correct|run|haa)$/i.test(String(tfRaw ?? "").trim()),
+        blank_answers: asList(q?.blank_answers ?? q?.answers ?? (type === "fill_blank" ? q?.answer : undefined)).map((b) =>
+          Array.isArray(b) ? b.map(String) : String(b).split(/\s*[|/]\s*/).filter(Boolean)
+        ),
+        pairs: pairList.map((p) => {
+          const o = p as Record<string, unknown>;
+          return { left: String(o?.left ?? o?.term ?? o?.a ?? o?.question ?? ""), right: String(o?.right ?? o?.definition ?? o?.b ?? o?.answer ?? "") };
+        }),
+      };
+    }),
   };
+}
+
+/** A52: keep every question that is complete; one broken question no longer fails the whole answer */
+function validQuestions(raw: unknown): GeneratedQuestion[] {
+  const out: GeneratedQuestion[] = [];
+  for (const q of normalizeGenerated(raw).questions) {
+    const r = Generated.shape.questions.element.safeParse(q);
+    if (r.success && r.data.prompt.trim()) out.push(r.data);
+  }
+  return out;
 }
 
 function toInput(q: GeneratedQuestion, sectionId: string, from: number, to: number) {
@@ -155,15 +213,18 @@ export async function generateSection(user: AuthUser, sectionId: string) {
   if (!sec.pageFrom) throw Err.invalidInput("set the section's pages first");
   const book = await prisma.book.findFirst({ where: { id: exam.bookId, deletedAt: null }, select: { title: true, fileUrl: true } });
   if (!book?.fileUrl) throw Err.invalidInput("upload the book's PDF first");
-  // A40: Claude reads the PDF itself; an OpenAI-compatible model (e.g. Qwen) gets the pages as text
-  const provider = requireAi(); // a clear 503 when no AI is switched on
+  // A40: Claude reads the PDF itself; an OpenAI-compatible model (e.g. Qwen) gets the pages as text.
+  // A52: EXAM_AI_PROVIDER can pick a stronger AI for question writing than for the book reader
+  const provider = requireAi("exam"); // a clear 503 when no AI is switched on
   const ai = provider === "anthropic" ? anthropic() : null;
-  // one run at a time per section (a double click must not write the questions twice)
+  // one run at a time per section (a double click must not write the questions twice).
+  // generated_at = when the running write started; A52: it is moved back when the run ends, so the next
+  // "Write with AI" (for the rest of the questions) can start at once — before, the section stayed locked 6 min
   const claimed = await prisma.examPrepSection.updateMany({
-    where: { id: sectionId, OR: [{ generatedAt: null }, { generatedAt: { lt: new Date(Date.now() - 6 * 60_000) } }] },
+    where: { id: sectionId, OR: [{ generatedAt: null }, { generatedAt: { lt: new Date(Date.now() - RUN_LOCK_MS) } }] },
     data: { generatedAt: now() },
   });
-  if (!claimed.count) throw Err.conflict("ai_running", "Questions for this section were just written — wait a moment, then try again.");
+  if (!claimed.count) throw Err.conflict("ai_running", "The AI is writing this section's questions right now — wait a minute, then try again.");
   try {
     return await runSection(provider, ai, sec, exam.id, book.title, book.fileUrl);
   } catch (e) {
@@ -172,6 +233,11 @@ export async function generateSection(user: AuthUser, sectionId: string) {
     throw e;
   }
 }
+
+/** A52: a run counts as "running" this long (longer than the 300 s server limit) */
+const RUN_LOCK_MS = 6 * 60_000;
+/** A52: the lock time of a finished run: in the past, so the section is free again */
+const finishedLock = () => new Date(Date.now() - RUN_LOCK_MS - 1000);
 
 type SectionRow = NonNullable<Awaited<ReturnType<typeof prisma.examPrepSection.findFirst>>>;
 
@@ -213,16 +279,29 @@ async function runSection(provider: AiProvider, ai: Anthropic | null, sec: Secti
     if (pageText!.chars < 40) {
       throw new ApiError(422, "no_text", "These pages have no text (a scanned book) — this AI cannot read them. Upload a PDF with text, or write the questions by hand.");
     }
-    const obj = await aiJson({
-      system,
-      user: `${instructions}\n\nAnswer with ONE JSON object: {"questions": [ ... ]}. Every question has ALL these fields: ${FIELD_HELP}\n\n${pagesForPrompt(pageText!.pages)}`,
-      maxTokens: 6000,
-    });
-    try {
-      parsed = Generated.parse(normalizeGenerated(obj));
-    } catch {
-      throw new ApiError(502, "ai_bad_output", "The AI answer could not be read — try again.");
+    const user = `${instructions}\n\nAnswer with ONE JSON object: {"questions": [ ... ]}. Every question has ALL these fields: ${FIELD_HELP}\n\n${pagesForPrompt(pageText!.pages)}`;
+    // A52: keep every complete question; when none came back readable, ask once more (stricter), then give up
+    let got: GeneratedQuestion[] = [];
+    for (let attempt = 0; attempt < 2 && !got.length; attempt++) {
+      try {
+        const obj = await aiJson({
+          system:
+            attempt === 0
+              ? system
+              : `${system} Reply with valid JSON only — no text before or after it, no comments, double quotes everywhere.`,
+          user,
+          maxTokens: 8000,
+          purpose: "exam",
+        });
+        got = validQuestions(obj);
+        if (!got.length) console.error(`[exam-ai] attempt ${attempt + 1}: no complete question in the answer`);
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== "ai_bad_output") throw e;
+        console.error(`[exam-ai] attempt ${attempt + 1}: answer not readable`);
+      }
     }
+    if (!got.length) throw new ApiError(502, "ai_bad_output", "The AI answer could not be read twice — try again, or choose fewer questions for this section.");
+    parsed = { questions: got };
   } else {
     const doc = { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdf.base64 } };
     const textOf = (content: { type: string; text?: string }[]) => content.map((b) => (b.type === "text" ? b.text ?? "" : "")).join("");
@@ -310,9 +389,10 @@ async function runSection(provider: AiProvider, ai: Anthropic | null, sec: Secti
     }
     try {
       // plain-JSON answers may come in a ```json block: take the outer object
-      const raw = answer.text.trim();
-      const json = raw.startsWith("{") ? raw : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
-      parsed = Generated.parse(JSON.parse(json));
+      // A52: tolerant reading (repairs a cut-off answer) and keep every complete question
+      const got = validQuestions(parseJsonLoose(answer.text));
+      if (!got.length) throw new Error("no complete question");
+      parsed = { questions: got };
     } catch {
       throw new ApiError(502, "ai_bad_output", answer.stop === "max_tokens" ? "The answer was too long — lower the number of questions." : "The AI answer could not be read — try again.");
     }
@@ -338,7 +418,8 @@ async function runSection(provider: AiProvider, ai: Anthropic | null, sec: Secti
     });
     created++;
   }
-  await prisma.examPrepSection.update({ where: { id: sectionId }, data: { generatedAt: now() } });
+  // A52: the run is over: free the section at once (the next run writes the rest)
+  await prisma.examPrepSection.update({ where: { id: sectionId }, data: { generatedAt: finishedLock() } });
   await prisma.examPrep.update({ where: { id: examId }, data: { updatedAt: now() } });
   return { ok: true, created, skipped, requested: want };
 }

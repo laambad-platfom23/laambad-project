@@ -11,6 +11,11 @@
  *  - not set: Claude when its key is there, otherwise the OpenAI-compatible service.
  * These models read TEXT, so book pages are sent as their extracted text (server/ai/pdf-text.ts); a scanned
  * page (no text) can be sent as an image to the vision model.
+ *
+ * A52 — writing questions (Exam Prep, course quizzes) can use a stronger AI than the book reader:
+ *   EXAM_AI_PROVIDER              "anthropic" (Claude reads the PDF pages itself, also scanned pages and tables)
+ *                                 or "openai-compatible"; empty = same as AI_PROVIDER
+ *   OPENAI_COMPATIBLE_EXAM_MODEL  e.g. a larger Qwen model for question writing; empty = OPENAI_COMPATIBLE_MODEL
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { ApiError } from "@/lib/api/errors";
@@ -31,8 +36,16 @@ export function aiProvider(): AiProvider | null {
   return compatConfigured() ? "openai-compatible" : null;
 }
 
-export function requireAi(): AiProvider {
-  const p = aiProvider();
+/** A52: the AI that writes questions (EXAM_AI_PROVIDER, else the normal one) */
+export function examAiProvider(): AiProvider | null {
+  const p = env("EXAM_AI_PROVIDER").toLowerCase();
+  if ((p === "anthropic" || p === "claude") && env("ANTHROPIC_API_KEY")) return "anthropic";
+  if ((p === "openai-compatible" || p === "openai") && compatConfigured()) return "openai-compatible";
+  return aiProvider();
+}
+
+export function requireAi(purpose: "general" | "exam" = "general"): AiProvider {
+  const p = purpose === "exam" ? examAiProvider() : aiProvider();
   if (!p) throw new ApiError(503, "ai_not_configured", "AI is not switched on (set AI_PROVIDER and its key on the server).");
   return p;
 }
@@ -56,13 +69,15 @@ export type AiAsk = {
   /** ask for one JSON object */
   json?: boolean;
   maxTokens?: number;
+  /** A52: "exam" = the question-writing AI (EXAM_AI_PROVIDER / OPENAI_COMPATIBLE_EXAM_MODEL) */
+  purpose?: "general" | "exam";
 };
 
 let claude: Anthropic | null = null;
 
 /** one answer as text, from the configured provider. Errors become clear ApiErrors (busy / key / service). */
 export async function aiText(ask: AiAsk): Promise<string> {
-  const provider = requireAi();
+  const provider = requireAi(ask.purpose);
   return provider === "openai-compatible" ? compatChat(ask) : claudeChat(ask);
 }
 
@@ -76,12 +91,50 @@ export function parseJsonLoose(text: string): unknown {
   const raw = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new ApiError(502, "ai_bad_output", "The AI answer could not be read — try again.");
+  if (start < 0) throw new ApiError(502, "ai_bad_output", "The AI answer could not be read — try again.");
   try {
-    return JSON.parse(raw.slice(start, end + 1));
+    if (end > start) return JSON.parse(raw.slice(start, end + 1));
   } catch {
-    throw new ApiError(502, "ai_bad_output", "The AI answer could not be read — try again.");
+    /* try to repair below */
   }
+  const repaired = repairTruncatedJson(raw.slice(start));
+  if (repaired !== undefined) return repaired;
+  throw new ApiError(502, "ai_bad_output", "The AI answer could not be read — try again.");
+}
+
+/**
+ * A52: an answer cut off in the middle (too long) or with a broken last item: keep everything up to the last
+ * complete item of the list and close the brackets — so the questions that did arrive are not lost.
+ */
+export function repairTruncatedJson(text: string): unknown | undefined {
+  // remember the open brackets outside strings, and every place where an item of a list just ended
+  const stack: string[] = [];
+  const cuts: { at: number; closing: string }[] = [];
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') inStr = true;
+    else if (ch === "{" || ch === "[") stack.push(ch);
+    else if (ch === "}" || ch === "]") {
+      stack.pop();
+      if (stack[stack.length - 1] === "[") cuts.push({ at: i + 1, closing: stack.map((c) => (c === "{" ? "}" : "]")).reverse().join("") });
+    }
+  }
+  for (let k = cuts.length - 1; k >= 0 && k >= cuts.length - 40; k--) {
+    try {
+      return JSON.parse(text.slice(0, cuts[k].at) + cuts[k].closing);
+    } catch {
+      /* an earlier cut */
+    }
+  }
+  return undefined;
 }
 
 // ───────────────────────── OpenAI-compatible (xKiro, Qwen …) ─────────────────────────
@@ -91,7 +144,8 @@ async function compatChat(ask: AiAsk): Promise<string> {
   const { text: textModel, vision } = compatModels();
   const images = ask.images ?? [];
   if (images.length && !vision) throw new ApiError(422, "ai_no_vision", "These pages are images and no vision model is set (OPENAI_COMPATIBLE_MODELS).");
-  const model = images.length ? vision! : textModel;
+  const examModel = ask.purpose === "exam" ? env("OPENAI_COMPATIBLE_EXAM_MODEL") : "";
+  const model = images.length ? vision! : examModel || textModel;
   const content = images.length ? [{ type: "text", text: ask.user }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))] : ask.user;
   const body: Record<string, unknown> = {
     model,

@@ -65,6 +65,8 @@ export type Bundle = {
     per_course: Record<string, { sections: number; lessons: number; seconds: number; reviews: number; rating: number | null }>;
   };
   cover_url: string | null;
+  /** A52 */
+  intro_video_url?: string | null;
   price: number;
   sale_price: number | null;
   effective_price: number;
@@ -83,6 +85,8 @@ export type BundleInput = {
   /** A45: one point per line */
   covers?: string | null;
   cover_url?: string | null;
+  /** A52: intro video on the diploma page (https link) */
+  intro_video_url?: string | null;
   price?: number;
   sale_price?: number | null;
   status?: "draft" | "published";

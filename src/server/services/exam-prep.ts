@@ -9,7 +9,7 @@
  *
  * The answer key never leaves the server before an attempt is submitted.
  */
-import { aiProvider } from "@/server/ai/provider";
+import { examAiProvider } from "@/server/ai/provider";
 import { recordLearningActivity } from "./learning";
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
@@ -618,7 +618,7 @@ export async function staffGet(user: AuthUser, id: string) {
     book_id: e.bookId,
     book: e.bookId ? await bookRef(e.bookId) : null,
     sections: sections.map((x) => sectionView(x, perSection.get(x.id) ?? 0)),
-    ai_available: !!aiProvider(), // A40: Claude or an OpenAI-compatible model (AI_PROVIDER)
+    ai_available: !!examAiProvider(), // A40/A52: the question-writing AI (EXAM_AI_PROVIDER, else AI_PROVIDER)
     questions: qs.map(staffQuestion),
   };
 }

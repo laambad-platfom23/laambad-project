@@ -119,6 +119,8 @@ function view(b: BundleRow, extra?: { owned?: boolean; pending?: boolean; owned_
       .map((x) => x.replace(/^[\s•*–-]+/, "").trim())
       .filter(Boolean),
     cover_url: b.coverUrl ?? courses.find((c) => c.cover_url)?.cover_url ?? null,
+    /** A52: intro video on the diploma page */
+    intro_video_url: b.introVideoUrl ?? null,
     price: toMinor(b.price),
     sale_price: b.salePrice !== null ? toMinor(b.salePrice) : null,
     effective_price: priceMinor(b),
@@ -177,6 +179,8 @@ type BundleInput = {
   /** A45: one point per line */
   covers?: string | string[] | null;
   cover_url?: string | null;
+  /** A52: https link (YouTube, Vimeo, VdoCipher, MP4 …) */
+  intro_video_url?: string | null;
   price?: number; // cents
   sale_price?: number | null; // cents
   status?: string;
@@ -230,6 +234,11 @@ export async function saveBundle(user: AuthUser, id: string | null, input: Bundl
     const c = String(input.cover_url ?? "").trim();
     if (c && !/^https?:\/\//i.test(c) && !c.startsWith("/")) throw Err.invalidInput("cover must be a URL");
     data.coverUrl = c || null;
+  }
+  if (input.intro_video_url !== undefined) {
+    const v = String(input.intro_video_url ?? "").trim();
+    if (v && (!/^https:\/\/\S+$/i.test(v) || v.length > 1024)) throw Err.invalidInput("the intro video must be an https:// link");
+    data.introVideoUrl = v || null;
   }
   if (input.price !== undefined) data.price = fromMinor(cents(input.price, "price"));
   if (input.sale_price !== undefined) data.salePrice = input.sale_price === null ? null : fromMinor(cents(input.sale_price, "sale price"));

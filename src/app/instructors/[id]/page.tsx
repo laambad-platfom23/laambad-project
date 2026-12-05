@@ -54,12 +54,13 @@ export default async function InstructorProfilePage({ params }: Props) {
           {p.cover_url ? <div className="absolute inset-0 bg-brand-navy/30" aria-hidden /> : null}
         </div>
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="-mt-16 flex flex-col gap-5 sm:-mt-20 sm:flex-row sm:items-end">
+          {/* A52: relative z-10 — the photo overlaps the cover and must be drawn above it (the cover is positioned) */}
+          <div className="relative z-10 -mt-16 flex flex-col gap-5 sm:-mt-20 sm:flex-row sm:items-end">
             {p.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={p.avatar_url} alt={p.name} className="h-32 w-32 rounded-3xl object-cover shadow-xl ring-4 ring-white dark:ring-background sm:h-40 sm:w-40" />
+              <img src={p.avatar_url} alt={p.name} className="h-32 w-32 shrink-0 rounded-3xl bg-white object-cover object-top shadow-xl ring-4 ring-white dark:ring-background sm:h-40 sm:w-40" />
             ) : (
-              <span className="flex h-32 w-32 items-center justify-center rounded-3xl bg-brand-navy text-4xl font-bold text-white shadow-xl ring-4 ring-white sm:h-40 sm:w-40">
+              <span className="flex h-32 w-32 shrink-0 items-center justify-center rounded-3xl bg-brand-navy text-4xl font-bold text-white shadow-xl ring-4 ring-white sm:h-40 sm:w-40">
                 {initials}
               </span>
             )}

@@ -189,6 +189,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     }>(req);
     return json(await courses.addLesson(user, v1.split("/")[1], body), 201);
   }
+  // A52: a section's lesson order + sub-sections in one save
+  if (v1.match(/^sections\/[^/]+\/lesson-layout$/) && method === "PUT") {
+    const user = await requireAuth(req);
+    return json(await courses.layoutSectionLessons(user, v1.split("/")[1], await readJson<{ lessons?: unknown }>(req)));
+  }
   if (v1.match(/^sections\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
     const body = await readJson<{ title?: string; sort_order?: number; schedule_days?: number | null }>(req);
@@ -212,8 +217,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // A45: re-read the minutes of every VdoCipher lesson in all courses (called again with the cursor until done)
   if (v1 === "admin/lessons/refresh-video-durations" && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{ cursor?: string | null }>(req);
-    return json(await courses.refreshAllVideoDurations(user, body?.cursor ?? null));
+    const body = await readJson<{ cursor?: string | null; course_id?: string | null }>(req);
+    return json(await courses.refreshAllVideoDurations(user, body?.cursor ?? null, body?.course_id ?? null));
   }
   if (v1.match(/^lessons\/[^/]+\/vdocipher$/) && method === "GET") {
     const user = await requireAuth(req);

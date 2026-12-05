@@ -1110,6 +1110,34 @@ function cleanSubSection(v: unknown): string | null | undefined {
   return t || null;
 }
 
+/**
+ * A52: one section's lessons in their new order, each with its sub-section (null = directly under the section).
+ * Used by the Course Builder for "Add lesson to this sub-section", rename / remove a sub-section and "Move to".
+ * All lessons of the section must be listed exactly once.
+ */
+export async function layoutSectionLessons(user: AuthUser, sectionId: string, input: { lessons?: unknown }) {
+  const section = await prisma.section.findFirst({ where: { id: sectionId, deletedAt: null }, include: { course: true } });
+  if (!section) throw Err.notFound("section not found");
+  if (!canManage(user, section.course.instructorId)) throw Err.forbidden();
+  const items = Array.isArray(input.lessons) ? (input.lessons as { id?: unknown; sub_section?: unknown }[]) : [];
+  const current = await prisma.lesson.findMany({ where: { sectionId, deletedAt: null }, select: { id: true } });
+  const ids = items.map((i) => String(i?.id ?? ""));
+  const known = new Set(current.map((l) => l.id));
+  if (ids.length !== current.length || new Set(ids).size !== ids.length || ids.some((id) => !known.has(id))) {
+    throw Err.invalidInput("the list must contain every lesson of this section once (reload the page and try again)");
+  }
+  const t = now();
+  await prisma.$transaction(
+    items.map((it, i) =>
+      prisma.lesson.update({
+        where: { id: String(it.id) },
+        data: { sortOrder: BigInt(i), subSection: cleanSubSection(it.sub_section) ?? null, updatedAt: t },
+      })
+    )
+  );
+  return { ok: true, lessons: items.length };
+}
+
 export async function addLesson(
   user: AuthUser,
   sectionId: string,
@@ -1226,11 +1254,18 @@ export async function fillVideoDurations(user: AuthUser) {
  * videos were replaced or durations were typed wrong. Walks the lessons by id, about 18 s per call; the page
  * calls again with `cursor` until `done`. A duration is changed only when VdoCipher answers.
  */
-export async function refreshAllVideoDurations(user: AuthUser, cursor?: string | null) {
-  if (user.role !== "admin") throw Err.forbidden();
+export async function refreshAllVideoDurations(user: AuthUser, cursor?: string | null, courseId?: string | null) {
+  // A52: one course at a time (its instructor may run it too), or every course (admins)
+  const oneCourse = courseId && isUuid(courseId) ? courseId : null;
+  if (oneCourse) {
+    const c = await prisma.course.findFirst({ where: { id: oneCourse, deletedAt: null }, select: { instructorId: true } });
+    if (!c) throw Err.notFound("course not found");
+    if (!canManage(user, c.instructorId)) throw Err.forbidden();
+  } else if (user.role !== "admin") throw Err.forbidden();
   const base = {
     deletedAt: null,
     OR: [{ vdocipherVideoId: { not: null } }, { videoProvider: "vdocipher", videoUrl: { not: null } }],
+    ...(oneCourse ? { section: { courseId: oneCourse, deletedAt: null } } : {}),
   };
   const after = cursor && isUuid(cursor) ? cursor : null;
   const [total, rows] = await Promise.all([

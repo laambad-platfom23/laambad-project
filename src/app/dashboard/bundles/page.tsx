@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
 import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
+import { AssetUploadButton } from "@/components/dashboard/asset-upload-button";
 
 /**
  * A5: diplomas (course bundles). Admins build them and approve the payments.
@@ -223,6 +224,7 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
   const [description, setDescription] = useState(bundle?.description ?? "");
   const [covers, setCovers] = useState((bundle?.covers ?? []).join("\n"));
   const [coverUrl, setCoverUrl] = useState(bundle?.cover_url ?? "");
+  const [introVideo, setIntroVideo] = useState(bundle?.intro_video_url ?? "");
   const [price, setPrice] = useState(bundle ? String(bundle.price / 100) : "");
   const [salePrice, setSalePrice] = useState(bundle?.sale_price != null ? String(bundle.sale_price / 100) : "");
   const [published, setPublished] = useState(bundle?.status === "published");
@@ -240,6 +242,7 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
         description: description || null,
         covers: covers.trim() || null,
         cover_url: coverUrl || null,
+        intro_video_url: introVideo.trim() || null,
         price: Math.round(Number(price || 0) * 100),
         sale_price: salePrice.trim() ? Math.round(Number(salePrice) * 100) : null,
         status: (published ? "published" : "draft") as "draft" | "published",
@@ -286,7 +289,7 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
               placeholder={"Research design and methods\nData collection with Kobo\nAnalysis in SPSS and Stata"}
             />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Price (USD)</Label>
               <Input type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} />
@@ -295,10 +298,36 @@ function BundleEditor({ bundle, onClose }: { bundle: Bundle | null; onClose: () 
               <Label>Sale price (optional)</Label>
               <Input type="number" min="0" step="0.01" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} />
             </div>
-            <div className="space-y-1.5">
-              <Label>Cover image URL</Label>
-              <Input value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="https://…" />
+          </div>
+          {/* A52: upload the cover image (or paste a link) */}
+          <div className="space-y-1.5">
+            <Label>Cover image</Label>
+            <div className="flex flex-wrap items-center gap-3">
+              {coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={coverUrl} alt="" className="h-20 w-32 rounded-lg border object-cover" />
+              ) : (
+                <div className="flex h-20 w-32 items-center justify-center rounded-lg border border-dashed text-xs text-muted-foreground">No cover</div>
+              )}
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <AssetUploadButton label="Upload image" folder="courses" onUrl={(u) => setCoverUrl(u)} />
+                  {coverUrl ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setCoverUrl("")}>
+                      Remove
+                    </Button>
+                  ) : null}
+                </div>
+                <Input value={coverUrl} onChange={(e) => setCoverUrl(e.target.value)} placeholder="…or paste an image link https://…" />
+              </div>
             </div>
+            <p className="text-xs text-muted-foreground">Best size: 1280 × 800 (16:10). Without a cover, the first course&apos;s cover is shown.</p>
+          </div>
+          {/* A52: intro clip on the diploma page */}
+          <div className="space-y-1.5">
+            <Label>Intro video URL (optional)</Label>
+            <Input value={introVideo} onChange={(e) => setIntroVideo(e.target.value)} placeholder="https://youtu.be/… · https://vimeo.com/… · VdoCipher player link · .mp4" />
+            <p className="text-xs text-muted-foreground">Shown on the diploma page with a play button on the cover.</p>
           </div>
           <div className="space-y-2">
             <Label>Courses (in order)</Label>

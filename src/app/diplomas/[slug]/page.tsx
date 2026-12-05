@@ -31,6 +31,8 @@ import { WAAFI_WALLETS } from "@/lib/payment-info";
 import { BuyDiplomaDialog } from "@/components/programs/buy-diploma-dialog";
 import { ProgramCover, diplomaPrice, diplomaSaving } from "@/components/programs/program-parts";
 import { cn } from "@/lib/utils";
+import { PreviewPlayer } from "@/components/courses/course-preview";
+import { promoEmbed } from "@/components/courses/promo-video-button";
 
 /** 37,800 s → "10.5 hours"; under an hour → "45 min" */
 function hoursLabel(seconds: number) {
@@ -45,6 +47,7 @@ export default function DiplomaPage() {
   const slug = typeof params.slug === "string" ? decodeURIComponent(params.slug) : "";
   const user = useAuthStore((s) => s.user);
   const [buying, setBuying] = useState(false);
+  const [introPlaying, setIntroPlaying] = useState(false);
   const { data: b, isLoading, isError } = useQuery({
     queryKey: ["public-diploma", slug, user?.id ?? "guest"],
     queryFn: () => bundleApi.get(slug).then((r) => r.data),
@@ -81,6 +84,8 @@ export default function DiplomaPage() {
   const here = `/diplomas/${encodeURIComponent(b.slug)}`;
   const st = b.stats;
   const covers = b.covers ?? [];
+  // A52: an intro clip we can play (YouTube, Vimeo, VdoCipher, MP4 …)
+  const intro = b.intro_video_url && promoEmbed(b.intro_video_url) ? b.intro_video_url : null;
   const totals = [
     { icon: BookOpen, value: String(b.course_count), label: b.course_count === 1 ? "course" : "courses" },
     { icon: Layers, value: st ? String(st.sections) : "—", label: "sections" },
@@ -194,7 +199,24 @@ export default function DiplomaPage() {
           </div>
           <div className="relative">
             <div className="absolute -inset-3 rounded-[28px] border-2 border-dashed border-brand-orange/40" aria-hidden />
-            <ProgramCover url={b.cover_url} kind="diploma" className="relative aspect-[16/10] w-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
+            {/* A52: the intro clip plays in place of the cover */}
+            {introPlaying && intro ? (
+              <div className="relative overflow-hidden rounded-2xl shadow-2xl ring-4 ring-white/10">
+                <PreviewPlayer item={{ kind: "promo", url: intro, title: b.title }} />
+              </div>
+            ) : intro ? (
+              <button type="button" className="group relative block w-full" onClick={() => setIntroPlaying(true)} aria-label="Play the intro video">
+                <ProgramCover url={b.cover_url} kind="diploma" className="relative aspect-[16/10] w-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
+                <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/25 transition group-hover:bg-black/35">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 shadow-xl transition group-hover:scale-105">
+                    <span className="ml-1 h-0 w-0 border-y-[11px] border-l-[18px] border-y-transparent border-l-brand-orange" />
+                  </span>
+                </span>
+                <span className="absolute bottom-3 left-3 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">Watch the intro</span>
+              </button>
+            ) : (
+              <ProgramCover url={b.cover_url} kind="diploma" className="relative aspect-[16/10] w-full rounded-2xl shadow-2xl ring-4 ring-white/10" />
+            )}
           </div>
         </div>
       </section>

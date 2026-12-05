@@ -1261,6 +1261,8 @@ model Bundle {
   /// A45: "What will be covered" — one point per line
   covers      String?   @db.Text
   coverUrl    String?   @map("cover_url") @db.VarChar(1024)
+  /// A52: intro video on the diploma page (https link: YouTube, Vimeo, VdoCipher, MP4 …)
+  introVideoUrl String? @map("intro_video_url") @db.VarChar(1024)
   price       Decimal   @default(0) @db.Decimal(16, 2)
   salePrice   Decimal?  @map("sale_price") @db.Decimal(16, 2)
   currency    String    @default("USD") @db.VarChar(8)

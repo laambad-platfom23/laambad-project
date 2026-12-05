@@ -34,10 +34,14 @@ import {
   Video,
   ChevronDown,
   ChevronRight,
+  Layers,
+  Check,
+  X,
 } from "lucide-react";
+import { getApiErrorMessage } from "@/lib/utils";
+import { LessonMinutesTool } from "@/components/dashboard/lesson-minutes-tool";
 import { cn } from "@/lib/utils";
 import type { Lesson, Section } from "@/types";
-import { subSectionAt } from "@/lib/sub-sections";
 import {
   attachmentsToRows,
   lessonSnapshot,
@@ -160,8 +164,10 @@ function ManageCourseCurriculumInner({ courseId, open, onOpenChange, bare = fals
           {!isLoading && course && (
             <BuilderItemsProvider courseId={course.id} lessonOptions={lessonOptions} topics={topicOptions}>
             <div className="space-y-4">
+              {/* A52: this course's lesson minutes from VdoCipher */}
+              <LessonMinutesTool courseId={course.id} />
               <p className="text-sm text-muted-foreground">
-                Add topics, then lessons inside each. Under every lesson you can add a <strong>quiz</strong>, an{" "}
+                Add topics, then lessons inside each — optionally grouped in <strong>sub-sections</strong>. Under every lesson you can add a <strong>quiz</strong>, an{" "}
                 <strong>assignment</strong> or a <strong>resource</strong> (file or link) — students see it right under that lesson and
                 in the course&apos;s Quizzes / Assignments / Resources tabs.
               </p>
@@ -295,6 +301,92 @@ function ManageCourseCurriculumInner({ courseId, open, onOpenChange, bare = fals
   );
 }
 
+// ── A52: sub-sections inside a section ──
+type LayoutItem = { id: string; sub_section: string | null };
+
+/** keeps every sub-section's lessons together, at the place where the sub-section first appears */
+function groupedLayout(items: LayoutItem[]): LayoutItem[] {
+  const order: string[] = [];
+  const groups = new Map<string, LayoutItem[]>();
+  for (const it of items) {
+    const key = it.sub_section ? `s:${it.sub_section}` : `l:${it.id}`;
+    if (!groups.has(key)) {
+      groups.set(key, []);
+      order.push(key);
+    }
+    groups.get(key)!.push(it);
+  }
+  return order.flatMap((k) => groups.get(k)!);
+}
+
+/** puts `me` at the end of its sub-section (or at `fallbackIndex` when it goes directly under the section) */
+function placeIn(items: LayoutItem[], me: LayoutItem, fallbackIndex: number): LayoutItem[] {
+  const rest = items.filter((i) => i.id !== me.id);
+  const last = me.sub_section ? rest.map((i) => i.sub_section).lastIndexOf(me.sub_section) : -1;
+  rest.splice(last >= 0 ? last + 1 : Math.min(Math.max(0, fallbackIndex), rest.length), 0, me);
+  return rest;
+}
+
+type LessonBlock =
+  | { kind: "lesson"; lesson: Lesson; index: number }
+  | { kind: "sub"; label: string; items: { lesson: Lesson; index: number }[] };
+
+function lessonBlocks(lessons: Lesson[]): LessonBlock[] {
+  const out: LessonBlock[] = [];
+  lessons.forEach((lesson, index) => {
+    const label = (lesson.sub_section ?? "").trim();
+    const prev = out[out.length - 1];
+    if (!label) out.push({ kind: "lesson", lesson, index });
+    else if (prev?.kind === "sub" && prev.label === label) prev.items.push({ lesson, index });
+    else out.push({ kind: "sub", label, items: [{ lesson, index }] });
+  });
+  return out;
+}
+
+function SubSectionHeader({
+  label,
+  count,
+  busy,
+  onRename,
+  onRemove,
+}: {
+  label: string;
+  count: number;
+  busy: boolean;
+  onRename: (next: string) => void;
+  onRemove: () => void;
+}) {
+  const [name, setName] = useState(label);
+  useEffect(() => setName(label), [label]);
+  const changed = !!name.trim() && name.trim() !== label;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Layers className="h-4 w-4 shrink-0 text-brand-orange" />
+      <span className="text-[11px] font-bold uppercase tracking-wider text-brand-orange">Sub-section</span>
+      <Input className="h-8 max-w-xs flex-1 text-sm font-semibold" value={name} maxLength={160} onChange={(e) => setName(e.target.value)} aria-label="Sub-section name" />
+      {changed ? (
+        <Button type="button" size="sm" variant="secondary" className="h-8" disabled={busy} onClick={() => onRename(name.trim())}>
+          Rename
+        </Button>
+      ) : null}
+      <span className="text-xs text-muted-foreground">
+        {count} lesson{count === 1 ? "" : "s"}
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="ml-auto h-8 text-muted-foreground hover:text-destructive"
+        disabled={busy}
+        onClick={onRemove}
+        title="Remove the sub-section — its lessons stay in the section"
+      >
+        <Trash2 className="mr-1 h-3.5 w-3.5" /> Remove sub-section
+      </Button>
+    </div>
+  );
+}
+
 function SectionCard({
   courseId,
   section,
@@ -379,6 +471,89 @@ function SectionCard({
     deleteSectionMutation.mutate();
   };
 
+  // ── A52: sub-sections ──
+  const sortedLessons = [...(section.lessons ?? [])].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const subLabels = [...new Set(sortedLessons.map((l) => (l.sub_section ?? "").trim()).filter(Boolean))];
+  const baseItems = (): LayoutItem[] => sortedLessons.map((l) => ({ id: l.id, sub_section: (l.sub_section ?? "").trim() || null }));
+  const [movingId, setMovingId] = useState<string | null>(null);
+  const [newSub, setNewSub] = useState<string | null>(null); // the "Add sub-section" name box (null = closed)
+
+  const layout = useMutation({
+    mutationFn: (items: LayoutItem[]) => coursesApi.layoutLessons(section.id, groupedLayout(items)),
+    onSuccess: () => onInvalidate(),
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not save the sub-section")),
+    onSettled: () => setMovingId(null),
+  });
+
+  const moveLesson = (id: string, label: string | null) => {
+    const items = baseItems();
+    setMovingId(id);
+    layout.mutate(placeIn(items, { id, sub_section: label }, items.findIndex((i) => i.id === id)));
+  };
+
+  const renameSub = (from: string, to: string) => {
+    if (to !== from && subLabels.includes(to) && !globalThis.confirm(`“${to}” already exists. Put both sub-sections together?`)) return;
+    layout.mutate(baseItems().map((i) => (i.sub_section === from ? { ...i, sub_section: to } : i)));
+  };
+
+  const removeSub = (label: string) => {
+    if (!globalThis.confirm(`Remove the sub-section “${label}”? Its lessons stay in this section.`)) return;
+    layout.mutate(baseItems().map((i) => (i.sub_section === label ? { ...i, sub_section: null } : i)));
+  };
+
+  /** a new lesson inside a sub-section (label) — a new sub-section starts with its first lesson */
+  const addLessonIn = useMutation({
+    mutationFn: async (label: string) => {
+      const res = await coursesApi.addLesson(section.id, {
+        title: "New lesson",
+        description: "",
+        content: "",
+        video_provider: "",
+        video_url: "",
+        attachments: [],
+        sort_order: sortedLessons.length,
+        sub_section: label,
+      });
+      const created = res.data;
+      // an existing sub-section: the new lesson goes to its end (not to the end of the section)
+      if (created?.id && subLabels.includes(label)) {
+        await coursesApi.layoutLessons(section.id, groupedLayout(placeIn([...baseItems(), { id: created.id, sub_section: label }], { id: created.id, sub_section: label }, sortedLessons.length)));
+      }
+      return created;
+    },
+    onSuccess: (created, label) => {
+      if (created?.id) setOpenLessonId(created.id);
+      setNewSub(null);
+      onInvalidate();
+      toast.success(subLabels.includes(label) ? `Lesson added to “${label}”` : `Sub-section “${label}” created with its first lesson`);
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not add the lesson")),
+  });
+
+  const createSub = () => {
+    const name = (newSub ?? "").replace(/\s+/g, " ").trim();
+    if (!name) return toast.error("Write the sub-section name, e.g. 1.1 Basics");
+    if (subLabels.includes(name)) return toast.error("This sub-section already exists — use “Add lesson” inside it");
+    addLessonIn.mutate(name);
+  };
+
+  const lessonRow = (lesson: Lesson, li: number) => (
+    <Fragment key={lesson.id}>
+      <LessonCard
+        courseId={courseId}
+        lesson={lesson}
+        lessonIndex={li}
+        onInvalidate={onInvalidate}
+        initialCollapsed={lesson.id !== openLessonId}
+        subSectionOptions={subLabels}
+        onMoveSubSection={(label) => moveLesson(lesson.id, label)}
+        moving={movingId === lesson.id}
+      />
+      {/* Phase 2: the topic's quizzes / assignments placed after this lesson */}
+      <AfterLessonItems lessonId={lesson.id} />
+    </Fragment>
+  );
+
   // an edited topic title counts as unsaved until "Save section" (or "Save all") is pressed
   useRegisterUnsaved(
     `section:${section.id}`,
@@ -446,39 +621,84 @@ function SectionCard({
       </div>
       {moduleOpen && (
         <div className="ml-2 space-y-3 border-l-2 border-primary/20 pl-4">
-          {(section.lessons ?? []).map((lesson, li) => (
-            <Fragment key={lesson.id}>
-              {/* A45: optional sub-section heading inside the topic */}
-              {subSectionAt(section.lessons ?? [], li) ? (
-                <p className="pt-1 text-[11px] font-bold uppercase tracking-wider text-brand-orange">{subSectionAt(section.lessons ?? [], li)}</p>
-              ) : null}
-              <LessonCard
-                courseId={courseId}
-                lesson={lesson}
-                lessonIndex={li}
-                onInvalidate={onInvalidate}
-                initialCollapsed={lesson.id !== openLessonId}
-                subSectionOptions={[...new Set((section.lessons ?? []).map((x) => (x.sub_section ?? "").trim()).filter(Boolean))]}
-              />
-              {/* Phase 2: the topic's quizzes / assignments placed after this lesson */}
-              <AfterLessonItems lessonId={lesson.id} />
-            </Fragment>
-          ))}
-          <TopicItems sectionId={section.id} />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => addLessonMutation.mutate()}
-            disabled={addLessonMutation.isPending}
-          >
-            {addLessonMutation.isPending ? (
-              <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+          {/* A52: lessons directly under the section, and sub-section boxes with their own lessons */}
+          {lessonBlocks(sortedLessons).map((b) =>
+            b.kind === "lesson" ? (
+              lessonRow(b.lesson, b.index)
             ) : (
-              <Plus className="mr-1 h-4 w-4" />
+              <div key={`sub:${b.label}:${b.items[0].lesson.id}`} className="space-y-3 rounded-lg border border-brand-orange/30 bg-muted/20 p-3">
+                <SubSectionHeader
+                  label={b.label}
+                  count={b.items.length}
+                  busy={layout.isPending}
+                  onRename={(to) => renameSub(b.label, to)}
+                  onRemove={() => removeSub(b.label)}
+                />
+                <div className="space-y-3 border-l-2 border-brand-orange/30 pl-3">{b.items.map(({ lesson, index: li }) => lessonRow(lesson, li))}</div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-brand-orange hover:text-brand-orange"
+                  disabled={addLessonIn.isPending}
+                  onClick={() => addLessonIn.mutate(b.label)}
+                >
+                  {addLessonIn.isPending && addLessonIn.variables === b.label ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
+                  Add lesson to “{b.label}”
+                </Button>
+              </div>
+            )
+          )}
+          <TopicItems sectionId={section.id} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => addLessonMutation.mutate()}
+              disabled={addLessonMutation.isPending}
+            >
+              {addLessonMutation.isPending ? (
+                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="mr-1 h-4 w-4" />
+              )}
+              Add lesson
+            </Button>
+            {newSub === null ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setNewSub("")} title="Optional: group lessons under a heading inside this section">
+                <Layers className="mr-1 h-4 w-4" /> Add sub-section
+              </Button>
+            ) : (
+              <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createSub();
+                }}
+              >
+                <Input
+                  autoFocus
+                  className="h-9 w-64"
+                  value={newSub}
+                  maxLength={160}
+                  onChange={(e) => setNewSub(e.target.value)}
+                  placeholder="Sub-section name, e.g. 1.1 Basics"
+                  aria-label="New sub-section name"
+                />
+                <Button type="submit" size="sm" disabled={addLessonIn.isPending}>
+                  {addLessonIn.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Check className="mr-1 h-4 w-4" />}
+                  Create
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setNewSub(null)} aria-label="Cancel">
+                  <X className="h-4 w-4" />
+                </Button>
+              </form>
             )}
-            Add lesson
-          </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Sub-sections are optional: a section can have lessons directly under it and sub-sections with their own lessons.
+          </p>
         </div>
       )}
     </div>
@@ -502,6 +722,8 @@ function LessonCard({
   onInvalidate,
   initialCollapsed = false,
   subSectionOptions = [],
+  onMoveSubSection,
+  moving = false,
 }: {
   courseId: string;
   lesson: Lesson;
@@ -509,8 +731,11 @@ function LessonCard({
   onInvalidate: () => void;
   /** Newly added lessons start folded; open the chevron to edit. */
   initialCollapsed?: boolean;
-  /** A45: the sub-sections already used in this topic (suggestions) */
+  /** A52: the sub-sections of this section (for "Move to") */
   subSectionOptions?: string[];
+  /** A52: move the lesson into a sub-section (null = directly under the section) — saved at once */
+  onMoveSubSection?: (label: string | null) => void;
+  moving?: boolean;
 }) {
   const [expanded, setExpanded] = useState(!initialCollapsed);
   const [title, setTitle] = useState(lesson.title);
@@ -529,7 +754,6 @@ function LessonCard({
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : ""
   );
   const [isPreview, setIsPreview] = useState(!!lesson.is_preview);
-  const [subSection, setSubSection] = useState(lesson.sub_section ?? "");
   const [attachmentRows, setAttachmentRows] = useState<LessonFormRow[]>(() =>
     attachmentsToRows(parseLessonAttachments(lesson.attachments_json))
   );
@@ -544,10 +768,9 @@ function LessonCard({
     setVdoId((lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "");
     setDurationMin(lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "");
     setIsPreview(!!lesson.is_preview);
-    setSubSection(lesson.sub_section ?? "");
     setAttachmentRows(attachmentsToRows(parseLessonAttachments(lesson.attachments_json)));
     savedVdo.current = (lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "";
-  }, [lesson.id, lesson.title, lesson.description, lesson.content, lesson.video_provider, lesson.video_url, lesson.attachments_json, lesson.vdocipher_video_id, lesson.duration_seconds, lesson.is_preview, lesson.sub_section]);
+  }, [lesson.id, lesson.title, lesson.description, lesson.content, lesson.video_provider, lesson.video_url, lesson.attachments_json, lesson.vdocipher_video_id, lesson.duration_seconds, lesson.is_preview]);
 
   // A36: a newly pasted VdoCipher video fills "Duration" with the video's real length
   const savedVdo = useRef(vdoId);
@@ -597,7 +820,7 @@ function LessonCard({
         // the exact seconds when the length came from VdoCipher; empty = the server fills it from VdoCipher
         duration_seconds: autoMatches && autoLen ? autoLen.seconds : mins == null || Number.isNaN(mins) ? null : Math.round(mins * 60),
         is_preview: isPreview,
-        sub_section: subSection.trim() || null,
+        // A52: the sub-section is saved by "Sub-section" below (at once), not by this form
         attachments: rowsToPayload(attachmentRows),
         sort_order: lesson.sort_order,
       });
@@ -642,9 +865,8 @@ function LessonCard({
     lesson.vdocipher_video_id ?? "",
     lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "",
     !!lesson.is_preview,
-    (lesson.sub_section ?? "").trim(),
   ]);
-  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" && !vdoEmbedLocal ? vdoId.trim() : "", durationMin.trim(), isPreview, subSection.trim()]);
+  const extrasLocal = JSON.stringify([videoProvider === "vdocipher" && !vdoEmbedLocal ? vdoId.trim() : "", durationMin.trim(), isPreview]);
   const dirty = localSnap !== serverSnap || extrasLocal !== extrasServer;
   // the builder lists unsaved lessons, saves them with "Save all" and before changing step
   useRegisterUnsaved(`lesson:${lesson.id}`, dirty && !!title.trim(), `Lesson “${title.trim()}”`, () => saveLesson.mutateAsync());
@@ -839,24 +1061,30 @@ function LessonCard({
         </label>
       </div>
 
-      {/* A45: optional sub-section — lessons with the same label are shown together under it */}
-      <div className="space-y-1.5">
-        <Label htmlFor={`sub-${lesson.id}`}>Sub-section (optional)</Label>
-        <Input
-          id={`sub-${lesson.id}`}
-          value={subSection}
-          onChange={(e) => setSubSection(e.target.value)}
-          placeholder="e.g. 1.1 Basics — leave empty to keep the lesson directly under the topic"
-          maxLength={160}
-          list={`sub-list-${lesson.id}`}
-        />
-        <datalist id={`sub-list-${lesson.id}`}>
-          {subSectionOptions.map((o) => (
-            <option key={o} value={o} />
-          ))}
-        </datalist>
-        <p className="text-xs text-muted-foreground">Lessons next to each other with the same sub-section appear under one heading.</p>
-      </div>
+      {/* A52: move the lesson into a sub-section of this section (or directly under the section) — saved at once */}
+      {onMoveSubSection ? (
+        <div className="space-y-1.5">
+          <Label htmlFor={`sub-${lesson.id}`}>Sub-section</Label>
+          <div className="flex items-center gap-2">
+            <select
+              id={`sub-${lesson.id}`}
+              className="h-10 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm"
+              value={(lesson.sub_section ?? "").trim()}
+              disabled={moving}
+              onChange={(e) => onMoveSubSection(e.target.value || null)}
+            >
+              <option value="">— Directly under the section —</option>
+              {subSectionOptions.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+            {moving ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : null}
+          </div>
+          <p className="text-xs text-muted-foreground">To make a new sub-section, use “Add sub-section” at the bottom of the section.</p>
+        </div>
+      ) : null}
 
       {attachmentRows.length ? (
         <>
