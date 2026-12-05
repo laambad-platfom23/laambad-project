@@ -54,7 +54,7 @@ export function CodeLoginDialog({
   };
   const verify = async () => {
     const c = code.replace(/\D/g, "");
-    if (c.length !== 6) return toast.error("Enter the 6-digit code from the e-mail");
+    if (c.length !== 6) return toast.error("Enter the 6-digit code from the e-mail or WhatsApp");
     setBusy(true);
     try {
       const { data } = await authApi.loginWithCode(email.trim().toLowerCase(), c);
@@ -75,7 +75,7 @@ export function CodeLoginDialog({
             <KeyRound className="h-5 w-5 text-brand-orange" /> Sign in with a code
           </DialogTitle>
           <DialogDescription>
-            {step === "email" ? "No password needed: we e-mail you a 6-digit code." : `Enter the code we sent to ${email.trim()}. It works once, for 10 minutes.`}
+            {step === "email" ? "No password needed: we e-mail you a 6-digit code." : `Enter the code we sent to ${email.trim()} (or to your WhatsApp, if you chose that in Settings). It works once, for 10 minutes.`}
           </DialogDescription>
         </DialogHeader>
         {step === "email" ? (

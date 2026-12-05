@@ -5,11 +5,14 @@
  * People who turned WhatsApp off are never messaged or listed.
  */
 import { prisma, now } from "@/lib/db";
-import { Err } from "@/lib/api/errors";
+import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
+import { consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
+import { sendWhatsappCheckCode } from "@/server/message-delivery";
+import { twilioTemplateReady } from "@/server/twilio";
 
 /** Any international number (E.164 digits, 8–15), Somali numbers also without the country code. */
 export function normalizeWhatsappNumber(raw: string | null | undefined): string | null {
@@ -43,6 +46,8 @@ export async function getMyWhatsapp(userId: string) {
   });
   if (!u) throw Err.notFound("user not found");
   const number = whatsappNumberOf(u);
+  const codes = await codeSettings(userId);
+  const verified = !!u.whatsappPhone && codes.verified_phone === u.whatsappPhone;
   return {
     // on = not turned off and a usable number (automatic for everyone with a phone)
     consent: !u.whatsappOffAt && !!number,
@@ -50,7 +55,92 @@ export async function getMyWhatsapp(userId: string) {
     off_at: u.whatsappOffAt?.toISOString() ?? null,
     whatsapp_phone: number ? `+${number}` : null,
     suggested_phone: u.phone ?? null,
+    // A48: sign-in / reset codes on WhatsApp (Twilio) — only to a number proved with a code
+    codes_available: twilioTemplateReady("loginCode") && codes.ready,
+    number_verified: verified,
+    verified_at: verified ? codes.verified_at : null,
+    code_channel: verified && !u.whatsappOffAt ? codes.channel : ("email" as CodeChannel),
   };
+}
+
+/** A48 columns (raw SQL: they are not in the Prisma schema). ready=false when the A48 SQL is not applied. */
+async function codeSettings(userId: string) {
+  try {
+    const r = (await prisma.$queryRaw`
+      SELECT notify_channel, whatsapp_verified_phone, whatsapp_verified_at FROM users WHERE id = ${userId}::uuid`) as {
+      notify_channel: string;
+      whatsapp_verified_phone: string | null;
+      whatsapp_verified_at: Date | null;
+    }[];
+    const c = r[0]?.notify_channel;
+    return {
+      ready: true,
+      channel: (c === "whatsapp" || c === "both" ? c : "email") as CodeChannel,
+      verified_phone: r[0]?.whatsapp_verified_phone ?? null,
+      verified_at: r[0]?.whatsapp_verified_at?.toISOString() ?? null,
+    };
+  } catch {
+    return { ready: false, channel: "email" as CodeChannel, verified_phone: null, verified_at: null };
+  }
+}
+
+/** A48: codes go back to e-mail (WhatsApp turned off or the number changed). Never throws. */
+async function codesBackToEmail(userId: string) {
+  await prisma.$executeRaw`UPDATE users SET notify_channel = 'email' WHERE id = ${userId}::uuid`.catch(() => undefined);
+}
+
+const VERIFY_WA_MINUTES = 10;
+
+/** A48 POST me/whatsapp/verify/send — a 6-digit code to the saved WhatsApp number (proves it is theirs). */
+export async function sendWhatsappVerification(userId: string, ip?: string) {
+  if (!twilioTemplateReady("loginCode")) throw new ApiError(503, "whatsapp_unavailable", "WhatsApp codes are not available yet.");
+  const u = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { whatsappPhone: true, whatsappOffAt: true, phone: true } });
+  if (!u) throw Err.notFound("user not found");
+  if (u.whatsappOffAt) throw Err.invalidInput("turn on WhatsApp with your number first");
+  if (!u.whatsappPhone) {
+    // A46 users are on with their profile phone: save it as the WhatsApp number (the one shown to them)
+    const fromProfile = whatsappNumberOf(u);
+    if (!fromProfile) throw Err.invalidInput("turn on WhatsApp with your number first");
+    await prisma.user.update({ where: { id: userId }, data: { whatsappPhone: fromProfile, whatsappConsentAt: now(), updatedAt: now() } });
+    u.whatsappPhone = fromProfile;
+  }
+  const issued = await issueEmailCode(userId, "verify_whatsapp", VERIFY_WA_MINUTES, ip);
+  if (!issued.ok) {
+    const wait = issued.retryAfterSeconds >= 120 ? `${Math.ceil(issued.retryAfterSeconds / 60)} minutes` : `${issued.retryAfterSeconds} seconds`;
+    throw new ApiError(429, "too_many_codes", `Please wait ${wait} before requesting a new code.`);
+  }
+  try {
+    await sendWhatsappCheckCode(userId, u.whatsappPhone, issued.code, issued.id);
+  } catch (e) {
+    console.error("[whatsapp verify]", (e as Error).message);
+    throw new ApiError(502, "whatsapp_failed", "We could not send a WhatsApp message to this number. Check the number and that it uses WhatsApp.");
+  }
+  return { ok: true, minutes: VERIFY_WA_MINUTES, whatsapp_phone: `+${u.whatsappPhone}` };
+}
+
+/** A48 POST me/whatsapp/verify {code} — marks the current number as proved. */
+export async function confirmWhatsappVerification(userId: string, code: string) {
+  const u = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { whatsappPhone: true } });
+  if (!u?.whatsappPhone) throw Err.invalidInput("turn on WhatsApp with your number first");
+  if (!(await consumeCode(userId, "verify_whatsapp", code))) {
+    throw new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
+  }
+  await prisma.$executeRaw`UPDATE users SET whatsapp_verified_phone = ${u.whatsappPhone}, whatsapp_verified_at = now(), updated_at = now()
+     WHERE id = ${userId}::uuid`;
+  return getMyWhatsapp(userId);
+}
+
+/** A48 PUT me/whatsapp/code-channel {channel} — where sign-in and reset codes go. WhatsApp needs a proved number. */
+export async function setCodeChannelPreference(userId: string, channel: unknown) {
+  const c = channel === "whatsapp" || channel === "both" ? channel : channel === "email" ? "email" : null;
+  if (!c) throw Err.invalidInput("channel must be email, whatsapp or both");
+  if (c !== "email") {
+    const me = await getMyWhatsapp(userId);
+    if (!me.codes_available) throw new ApiError(503, "whatsapp_unavailable", "WhatsApp codes are not available yet.");
+    if (!me.consent || !me.number_verified) throw Err.invalidInput("confirm your WhatsApp number with a code first");
+  }
+  await prisma.$executeRaw`UPDATE users SET notify_channel = ${c}, updated_at = now() WHERE id = ${userId}::uuid`;
+  return getMyWhatsapp(userId);
 }
 
 /** Opt in (with a number) or opt out (consent=false clears the consent, keeps nothing to message). */
@@ -59,10 +149,14 @@ export async function setMyWhatsapp(userId: string, input: { consent?: boolean; 
   if (!input.consent) {
     // A46: off until the person turns it on again
     await prisma.user.update({ where: { id: userId }, data: { whatsappConsentAt: null, whatsappOffAt: t, updatedAt: t } });
+    await codesBackToEmail(userId); // A48: no codes to WhatsApp while it is off
     return getMyWhatsapp(userId);
   }
   const phone = normalizeWhatsappNumber(input.whatsapp_phone);
   if (!phone) throw Err.invalidInput("enter a valid WhatsApp number (e.g. 61 234 5678 or +44 …)");
+  // A48: a new number must be proved again before codes go there
+  const before = await prisma.user.findFirst({ where: { id: userId }, select: { whatsappPhone: true } });
+  if (before?.whatsappPhone !== phone) await codesBackToEmail(userId);
   await prisma.user.update({
     where: { id: userId },
     data: { whatsappPhone: phone, whatsappConsentAt: t, whatsappOffAt: null, updatedAt: t },

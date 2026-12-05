@@ -52,7 +52,7 @@ function ForgotPasswordInner() {
 
   const reset = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (code.length !== 6) return toast.error("Enter the 6-digit code from the e-mail.");
+    if (code.length !== 6) return toast.error("Enter the 6-digit code from the e-mail or WhatsApp.");
     if (password.length < 8) return toast.error("The new password needs at least 8 characters.");
     if (password !== confirm) return toast.error("The two passwords do not match.");
     setBusy(true);
@@ -94,7 +94,7 @@ function ForgotPasswordInner() {
                   "Enter your account e-mail. We will send you a 6-digit code."
                 ) : (
                   <>
-                    Enter the code we sent to <strong className="text-foreground">{email || "your e-mail"}</strong>. Check spam too.
+                    Enter the code we sent to <strong className="text-foreground">{email || "your e-mail"}</strong> (or to your WhatsApp, if you chose that in Settings). Check spam too.
                   </>
                 )}
               </p>

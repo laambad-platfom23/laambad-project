@@ -2,8 +2,9 @@ import bcrypt from "bcryptjs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
-import { loginCodeMail, resetPasswordMail, sendEmail, verifyEmailMail } from "@/server/email";
+import { consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
+import { deliverCode } from "@/server/message-delivery";
+import { sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
@@ -371,7 +372,7 @@ function codeLimitError(r: { reason: string; retryAfterSeconds: number }) {
  */
 export async function forgotPassword(input: { email: string; ip: string; origin?: string }) {
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 255);
-  const generic = { ok: true, message: "If an account exists for this e-mail, we sent a reset code to it." };
+  const generic = { ok: true, message: "If an account exists for this e-mail, we sent a reset code to it (or to your WhatsApp, if you chose that)." };
   if (!email.includes("@")) return generic;
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
@@ -381,7 +382,8 @@ export async function forgotPassword(input: { email: string; ip: string; origin?
   const issued = await issueEmailCode(user.id, "reset_password", RESET_MINUTES, input.ip);
   if (!issued.ok) return generic; // silently: do not reveal that the account exists
   const link = `${linkOrigin(input.origin)}/forgot-password?email=${encodeURIComponent(user.email)}&code=${issued.code}`;
-  const sent = await sendEmail(resetPasswordMail({ to: user.email, name: user.name, code: issued.code, link, minutes: RESET_MINUTES }));
+  // A48: WhatsApp when the person chose it and verified the number, else / also e-mail
+  const sent = await deliverCode({ user, purpose: "reset_password", codeId: issued.id, code: issued.code, minutes: RESET_MINUTES, link });
   if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
   return generic;
 }
@@ -397,15 +399,16 @@ export async function resetPassword(input: { email: string; code: string; passwo
     select: { id: true },
   });
   if (!user) throw invalid();
-  if (!(await consumeEmailCode(user.id, "reset_password", input.code))) throw invalid();
+  const used = await consumeCode(user.id, "reset_password", input.code);
+  if (!used) throw invalid();
 
   const hash = await bcrypt.hash(password, BCRYPT_COST);
   await prisma.user.update({
     where: { id: user.id },
     data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
   });
-  // the code reached this inbox, so the address is real
-  await markEmailVerified(user.id);
+  // the code reached this inbox, so the address is real (A48: not when it went only to WhatsApp)
+  if (used.channel !== "whatsapp") await markEmailVerified(user.id);
   // sign out everywhere
   await prisma.session.deleteMany({ where: { userId: user.id } });
   return { ok: true };
@@ -417,7 +420,11 @@ const LOGIN_CODE_MINUTES = 10;
 /** POST auth/login-code {email} — the same answer whether or not the account exists */
 export async function requestLoginCode(input: { email: string; ip: string }) {
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 255);
-  const generic = { ok: true, message: "If an account exists for this e-mail, we sent a sign-in code to it.", minutes: LOGIN_CODE_MINUTES };
+  const generic = {
+    ok: true,
+    message: "If an account exists for this e-mail, we sent a sign-in code to it (or to your WhatsApp, if you chose that).",
+    minutes: LOGIN_CODE_MINUTES,
+  };
   if (!email.includes("@")) throw Err.invalidInput("enter your e-mail address");
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
@@ -429,7 +436,8 @@ export async function requestLoginCode(input: { email: string; ip: string }) {
     if (issued.reason === "cooldown") throw codeLimitError(issued); // the person just asked: tell them to wait a moment
     return generic;
   }
-  const sent = await sendEmail(loginCodeMail({ to: user.email, name: user.name, code: issued.code, minutes: LOGIN_CODE_MINUTES }));
+  // A48: WhatsApp when the person chose it and verified the number, else / also e-mail
+  const sent = await deliverCode({ user, purpose: "login", codeId: issued.id, code: issued.code, minutes: LOGIN_CODE_MINUTES });
   if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
   return generic;
 }
@@ -443,12 +451,14 @@ export async function loginWithCode(input: { email: string; code: string; ip: st
     select: { id: true, isActive: true },
   });
   if (!user) throw invalid();
-  if (!(await consumeEmailCode(user.id, "login", input.code))) {
+  const used = await consumeCode(user.id, "login", input.code);
+  if (!used) {
     await recordLogin({ userId: user.id, email, method: "code", success: false, ip: input.ip, userAgent: input.userAgent });
     throw invalid();
   }
   if (!user.isActive) throw Err.accountDisabled();
-  await markEmailVerified(user.id);
+  // A48: a code that went only to WhatsApp does not prove the e-mail
+  if (used.channel !== "whatsapp") await markEmailVerified(user.id);
   return loginVerifiedUser(user.id, input.ip, input.userAgent, "code");
 }
 

@@ -16,6 +16,7 @@ import { createECDH, createCipheriv, createPrivateKey, hkdfSync, randomBytes, si
 import { prisma, newId } from "@/lib/db";
 import { channelOn, WHATSAPP_KINDS } from "@/server/notification-rules";
 import { noticeMail, sendEmailBatch } from "@/server/email";
+import { alertEmailFallback, alertsViaTwilio, sendWhatsappAlert } from "@/server/message-delivery";
 
 /** A38: email = also send this event by e-mail (only announcement, live_session and broadcast kinds) */
 export type ChannelEvent = { kind: string; ref: string; title: string; body: string; link?: string; email?: boolean };
@@ -25,7 +26,11 @@ const SITE = () => (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "h
 
 // ───────────────────────── WhatsApp ─────────────────────────
 
+/** A48: Twilio (WA_TPL_ACCOUNT_ALERT) when set up, else the older Meta Cloud API keys */
 export function whatsappConfigured() {
+  return alertsViaTwilio() || metaConfigured();
+}
+function metaConfigured() {
   return !!(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
 }
 
@@ -65,11 +70,12 @@ async function whatsappTo(userIds: string[], ev: ChannelEvent) {
   const users = (
     await prisma.user.findMany({
       where: { id: { in: userIds.slice(0, 3000) }, ...WHATSAPP_ON },
-      select: { id: true, whatsappPhone: true, phone: true },
+      select: { id: true, name: true, whatsappPhone: true, phone: true },
     })
   )
-    .map((u) => ({ id: u.id, number: whatsappNumberOf(u) }))
-    .filter((u): u is { id: string; number: string } => !!u.number);
+    .map((u) => ({ id: u.id, name: u.name, number: whatsappNumberOf(u) }))
+    .filter((u): u is { id: string; name: string; number: string } => !!u.number);
+  const viaTwilio = alertsViaTwilio();
   let sent = 0;
   const queue = [...users];
   const worker = async () => {
@@ -82,11 +88,14 @@ async function whatsappTo(userIds: string[], ev: ChannelEvent) {
         continue;
       }
       try {
-        await sendWhatsapp(u.number, ev);
+        if (viaTwilio) await sendWhatsappAlert(u, ev);
+        else await sendWhatsapp(u.number, ev);
         sent++;
         await prisma.emailLog.update({ where: { id: logId }, data: { ok: true } }).catch(() => undefined);
       } catch (e) {
         console.error("[whatsapp]", (e as Error).message);
+        // A48: Twilio refused (e.g. not on WhatsApp) → the same notice by e-mail (never twice)
+        if (viaTwilio) await alertEmailFallback(u.id, ev).catch(() => undefined);
       }
     }
   };

@@ -13,10 +13,10 @@ import { prisma } from "@/lib/db";
 import * as whatsapp from "@/server/services/whatsapp";
 import * as notificationRules from "@/server/notification-rules";
 import * as channels from "@/server/channels";
-import { type RouteContext, readJson, pageParams } from "./context";
+import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
-  const { req, method, path, v1, url } = ctx;
+  const { req, method, path, v1, url, meta } = ctx;
   if (path === "push/key" && method === "GET") {
     return publicJson({ configured: channels.pushConfigured(), public_key: channels.pushPublicKey() }, 300);
   }
@@ -115,6 +115,23 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     const body = await readJson<{ consent?: boolean; whatsapp_phone?: string }>(req);
     return json(await whatsapp.setMyWhatsapp(user.user_id, body ?? {}));
+  }
+  // ── A48: prove the WhatsApp number with a code, then choose where sign-in / reset codes go ──
+  if (v1 === "me/whatsapp/verify/send" && method === "POST") {
+    const user = await requireAuth(req);
+    ipLimit(`wa-verify:${meta.ip}`, 10, 3_600_000);
+    return json(await whatsapp.sendWhatsappVerification(user.user_id, meta.ip));
+  }
+  if (v1 === "me/whatsapp/verify" && method === "POST") {
+    const user = await requireAuth(req);
+    ipLimit(`wa-verify-v:${meta.ip}`, 30, 3_600_000);
+    const body = await readJson<{ code?: string }>(req);
+    return json(await whatsapp.confirmWhatsappVerification(user.user_id, String(body?.code ?? "")));
+  }
+  if (v1 === "me/whatsapp/code-channel" && method === "PUT") {
+    const user = await requireAuth(req);
+    const body = await readJson<{ channel?: string }>(req);
+    return json(await whatsapp.setCodeChannelPreference(user.user_id, body?.channel));
   }
   if (v1 === "admin/whatsapp/contacts" && method === "GET") {
     const user = await requireAuth(req);

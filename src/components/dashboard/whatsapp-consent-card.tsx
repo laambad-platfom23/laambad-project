@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, MessageCircle } from "lucide-react";
+import { KeyRound, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { whatsappApi } from "@/services/api/student-features";
+import { whatsappApi, type WhatsappSettings } from "@/services/api/student-features";
 import { formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -85,7 +85,106 @@ export function WhatsappConsentCard() {
             </Button>
           </>
         )}
+        {data?.consent && data.codes_available ? <WhatsappCodesSection data={data} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+const CHANNELS: { value: "email" | "whatsapp" | "both"; label: string }[] = [
+  { value: "email", label: "E-mail" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "both", label: "Both" },
+];
+
+/** A48: sign-in and password-reset codes on WhatsApp — only after the number is proved with a code. */
+function WhatsappCodesSection({ data }: { data: WhatsappSettings }) {
+  const qc = useQueryClient();
+  const [sent, setSent] = useState(false);
+  const [code, setCode] = useState("");
+
+  const sendCode = useMutation({
+    mutationFn: () => whatsappApi.sendVerifyCode().then((r) => r.data),
+    onSuccess: (r) => {
+      setSent(true);
+      setCode("");
+      toast.success(`We sent a code to ${r.whatsapp_phone} on WhatsApp`);
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not send the code")),
+  });
+  const verify = useMutation({
+    mutationFn: () => whatsappApi.verify(code).then((r) => r.data),
+    onSuccess: (d) => {
+      qc.setQueryData(["my-whatsapp"], d);
+      setSent(false);
+      setCode("");
+      toast.success("WhatsApp number confirmed");
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Wrong code")),
+  });
+  const choose = useMutation({
+    mutationFn: (c: "email" | "whatsapp" | "both") => whatsappApi.setCodeChannel(c).then((r) => r.data),
+    onSuccess: (d) => {
+      qc.setQueryData(["my-whatsapp"], d);
+      toast.success("Saved");
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not save")),
+  });
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <div>
+        <p className="flex items-center gap-2 text-sm font-medium">
+          <KeyRound className="h-4 w-4 text-muted-foreground" /> Sign-in and password codes
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Get your 6-digit codes on WhatsApp instead of (or as well as) e-mail. If WhatsApp fails, we send the code by e-mail.
+        </p>
+      </div>
+      {data.number_verified ? (
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Send my codes by">
+          {CHANNELS.map((c) => (
+            <Button
+              key={c.value}
+              size="sm"
+              role="radio"
+              aria-checked={data.code_channel === c.value}
+              variant={data.code_channel === c.value ? "default" : "outline"}
+              disabled={choose.isPending}
+              onClick={() => data.code_channel !== c.value && choose.mutate(c.value)}
+            >
+              {c.label}
+            </Button>
+          ))}
+        </div>
+      ) : sent ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="wa-code">Code from WhatsApp</Label>
+            <Input
+              id="wa-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              className="w-36 tracking-widest"
+              placeholder="123456"
+            />
+          </div>
+          <Button size="sm" disabled={code.length !== 6 || verify.isPending} onClick={() => verify.mutate()}>
+            {verify.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Confirm
+          </Button>
+          <Button size="sm" variant="ghost" disabled={sendCode.isPending} onClick={() => sendCode.mutate()}>
+            Send again
+          </Button>
+        </div>
+      ) : (
+        <Button size="sm" variant="outline" disabled={sendCode.isPending} onClick={() => sendCode.mutate()}>
+          {sendCode.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          Confirm {data.whatsapp_phone} with a code
+        </Button>
+      )}
+    </div>
   );
 }

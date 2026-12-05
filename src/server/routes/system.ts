@@ -14,6 +14,7 @@ import * as reminders from "@/server/services/reminders";
 import * as resources from "@/server/services/resources";
 import * as earnings from "@/server/services/earnings";
 import * as channels from "@/server/channels";
+import { handleTwilioStatus } from "@/server/message-delivery";
 import * as storageStatus from "@/server/services/storage-status";
 import * as activity from "@/server/services/activity-digests";
 import * as coursesSvc from "@/server/services/courses";
@@ -21,6 +22,8 @@ import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url } = ctx;
+  // ── A48: Twilio WhatsApp delivery updates (signature-checked inside; failed / undelivered → e-mail fallback) ──
+  if (path === "webhooks/twilio-status" && method === "POST") return handleTwilioStatus(req);
   // ── A4: daily learning reminders (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>") ──
   if (path === "cron/reminders" && method === "GET") {
     const secret = process.env.CRON_SECRET?.trim();

@@ -307,6 +307,11 @@ export type WhatsappSettings = {
   consent_at: string | null;
   whatsapp_phone: string | null;
   suggested_phone: string | null;
+  /** A48: sign-in / reset codes on WhatsApp (Twilio) */
+  codes_available?: boolean;
+  number_verified?: boolean;
+  verified_at?: string | null;
+  code_channel?: "email" | "whatsapp" | "both";
 };
 export type WhatsappContact = {
   user_id: string;
@@ -325,6 +330,10 @@ export const whatsappApi = {
   get: () => apiClient.get<WhatsappSettings>("/api/v1/me/whatsapp"),
   set: (consent: boolean, phone?: string) =>
     apiClient.put<WhatsappSettings>("/api/v1/me/whatsapp", { consent, whatsapp_phone: phone }),
+  sendVerifyCode: () => apiClient.post<{ ok: boolean; minutes: number; whatsapp_phone: string }>("/api/v1/me/whatsapp/verify/send", {}),
+  verify: (code: string) => apiClient.post<WhatsappSettings>("/api/v1/me/whatsapp/verify", { code }),
+  setCodeChannel: (channel: "email" | "whatsapp" | "both") =>
+    apiClient.put<WhatsappSettings>("/api/v1/me/whatsapp/code-channel", { channel }),
   contacts: (segment: string, days = 7, q?: string) =>
     apiClient.get<{ segment: string; days: number; total: number; data: WhatsappContact[] }>(
       "/api/v1/admin/whatsapp/contacts",

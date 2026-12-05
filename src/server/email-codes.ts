@@ -9,7 +9,7 @@ import { prisma, newId } from "@/lib/db";
  * and dies after 5 wrong guesses; a new code cancels the previous ones; max 3 codes per hour and
  * one per minute per user and purpose.
  */
-export type CodePurpose = "reset_password" | "verify_email" | "login";
+export type CodePurpose = "reset_password" | "verify_email" | "login" | "verify_whatsapp";
 
 const MAX_ATTEMPTS = 5;
 const MAX_PER_HOUR = 3;
@@ -26,7 +26,7 @@ function hashCode(id: string, purpose: CodePurpose, code: string): string {
 }
 
 export type IssueResult =
-  | { ok: true; code: string; minutes: number }
+  | { ok: true; id: string; code: string; minutes: number }
   | { ok: false; reason: "cooldown" | "rate_limited"; retryAfterSeconds: number };
 
 export async function issueEmailCode(
@@ -60,32 +60,58 @@ export async function issueEmailCode(
        VALUES (${id}::uuid, ${userId}::uuid, ${purpose}, ${hashCode(id, purpose, code)},
                now() + make_interval(mins => ${minutes}::int), ${ip ? ip.slice(0, 255) : null})`,
   ]);
-  return { ok: true, code, minutes };
+  return { ok: true, id, code, minutes };
 }
 
 /** true once for the right code; wrong guesses count towards the limit. */
 export async function consumeEmailCode(userId: string, purpose: CodePurpose, code: string): Promise<boolean> {
+  return !!(await consumeCode(userId, purpose, code));
+}
+
+export type CodeChannel = "email" | "whatsapp" | "both";
+
+/** A48: remember which way a code went (a WhatsApp-only code does not prove the e-mail). Never throws. */
+export async function setCodeChannel(id: string, channel: CodeChannel): Promise<void> {
+  await prisma.$executeRaw`UPDATE email_codes SET channel = ${channel} WHERE id = ${id}::uuid`.catch(() => undefined);
+}
+
+async function codeChannelOf(id: string): Promise<CodeChannel> {
+  try {
+    const r = (await prisma.$queryRaw`SELECT channel FROM email_codes WHERE id = ${id}::uuid`) as { channel: string }[];
+    const c = r[0]?.channel;
+    return c === "whatsapp" || c === "both" ? c : "email";
+  } catch {
+    return "email"; // A48 SQL not applied yet: every code went by e-mail
+  }
+}
+
+/** A48: like consumeEmailCode, but also says which way the code was sent (null = wrong / expired / used). */
+export async function consumeCode(
+  userId: string,
+  purpose: CodePurpose,
+  code: string
+): Promise<{ id: string; channel: CodeChannel } | null> {
   const clean = String(code ?? "").replace(/\D/g, "");
-  if (clean.length !== 6) return false;
+  if (clean.length !== 6) return null;
   const rows = (await prisma.$queryRaw`
     SELECT id, code_hash, attempts FROM email_codes
      WHERE user_id = ${userId}::uuid AND purpose = ${purpose}
        AND consumed_at IS NULL AND expires_at > now()
      ORDER BY created_at DESC LIMIT 1`) as { id: string; code_hash: string; attempts: number }[];
   const row = rows[0];
-  if (!row || row.attempts >= MAX_ATTEMPTS) return false;
+  if (!row || row.attempts >= MAX_ATTEMPTS) return null;
 
   const expected = Buffer.from(row.code_hash, "hex");
   const given = Buffer.from(hashCode(row.id, purpose, clean), "hex");
   const match = expected.length === given.length && timingSafeEqual(expected, given);
   if (!match) {
     await prisma.$executeRaw`UPDATE email_codes SET attempts = attempts + 1 WHERE id = ${row.id}::uuid`;
-    return false;
+    return null;
   }
   // conditional: two parallel requests with the same code → only one wins
   const n = await prisma.$executeRaw`UPDATE email_codes SET consumed_at = now()
      WHERE id = ${row.id}::uuid AND consumed_at IS NULL AND attempts < ${MAX_ATTEMPTS}`;
-  return n === 1;
+  return n === 1 ? { id: row.id, channel: await codeChannelOf(row.id) } : null;
 }
 
 export async function emailVerifiedAt(userId: string): Promise<Date | null> {
