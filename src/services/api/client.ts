@@ -130,6 +130,16 @@ apiClient.interceptors.response.use(
 
     // student tried to buy / learn before verifying the e-mail → send them to the code page, then back
     const code = (error.response?.data as { error?: { code?: string }; code?: string } | undefined);
+    // A50: same for the WhatsApp number (sign-up / Google sign-in)
+    if (
+      error.response?.status === 403 &&
+      (code?.error?.code ?? code?.code) === "whatsapp_not_verified" &&
+      typeof window !== "undefined" &&
+      !window.location.pathname.startsWith("/verify-whatsapp")
+    ) {
+      const next = window.location.pathname + window.location.search;
+      window.location.href = `/verify-whatsapp?next=${encodeURIComponent(next)}`;
+    }
     if (
       error.response?.status === 403 &&
       (code?.error?.code ?? code?.code) === "email_not_verified" &&

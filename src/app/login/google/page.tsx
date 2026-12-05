@@ -10,6 +10,7 @@ import { authApi } from "@/services/api/auth";
 import { useAuthStore } from "@/store/auth-store";
 import { defaultDashboardPathForUser } from "@/lib/auth-routing";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { postLoginPath } from "@/lib/post-login-path";
 import { getApiErrorMessage } from "@/lib/utils";
 
 /** A17: back from Google — trade the single-use ticket for a session, then continue. */
@@ -33,7 +34,8 @@ function GoogleFinish() {
         setUser(me.data);
         await qc.invalidateQueries({ queryKey: ["dashboard-overview"] });
         toast.success("Signed in with Google");
-        router.replace(next ?? defaultDashboardPathForUser(me.data));
+        // A50: Google students confirm a WhatsApp number first
+        router.replace(postLoginPath(me.data, next ?? defaultDashboardPathForUser(me.data)));
       } catch (err) {
         logout();
         toast.error(getApiErrorMessage(err, "Google sign-in failed. Please try again."));

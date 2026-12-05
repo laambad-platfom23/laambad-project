@@ -330,6 +330,8 @@ export const whatsappApi = {
   get: () => apiClient.get<WhatsappSettings>("/api/v1/me/whatsapp"),
   set: (consent: boolean, phone?: string) =>
     apiClient.put<WhatsappSettings>("/api/v1/me/whatsapp", { consent, whatsapp_phone: phone }),
+  /** A50: "I don't have WhatsApp — verify by e-mail instead" */
+  skip: () => apiClient.post<{ ok: boolean }>("/api/v1/me/whatsapp/skip", {}),
   sendVerifyCode: () => apiClient.post<{ ok: boolean; minutes: number; whatsapp_phone: string }>("/api/v1/me/whatsapp/verify/send", {}),
   verify: (code: string) => apiClient.post<WhatsappSettings>("/api/v1/me/whatsapp/verify", { code }),
   setCodeChannel: (channel: "email" | "whatsapp" | "both") =>

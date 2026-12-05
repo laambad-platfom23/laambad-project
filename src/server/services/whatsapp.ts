@@ -278,3 +278,44 @@ export async function adminContacts(
   void user;
   return { segment, days, total: rows.length, data: rows };
 }
+
+// ───────────────────────── A50: WhatsApp check at sign-up / Google sign-in ─────────────────────────
+
+/**
+ * The check is on when Twilio can send codes (WA_TPL_LOGIN_CODE) and WHATSAPP_SIGNUP is not "off".
+ * Without Twilio nobody is ever stopped.
+ */
+export function whatsappSignupOn() {
+  return twilioTemplateReady("loginCode") && process.env.WHATSAPP_SIGNUP?.trim().toLowerCase() !== "off";
+}
+
+/** A50: ask this student to confirm a WhatsApp number (sign-up / Google sign-in). Never throws. */
+export async function markWhatsappRequired(userId: string) {
+  if (!whatsappSignupOn()) return;
+  await prisma.$executeRaw`UPDATE users SET whatsapp_required_at = COALESCE(whatsapp_required_at, now())
+     WHERE id = ${userId}::uuid AND whatsapp_skipped_at IS NULL`.catch(() => undefined);
+}
+
+/** A50: must this person confirm a WhatsApp number before going on? (students only; false when the check is off) */
+export async function needsWhatsapp(userId: string, role?: string | null) {
+  if (role && role !== "user") return false;
+  if (!whatsappSignupOn()) return false;
+  try {
+    const r = (await prisma.$queryRaw`
+      SELECT (u.whatsapp_required_at IS NOT NULL AND u.whatsapp_skipped_at IS NULL
+              AND (u.whatsapp_phone IS NULL OR u.whatsapp_verified_phone IS DISTINCT FROM u.whatsapp_phone)) AS needs,
+             r.slug AS role
+        FROM users u LEFT JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ${userId}::uuid`) as { needs: boolean; role: string | null }[];
+    return !!r[0]?.needs && (r[0].role ?? "user") === "user";
+  } catch {
+    return false; // A48/A50 SQL not applied yet
+  }
+}
+
+/** A50 POST me/whatsapp/skip — "I don't have WhatsApp — verify by e-mail instead" */
+export async function skipWhatsappCheck(userId: string) {
+  await prisma.$executeRaw`UPDATE users SET whatsapp_skipped_at = now(), updated_at = now()
+     WHERE id = ${userId}::uuid AND whatsapp_required_at IS NOT NULL`;
+  return { ok: true };
+}

@@ -4,6 +4,7 @@ import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
 import { deliverCode } from "@/server/message-delivery";
+import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, whatsappSignupOn } from "@/server/services/whatsapp";
 import { sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
@@ -199,7 +200,19 @@ export async function register(input: {
   notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
   // first verification code; a failure here must not block the sign-up (the user can resend)
   await sendVerificationCode(id, input.ip).catch((e) => console.error("[auth] verification e-mail failed:", e?.code ?? e?.message));
-  return issueTokens(full, input.ip, input.userAgent, "register");
+  // A50: confirm the WhatsApp number first (the phone of the form) — a code goes there right away
+  let whatsappCodeSent = false;
+  if (whatsappSignupOn()) {
+    await markWhatsappRequired(id);
+    const wa = normalizeWhatsappNumber(input.phone);
+    if (wa) {
+      await prisma.user.update({ where: { id }, data: { whatsappPhone: wa, whatsappConsentAt: t, updatedAt: t } });
+      whatsappCodeSent = await sendWhatsappVerification(id, input.ip)
+        .then(() => true)
+        .catch((e) => (console.error("[auth] whatsapp code failed:", e?.code ?? e?.message), false));
+    }
+  }
+  return { ...(await issueTokens(full, input.ip, input.userAgent, "register")), whatsapp_code_sent: whatsappCodeSent };
 }
 
 export async function login(input: {
@@ -293,8 +306,9 @@ export async function logout(refreshToken: string) {
 export async function me(userId: string) {
   const full = await findUserWithRole(userId);
   if (!full) throw Err.notFound("user not found");
-  const verifiedAt = await emailVerifiedAt(userId);
-  return { ...toProfile(full), email_verified: !!verifiedAt };
+  const [verifiedAt, whatsappRequired] = await Promise.all([emailVerifiedAt(userId), needsWhatsapp(userId)]);
+  // A50: whatsapp_required = confirm a WhatsApp number before going on (sign-up / Google, students)
+  return { ...toProfile(full), email_verified: !!verifiedAt, whatsapp_required: whatsappRequired };
 }
 
 export async function updateMe(
@@ -485,6 +499,10 @@ export async function verifyEmail(userId: string, code: string) {
 /** Students must have a verified e-mail before buying or learning. Staff are exempt. */
 export async function requireVerifiedEmail(user: { user_id: string; role?: string }) {
   if (user.role === "admin" || user.role === "instructor") return;
+  // A50: first the WhatsApp number (sign-up / Google sign-in), then the e-mail
+  if (await needsWhatsapp(user.user_id, user.role)) {
+    throw new ApiError(403, "whatsapp_not_verified", "Please confirm your WhatsApp number first.");
+  }
   if (await emailVerifiedAt(user.user_id)) return;
   throw new ApiError(403, "email_not_verified", "Please verify your e-mail address first.");
 }
@@ -543,6 +561,8 @@ export async function googleTicket(profile: { email: string; name: string; pictu
     notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
     created = true;
   }
+  // A50: Google students confirm a WhatsApp number before they go on (only students are ever stopped)
+  await markWhatsappRequired(user.id);
   const secret = randomBytes(24).toString("base64url");
   const ticketId = newId();
   await prisma.webauthnChallenge.create({

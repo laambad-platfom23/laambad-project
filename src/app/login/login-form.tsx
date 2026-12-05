@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { passkeysApi } from "@/services/api/student-features";
 import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
+import { postLoginPath } from "@/lib/post-login-path";
 import { CodeLoginDialog } from "@/components/auth/code-login-dialog";
 import { KeyRound } from "lucide-react";
 import {
@@ -114,11 +115,8 @@ export function LoginForm() {
     await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
     toast.success("Welcome back!");
     const nextPath = safeNextPath(searchParams.get("next"));
-    if (profile.email_verified === false) {
-      router.push(`/verify-email?next=${encodeURIComponent(nextPath ?? defaultDashboardPathForUser(profile))}`);
-      return;
-    }
-    router.push(nextPath ?? defaultDashboardPathForUser(profile));
+    // A50: WhatsApp number, then e-mail, then the page they wanted
+    router.push(postLoginPath(profile, nextPath ?? defaultDashboardPathForUser(profile)));
   };
 
   // A2: passkey sign-in (fingerprint / face / screen lock) — no e-mail or password typed
@@ -172,12 +170,8 @@ export function LoginForm() {
       await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
       toast.success("Welcome back!");
       const next = safeNextPath(searchParams.get("next"));
-      if (profile.email_verified === false) {
-        // first use of an unverified account: confirm the e-mail, then continue where they wanted to go
-        router.push(`/verify-email?next=${encodeURIComponent(next ?? defaultDashboardPathForUser(profile))}`);
-        return;
-      }
-      router.push(next ?? defaultDashboardPathForUser(profile));
+      // first use of an unverified account: confirm WhatsApp (A50) / the e-mail, then continue where they wanted to go
+      router.push(postLoginPath(profile, next ?? defaultDashboardPathForUser(profile)));
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Invalid credentials"));
     } finally {

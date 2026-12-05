@@ -129,6 +129,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ code?: string }>(req);
     return json(await whatsapp.confirmWhatsappVerification(user.user_id, String(body?.code ?? "")));
   }
+  if (v1 === "me/whatsapp/skip" && method === "POST") {
+    const user = await requireAuth(req);
+    return json(await whatsapp.skipWhatsappCheck(user.user_id));
+  }
   if (v1 === "me/whatsapp/code-channel" && method === "PUT") {
     const user = await requireAuth(req);
     const body = await readJson<{ channel?: string }>(req);

@@ -25,6 +25,7 @@ import { Logo } from "@/components/ui/logo";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { defaultDashboardPathForUser } from "@/lib/auth-routing";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { postLoginPath } from "@/lib/post-login-path";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 
 const MIN_PASSWORD_LEN = 8;
@@ -132,10 +133,11 @@ export function RegisterForm() {
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
-      toast.success("Account created! Check your e-mail for the verification code.");
+      const waSent = !!(data as { whatsapp_code_sent?: boolean }).whatsapp_code_sent;
+      toast.success(profile.whatsapp_required ? "Account created! Confirm your WhatsApp number." : "Account created! Check your e-mail for the verification code.");
       const next = safeNextPath(searchParams.get("next"));
-      // the sign-up already e-mailed a code (sent=1: the page does not send a second one)
-      router.push(`/verify-email?sent=1&next=${encodeURIComponent(next ?? defaultDashboardPathForUser(profile))}`);
+      // A50: WhatsApp code first (already sent when waSent), then the e-mail code the sign-up already sent
+      router.push(postLoginPath(profile, next ?? defaultDashboardPathForUser(profile), { emailSent: true, whatsappSent: waSent }));
     } catch (err: unknown) {
       toast.error(getApiErrorMessage(err, "Registration failed"));
     } finally {
@@ -192,12 +194,12 @@ export function RegisterForm() {
                   className={`${authField}`}
                 />
               </Field>
-              <Field label="Phone" htmlFor="phone">
+              <Field label="WhatsApp number" htmlFor="phone">
                 <Input
                   id="phone"
                   type="tel"
                   autoComplete="tel"
-                  placeholder="Lambarka taleefanka"
+                  placeholder="Lambarka WhatsApp-ka (61 234 5678)"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   disabled={loading}

@@ -43,6 +43,8 @@ export interface User {
   deactivated_at?: string | null;
   /** GET /api/v1/me: false until the e-mail code was entered (students must verify before buying / learning) */
   email_verified?: boolean;
+  /** A50: confirm a WhatsApp number first (sign-up / Google sign-in, students) */
+  whatsapp_required?: boolean;
   created_at?: string;
   updated_at?: string;
 }
