@@ -63,6 +63,14 @@ export async function issueEmailCode(
   return { ok: true, id, code, minutes };
 }
 
+/**
+ * A51: the code could not be sent (WhatsApp / e-mail refused) — remove it, so it does not count towards the
+ * 1-minute wait or the 3-per-hour limit. Only an unused code. Never throws.
+ */
+export async function cancelUnsentCode(id: string): Promise<void> {
+  await prisma.$executeRaw`DELETE FROM email_codes WHERE id = ${id}::uuid AND consumed_at IS NULL`.catch(() => undefined);
+}
+
 /** true once for the right code; wrong guesses count towards the limit. */
 export async function consumeEmailCode(userId: string, purpose: CodePurpose, code: string): Promise<boolean> {
   return !!(await consumeCode(userId, purpose, code));

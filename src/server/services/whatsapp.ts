@@ -10,9 +10,9 @@ import type { AuthUser } from "@/lib/auth/request";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
-import { consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
+import { cancelUnsentCode, consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
 import { sendWhatsappCheckCode } from "@/server/message-delivery";
-import { twilioTemplateReady } from "@/server/twilio";
+import { TwilioError, twilioAccountBlocked, twilioTemplateReady } from "@/server/twilio";
 
 /** Any international number (E.164 digits, 8–15), Somali numbers also without the country code. */
 export function normalizeWhatsappNumber(raw: string | null | undefined): string | null {
@@ -113,6 +113,11 @@ export async function sendWhatsappVerification(userId: string, ip?: string) {
     await sendWhatsappCheckCode(userId, u.whatsappPhone, issued.code, issued.id);
   } catch (e) {
     console.error("[whatsapp verify]", (e as Error).message);
+    await cancelUnsentCode(issued.id); // A51: an unsent code does not count towards the wait / hourly limit
+    // A51: Twilio refused the account (token / KYC) — not the person's number
+    if (twilioAccountBlocked() || (e instanceof TwilioError && e.code === "account")) {
+      throw new ApiError(503, "whatsapp_unavailable", "WhatsApp is not available right now. Please use e-mail for now.");
+    }
     throw new ApiError(502, "whatsapp_failed", "We could not send a WhatsApp message to this number. Check the number and that it uses WhatsApp.");
   }
   return { ok: true, minutes: VERIFY_WA_MINUTES, whatsapp_phone: `+${u.whatsappPhone}` };

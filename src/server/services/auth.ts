@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
+import { cancelUnsentCode, consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
 import { deliverCode } from "@/server/message-delivery";
 import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, whatsappSignupOn } from "@/server/services/whatsapp";
 import { sendEmail, verifyEmailMail } from "@/server/email";
@@ -398,6 +398,7 @@ export async function forgotPassword(input: { email: string; ip: string; origin?
   const link = `${linkOrigin(input.origin)}/forgot-password?email=${encodeURIComponent(user.email)}&code=${issued.code}`;
   // A48: WhatsApp when the person chose it and verified the number, else / also e-mail
   const sent = await deliverCode({ user, purpose: "reset_password", codeId: issued.id, code: issued.code, minutes: RESET_MINUTES, link });
+  if (!sent.ok) await cancelUnsentCode(issued.id); // A51: lets the person try again at once
   if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
   return generic;
 }
@@ -452,6 +453,7 @@ export async function requestLoginCode(input: { email: string; ip: string }) {
   }
   // A48: WhatsApp when the person chose it and verified the number, else / also e-mail
   const sent = await deliverCode({ user, purpose: "login", codeId: issued.id, code: issued.code, minutes: LOGIN_CODE_MINUTES });
+  if (!sent.ok) await cancelUnsentCode(issued.id); // A51: lets the person try again at once
   if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
   return generic;
 }
