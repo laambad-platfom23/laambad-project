@@ -331,6 +331,72 @@
   }
 }
 
+/* Home page (design "Home (Landing)", 2026-12-05): its own light / dark surfaces */
+.lb-home {
+  --lb-bg: #f6f8fb;
+  --lb-surface: #ffffff;
+  --lb-surface2: #eef2f7;
+  --lb-line: #e1e7ef;
+  --lb-text: #05203e;
+  --lb-muted: #4a5d75;
+  --lb-accent-text: #c23a18;
+  --lb-header: rgba(246, 248, 251, 0.88);
+  --lb-grid: rgba(5, 32, 62, 0.05);
+  background: var(--lb-bg);
+  color: var(--lb-text);
+}
+.dark .lb-home {
+  --lb-bg: #041a33;
+  --lb-surface: #0a2747;
+  --lb-surface2: #103258;
+  --lb-line: #1e3f66;
+  --lb-text: #ffffff;
+  --lb-muted: #a9b8cc;
+  --lb-accent-text: #ff8a66;
+  --lb-header: rgba(4, 26, 51, 0.85);
+  --lb-grid: rgba(255, 255, 255, 0.04);
+}
+.lb-home h1,
+.lb-home h2,
+.lb-home h3 {
+  font-family: var(--font-jakarta), Inter, system-ui, sans-serif;
+  letter-spacing: -0.02em;
+}
+.lb-grid-bg {
+  background-image: linear-gradient(var(--lb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lb-grid) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+@keyframes lb-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes lb-dash {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lb-float {
+  animation: lb-float 6s ease-in-out infinite;
+}
+.lb-dash {
+  animation: lb-dash 2.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-float,
+  .lb-dash {
+    animation: none !important;
+  }
+}
+
 /* Certificate: print exactly one US-letter landscape page (the canvas image fills the page) */
 @media print {
   @page {

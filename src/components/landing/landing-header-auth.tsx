@@ -12,7 +12,7 @@ import { defaultDashboardPathForUser } from "@/lib/auth-routing";
 
 type LandingHeaderAuthProps = {
   /** `gold` — on gold promo strip. `navBlue` — strong navy header (light + dark). */
-  variant?: "default" | "gold" | "navBlue";
+  variant?: "default" | "gold" | "navBlue" | "home";
 };
 
 /** Log in / Sign up vs profile (avatar + Settings + Log out) on the marketing header */
@@ -39,13 +39,15 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
 
   const gold = variant === "gold";
   const navBlue = variant === "navBlue";
+  /** home page header (design 2026-12-05): follows the page's light / dark colours */
+  const home = variant === "home";
 
   if (!authReady) {
     return (
       <div
         className={cn(
           "h-9 w-[7.25rem] shrink-0 animate-pulse rounded-full",
-          gold ? "bg-brand-navy/15" : navBlue ? "bg-white/15" : "bg-gray-200/80 dark:bg-gray-800"
+          gold ? "bg-brand-navy/15" : navBlue ? "bg-white/15" : home ? "bg-[var(--lb-surface2)]" : "bg-gray-200/80 dark:bg-gray-800"
         )}
         aria-hidden
       />
@@ -66,7 +68,8 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60",
           gold && "text-brand-navy hover:bg-brand-navy/10",
           navBlue && "text-white hover:bg-white/15",
-          !gold && !navBlue && "text-foreground hover:bg-accent"
+          home && "text-[var(--lb-text)] hover:bg-[var(--lb-surface2)]",
+          !gold && !navBlue && !home && "text-foreground hover:bg-accent"
         )}
       >
         <Avatar
@@ -89,6 +92,26 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
         </Avatar>
         <span className="hidden max-w-[140px] truncate sm:inline">{firstName}</span>
       </Link>
+    );
+  }
+
+  if (home) {
+    return (
+      <>
+        <Link
+          href="/login"
+          className="hidden shrink-0 rounded-full px-4 py-2.5 text-[15px] font-bold text-[var(--lb-text)] transition-colors hover:bg-[var(--lb-surface2)] sm:inline-flex"
+        >
+          Sign in
+        </Link>
+        <Link
+          href="/register"
+          className="group hidden shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-brand-orange px-5 py-3 text-[15px] font-bold text-white transition hover:bg-brand-orange-hover hover:text-white md:inline-flex"
+        >
+          Get started
+          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+      </>
     );
   }
 
