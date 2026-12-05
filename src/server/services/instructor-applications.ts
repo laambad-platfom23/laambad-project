@@ -10,7 +10,7 @@ import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { noticeMail, sendEmail } from "@/server/email";
-import { siteUrl } from "@/server/notify";
+import { notify, siteUrl } from "@/server/notify";
 import { channelOn } from "@/server/notification-rules";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -197,5 +197,17 @@ export async function review(admin: AuthUser, id: string, input: { action?: unkn
           lines: ["Thank you for applying to teach on Laambad. We cannot approve your application for now.", `Reason: ${note}`],
         });
   const sent = await sendEmail(mail).catch(() => ({ ok: false }));
+  // A49: WhatsApp "your application to teach on Laambad has been accepted" (+ the bell)
+  const accepted = action === "approve" ? (await prisma.instructorApplication.findFirst({ where: { id }, select: { userId: true } }))?.userId : null;
+  if (accepted)
+    notify({
+      userId: accepted,
+      kind: "instructor_accepted",
+      ref: `application:${id}`,
+      title: "You are now a Laambad instructor",
+      body: created ? "Set your password with Forgot password, then create your first course." : "Sign in to your instructor dashboard and create your first course.",
+      link: "/dashboard",
+      wa: { template: "instructor_accepted", vars: [] },
+    });
   return { ok: true, status: action === "approve" ? "approved" : "rejected", account_created: created, email_sent: sent.ok };
 }

@@ -1,6 +1,7 @@
 /** Course payments: checkout price, manual / WaafiPay payments, admin decisions, refunds. (moved from misc.ts) */
 import * as prerequisites from "./prerequisites";
-import { notifyEnrolled, notifyOrderStatus, notifyPaymentRejected } from "@/server/notify";
+import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRejected } from "@/server/notify";
+import type { WaMessage } from "@/server/wa-templates";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
@@ -252,6 +253,7 @@ export async function payWithWaafi(
       where: { id: row.id, status: "pending" },
       data: { status: "failed", refundReason: `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500), updatedAt: t2 },
     });
+    notifyPaymentFailed(user.user_id, courseId, decodeHtmlEntities(course.title)); // A49
     return {
       ...paymentView({ ...row, status: "failed" }),
       outcome: "declined" as const,
@@ -364,7 +366,7 @@ async function closeCourseAccess(userId: string, courseId: string, exceptPayment
 export async function adminSetPaymentStatus(
   paymentId: string,
   to: "paid" | "pending" | "cancelled" | "refunded",
-  input: { reference?: string; note?: string } = {}
+  input: { reference?: string; note?: string; wa?: WaMessage | false } = {}
 ) {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
   if (!p) throw Err.notFound("payment not found");
@@ -403,7 +405,7 @@ export async function adminSetPaymentStatus(
   }
   if (p.userId && (to !== "pending" || closed)) {
     const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } });
-    notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed });
+    notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed, wa: input.wa });
   }
   return { ok: true, from, status: to, access_closed: closed };
 }

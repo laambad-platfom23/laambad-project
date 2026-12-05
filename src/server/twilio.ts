@@ -19,6 +19,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export type WaTemplate = "loginCode" | "passwordReset" | "verifyWhatsapp" | "accountAlert";
 
+function basicAuth() {
+  const account = env("TWILIO_ACCOUNT_SID");
+  const key = env("TWILIO_API_KEY") && env("TWILIO_API_SECRET");
+  const user = key ? env("TWILIO_API_KEY") : account;
+  const pass = key ? env("TWILIO_API_SECRET") : env("TWILIO_AUTH_TOKEN");
+  return `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
+}
+
 const env = (k: string) => process.env[k]?.trim() || "";
 
 export function siteUrl() {
@@ -68,18 +76,18 @@ export class TwilioError extends Error {
  * Sends one approved template to a WhatsApp number (digits in E.164, with or without "+").
  * Returns the Message SID (SM…). Throws TwilioError when Twilio refuses (bad number, template, limits).
  */
-export async function sendWhatsappTemplate(opts: { to: string; template: WaTemplate; variables: Record<string, string> }) {
-  if (!twilioTemplateReady(opts.template)) throw new TwilioError(`twilio template ${opts.template} not configured`, null);
+export async function sendWhatsappTemplate(opts: { to: string; template: WaTemplate; variables: Record<string, string>; contentSid?: string }) {
+  // A49: an event template passes its own Content SID (found by name, see wa-templates.ts)
+  const contentSid = opts.contentSid || templateSid(opts.template);
+  if (!twilioConfigured() || !/^HX[0-9a-f]{32}$/i.test(contentSid)) throw new TwilioError(`twilio template ${opts.template} not configured`, null);
   const digits = String(opts.to).replace(/\D/g, "");
   if (!/^[1-9]\d{7,14}$/.test(digits)) throw new TwilioError("invalid WhatsApp number", null);
 
   const account = env("TWILIO_ACCOUNT_SID");
-  const user = env("TWILIO_API_KEY") && env("TWILIO_API_SECRET") ? env("TWILIO_API_KEY") : account;
-  const pass = env("TWILIO_API_KEY") && env("TWILIO_API_SECRET") ? env("TWILIO_API_SECRET") : env("TWILIO_AUTH_TOKEN");
   const form = new URLSearchParams({
     To: `whatsapp:+${digits}`,
     MessagingServiceSid: env("TWILIO_MESSAGING_SERVICE_SID"),
-    ContentSid: templateSid(opts.template),
+    ContentSid: contentSid,
     ContentVariables: JSON.stringify(opts.variables),
   });
   if (twilioWebhookReady()) form.set("StatusCallback", `${siteUrl()}${TWILIO_STATUS_PATH}`);
@@ -87,7 +95,7 @@ export async function sendWhatsappTemplate(opts: { to: string; template: WaTempl
   const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(account)}/Messages.json`, {
     method: "POST",
     headers: {
-      Authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`,
+      Authorization: basicAuth(),
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: form.toString(),
@@ -99,6 +107,31 @@ export async function sendWhatsappTemplate(opts: { to: string; template: WaTempl
     throw new TwilioError(`twilio ${res.status}: ${String(data.message ?? "").slice(0, 160)}`, data.code != null ? String(data.code) : null);
   }
   return data.sid;
+}
+
+/**
+ * A49: every Content template with its names (friendly name + WhatsApp name) and WhatsApp approval status
+ * ("approved", "pending", "rejected", … or "unknown"). GET content.twilio.com/v1/ContentAndApprovals, all pages.
+ */
+export async function twilioContentList(): Promise<{ sid: string; names: string[]; status: string }[]> {
+  if (!twilioConfigured()) return [];
+  const out: { sid: string; names: string[]; status: string }[] = [];
+  let url: string | null = "https://content.twilio.com/v1/ContentAndApprovals?PageSize=500";
+  for (let page = 0; url && page < 10; page++) {
+    const res: Response = await fetch(url, { headers: { Authorization: basicAuth() }, signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new TwilioError(`twilio content ${res.status}`, null);
+    type Ar = { name?: string; status?: string; whatsapp?: { name?: string; status?: string } };
+    const data = (await res.json()) as { contents?: { sid?: string; friendly_name?: string; approval_requests?: Ar }[]; meta?: { next_page_url?: string | null } };
+    for (const c of data.contents ?? []) {
+      if (!c.sid) continue;
+      const ar = c.approval_requests ?? {};
+      const names = [c.friendly_name, ar.name, ar.whatsapp?.name].filter((n): n is string => !!n);
+      out.push({ sid: c.sid, names, status: String(ar.status ?? ar.whatsapp?.status ?? "unknown").toLowerCase() });
+    }
+    const next = data.meta?.next_page_url;
+    url = next && next.startsWith("https://content.twilio.com/") ? next : null;
+  }
+  return out;
 }
 
 /**

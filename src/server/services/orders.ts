@@ -14,6 +14,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid } from "@/lib/uuid";
 import { maskMobile } from "@/server/waafipay";
 import * as payments from "./payments";
+import { receiptNumber } from "@/lib/receipt-number";
 import * as books from "./books";
 
 export type OrderKind = "course" | "book";
@@ -181,7 +182,7 @@ export async function myInvoice(userId: string, kind: string, id: string) {
   if (group !== "completed" && group !== "refunded") throw Err.invalidInput("an invoice is ready once the payment is confirmed");
   const when = r.paid_at ?? r.created_at ?? new Date();
   return {
-    number: `LB-${when.toISOString().slice(0, 10).replace(/-/g, "")}-${r.id.slice(0, 8).toUpperCase()}`,
+    number: receiptNumber(when, r.id),
     kind: r.kind,
     id: r.id,
     status: r.status,

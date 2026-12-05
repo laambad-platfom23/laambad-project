@@ -30,10 +30,13 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "affiliate_balance", label: "Affiliate balance can be withdrawn / reminder", audience: "students", email: true },
   { kind: "weekly_progress", label: "Weekly progress: plan, streak, leaderboard, quizzes (motivation)", audience: "students", email: true },
   { kind: "monthly_progress", label: "Monthly progress summary (motivation)", audience: "students", email: true },
+  { kind: "assessment_due", label: "Quiz / assignment still not submitted (day 7, 14, 21)", audience: "students", email: false },
+  { kind: "affiliate_commission", label: "Affiliate earned a commission", audience: "students", email: false },
   { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },
   { kind: "instructor_weekly", label: "Weekly: assignments to grade, questions to answer, new feedback", audience: "instructors", email: true },
   { kind: "instructor_activity", label: "3-month activity rule: warning / account switched off", audience: "instructors", email: true },
   { kind: "qa_question", label: "A student asked a lesson question", audience: "instructors", email: true },
+  { kind: "instructor_accepted", label: "Instructor application accepted", audience: "instructors", email: false },
   { kind: "course_approved", label: "Course approved", audience: "instructors", email: true },
   { kind: "course_changes", label: "Course sent back with changes", audience: "instructors", email: true },
   { kind: "book_approved", label: "Book approved", audience: "instructors", email: true },
@@ -65,6 +68,12 @@ export const WHATSAPP_KINDS = new Set([
   "monthly_progress",
   "instructor_weekly",
   "instructor_activity",
+  // A49: events with their own approved WhatsApp template
+  "assessment_due",
+  "affiliate_commission",
+  "instructor_accepted",
+  "course_approved",
+  "withdrawal",
 ]);
 
 type Rule = { inApp: boolean; email: boolean; whatsapp: boolean; push: boolean };

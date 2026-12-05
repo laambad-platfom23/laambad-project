@@ -573,6 +573,11 @@ export async function processWithdrawal(user: AuthUser, id: string, input: { act
       userId: w.userId,
       kind: "withdrawal",
       ref: `withdrawal:${id}`,
+      // A49: "withdrawal approved and sent to your <method> account, reference <ref>"
+      wa:
+        action === "approve"
+          ? { template: "withdrawal_approved", vars: [amt, (w.method && METHODS[w.method]) || w.method || "payout", reference || `WD-${id.slice(0, 8).toUpperCase()}`] }
+          : undefined,
       title: action === "approve" ? `Withdrawal paid: ${amt}` : `Withdrawal not approved: ${amt}`,
       body:
         action === "approve"

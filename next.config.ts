@@ -49,7 +49,20 @@ const nextConfig: NextConfig = {
   compress: true,
   async redirects() {
     // A25: /help is the Help Center (FAQ + WhatsApp support)
-    return [...legacyCertificateRedirects, { source: "/help", destination: "/faq", permanent: false }];
+    return [
+      ...legacyCertificateRedirects,
+      { source: "/help", destination: "/faq", permanent: false },
+      // A49: the WhatsApp template buttons use these short paths
+      ...[
+        ["/my-learning", "/dashboard/my-learning"],
+        ["/certificates/:id", "/verify/:id"],
+        ["/account/orders", "/dashboard/orders"],
+        ["/account/balance", "/dashboard/wallet"],
+        ["/support", "/faq"],
+        ["/affiliate", "/dashboard/affiliate"],
+        ["/instructor/earnings", "/dashboard/earnings"],
+      ].map(([source, destination]) => ({ source, destination, permanent: false })),
+    ];
   },
   async headers() {
     return [

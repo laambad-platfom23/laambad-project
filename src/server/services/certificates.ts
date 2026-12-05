@@ -144,7 +144,7 @@ export async function completeCourseAndIssue(userId: string, courseId: string) {
     },
   });
   const courseRow = await prisma.course.findFirst({ where: { id: courseId }, select: { title: true } });
-  notifyCertificate(userId, row.id, decodeHtmlEntities(courseRow?.title ?? "your course"));
+  notifyCertificate(userId, row.id, decodeHtmlEntities(courseRow?.title ?? "your course"), row.verificationId);
   return getCertificate(userId, row.id);
 }
 

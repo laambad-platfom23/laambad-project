@@ -18,7 +18,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { fromMinor } from "@/server/money";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
-import { notifyBook } from "@/server/notify";
+import { notifyBook, notifyPaymentFailed } from "@/server/notify";
 import * as coupons from "./coupons";
 import * as prerequisites from "./prerequisites";
 import * as books from "./books";
@@ -218,6 +218,9 @@ export async function payWaafi(user: AuthUser, input: { items?: unknown; coupon_
     const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
     await prisma.payment.updateMany({ where: { id: { in: payIds }, status: "pending" }, data: { status: "failed", refundReason: note, updatedAt: t2 } });
     await prisma.bookOrder.updateMany({ where: { id: { in: orderIds }, status: "pending" }, data: { status: "failed", note, updatedAt: t2 } });
+    // A49: WhatsApp "payment failed" (once a day for the same cart)
+    const what = paid.length === 1 ? paid[0].title : `${paid[0].title} and ${paid.length - 1} more`;
+    notifyPaymentFailed(user.user_id, `cart:${paid.map((l) => l.id).sort().join(",")}`.slice(0, 100), what);
     return { outcome: "declined" as const, total, reference: ref, message: outcome.message };
   }
   return {

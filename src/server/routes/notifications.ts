@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import * as whatsapp from "@/server/services/whatsapp";
 import * as notificationRules from "@/server/notification-rules";
 import * as channels from "@/server/channels";
+import { templateOverview } from "@/server/wa-templates";
 import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -132,6 +133,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     const body = await readJson<{ channel?: string }>(req);
     return json(await whatsapp.setCodeChannelPreference(user.user_id, body?.channel));
+  }
+  // A49: the event templates — found in Twilio by name, with their WhatsApp approval status
+  if (v1 === "admin/whatsapp/templates" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await templateOverview());
   }
   if (v1 === "admin/whatsapp/contacts" && method === "GET") {
     const user = await requireAuth(req);

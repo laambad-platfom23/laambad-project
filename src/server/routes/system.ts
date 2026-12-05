@@ -15,6 +15,8 @@ import * as resources from "@/server/services/resources";
 import * as earnings from "@/server/services/earnings";
 import * as channels from "@/server/channels";
 import { handleTwilioStatus } from "@/server/message-delivery";
+import { runAssessmentDue } from "@/server/services/assessment-due";
+import * as affiliates from "@/server/services/affiliates";
 import * as storageStatus from "@/server/services/storage-status";
 import * as activity from "@/server/services/activity-digests";
 import * as coursesSvc from "@/server/services/courses";
@@ -46,11 +48,15 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     if (monthly && (studentDigests as { candidates?: number })?.candidates === 0 && Date.now() < deadline) {
       studentDigests = await activity.runStudentDigests({ dryRun, period: "week", deadline }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     }
+    // A49: "assessment still not submitted" on day 7 / 14 / 21 (one per student per day)
+    const assessmentDue = await runAssessmentDue({ dryRun, deadline }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    // A49: record new affiliate commissions every night too (they announce themselves), not only when a page opens
+    const affiliateSync = dryRun ? null : await affiliates.sync().then(() => "ok").catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     // A45: new VdoCipher lessons without minutes get their real length (about 20 s of work per night)
     const lessonMinutes = dryRun
       ? null
       : await coursesSvc.fillVideoDurations({ role: "admin", user_id: "cron" } as Parameters<typeof coursesSvc.fillVideoDurations>[0]).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
-    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes });
+    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes, assessment_due: assessmentDue, affiliate_sync: affiliateSync });
   }
 
   // uploads

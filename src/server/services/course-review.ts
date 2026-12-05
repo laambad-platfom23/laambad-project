@@ -106,6 +106,7 @@ async function decide(user: AuthUser, courseId: string, approve: boolean, note?:
     userId: course.instructorId,
     kind: approve ? "course_approved" : "course_changes",
     ref: `${courseId}:${t.getTime()}`,
+    wa: approve ? { template: "course_published", vars: [title, course.slug] } : undefined, // A49
     title: approve ? `Course approved: ${title}` : `Changes requested: ${title}`,
     body: approve ? "Your course is now published and visible to students." : text,
     link: approve ? `/courses/${encodeURIComponent(course.slug)}` : `/dashboard/courses/${courseId}/builder`,

@@ -16,19 +16,30 @@ import { createECDH, createCipheriv, createPrivateKey, hkdfSync, randomBytes, si
 import { prisma, newId } from "@/lib/db";
 import { channelOn, WHATSAPP_KINDS } from "@/server/notification-rules";
 import { noticeMail, sendEmailBatch } from "@/server/email";
-import { alertEmailFallback, alertsViaTwilio, sendWhatsappAlert } from "@/server/message-delivery";
+import { alertEmailFallback, pickWhatsappTemplate, sendWhatsappAlert } from "@/server/message-delivery";
+import { twilioConfigured } from "@/server/twilio";
+import type { WaMessage } from "@/server/wa-templates";
 
 /** A38: email = also send this event by e-mail (only announcement, live_session and broadcast kinds) */
-export type ChannelEvent = { kind: string; ref: string; title: string; body: string; link?: string; email?: boolean };
+export type ChannelEvent = {
+  kind: string;
+  ref: string;
+  title: string;
+  body: string;
+  link?: string;
+  email?: boolean;
+  /** A49: the event's own WhatsApp template (false = no WhatsApp for this event) */
+  wa?: WaMessage | false;
+};
 
 const SITE = () => (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://laambad.online").replace(/\/$/, "");
 
 
 // ───────────────────────── WhatsApp ─────────────────────────
 
-/** A48: Twilio (WA_TPL_ACCOUNT_ALERT) when set up, else the older Meta Cloud API keys */
+/** A48/A49: Twilio (event templates / WA_TPL_ACCOUNT_ALERT) when set up, else the older Meta Cloud API keys */
 export function whatsappConfigured() {
-  return alertsViaTwilio() || metaConfigured();
+  return twilioConfigured() || metaConfigured();
 }
 function metaConfigured() {
   return !!(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim());
@@ -65,7 +76,12 @@ async function sendWhatsapp(phone: string, ev: ChannelEvent) {
 }
 
 async function whatsappTo(userIds: string[], ev: ChannelEvent) {
-  if (!whatsappConfigured() || !WHATSAPP_KINDS.has(ev.kind) || !(await channelOn(ev.kind, "whatsapp"))) return 0;
+  if (ev.wa === false || !whatsappConfigured() || !WHATSAPP_KINDS.has(ev.kind) || !(await channelOn(ev.kind, "whatsapp"))) return 0;
+  // A49: the event's own template, else the general alert, else (no Twilio template at all) the Meta API
+  const pick = twilioConfigured() ? await pickWhatsappTemplate(ev.wa || undefined) : null;
+  if (!pick && !metaConfigured()) return 0;
+  const { wa: _wa, ...plain } = ev;
+  void _wa;
   // A46: everyone with a number who did not turn WhatsApp off
   const users = (
     await prisma.user.findMany({
@@ -75,7 +91,7 @@ async function whatsappTo(userIds: string[], ev: ChannelEvent) {
   )
     .map((u) => ({ id: u.id, name: u.name, number: whatsappNumberOf(u) }))
     .filter((u): u is { id: string; name: string; number: string } => !!u.number);
-  const viaTwilio = alertsViaTwilio();
+  const viaTwilio = !!pick;
   let sent = 0;
   const queue = [...users];
   const worker = async () => {
@@ -88,14 +104,14 @@ async function whatsappTo(userIds: string[], ev: ChannelEvent) {
         continue;
       }
       try {
-        if (viaTwilio) await sendWhatsappAlert(u, ev);
+        if (pick) await sendWhatsappAlert(u, plain, pick);
         else await sendWhatsapp(u.number, ev);
         sent++;
         await prisma.emailLog.update({ where: { id: logId }, data: { ok: true } }).catch(() => undefined);
       } catch (e) {
         console.error("[whatsapp]", (e as Error).message);
         // A48: Twilio refused (e.g. not on WhatsApp) → the same notice by e-mail (never twice)
-        if (viaTwilio) await alertEmailFallback(u.id, ev).catch(() => undefined);
+        if (viaTwilio) await alertEmailFallback(u.id, plain).catch(() => undefined);
       }
     }
   };

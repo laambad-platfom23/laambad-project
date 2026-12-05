@@ -334,6 +334,11 @@ export const whatsappApi = {
   verify: (code: string) => apiClient.post<WhatsappSettings>("/api/v1/me/whatsapp/verify", { code }),
   setCodeChannel: (channel: "email" | "whatsapp" | "both") =>
     apiClient.put<WhatsappSettings>("/api/v1/me/whatsapp/code-channel", { channel }),
+  templates: () =>
+    apiClient.get<{
+      configured: boolean;
+      templates: { key: string; name: string; variables: string[]; sid: string | null; status: string; source: string }[];
+    }>("/api/v1/admin/whatsapp/templates"),
   contacts: (segment: string, days = 7, q?: string) =>
     apiClient.get<{ segment: string; days: number; total: number; data: WhatsappContact[] }>(
       "/api/v1/admin/whatsapp/contacts",

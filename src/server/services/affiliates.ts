@@ -20,6 +20,7 @@ import { assertUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { ORDER_UNION } from "./orders";
 import { notify } from "@/server/notify";
+import { waMoney } from "@/server/wa-templates";
 
 const PAID = ["paid", "success", "completed", "wc-completed"];
 const UNDONE = ["refunded", "cancelled", "canceled", "rejected", "failed"];
@@ -82,7 +83,8 @@ export async function attribute(userId: string, code: string | null | undefined)
 /** record commissions for paid orders of referred buyers; void the ones whose order was refunded */
 export async function sync() {
   const cfg = await settings();
-  await prisma.$executeRaw`
+  // A49: RETURNING = only the commissions created now (ON CONFLICT skips the old ones) → one message each
+  const created = await prisma.$queryRaw<{ id: string; affiliate_id: string; order_kind: string; order_id: string; commission: string; currency: string }[]>`
     INSERT INTO affiliate_commissions (id, affiliate_id, order_kind, order_id, buyer_id, amount, rate, commission, currency, status, created_at)
     SELECT gen_random_uuid(), a.id, o.kind, o.id, o.user_id, o.amount, coalesce(a.rate, ${cfg.rate}::numeric),
            round(o.amount * coalesce(a.rate, ${cfg.rate}::numeric) / 100, 2), coalesce(nullif(o.currency, ''), 'USD'), 'pending', now()
@@ -92,7 +94,9 @@ export async function sync() {
     WHERE lower(o.status) = ANY(${PAID}) AND o.amount > 0 AND a.user_id <> o.user_id
       AND coalesce(o.paid_at, o.created_at) >= u.referred_at
       AND coalesce(o.paid_at, o.created_at) < u.referred_at + make_interval(days => ${cfg.days}::int)
-    ON CONFLICT (order_kind, order_id) DO NOTHING`;
+    ON CONFLICT (order_kind, order_id) DO NOTHING
+    RETURNING id::text, affiliate_id::text, order_kind, order_id::text, commission::text, currency`;
+  if (created.length) await commissionAlerts(created).catch((e) => console.error("[affiliate] commission alerts:", (e as Error).message));
   await prisma.$executeRaw`
     UPDATE affiliate_commissions c SET status = 'void'
     FROM (${ORDER_UNION}) o
@@ -102,6 +106,31 @@ export async function sync() {
     UPDATE affiliate_commissions SET status = 'approved', approved_at = now()
     WHERE status = 'pending' AND created_at < now() - make_interval(days => ${APPROVE_AFTER_DAYS}::int)`;
   await balanceAlerts().catch((e) => console.error("[affiliate] alerts:", (e as Error).message));
+}
+
+/** A49: "you earned a commission of $5.00 from a referral purchase of <course>" (bell + WhatsApp) */
+async function commissionAlerts(rows: { id: string; affiliate_id: string; order_kind: string; order_id: string; commission: string; currency: string }[]) {
+  const affs = await prisma.affiliate.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.affiliate_id))] } }, select: { id: true, userId: true } });
+  const userOf = new Map(affs.map((a) => [a.id, a.userId]));
+  for (const r of rows.slice(0, 200)) {
+    const userId = userOf.get(r.affiliate_id);
+    if (!userId || Number(r.commission) <= 0) continue;
+    const item =
+      r.order_kind === "book"
+        ? (await prisma.bookOrder.findFirst({ where: { id: r.order_id }, select: { book: { select: { title: true } } } }))?.book?.title
+        : (await prisma.payment.findFirst({ where: { id: r.order_id }, select: { course: { select: { title: true } } } }))?.course?.title;
+    const title = decodeHtmlEntities(item ?? (r.order_kind === "book" ? "a book" : "a course"));
+    const amount = waMoney(r.commission, r.currency);
+    notify({
+      userId,
+      kind: "affiliate_commission",
+      ref: `commission:${r.id}`,
+      title: `You earned ${amount}`,
+      body: `A referral purchase of ${title} earned you ${amount}. It becomes available after the refund window.`,
+      link: "/dashboard/affiliate",
+      wa: { template: "affiliate_commission", vars: [amount, title] },
+    });
+  }
 }
 
 // ── the affiliate's own page ──

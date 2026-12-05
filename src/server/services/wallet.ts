@@ -22,6 +22,8 @@ import { activateEnrollment, adminSetPaymentStatus, checkoutAmount } from "./pay
 import * as coupons from "@/server/services/coupons";
 import * as prerequisites from "@/server/services/prerequisites";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
+import { fanOut } from "@/server/channels";
+import { waMoney } from "@/server/wa-templates";
 
 export const REFUND_RULES = { days: 14, maxWatched: 25 };
 const PAID = ["paid", "success", "completed"];
@@ -127,7 +129,20 @@ export async function requestRefund(user: AuthUser, input: { payment_id?: unknow
   const p = await prisma.payment.findFirst({ where: { id: paymentId, userId: user.user_id, deletedAt: null } });
   if (!p) throw Err.notFound("order not found");
   const e = await eligibility(user.user_id, p, await refundedCourseIds(user.user_id));
-  if (!e.eligible) throw new ApiError(409, "refund_not_allowed", `A refund is not possible: ${e.reasons.join("; ")}.`);
+  if (!e.eligible) {
+    // A49: WhatsApp "refund declined" with the reason (once per order; the page shows it too)
+    const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } }).catch(() => null);
+    const title = decodeHtmlEntities(c?.title ?? "your course");
+    fanOut([user.user_id], {
+      kind: "order_status",
+      ref: `refund_declined:${p.id}`,
+      title: `Refund not approved: ${title}`,
+      body: `Reason: ${e.reasons.join("; ")}.`,
+      link: "/dashboard/wallet",
+      wa: { template: "refund_declined", vars: [title, e.reasons.join("; ")] },
+    });
+    throw new ApiError(409, "refund_not_allowed", `A refund is not possible: ${e.reasons.join("; ")}.`);
+  }
   const amount = toMinor(p.amount);
   // credit first (unique per payment: a double click cannot credit twice), then close the order
   try {
@@ -149,7 +164,12 @@ export async function requestRefund(user: AuthUser, input: { payment_id?: unknow
     if ((err as { code?: string }).code === "P2002") throw Err.conflict("already_refunded", "this order was already refunded");
     throw err;
   }
-  await adminSetPaymentStatus(p.id, "refunded", { note: `Refund to Laambad balance (student request): ${reason}`.slice(0, 500) });
+  const course = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } }).catch(() => null);
+  await adminSetPaymentStatus(p.id, "refunded", {
+    note: `Refund to Laambad balance (student request): ${reason}`.slice(0, 500),
+    // A49: WhatsApp "refund approved — added to your Laambad balance"
+    wa: { template: "refund_approved", vars: [decodeHtmlEntities(course?.title ?? "your course"), waMoney(p.amount.toString(), p.currency)] },
+  });
   return { ok: true, credited: amount, balance: await balanceMinor(user.user_id) };
 }
 

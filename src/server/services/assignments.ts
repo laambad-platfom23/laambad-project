@@ -22,6 +22,7 @@ import { htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
 import { localLegacyUpload } from "@/server/legacy-uploads";
 import { findBestEnrollment, hasCourseAccess, isCancelledStatus } from "@/server/enrollment-status";
 import { notify } from "@/server/notify";
+import { decodeHtmlEntities } from "@/lib/html-entities";
 import { recordLearningActivity } from "./learning";
 import {
   assertItemOpen,
@@ -643,6 +644,7 @@ export async function gradeSubmission(user: AuthUser, submissionId: string, inpu
     userId: s.studentId,
     kind: "assignment_graded",
     ref: s.id,
+    wa: { template: "assessment_graded", vars: [s.assignment.title, decodeHtmlEntities(s.assignment.course.title)] }, // A49
     title: `Assignment graded: ${s.assignment.title}`,
     body: `You got ${grade} / ${max}${verdict}.${feedback ? ` Feedback: ${feedback.slice(0, 300)}` : ""}`,
     link: `/learn/${encodeURIComponent(s.assignment.course.slug)}?assignment=${s.assignment.id}`,

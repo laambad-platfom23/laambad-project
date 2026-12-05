@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
 import { PageTitle } from "@/components/dashboard/page-header";
+import { WhatsappTemplatesCard } from "@/components/dashboard/whatsapp-templates-card";
 
 const SEGMENTS = [
   { id: "inactive", label: "Inactive learners", hint: "Enrolled, but no learning for N days" },
@@ -51,6 +52,8 @@ export default function WhatsappPage() {
           Only students who gave consent are listed. Students can withdraw consent at any time in Settings.
         </p>
       </div>
+
+      <WhatsappTemplatesCard />
 
       <div className="flex flex-wrap gap-2">
         {SEGMENTS.map((s) => (

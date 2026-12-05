@@ -16,6 +16,7 @@ import { prisma, newId } from "@/lib/db";
 import { loginCodeMail, noticeMail, resetPasswordMail, sendEmail } from "@/server/email";
 import { setCodeChannel, type CodeChannel } from "@/server/email-codes";
 import { channelOn } from "@/server/notification-rules";
+import { templateSidIfApproved, type WaMessage } from "@/server/wa-templates";
 import {
   sendWhatsappTemplate,
   siteUrl,
@@ -54,7 +55,7 @@ function unseal<T>(s: string | null): T | null {
 
 // ───────────────────────── message_log ─────────────────────────
 
-async function logWhatsapp(input: { userId: string; template: WaTemplate; sid: string; payload?: unknown; codeId?: string }) {
+async function logWhatsapp(input: { userId: string; template: string; sid: string; payload?: unknown; codeId?: string }) {
   await prisma.$executeRaw`INSERT INTO message_log (id, user_id, channel, template, provider_id, status, payload, code_id)
       VALUES (${newId()}::uuid, ${input.userId}::uuid, 'whatsapp', ${input.template}, ${input.sid}, 'queued',
               ${input.payload === undefined ? null : seal(input.payload)}, ${input.codeId ?? null}::uuid)`.catch((e) =>
@@ -140,12 +141,38 @@ export function alertsViaTwilio() {
   return twilioTemplateReady("accountAlert");
 }
 
-/** One notification on WhatsApp via Twilio ({{1}} first name, {{2}} message). Throws when Twilio refuses. */
-export async function sendWhatsappAlert(user: { id: string; name: string | null; number: string }, ev: AlertPayload["ev"]) {
-  const first = (user.name ?? "").trim().split(/\s+/)[0] || "there";
-  const text = `${ev.title}: ${ev.body}${ev.link ? ` ${siteUrl()}${ev.link}` : ""}`;
-  const sid = await sendWhatsappTemplate({ to: user.number, template: "accountAlert", variables: { "1": waVar(first, 60), "2": waVar(text, 900) } });
-  await logWhatsapp({ userId: user.id, template: "accountAlert", sid, payload: { kind: "alert", ev } satisfies AlertPayload });
+/** A49: the event's own approved template if it has one, else the general alert template, else null */
+export async function pickWhatsappTemplate(wa: WaMessage | undefined): Promise<{ sid: string; wa: WaMessage } | "alert" | null> {
+  if (wa) {
+    const sid = await templateSidIfApproved(wa.template).catch(() => null);
+    if (sid) return { sid, wa };
+  }
+  return alertsViaTwilio() ? "alert" : null;
+}
+
+/**
+ * One notification on WhatsApp via Twilio. A49: with the event's own template ({{1}} first name, then wa.vars),
+ * else the general alert ({{1}} first name, {{2}} message). Throws when Twilio refuses.
+ */
+export async function sendWhatsappAlert(
+  user: { id: string; name: string | null; number: string },
+  ev: AlertPayload["ev"],
+  pick: { sid: string; wa: WaMessage } | "alert" = "alert"
+) {
+  const first = waVar((user.name ?? "").trim().split(/\s+/)[0] || "there", 60);
+  let sid: string;
+  let template: string;
+  if (pick === "alert") {
+    const text = `${ev.title}: ${ev.body}${ev.link ? ` ${siteUrl()}${ev.link}` : ""}`;
+    sid = await sendWhatsappTemplate({ to: user.number, template: "accountAlert", variables: { "1": first, "2": waVar(text, 900) } });
+    template = "accountAlert";
+  } else {
+    const variables: Record<string, string> = { "1": first };
+    pick.wa.vars.forEach((v, i) => (variables[String(i + 2)] = waVar(v, 500)));
+    sid = await sendWhatsappTemplate({ to: user.number, template: "accountAlert", contentSid: pick.sid, variables });
+    template = pick.wa.template;
+  }
+  await logWhatsapp({ userId: user.id, template, sid, payload: { kind: "alert", ev } satisfies AlertPayload });
 }
 
 /**

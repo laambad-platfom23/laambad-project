@@ -18,6 +18,7 @@
 import { prisma, newId, now } from "@/lib/db";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { notifyNow, type NotifyEvent } from "@/server/notify";
+import { waDate } from "@/server/wa-templates";
 import { myPlans } from "./study-plan";
 import { rankAll } from "./leaderboard";
 
@@ -103,6 +104,14 @@ async function instructorActivity(): Promise<InstructorRow[]> {
 
 type Breach = { reason: "inactive_3_months" | "ungraded_assignments" | "unanswered_questions"; since: Date; text: string };
 
+/** A49: the reason as the WhatsApp templates say it ("you have not signed in or updated your courses for 75 days") */
+function waReason(b: Breach, r: InstructorRow, t: number) {
+  const days = Math.max(1, Math.floor((t - b.since.getTime()) / DAY));
+  if (b.reason === "inactive_3_months") return `you have not signed in or updated your courses for ${days} days`;
+  if (b.reason === "ungraded_assignments") return `${plural(r.ungraded, "student assignment")} have been waiting for a grade for ${days} days`;
+  return `${plural(r.unanswered, "student question")} have been waiting for an answer for ${days} days`;
+}
+
 /** the rules an instructor breaks (or nearly breaks) after `days` days */
 export function breaches(r: InstructorRow, days: number, t = Date.now()): Breach[] {
   const old = (d: Date | null) => !!d && t - d.getTime() >= days * DAY;
@@ -135,6 +144,7 @@ export async function runInstructorRule(opts: { dryRun?: boolean } = {}) {
         userId: r.id,
         kind: "instructor_activity",
         ref: `off:${at.toISOString().slice(0, 10)}`,
+        wa: { template: "instructor_deactivated", vars: [off.map((b) => waReason(b, r, t)).join("; ")] }, // A49
         title: "Your instructor account was switched off",
         body: `For 3 months ${why}. Contact the Laambad team to switch your account back on.`,
         email: {
@@ -171,6 +181,8 @@ export async function runInstructorRule(opts: { dryRun?: boolean } = {}) {
         userId: r.id,
         kind: "instructor_activity",
         ref: `warn:${b.reason}:${b.since.toISOString().slice(0, 10)}`,
+        // A49: "If this is not resolved by <date>, your account will be deactivated"
+        wa: { template: "instructor_account_warning", vars: [waReason(b, r, t), waDate(new Date(b.since.getTime() + LIMIT_DAYS * DAY))] },
         title: `Action needed within ${plural(daysLeft, "day")}`,
         body: `Almost 3 months: ${b.text}. Without action your instructor account is switched off in ${plural(daysLeft, "day")}.`,
         link: b.reason === "ungraded_assignments" ? "/dashboard/assignments" : b.reason === "unanswered_questions" ? "/dashboard/questions" : "/dashboard",
@@ -193,8 +205,17 @@ export async function runInstructorRule(opts: { dryRun?: boolean } = {}) {
 export async function runInstructorWeekly(opts: { dryRun?: boolean } = {}) {
   const week = isoWeek(new Date());
   const since = new Date(Date.now() - 7 * DAY);
-  const rows = await prisma.$queryRaw<{ id: string; name: string | null; ungraded: number; unanswered: number; reviews: number; enrolled: number }[]>`
+  const rows = await prisma.$queryRaw<
+    { id: string; name: string | null; ungraded: number; unanswered: number; reviews: number; enrolled: number; ungraded_3d: number; unanswered_3d: number }[]
+  >`
     SELECT u.id, u.name,
+      -- A49: the WhatsApp summary counts only work waiting more than 3 days
+      (SELECT count(*)::int FROM submissions s JOIN assignments a ON a.id = s.assignment_id AND a.deleted_at IS NULL
+         JOIN courses c ON c.id = a.course_id AND c.deleted_at IS NULL
+        WHERE c.instructor_id = u.id AND s.deleted_at IS NULL AND s.graded_at IS NULL AND s.submitted_at < now() - interval '3 days') AS ungraded_3d,
+      (SELECT count(*)::int FROM lesson_questions q JOIN courses c ON c.id = q.course_id AND c.deleted_at IS NULL
+        WHERE c.instructor_id = u.id AND q.deleted_at IS NULL AND q.answered_at IS NULL AND q.author_id <> u.id
+          AND q.created_at < now() - interval '3 days') AS unanswered_3d,
       (SELECT count(*)::int FROM submissions s JOIN assignments a ON a.id = s.assignment_id AND a.deleted_at IS NULL
          JOIN courses c ON c.id = a.course_id AND c.deleted_at IS NULL
         WHERE c.instructor_id = u.id AND s.deleted_at IS NULL AND s.graded_at IS NULL) AS ungraded,
@@ -224,6 +245,8 @@ export async function runInstructorWeekly(opts: { dryRun?: boolean } = {}) {
       userId: r.id,
       kind: "instructor_weekly",
       ref: week,
+      // A49: "N unanswered questions and M assignments waiting" — not when both are 0
+      wa: r.ungraded_3d || r.unanswered_3d ? { template: "instructor_action_required", vars: [String(r.unanswered_3d), String(r.ungraded_3d)] } : false,
       title: "Your week on Laambad",
       body: `${parts.join(" · ")}. Log in and check your students' work and feedback.`,
       link: r.ungraded ? "/dashboard/assignments" : r.unanswered ? "/dashboard/questions" : "/dashboard",

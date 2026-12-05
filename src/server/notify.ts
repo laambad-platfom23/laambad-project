@@ -11,7 +11,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { channelOn } from "@/server/notification-rules";
 import { noticeMail, sendEmail } from "@/server/email";
-import { sendChannels } from "@/server/channels";
+import { fanOut, sendChannels } from "@/server/channels";
+import { receiptNumber } from "@/lib/receipt-number";
+import { decodeHtmlEntities } from "@/lib/html-entities";
+import { waMoney, type WaMessage } from "@/server/wa-templates";
 
 export function siteUrl() {
   return (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://laambad.online").replace(/\/$/, "");
@@ -52,11 +55,17 @@ export type NotifyEvent = {
     | "monthly_progress"
     | "instructor_weekly"
     | "instructor_activity"
-    | "instructor_deactivated";
+    | "instructor_deactivated"
+    // A49
+    | "instructor_accepted"
+    | "affiliate_commission"
+    | "assessment_due";
   ref: string;
   title: string;
   body: string;
   link?: string; // path on the site, e.g. /learn/<slug>
+  /** A49: the event's own WhatsApp template ({{1}} = first name is added); false = not on WhatsApp */
+  wa?: WaMessage | false;
   email?: {
     subject: string;
     lines: string[];
@@ -79,7 +88,7 @@ export function checkUnsubscribeToken(userId: string, token: string) {
 async function deliver(ev: NotifyEvent) {
   await deliverInAppAndEmail(ev);
   // A25: WhatsApp (opted-in numbers) + browser push
-  await sendChannels([ev.userId], { kind: ev.kind, ref: ev.ref, title: ev.title, body: ev.body, link: ev.link });
+  await sendChannels([ev.userId], { kind: ev.kind, ref: ev.ref, title: ev.title, body: ev.body, link: ev.link, wa: ev.wa });
 }
 
 async function deliverInAppAndEmail(ev: NotifyEvent) {
@@ -158,7 +167,20 @@ export function notifyEnrolled(userId: string, courseId: string) {
     after(async () => {
       const c = await prisma.course.findFirst({ where: { id: courseId }, select: { title: true, slug: true } }).catch(() => null);
       if (!c) return;
+      // A49: a paid enrolment = "payment successful" (amount + receipt number), else "enrolment confirmed"
+      const paid = await prisma.payment
+        .findFirst({
+          where: { userId, courseId, deletedAt: null, status: { in: ["paid", "success", "completed"] }, amount: { gt: 0 }, updatedAt: { gte: new Date(Date.now() - 6 * 3_600_000) } },
+          orderBy: { updatedAt: "desc" },
+          select: { id: true, amount: true, currency: true, paidAt: true, createdAt: true },
+        })
+        .catch(() => null);
+      const title = decodeHtmlEntities(c.title);
+      const wa: WaMessage = paid
+        ? { template: "payment_successful", vars: [waMoney(paid.amount.toString(), paid.currency), title, receiptNumber(paid.paidAt ?? paid.createdAt ?? new Date(), paid.id)] }
+        : { template: "enrollment_confirmed", vars: [title] };
       await deliver({
+        wa,
         userId,
         kind: "enrolled",
         ref: courseId,
@@ -180,6 +202,7 @@ export function notifyEnrolled(userId: string, courseId: string) {
 export function notifyPaymentRejected(userId: string, paymentId: string, courseTitle: string, reason?: string) {
   notify({
     userId,
+    wa: { template: "payment_failed", vars: [courseTitle] },
     kind: "payment_rejected",
     ref: paymentId,
     title: `Payment not confirmed: ${courseTitle}`,
@@ -197,9 +220,27 @@ export function notifyPaymentRejected(userId: string, paymentId: string, courseT
   });
 }
 
-export function notifyCertificate(userId: string, certificateId: string, courseTitle: string) {
+/**
+ * A49: a WaafiPay attempt was declined. The payer saw it on screen, so: WhatsApp "payment failed" (+ push), no
+ * bell entry, at most once per item per day (the WhatsApp send is claimed in email_log by kind + ref).
+ */
+export function notifyPaymentFailed(userId: string, itemKey: string, itemTitle: string) {
+  const day = new Date().toISOString().slice(0, 10);
+  fanOut([userId], {
+    kind: "payment_rejected",
+    ref: `failed:${itemKey}:${day}`,
+    title: `Payment did not go through: ${itemTitle}`,
+    body: "You can try again from your cart.",
+    link: "/cart",
+    wa: { template: "payment_failed", vars: [itemTitle] },
+  });
+}
+
+export function notifyCertificate(userId: string, certificateId: string, courseTitle: string, verificationId?: string) {
   notify({
     userId,
+    // A49: the button opens laambad…/certificates/<verification id>
+    wa: verificationId ? { template: "course_completed", vars: [courseTitle, verificationId] } : undefined,
     kind: "certificate",
     ref: certificateId,
     title: `Certificate ready: ${courseTitle}`,
@@ -219,7 +260,7 @@ export function notifyOrderStatus(
   orderId: string,
   itemTitle: string,
   to: "pending" | "cancelled" | "refunded",
-  opts: { kind: "course" | "book"; note?: string; closed?: boolean }
+  opts: { kind: "course" | "book"; note?: string; closed?: boolean; wa?: WaMessage | false }
 ) {
   const what = opts.kind === "book" ? "book" : "course";
   const title =
@@ -242,6 +283,7 @@ export function notifyOrderStatus(
     userId,
     kind: "order_status",
     ref: `${orderId}:${to}`,
+    wa: opts.wa,
     title,
     body: [first, ...more].join(" "),
     link: "/dashboard/payments",
