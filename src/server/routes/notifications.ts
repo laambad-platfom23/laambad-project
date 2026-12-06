@@ -144,6 +144,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     requireRole(user, "admin");
     return json(await templateOverview());
   }
+  // A55: is Twilio working? (read-only checks, nothing is sent)
+  if (v1 === "admin/whatsapp/health" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await whatsapp.adminWhatsappHealth());
+  }
   if (v1 === "admin/whatsapp/contacts" && method === "GET") {
     const user = await requireAuth(req);
     requireRole(user, "admin");

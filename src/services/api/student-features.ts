@@ -326,6 +326,16 @@ export type WhatsappContact = {
   wa_link: string;
 };
 
+export type WhatsappHealth = {
+  configured: boolean;
+  blocked_now: boolean;
+  keys: Record<string, boolean>;
+  checks: { ok: boolean | null; label: string; detail: string }[];
+  all_ok: boolean;
+  signup: { env: "on" | "off"; active: boolean };
+  recent: { template: string; status: string; error_code: string | null; n: number; last_at: string }[];
+};
+
 export const whatsappApi = {
   get: () => apiClient.get<WhatsappSettings>("/api/v1/me/whatsapp"),
   set: (consent: boolean, phone?: string) =>
@@ -341,6 +351,8 @@ export const whatsappApi = {
       configured: boolean;
       templates: { key: string; name: string; variables: string[]; sid: string | null; status: string; source: string }[];
     }>("/api/v1/admin/whatsapp/templates"),
+  /** A55: Twilio checks for admins (nothing is sent) */
+  health: () => apiClient.get<WhatsappHealth>("/api/v1/admin/whatsapp/health"),
   contacts: (segment: string, days = 7, q?: string) =>
     apiClient.get<{ segment: string; days: number; total: number; data: WhatsappContact[] }>(
       "/api/v1/admin/whatsapp/contacts",

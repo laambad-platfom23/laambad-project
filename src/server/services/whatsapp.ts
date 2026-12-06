@@ -12,7 +12,7 @@ import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
 import { cancelUnsentCode, consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
 import { sendWhatsappCheckCode } from "@/server/message-delivery";
-import { TwilioError, twilioAccountBlocked, twilioTemplateReady } from "@/server/twilio";
+import { TwilioError, twilioAccountBlocked, twilioHealth, twilioTemplateReady } from "@/server/twilio";
 
 /** Any international number (E.164 digits, 8–15), Somali numbers also without the country code. */
 export function normalizeWhatsappNumber(raw: string | null | undefined): string | null {
@@ -323,4 +323,31 @@ export async function skipWhatsappCheck(userId: string) {
   await prisma.$executeRaw`UPDATE users SET whatsapp_skipped_at = now(), updated_at = now()
      WHERE id = ${userId}::uuid AND whatsapp_required_at IS NOT NULL`;
   return { ok: true };
+}
+
+// ───────────────────────── A55: admin health (after Twilio is fixed) ─────────────────────────
+
+/**
+ * GET admin/whatsapp/health — Twilio checks (read-only, nothing is sent), the sign-up check switch, and the
+ * WhatsApp sends of the last 7 days by status / error code (counts only: no numbers, no names).
+ */
+export async function adminWhatsappHealth() {
+  const twilio = await twilioHealth();
+  const signupEnv = process.env.WHATSAPP_SIGNUP?.trim().toLowerCase() === "off" ? "off" : "on";
+  let recent: { template: string; status: string; error_code: string | null; n: number; last_at: string }[] = [];
+  try {
+    const rows = (await prisma.$queryRaw`
+      SELECT template, status, error_code, count(*)::int AS n, max(updated_at) AS last_at
+        FROM message_log
+       WHERE channel = 'whatsapp' AND created_at > now() - interval '7 days'
+       GROUP BY 1, 2, 3 ORDER BY max(updated_at) DESC LIMIT 30`) as { template: string; status: string; error_code: string | null; n: number; last_at: Date }[];
+    recent = rows.map((r) => ({ ...r, last_at: r.last_at.toISOString() }));
+  } catch {
+    recent = []; // A48 SQL not applied
+  }
+  return {
+    ...twilio,
+    signup: { env: signupEnv, active: whatsappSignupOn() },
+    recent,
+  };
 }

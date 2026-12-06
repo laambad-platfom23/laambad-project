@@ -170,3 +170,112 @@ export function validTwilioSignature(signature: string | null, url: string, para
   const given = Buffer.from(signature, "base64");
   return expected.length === given.length && timingSafeEqual(expected, given);
 }
+
+// ───────────────────────── A55: health check for the admin page ─────────────────────────
+
+export type TwilioCheck = { ok: boolean | null; label: string; detail: string };
+
+async function twilioGet(url: string, auth: string) {
+  try {
+    const res = await fetch(url, { headers: { Authorization: auth }, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    return { status: res.status, data };
+  } catch (e) {
+    return { status: 0, data: { message: (e as Error).message } };
+  }
+}
+
+const httpWhy = (status: number, data: Record<string, unknown>) =>
+  status === 0 ? `no answer from Twilio (${String(data.message ?? "network")})` : `HTTP ${status}${data.message ? ` — ${String(data.message).slice(0, 140)}` : ""}`;
+
+/**
+ * A55: read-only checks an admin can run after Twilio is fixed — no message is sent, no secret is returned.
+ * Account + the keys used to send, the Auth Token (webhook signatures), the Messaging Service, and the code
+ * template's WhatsApp approval. Trust Hub / KYC refusals only show when a message is sent: see the
+ * recent sends on the same page (message_log) or use Settings → WhatsApp → Confirm.
+ */
+export async function twilioHealth() {
+  const account = env("TWILIO_ACCOUNT_SID");
+  const keys = {
+    TWILIO_ACCOUNT_SID: !!account,
+    TWILIO_API_KEY: !!env("TWILIO_API_KEY"),
+    TWILIO_API_SECRET: !!env("TWILIO_API_SECRET"),
+    TWILIO_AUTH_TOKEN: !!env("TWILIO_AUTH_TOKEN"),
+    TWILIO_MESSAGING_SERVICE_SID: !!env("TWILIO_MESSAGING_SERVICE_SID"),
+    WA_TPL_LOGIN_CODE: /^HX[0-9a-f]{32}$/i.test(env("WA_TPL_LOGIN_CODE")),
+    WA_TPL_PASSWORD_RESET: /^HX[0-9a-f]{32}$/i.test(env("WA_TPL_PASSWORD_RESET")),
+    WA_TPL_ACCOUNT_ALERT: /^HX[0-9a-f]{32}$/i.test(env("WA_TPL_ACCOUNT_ALERT")),
+  };
+  const checks: TwilioCheck[] = [];
+  const base = `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(account)}.json`;
+
+  if (!twilioConfigured()) {
+    checks.push({ ok: false, label: "Keys", detail: "TWILIO_ACCOUNT_SID, a key (API key + secret or Auth Token) and TWILIO_MESSAGING_SERVICE_SID are needed" });
+  } else {
+    // 1. the keys the site sends with
+    const usesApiKey = !!(env("TWILIO_API_KEY") && env("TWILIO_API_SECRET"));
+    const a = await twilioGet(base, basicAuth());
+    if (a.status === 200) {
+      const st = String(a.data.status ?? "unknown");
+      checks.push({
+        ok: st === "active",
+        label: `Sending keys (${usesApiKey ? "API key" : "Auth Token"})`,
+        detail: `accepted — account ${st}${a.data.type ? `, ${String(a.data.type)}` : ""}`,
+      });
+    } else {
+      checks.push({ ok: false, label: `Sending keys (${usesApiKey ? "API key" : "Auth Token"})`, detail: httpWhy(a.status, a.data) });
+    }
+
+    // 2. the Auth Token on its own (it signs the delivery webhook) — only when an API key does the sending
+    if (usesApiKey) {
+      if (!env("TWILIO_AUTH_TOKEN")) {
+        checks.push({ ok: false, label: "Auth Token", detail: "not set — delivery updates and the e-mail fallback cannot be checked" });
+      } else {
+        const t = await twilioGet(base, `Basic ${Buffer.from(`${account}:${env("TWILIO_AUTH_TOKEN")}`).toString("base64")}`);
+        checks.push({
+          ok: t.status === 200,
+          label: "Auth Token (webhook signatures)",
+          detail: t.status === 200 ? "accepted" : `${httpWhy(t.status, t.data)} — the token in Vercel is not this account's Live Auth Token`,
+        });
+      }
+    }
+
+    // 3. the Messaging Service (holds the WhatsApp sender)
+    const mg = env("TWILIO_MESSAGING_SERVICE_SID");
+    const m = await twilioGet(`https://messaging.twilio.com/v1/Services/${encodeURIComponent(mg)}`, basicAuth());
+    if (m.status === 200) {
+      const cb = String(m.data.status_callback ?? "");
+      checks.push({ ok: true, label: "Messaging Service", detail: `found — ${String(m.data.friendly_name ?? mg)}` });
+      checks.push({
+        ok: twilioWebhookReady() ? true : null,
+        label: "Delivery webhook",
+        detail: `each message asks Twilio to report to ${siteUrl()}${TWILIO_STATUS_PATH}${cb && cb !== `${siteUrl()}${TWILIO_STATUS_PATH}` ? ` (the service's own callback is ${cb})` : ""}`,
+      });
+    } else {
+      checks.push({ ok: false, label: "Messaging Service", detail: httpWhy(m.status, m.data) });
+    }
+
+    // 4. the code template (sign-up check, sign-in codes, Settings → Confirm)
+    const hx = templateSid("loginCode");
+    if (!/^HX[0-9a-f]{32}$/i.test(hx)) {
+      checks.push({ ok: false, label: "Code template", detail: "WA_TPL_LOGIN_CODE is not set (HX…)" });
+    } else {
+      const c = await twilioGet(`https://content.twilio.com/v1/Content/${encodeURIComponent(hx)}/ApprovalRequests`, basicAuth());
+      const wa = (c.data.whatsapp ?? {}) as { status?: string; rejection_reason?: string };
+      const st = String(wa.status ?? (c.status === 200 ? "unknown" : "")).toLowerCase();
+      checks.push({
+        ok: c.status === 200 ? st === "approved" : false,
+        label: "Code template (WA_TPL_LOGIN_CODE)",
+        detail: c.status === 200 ? `WhatsApp: ${st}${wa.rejection_reason ? ` — ${wa.rejection_reason}` : ""}` : httpWhy(c.status, c.data),
+      });
+    }
+  }
+
+  return {
+    configured: twilioConfigured(),
+    blocked_now: twilioAccountBlocked(),
+    keys,
+    checks,
+    all_ok: checks.length > 0 && checks.every((c) => c.ok !== false),
+  };
+}
