@@ -33,7 +33,7 @@ export default function BooksCatalogPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
       <p className="text-sm font-semibold uppercase tracking-wider text-brand">eBooks</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">Books</h1>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">E-Books</h1>
       <p className="mt-2 flex max-w-2xl items-start gap-2 text-muted-foreground">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-brand" aria-hidden />
         Read and listen on the site and in the app. Books are not downloaded.

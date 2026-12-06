@@ -101,7 +101,7 @@ const studentNavItems: NavItem[] = [
   { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
   { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
   { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
-  { label: "Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
+  { label: "E-Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
   { label: "Browse catalog", href: "/courses", icon: Library },
   { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
   { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
@@ -181,7 +181,7 @@ const staffNavItems: NavItem[] = [
   // A38: streak badge levels and their gifts
   { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: (u) => isAdminUser(u) },
   { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: (u) => isAdminUser(u) },
-  { label: "Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
+  { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
   // Phase 2: instructors add books like courses (an admin reviews them)
   { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => !isAdminUser(u) },
   // A20: practice exams (instructors build them, an admin reviews and publishes)

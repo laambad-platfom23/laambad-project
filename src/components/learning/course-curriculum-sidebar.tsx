@@ -6,7 +6,7 @@ import type { Course, Lesson, Section } from "@/types";
 import type { LearnAssignment, LearnQuiz } from "@/services/api/course-items";
 import { mergeByOrder, type ItemMaps } from "@/components/learning/learn-panels";
 import { cn } from "@/lib/utils";
-import { WithSubSection } from "@/lib/sub-sections";
+import { runsOf } from "@/lib/sub-sections";
 
 export type SectionGroup = { section: Section; lessons: Lesson[] };
 
@@ -196,6 +196,8 @@ export function CourseCurriculumSidebar({
     ));
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // A56: sub-sections open / closed (default: open while not complete or when they hold the open lesson)
+  const [subOpenMap, setSubOpenMap] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!activeSectionId) return;
     setOpen((prev) => ({ ...prev, [activeSectionId]: true }));
@@ -257,6 +259,69 @@ export function CourseCurriculumSidebar({
           const doneCount = lessons.filter((l) => isDone(progressByLesson.get(l.id))).length;
           const secs = lessons.reduce((a, l) => a + lessonSeconds(l), 0);
           const hasActive = lessons.some((l) => l.id === activeLessonId);
+          const renderLesson = (lesson: (typeof lessons)[number]) => {
+                      const isActive = lesson.id === activeLessonId && !activeItem;
+                      const done = isDone(progressByLesson.get(lesson.id));
+                      const dur = clock(lessonSeconds(lesson));
+                      const kind = lesson.video_provider || lesson.has_vdocipher || lesson.video_url ? "Video" : "Lesson";
+                      const extras = maps?.byLesson.get(lesson.id);
+                      const fileCount = (extras?.files.length ?? 0) + (extras?.links.length ?? 0);
+                      return (
+                        <li key={lesson.id}>
+                          <button
+                            ref={isActive ? activeRef : undefined}
+                            type="button"
+                            onClick={() => onSelectLesson(lesson.id)}
+                            aria-current={isActive ? "true" : undefined}
+                            className={cn(
+                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-all",
+                              isActive
+                                ? "bg-brand/[0.08] ring-1 ring-brand/30 dark:bg-brand/15"
+                                : "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
+                            )}
+                          >
+                            <span className="mt-0.5" aria-hidden>
+                              {done ? (
+                                <DoneIcon className="h-[22px] w-[22px]" />
+                              ) : lesson.locked ? (
+                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand-navy/10 text-brand-navy/60 dark:bg-white/10 dark:text-white/60" title="Complete the previous lesson first">
+                                  <Lock className="h-3 w-3" />
+                                </span>
+                              ) : isActive ? (
+                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-white">
+                                  <Play className="ml-0.5 h-3 w-3 fill-current" />
+                                </span>
+                              ) : (
+                                <Circle className="h-[22px] w-[22px] text-brand-navy/35 dark:text-white/35" strokeWidth={2} />
+                              )}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "line-clamp-2 text-[14.5px] leading-snug",
+                                  isActive ? "font-semibold text-[#0f172a] dark:text-white" : "text-[#1e293b] dark:text-white/85",
+                                )}
+                              >
+                                {polishLessonTitle(lesson.title)}
+                              </span>
+                              <span className="mt-1 block text-[12px] tabular-nums text-muted-foreground">
+                                {kind}
+                                {dur ? ` - ${dur}` : ""}
+                                {fileCount ? (
+                                  <span className="ml-1.5 inline-flex items-center gap-0.5" title="Resources in this lesson">
+                                    · <Paperclip className="h-3 w-3" />
+                                    {fileCount}
+                                  </span>
+                                ) : null}
+                                {done ? <span className="ml-1.5 font-medium text-success">· Completed</span> : null}
+                              </span>
+                            </span>
+                          </button>
+                          {/* Phase 2: the topic's quizzes / assignments placed after this lesson — rows of the topic, not under the lesson */}
+                          {extras && (extras.quizzes.length || extras.assignments.length) ? <ul>{itemRows(extras.quizzes, extras.assignments)}</ul> : null}
+                        </li>
+                      );
+                    };
           return (
             <div key={section.id} className="py-0.5">
               <button
@@ -324,71 +389,61 @@ export function CourseCurriculumSidebar({
               >
                 <div className="min-h-0 overflow-hidden">
                   <ul className="mb-2 ml-[21px] border-l-2 border-brand-navy/10 pl-3 dark:border-white/10">
-                    {lessons.map((lesson, lessonIndex) => {
-                      const isActive = lesson.id === activeLessonId && !activeItem;
-                      const done = isDone(progressByLesson.get(lesson.id));
-                      const dur = clock(lessonSeconds(lesson));
-                      const kind = lesson.video_provider || lesson.has_vdocipher || lesson.video_url ? "Video" : "Lesson";
-                      const extras = maps?.byLesson.get(lesson.id);
-                      const fileCount = (extras?.files.length ?? 0) + (extras?.links.length ?? 0);
-                      return (
-                        <WithSubSection key={lesson.id} lessons={lessons} index={lessonIndex}>
-                        <li>
-                          <button
-                            ref={isActive ? activeRef : undefined}
-                            type="button"
-                            onClick={() => onSelectLesson(lesson.id)}
-                            aria-current={isActive ? "true" : undefined}
-                            className={cn(
-                              "group flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-all",
-                              isActive
-                                ? "bg-brand/[0.08] ring-1 ring-brand/30 dark:bg-brand/15"
-                                : "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
-                            )}
-                          >
-                            <span className="mt-0.5" aria-hidden>
-                              {done ? (
-                                <DoneIcon className="h-[22px] w-[22px]" />
-                              ) : lesson.locked ? (
-                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand-navy/10 text-brand-navy/60 dark:bg-white/10 dark:text-white/60" title="Complete the previous lesson first">
-                                  <Lock className="h-3 w-3" />
-                                </span>
-                              ) : isActive ? (
-                                <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-brand text-white">
-                                  <Play className="ml-0.5 h-3 w-3 fill-current" />
-                                </span>
-                              ) : (
-                                <Circle className="h-[22px] w-[22px] text-brand-navy/35 dark:text-white/35" strokeWidth={2} />
-                              )}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span
+                    {/* A56: lessons directly under the section, then each sub-section as its own small section */}
+                    {runsOf(lessons).map((run) =>
+                      run.label === null ? (
+                        run.items.map((l) => renderLesson(l))
+                      ) : (
+                        (() => {
+                          const key = `${section.id}:${run.start}:${run.label}`;
+                          const subDone = run.items.filter((l) => isDone(progressByLesson.get(l.id))).length;
+                          const subSecs = run.items.reduce((acc, l) => acc + lessonSeconds(l), 0);
+                          const subActive = run.items.some((l) => l.id === activeLessonId);
+                          const subOpen = subOpenMap[key] ?? (subActive || subDone < run.items.length);
+                          return (
+                            <li key={key} className="list-none py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setSubOpenMap((p) => ({ ...p, [key]: !subOpen }))}
+                                aria-expanded={subOpen}
                                 className={cn(
-                                  "line-clamp-2 text-[14.5px] leading-snug",
-                                  isActive ? "font-semibold text-[#0f172a] dark:text-white" : "text-[#1e293b] dark:text-white/85",
+                                  "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors",
+                                  "hover:bg-brand-navy/[0.05] dark:hover:bg-white/5",
+                                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
                                 )}
                               >
-                                {polishLessonTitle(lesson.title)}
-                              </span>
-                              <span className="mt-1 block text-[12px] tabular-nums text-muted-foreground">
-                                {kind}
-                                {dur ? ` - ${dur}` : ""}
-                                {fileCount ? (
-                                  <span className="ml-1.5 inline-flex items-center gap-0.5" title="Resources in this lesson">
-                                    · <Paperclip className="h-3 w-3" />
-                                    {fileCount}
+                                <SectionStatus done={subDone} total={run.items.length} />
+                                <span className="min-w-0 flex-1">
+                                  <span
+                                    className={cn(
+                                      "block truncate text-[14px] leading-snug text-[#0f172a] dark:text-white",
+                                      subActive || subOpen ? "font-semibold" : "font-medium",
+                                    )}
+                                    title={run.label}
+                                  >
+                                    {run.label}
                                   </span>
-                                ) : null}
-                                {done ? <span className="ml-1.5 font-medium text-success">· Completed</span> : null}
-                              </span>
-                            </span>
-                          </button>
-                          {/* Phase 2: the topic's quizzes / assignments placed after this lesson — rows of the topic, not under the lesson */}
-                          {extras && (extras.quizzes.length || extras.assignments.length) ? <ul>{itemRows(extras.quizzes, extras.assignments)}</ul> : null}
-                        </li>
-                        </WithSubSection>
-                      );
-                    })}
+                                  <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground">
+                                    {subDone}/{run.items.length} {run.items.length === 1 ? "lesson" : "lessons"}
+                                    {subSecs ? ` · ${clock(subSecs).replace(" mins", "")}` : ""}
+                                    {subDone === run.items.length ? <span className="font-medium text-success"> · Completed</span> : null}
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200", !subOpen && "-rotate-90")}
+                                  aria-hidden
+                                />
+                              </button>
+                              {subOpen ? (
+                                <ul className="mb-1 ml-[17px] border-l-2 border-brand-navy/10 pl-2.5 dark:border-white/10">
+                                  {run.items.map((l) => renderLesson(l))}
+                                </ul>
+                              ) : null}
+                            </li>
+                          );
+                        })()
+                      ),
+                    )}
                     {/* the end of the topic */}
                     {maps?.bySection.get(section.id)
                       ? itemRows(maps.bySection.get(section.id)!.quizzes, maps.bySection.get(section.id)!.assignments)

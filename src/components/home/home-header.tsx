@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bell, Moon, Sun } from "lucide-react";
+import { ArrowRight, Bell, Moon, Sun, X } from "lucide-react";
+import { useDismissed } from "@/hooks/use-dismissed";
 import { useTheme } from "next-themes";
 import { Logo } from "@/components/ui/logo";
 import { SmartSearch } from "@/components/landing/smart-search";
@@ -10,11 +11,13 @@ import { MobileSiteMenu } from "@/components/landing/mobile-site-menu";
 import { ShoppingCartSheet } from "@/components/cart/shopping-cart-sheet";
 import { cn } from "@/lib/utils";
 
-/** Orange strip above the header (design "Home (Landing)"). */
+/** Orange strip above the header (design "Home (Landing)"). A56: the visitor can close it (7 days). */
 export function HomePromoBar() {
+  const [closed, close] = useDismissed("laambad-promo-bar-closed", 7);
+  if (closed) return null;
   return (
-    <div className="bg-brand-orange text-white">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-center gap-x-3.5 gap-y-2 px-4 py-2.5 text-center text-sm font-semibold sm:px-6">
+    <div className="relative bg-brand-orange text-white">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-center gap-x-3.5 gap-y-2 py-2.5 pl-4 pr-11 text-center text-sm font-semibold sm:px-12">
         <span className="rounded-full bg-white px-2.5 py-0.5 font-extrabold text-[#C23A18]">NEW</span>
         <span>New courses added this month — start learning today</span>
         <Link
@@ -24,16 +27,23 @@ export function HomePromoBar() {
           Browse courses <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </div>
+      <button
+        type="button"
+        onClick={close}
+        aria-label="Close"
+        className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-white/90 transition hover:bg-white/15 hover:text-white sm:right-4"
+      >
+        <X className="h-4 w-4" aria-hidden />
+      </button>
     </div>
   );
 }
 
 const NAV = [
   { href: "/courses", label: "Courses" },
-  { href: "/books", label: "Books" },
+  { href: "/books", label: "E-Books" },
   { href: "/exam-prep", label: "Exam prep" },
   { href: "/diplomas", label: "Diplomas" },
-  { href: "/about", label: "About" },
 ];
 
 /** search box only (no Categories button), in the page's own light / dark colours */

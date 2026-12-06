@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { financeApi, type PublicCampaign } from "@/services/api/finance";
 import { cn } from "@/lib/utils";
 import { offBadge, offText } from "@/lib/campaign-label";
+import { useDismissed } from "@/hooks/use-dismissed";
 
 function useCampaigns() {
   return useQuery({
@@ -87,11 +88,21 @@ export function CampaignSlider() {
     const t = setInterval(() => setI((x) => (x + 1) % slides.length), 7000);
     return () => clearInterval(t);
   }, [slides.length, paused]);
-  if (!slides.length) return null;
+  // A56: the visitor can close the offer banner (back after a day, or when a new offer starts)
+  const [closed, close] = useDismissed(`laambad-offers-closed:${slides.map((s) => s.id).sort().join(",")}`, 1);
+  if (!slides.length || closed) return null;
   const index = i % slides.length;
   return (
-    <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <div className="relative" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <CampaignSlide key={slides[index].id} c={slides[index]} count={slides.length} index={index} go={(k) => setI(((k % slides.length) + slides.length) % slides.length)} />
+      <button
+        type="button"
+        onClick={close}
+        aria-label="Close offers"
+        className="absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/25 text-white backdrop-blur transition hover:bg-black/40"
+      >
+        <X className="h-4 w-4" aria-hidden />
+      </button>
     </div>
   );
 }

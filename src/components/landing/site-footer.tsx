@@ -115,7 +115,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/books" className="transition-colors hover:text-brand-orange-light">
-                  Books
+                  E-Books
                 </Link>
               </li>
               <li>

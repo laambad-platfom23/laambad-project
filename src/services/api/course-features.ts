@@ -44,6 +44,11 @@ export const certTemplateApi = {
   update: (id: string, name: string, design: Partial<CertificateDesign>) =>
     apiClient.patch<CertTemplate>(`/api/v1/certificate-templates/${id}`, { name, design }),
   remove: (id: string) => apiClient.delete(`/api/v1/certificate-templates/${id}`),
+  /** A56: the editable Laambad default */
+  getDefault: () =>
+    apiClient.get<{ edited: boolean; design: Partial<CertificateDesign>; updated_at: string | null }>("/api/v1/certificate-templates/default"),
+  saveDefault: (design: Partial<CertificateDesign>) => apiClient.put("/api/v1/certificate-templates/default", { design }),
+  resetDefault: () => apiClient.delete("/api/v1/certificate-templates/default"),
 };
 
 // ── bundles ──

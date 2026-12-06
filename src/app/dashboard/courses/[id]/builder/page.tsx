@@ -159,7 +159,7 @@ export default function CourseBuilderPage() {
               excerpt: excerpt.trim() || null,
               description,
               category_id: categoryId || undefined,
-              ...(categoryId ? { category_ids: [categoryId, ...extraCats.split(",").filter((id) => id && id !== categoryId)].slice(0, 3) } : {}),
+              ...(categoryId ? { category_ids: [categoryId, ...extraCats.split(",").filter((id) => id && id !== categoryId)].slice(0, 10) } : {}),
               level: level || null,
               cover_url: coverUrl.trim() || null,
             }
@@ -447,16 +447,16 @@ export default function CourseBuilderPage() {
                   </SelectContent>
                 </Select>
               </Field>
-              {/* A44: a course can be in 2 or 3 categories (the catalog shows it under each) */}
+              {/* A44/A56: a course can be in up to 10 categories (the catalog shows it under each) */}
               {categoryId ? (
-                <Field label="More categories (up to 2)" hint="The course also shows under these categories in the catalog.">
+                <Field label="More categories (up to 9)" hint="The course also shows under each of these categories in the catalog.">
                   <div className="flex flex-wrap gap-2">
                     {(categories ?? [])
                       .filter((c) => c.id !== categoryId)
                       .map((c) => {
                         const list = extraCats.split(",").filter((id) => id && id !== categoryId);
                         const on = list.includes(c.id);
-                        const full = !on && list.length >= 2;
+                        const full = !on && list.length >= 9;
                         return (
                           <button
                             key={c.id}

@@ -52,7 +52,17 @@ const IMAGES: [keyof CertificateDesign, string][] = [
 export default function CertificateTemplatesPage() {
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
-  const [editing, setEditing] = useState<CertTemplate | "new" | null>(null);
+  const [editing, setEditing] = useState<CertTemplate | "new" | "default" | null>(null);
+  // A56: the Laambad default can be edited (courses without their own template use it)
+  const def = useQuery({ queryKey: ["cert-default"], queryFn: () => certTemplateApi.getDefault().then((r) => r.data), enabled: isAdminUser(user) });
+  const resetDefault = useMutation({
+    mutationFn: () => certTemplateApi.resetDefault(),
+    onSuccess: () => {
+      toast.success("The default certificate is back to the original design");
+      qc.invalidateQueries({ queryKey: ["cert-default"] });
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not reset")),
+  });
   const list = useQuery({ queryKey: ["cert-templates"], queryFn: () => certTemplateApi.list().then((r) => r.data), enabled: isAdminUser(user) });
   const remove = useMutation({
     mutationFn: (id: string) => certTemplateApi.remove(id),
@@ -68,10 +78,13 @@ export default function CertificateTemplatesPage() {
   if (editing) {
     return (
       <TemplateEditor
-        template={editing === "new" ? null : editing}
+        template={editing === "new" || editing === "default" ? null : editing}
+        isDefault={editing === "default"}
+        base={def.data?.design}
         onDone={() => {
           setEditing(null);
           qc.invalidateQueries({ queryKey: ["cert-templates"] });
+          qc.invalidateQueries({ queryKey: ["cert-default"] });
         }}
       />
     );
@@ -91,8 +104,24 @@ export default function CertificateTemplatesPage() {
           <Award className="h-5 w-5 text-brand" />
           <div className="flex-1">
             <p className="font-medium">Laambad default</p>
-            <p className="text-xs text-muted-foreground">Used by every course without its own template (the design from the old site).</p>
+            <p className="text-xs text-muted-foreground">
+              Used by every course without its own template.{" "}
+              {def.data?.edited ? "Edited on this site." : "The original design (logos and signature from the old site)."}
+            </p>
           </div>
+          {def.data?.edited ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={resetDefault.isPending}
+              onClick={() => window.confirm("Go back to the original default certificate?") && resetDefault.mutate()}
+            >
+              Reset
+            </Button>
+          ) : null}
+          <Button size="sm" variant="outline" onClick={() => setEditing("default")} disabled={def.isLoading}>
+            <Pencil className="h-4 w-4" /> Edit
+          </Button>
         </CardContent>
       </Card>
       {list.isLoading ? (
@@ -124,9 +153,21 @@ export default function CertificateTemplatesPage() {
   );
 }
 
-function TemplateEditor({ template, onDone }: { template: CertTemplate | null; onDone: () => void }) {
-  const [name, setName] = useState(template?.name ?? "");
-  const [design, setDesign] = useState<CertificateDesign>({ ...DEFAULT_CERTIFICATE_DESIGN, ...(template?.design ?? {}) });
+function TemplateEditor({
+  template,
+  onDone,
+  isDefault = false,
+  base,
+}: {
+  template: CertTemplate | null;
+  onDone: () => void;
+  /** A56: editing the Laambad default (no name, saved as the default) */
+  isDefault?: boolean;
+  /** A56: the edited default — new templates and the default editor start from it */
+  base?: Partial<CertificateDesign>;
+}) {
+  const [name, setName] = useState(isDefault ? "Laambad default" : template?.name ?? "");
+  const [design, setDesign] = useState<CertificateDesign>({ ...DEFAULT_CERTIFICATE_DESIGN, ...(template ? {} : base ?? {}), ...(template?.design ?? {}) });
   const [debounced, setDebounced] = useState(design);
   const [uploading, setUploading] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -139,9 +180,10 @@ function TemplateEditor({ template, onDone }: { template: CertTemplate | null; o
   const set = (k: keyof CertificateDesign, v: string | boolean) => setDesign((d) => ({ ...d, [k]: v }));
 
   const save = useMutation({
-    mutationFn: () => (template ? certTemplateApi.update(template.id, name, design) : certTemplateApi.create(name, design)),
+    mutationFn: () =>
+      isDefault ? certTemplateApi.saveDefault(design) : template ? certTemplateApi.update(template.id, name, design) : certTemplateApi.create(name, design),
     onSuccess: () => {
-      toast.success("Template saved");
+      toast.success(isDefault ? "Default certificate saved — courses without their own template use it" : "Template saved");
       onDone();
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not save")),
@@ -165,7 +207,7 @@ function TemplateEditor({ template, onDone }: { template: CertTemplate | null; o
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold">{template ? "Edit template" : "New template"}</h1>
+        <h1 className="text-xl font-bold">{isDefault ? "Edit the default certificate" : template ? "Edit template" : "New template"}</h1>
         <div className="flex gap-2">
           <Button variant="outline" onClick={onDone}>
             Cancel
@@ -181,10 +223,12 @@ function TemplateEditor({ template, onDone }: { template: CertTemplate | null; o
           <p className="text-xs text-muted-foreground">Preview with sample data. Real certificates use the student, course and date.</p>
         </div>
         <div className="space-y-4 rounded-2xl border bg-card p-4">
-          <div className="space-y-1.5">
-            <Label>Template name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. Diploma — gold" />
-          </div>
+          {isDefault ? null : (
+            <div className="space-y-1.5">
+              <Label>Template name</Label>
+              <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder="e.g. Diploma — gold" />
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             {COLORS.map(([k, label]) => (
               <label key={k} className="flex items-center gap-2 text-sm">
@@ -252,7 +296,7 @@ function TemplateEditor({ template, onDone }: { template: CertTemplate | null; o
             ))}
           </div>
           <Button variant="ghost" size="sm" onClick={() => setDesign({ ...DEFAULT_CERTIFICATE_DESIGN })}>
-            Reset to the Laambad default
+            Reset to the original design
           </Button>
         </div>
       </div>

@@ -38,3 +38,18 @@ export function WithSubSection({
     </Fragment>
   );
 }
+
+/**
+ * A56: a section's lessons as runs — lessons directly under the section (label null) and each sub-section
+ * (consecutive lessons with the same label), in order. `start` = index of the first lesson of the run.
+ */
+export function runsOf<T extends WithSub>(lessons: T[]): { label: string | null; start: number; items: T[] }[] {
+  const runs: { label: string | null; start: number; items: T[] }[] = [];
+  lessons.forEach((l, i) => {
+    const label = (l.sub_section ?? "").trim() || null;
+    const last = runs[runs.length - 1];
+    if (last && last.label === label) last.items.push(l);
+    else runs.push({ label, start: i, items: [l] });
+  });
+  return runs;
+}

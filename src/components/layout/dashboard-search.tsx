@@ -193,7 +193,7 @@ export function DashboardSearch() {
       n++;
       out.push({
         key: `b:${b.id}`,
-        group: "Books",
+        group: "E-Books",
         title: b.title,
         sub: b.owned ? "In your library · read" : b.author ? `by ${b.author}` : "Book",
         href: b.owned ? `/books/${encodeURIComponent(b.slug)}/read` : `/books/${encodeURIComponent(b.slug)}`,

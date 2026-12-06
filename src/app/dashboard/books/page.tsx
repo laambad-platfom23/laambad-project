@@ -83,7 +83,7 @@ function BooksInner() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <PageTitle icon={BookOpen}>Books</PageTitle>
+          <PageTitle icon={BookOpen}>E-Books</PageTitle>
           <p className="mt-1 text-muted-foreground">Read and listen here and in the app. Books are not downloaded.</p>
         </div>
         {admin ? (

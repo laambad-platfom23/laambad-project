@@ -58,8 +58,9 @@ function view(t: { id: string; name: string; design: unknown; isDefault: boolean
 export async function list(user: AuthUser) {
   if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
   const rows = await prisma.certificateTemplate.findMany({
-    where: { deletedAt: null },
-    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    // A56: the edited default design is shown in its own card, not in this list
+    where: { deletedAt: null, isDefault: false },
+    orderBy: [{ name: "asc" }],
     include: { _count: { select: { courses: { where: { deletedAt: null } } } } },
   });
   return rows.map((r) => view(r, r._count.courses));
@@ -101,5 +102,59 @@ export async function remove(user: AuthUser, id: string) {
     prisma.course.updateMany({ where: { certificateTemplateId: id }, data: { certificateTemplateId: null, updatedAt: t } }),
     prisma.certificateTemplate.update({ where: { id }, data: { deletedAt: t, updatedAt: t } }),
   ]);
+  return { ok: true };
+}
+
+// ───────────────────────── A56: the editable Laambad default ─────────────────────────
+// One row with is_default = true holds the admin's changes to the default design. Courses without their own
+// template use it; without the row they use the built-in design (logos + signature from /certificates/).
+
+const DEFAULT_TTL = 60_000;
+let defaultCache: { at: number; design: unknown | null } | null = null;
+
+/** the edited default design, or null = the built-in one (cached for a minute on this server) */
+export async function defaultDesign(): Promise<unknown | null> {
+  if (defaultCache && Date.now() - defaultCache.at < DEFAULT_TTL) return defaultCache.design;
+  try {
+    const row = await prisma.certificateTemplate.findFirst({
+      where: { isDefault: true, deletedAt: null },
+      orderBy: { updatedAt: "desc" },
+      select: { design: true },
+    });
+    defaultCache = { at: Date.now(), design: row?.design ?? null };
+  } catch {
+    defaultCache = { at: Date.now(), design: null };
+  }
+  return defaultCache.design;
+}
+
+/** GET certificate-templates/default */
+export async function getDefault(user: AuthUser) {
+  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  const row = await prisma.certificateTemplate.findFirst({ where: { isDefault: true, deletedAt: null }, orderBy: { updatedAt: "desc" } });
+  return { edited: !!row, design: (row?.design ?? {}) as Record<string, unknown>, updated_at: row?.updatedAt.toISOString() ?? null };
+}
+
+/** PUT certificate-templates/default {design} — saves the admin's version of the default */
+export async function saveDefault(user: AuthUser, input: { design?: unknown }) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const design = cleanDesign(input.design ?? {});
+  const t = now();
+  const row = await prisma.certificateTemplate.findFirst({ where: { isDefault: true, deletedAt: null }, orderBy: { updatedAt: "desc" } });
+  if (row) await prisma.certificateTemplate.update({ where: { id: row.id }, data: { design, updatedAt: t } });
+  else
+    await prisma.certificateTemplate.create({
+      data: { id: newId(), name: "Laambad default", design, isDefault: true, createdBy: user.user_id, createdAt: t, updatedAt: t },
+    });
+  defaultCache = null;
+  return getDefault(user);
+}
+
+/** DELETE certificate-templates/default — back to the built-in design */
+export async function resetDefault(user: AuthUser) {
+  if (user.role !== "admin") throw Err.forbidden();
+  const t = now();
+  await prisma.certificateTemplate.updateMany({ where: { isDefault: true, deletedAt: null }, data: { deletedAt: t, updatedAt: t } });
+  defaultCache = null;
   return { ok: true };
 }

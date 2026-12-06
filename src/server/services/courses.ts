@@ -765,7 +765,7 @@ export async function update(
   if (input.category_ids !== undefined) {
     if (!Array.isArray(input.category_ids)) throw Err.invalidInput("invalid categories");
     categoryIds = [...new Set(input.category_ids.map(String).filter(Boolean))];
-    if (categoryIds.length > 3) throw Err.invalidInput("choose at most 3 categories");
+    if (categoryIds.length > 10) throw Err.invalidInput("choose at most 10 categories");
     if (categoryIds.some((id) => !isUuid(id))) throw Err.invalidInput("invalid category");
     const found = categoryIds.length ? await prisma.courseCategory.count({ where: { id: { in: categoryIds }, deletedAt: null } }) : 0;
     if (found !== categoryIds.length) throw Err.invalidInput("category not found");

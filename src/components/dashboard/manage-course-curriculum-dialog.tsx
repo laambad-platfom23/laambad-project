@@ -743,7 +743,8 @@ function LessonCard({
   const [content, setContent] = useState(lesson.content ?? "");
   const [videoProvider, setVideoProvider] = useState(() => {
     const p = (lesson.video_provider ?? "").toLowerCase();
-    return p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : "__none__";
+    // A56: VdoCipher is chosen first; a lesson saved without a video stays "no video"
+    return p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : lesson.video_url ? "__none__" : "vdocipher";
   });
   const [videoUrl, setVideoUrl] = useState(lesson.video_url ?? "");
   // Phase 2: the VdoCipher embed code (iframe / player link) — or, for old lessons, the 32-character video ID
@@ -763,7 +764,7 @@ function LessonCard({
     setDescription(lesson.description ?? "");
     setContent(lesson.content ?? "");
     const p = (lesson.video_provider ?? "").toLowerCase();
-    setVideoProvider(p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : "__none__");
+    setVideoProvider(p && VIDEO_PROVIDERS.some((v) => v.value === p) ? p : lesson.video_url ? "__none__" : "vdocipher");
     setVideoUrl(lesson.video_url ?? "");
     setVdoId((lesson.video_provider ?? "").toLowerCase() === "vdocipher" && lesson.video_url ? lesson.video_url : lesson.vdocipher_video_id ?? "");
     setDurationMin(lesson.duration_seconds ? String(Math.round(lesson.duration_seconds / 60)) : "");
@@ -803,12 +804,13 @@ function LessonCard({
     mutationFn: async () => {
       const t = title.trim();
       if (!t) throw new Error("empty");
-      const isVdo = videoProvider === "vdocipher";
+      // A56: VdoCipher with nothing pasted = a lesson without a video
+      const isVdo = videoProvider === "vdocipher" && !!vdoId.trim();
       const vdoEmbed = isVdo ? parseVdoCipherEmbed(vdoId) : null;
       const vdoIdOk = isVdo && /^[0-9a-f]{32}$/i.test(vdoId.trim());
       if (isVdo && !vdoEmbed && !vdoIdOk) throw new Error("vdo");
       // an embed link plays as provider "vdocipher" + its player link; a video ID uses the server token
-      const vp = videoProvider === "__none__" ? "" : isVdo ? (vdoEmbed ? "vdocipher" : "") : videoProvider;
+      const vp = videoProvider === "__none__" || (videoProvider === "vdocipher" && !isVdo) ? "" : isVdo ? (vdoEmbed ? "vdocipher" : "") : videoProvider;
       const mins = durationMin.trim() === "" ? null : Number(durationMin);
       await coursesApi.updateLesson(lesson.id, {
         title: t,
@@ -856,8 +858,8 @@ function LessonCard({
     title: title.trim(),
     description: description.trim(),
     content,
-    video_provider: videoProvider === "__none__" ? "" : videoProvider,
-    video_url: videoProvider === "vdocipher" ? vdoEmbedLocal ?? "" : videoUrl.trim(),
+    video_provider: videoProvider === "__none__" || (videoProvider === "vdocipher" && !vdoId.trim()) ? "" : videoProvider,
+    video_url: videoProvider === "vdocipher" && vdoId.trim() ? vdoEmbedLocal ?? "" : videoUrl.trim(),
     attachments: rowsToPayload(attachmentRows),
     sort_order: lesson.sort_order,
   });

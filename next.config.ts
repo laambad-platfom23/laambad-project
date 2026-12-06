@@ -55,7 +55,8 @@ const nextConfig: NextConfig = {
       // A49: the WhatsApp template buttons use these short paths
       ...[
         ["/my-learning", "/dashboard/my-learning"],
-        ["/certificates/:id", "/verify/:id"],
+        // A56: only certificate codes (no dot), so /certificates/laambad-logo.png etc. stay files
+        ["/certificates/:id([0-9A-Za-z_-]+)", "/verify/:id"],
         ["/account/orders", "/dashboard/orders"],
         ["/account/balance", "/dashboard/wallet"],
         ["/support", "/faq"],

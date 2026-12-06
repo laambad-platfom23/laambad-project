@@ -154,7 +154,7 @@ function ManageBooksInner() {
                   tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                {t === "books" ? "Books" : "Book orders"}
+                {t === "books" ? "E-Books" : "E-Book orders"}
               </button>
             ))}
           </div>

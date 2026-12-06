@@ -1,5 +1,6 @@
 /** Course certificates: list, view, issue on completion, public verification. (moved from misc.ts) */
 import { notifyCertificate } from "@/server/notify";
+import { defaultDesign } from "@/server/services/certificate-templates";
 import { randomBytes } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
@@ -54,7 +55,8 @@ async function certificateView(c: CertRow, opts: { includeEmail?: boolean } = {}
     user: { id: c.user.id, name: c.user.name, ...(opts.includeEmail ? { email: c.user.email } : {}) },
     course: { id: c.course.id, title: decodeHtmlEntities(c.course.title), slug: c.course.slug },
     // A5: the course's certificate design (null = Laambad default)
-    design: c.course.certificateTemplate && !c.course.certificateTemplate.deletedAt ? c.course.certificateTemplate.design : null,
+    // A56: else the admin's edited default (null = the built-in design)
+    design: c.course.certificateTemplate && !c.course.certificateTemplate.deletedAt ? c.course.certificateTemplate.design : await defaultDesign(),
     created_at: c.createdAt?.toISOString(),
     updated_at: c.updatedAt?.toISOString(),
   });

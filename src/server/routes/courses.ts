@@ -129,6 +129,19 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     return json(await certTemplates.list(user));
   }
+  // A56: the editable Laambad default design
+  if (v1 === "certificate-templates/default" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await certTemplates.getDefault(user));
+  }
+  if (v1 === "certificate-templates/default" && method === "PUT") {
+    const user = await requireAuth(req);
+    return json(await certTemplates.saveDefault(user, await readJson(req)));
+  }
+  if (v1 === "certificate-templates/default" && method === "DELETE") {
+    const user = await requireAuth(req);
+    return json(await certTemplates.resetDefault(user));
+  }
   if (v1 === "certificate-templates" && method === "POST") {
     const user = await requireAuth(req);
     return json(await certTemplates.create(user, await readJson(req)), 201);
