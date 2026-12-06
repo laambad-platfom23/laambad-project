@@ -7,6 +7,7 @@ import { HomeHeader, HomePromoBar } from "./home-header";
 import { HomeHero } from "./home-hero";
 import { HomeCourses } from "./home-courses";
 import { HomeDiplomas, HomeLearningPaths } from "./home-programs";
+import { HomeInstructors } from "./home-instructors";
 import {
   HomeAboutContact,
   HomeClosing,
@@ -31,6 +32,7 @@ export function HomeLanding({ fontClassName }: { fontClassName?: string }) {
         <HomeCourses />
         <HomeDiplomas />
         <HomeLearningPaths />
+        <HomeInstructors />
         <HomeStreaks />
         <HomeTeam />
         <HomeInstructorCta />

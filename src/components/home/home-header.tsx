@@ -36,6 +36,10 @@ const NAV = [
   { href: "/about", label: "About" },
 ];
 
+/** search box only (no Categories button), in the page's own light / dark colours */
+const SEARCH_INPUT =
+  "h-[46px] pr-4 border-[var(--lb-line)] bg-[var(--lb-surface)] text-[var(--lb-text)] placeholder:text-[var(--lb-muted)] focus-visible:bg-[var(--lb-surface)] dark:border-[var(--lb-line)] dark:bg-[var(--lb-surface)] dark:text-[var(--lb-text)] dark:placeholder:text-[var(--lb-muted)] dark:focus-visible:bg-[var(--lb-surface)] dark:focus-visible:border-brand-orange/60";
+
 const iconBtn =
   "flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full text-[var(--lb-text)] transition-colors hover:bg-[var(--lb-surface2)]";
 
@@ -50,8 +54,8 @@ export function HomeHeader() {
         <div className="flex items-center gap-3 xl:contents">
           <Logo size="md" href="/" className="shrink-0" />
 
-          <div className="hidden min-w-[200px] max-w-[360px] flex-1 md:block xl:flex-[0_1_340px]">
-            <SmartSearch variant="header" headerTone="nav" embedCategories placeholder="Search course" />
+          <div className="hidden min-w-[220px] max-w-[420px] flex-1 md:block xl:flex-[0_1_380px]">
+            <SmartSearch variant="header" headerTone="nav" placeholder="Search courses…" inputClassName={SEARCH_INPUT} />
           </div>
 
           <nav aria-label="Main" className="hidden flex-1 justify-center gap-1 whitespace-nowrap text-[15px] font-semibold xl:flex">
@@ -93,7 +97,7 @@ export function HomeHeader() {
         </div>
 
         <div className="md:hidden">
-          <SmartSearch variant="header" headerTone="nav" embedCategories placeholder="Search course" />
+          <SmartSearch variant="header" headerTone="nav" placeholder="Search courses…" inputClassName={SEARCH_INPUT} />
         </div>
       </div>
     </header>

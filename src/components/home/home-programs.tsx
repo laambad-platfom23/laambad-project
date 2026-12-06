@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Award, BookOpen, Layers, Play, Route, Star } from "lucide-react";
+import { Award, BookOpen, Code2, Layers, Megaphone, PenTool, Play, Route, Star } from "lucide-react";
 import { bundleApi } from "@/services/api/course-features";
 import { learningPathsApi, type LearningPath } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
@@ -127,15 +127,60 @@ function Node({
   );
 }
 
-function pathRow(p: LearningPath) {
+type Row = {
+  id: string;
+  title: string;
+  sub: string;
+  icon: ReactNode;
+  href: string | null;
+  a: { title: string; sub: string };
+  b: { title: string; sub: string };
+};
+
+const branchIcon = "h-[17px] w-[17px]";
+
+/** The three branches of the design (shown until at least 3 learning paths are published). */
+const SHOWCASE: Row[] = [
+  {
+    id: "design",
+    title: "Design",
+    sub: "Graphic & brand",
+    icon: <PenTool className={branchIcon} />,
+    href: null,
+    a: { title: "Illustrator & Photoshop", sub: "4 courses" },
+    b: { title: "Branding project", sub: "Portfolio piece" },
+  },
+  {
+    id: "development",
+    title: "Development",
+    sub: "Web & code",
+    icon: <Code2 className={branchIcon} />,
+    href: null,
+    a: { title: "HTML, CSS & Python", sub: "5 courses" },
+    b: { title: "Build a website", sub: "Real project" },
+  },
+  {
+    id: "marketing",
+    title: "Marketing",
+    sub: "Digital ads",
+    icon: <Megaphone className={branchIcon} />,
+    href: null,
+    a: { title: "Meta & Google Ads", sub: "3 courses" },
+    b: { title: "Run a campaign", sub: "Real project" },
+  },
+];
+
+function pathRow(p: LearningPath): Row {
   const cs = [...(p.courses ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const first = cs[0];
   const last = cs.length > 1 ? cs[cs.length - 1] : null;
+  const count = p.course_count || cs.length;
   return {
     id: p.id,
-    slug: p.slug,
     title: p.title,
-    count: p.course_count || cs.length,
+    sub: `${count} ${count === 1 ? "course" : "courses"}`,
+    icon: <Route className={branchIcon} />,
+    href: `/learning-paths/${encodeURIComponent(p.slug)}`,
     a: first ? { title: first.title, sub: "Course 1" } : { title: "First course", sub: "Start learning" },
     b: last ? { title: last.title, sub: `Course ${cs.length}` } : { title: "Complete the path", sub: "All courses done" },
   };
@@ -143,7 +188,8 @@ function pathRow(p: LearningPath) {
 
 export function HomeLearningPaths() {
   const { paths } = usePublished();
-  const rows = (paths.data ?? []).slice(0, 3).map(pathRow);
+  const real = (paths.data ?? []).slice(0, 3).map(pathRow);
+  const rows = real.length >= 3 ? real : SHOWCASE;
   const boxRef = useRef<HTMLDivElement>(null);
   const [L, setL] = useState(0);
   const [track, setTrack] = useState<number>(-1);
@@ -275,7 +321,7 @@ export function HomeLearningPaths() {
               big
               icon={<Play className="ml-0.5 h-5 w-5 fill-current" />}
               title="Start here"
-              sub="Pick your path"
+              sub="Digital basics"
             />
             {rows.map((r, i) => (
               <div key={r.id}>
@@ -295,13 +341,11 @@ export function HomeLearningPaths() {
                 >
                   <div className="flex max-w-[230px] items-center gap-3 whitespace-nowrap rounded-full border border-brand-orange/80 bg-[#0F3156] py-2.5 pl-2.5 pr-4">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-orange/[0.18] text-[#FF9A7A]">
-                      <Route className="h-[17px] w-[17px]" />
+                      {r.icon}
                     </span>
                     <span className="flex min-w-0 flex-col text-left">
                       <span className="truncate text-sm font-bold text-white">{r.title}</span>
-                      <span className="text-xs text-[#A9B8CC]">
-                        {r.count} {r.count === 1 ? "course" : "courses"}
-                      </span>
+                      <span className="truncate text-xs text-[#A9B8CC]">{r.sub}</span>
                     </span>
                   </div>
                 </button>
@@ -315,11 +359,11 @@ export function HomeLearningPaths() {
 
         <div className="relative mt-[18px] flex justify-center">
           <Link
-            href={picked ? `/learning-paths/${encodeURIComponent(picked.slug)}` : "/learning-paths"}
+            href={picked?.href ?? "/learning-paths"}
             className="inline-flex max-w-full items-center gap-2 truncate rounded-full bg-brand-orange px-[26px] py-3.5 font-bold text-white transition hover:bg-brand-orange-hover hover:text-white"
           >
             <BookOpen className="h-4 w-4 shrink-0" aria-hidden />
-            {picked ? `Open ${picked.title}` : "Explore all learning paths"} →
+            {picked?.href ? `Open ${picked.title}` : "Explore all learning paths"} →
           </Link>
         </div>
       </div>
