@@ -301,24 +301,30 @@ export async function markWhatsappRequired(userId: string) {
      WHERE id = ${userId}::uuid AND whatsapp_skipped_at IS NULL`.catch(() => undefined);
 }
 
-/** A50: must this person confirm a WhatsApp number before going on? (students only; false when the check is off) */
+/** A56: who must confirm a WhatsApp number — every student and instructor (not admins) */
+const WHATSAPP_REQUIRED_ROLES = new Set(["user", "instructor"]);
+
+/**
+ * A50 / A56: must this person confirm a WhatsApp number before going on? Every student and instructor without a
+ * confirmed number (old accounts too), at every sign-in, with no e-mail way around it. False while the check
+ * is off (WHATSAPP_SIGNUP=off or Twilio not ready), so nobody is stopped when WhatsApp cannot deliver.
+ */
 export async function needsWhatsapp(userId: string, role?: string | null) {
-  if (role && role !== "user") return false;
+  if (role && !WHATSAPP_REQUIRED_ROLES.has(role)) return false;
   if (!whatsappSignupOn()) return false;
   try {
     const r = (await prisma.$queryRaw`
-      SELECT (u.whatsapp_required_at IS NOT NULL AND u.whatsapp_skipped_at IS NULL
-              AND (u.whatsapp_phone IS NULL OR u.whatsapp_verified_phone IS DISTINCT FROM u.whatsapp_phone)) AS needs,
+      SELECT (u.whatsapp_phone IS NULL OR u.whatsapp_verified_phone IS DISTINCT FROM u.whatsapp_phone) AS needs,
              r.slug AS role
         FROM users u LEFT JOIN roles r ON r.id = u.role_id
        WHERE u.id = ${userId}::uuid`) as { needs: boolean; role: string | null }[];
-    return !!r[0]?.needs && (r[0].role ?? "user") === "user";
+    return !!r[0]?.needs && WHATSAPP_REQUIRED_ROLES.has(r[0].role ?? "user");
   } catch {
     return false; // A48/A50 SQL not applied yet
   }
 }
 
-/** A50 POST me/whatsapp/skip — "I don't have WhatsApp — verify by e-mail instead" */
+/** A50 POST me/whatsapp/skip — A56: no longer offered (WhatsApp is required); recorded only, it does not skip */
 export async function skipWhatsappCheck(userId: string) {
   await prisma.$executeRaw`UPDATE users SET whatsapp_skipped_at = now(), updated_at = now()
      WHERE id = ${userId}::uuid AND whatsapp_required_at IS NOT NULL`;

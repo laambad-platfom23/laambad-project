@@ -307,7 +307,7 @@ export async function me(userId: string) {
   const full = await findUserWithRole(userId);
   if (!full) throw Err.notFound("user not found");
   const [verifiedAt, whatsappRequired] = await Promise.all([emailVerifiedAt(userId), needsWhatsapp(userId)]);
-  // A50: whatsapp_required = confirm a WhatsApp number before going on (sign-up / Google, students)
+  // A50 / A56: whatsapp_required = confirm a WhatsApp number before going on (students + instructors)
   return { ...toProfile(full), email_verified: !!verifiedAt, whatsapp_required: whatsappRequired };
 }
 
@@ -500,11 +500,12 @@ export async function verifyEmail(userId: string, code: string) {
 
 /** Students must have a verified e-mail before buying or learning. Staff are exempt. */
 export async function requireVerifiedEmail(user: { user_id: string; role?: string }) {
-  if (user.role === "admin" || user.role === "instructor") return;
-  // A50: first the WhatsApp number (sign-up / Google sign-in), then the e-mail
+  if (user.role === "admin") return;
+  // A50 / A56: first the WhatsApp number (students and instructors), then the e-mail (students)
   if (await needsWhatsapp(user.user_id, user.role)) {
     throw new ApiError(403, "whatsapp_not_verified", "Please confirm your WhatsApp number first.");
   }
+  if (user.role === "instructor") return;
   if (await emailVerifiedAt(user.user_id)) return;
   throw new ApiError(403, "email_not_verified", "Please verify your e-mail address first.");
 }

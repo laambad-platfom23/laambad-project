@@ -51,6 +51,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       });
   }, [user, pathname, isStaffLoginRoute, setUser, setLoading, logout, router]);
 
+  // A56: students and instructors confirm a WhatsApp number first (the server says so in /me)
+  useEffect(() => {
+    if (user?.whatsapp_required) router.replace(`/verify-whatsapp?next=${encodeURIComponent(pathname)}`);
+  }, [user?.whatsapp_required, pathname, router]);
+
   const handleLogout = async () => {
     try {
       await authApi.logout();

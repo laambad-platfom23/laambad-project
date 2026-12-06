@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * A50 — students who sign up (form or Google) or sign in with Google confirm a WhatsApp number with a 6-digit
- * code before they go on. No WhatsApp → "verify by e-mail instead". Then the e-mail step, then `next`.
+ * A50 / A56 — every student and instructor without a confirmed WhatsApp number confirms one with a 6-digit code
+ * at sign-in, before going on (required: no e-mail way around it). Then the e-mail step, then `next`.
  */
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -114,18 +114,6 @@ function VerifyWhatsappInner() {
     }
   };
 
-  const skip = async () => {
-    setBusy(true);
-    try {
-      await whatsappApi.skip();
-      if (user) setUser({ ...user, whatsapp_required: false });
-      await goOn();
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, "Please try again."));
-      setBusy(false);
-    }
-  };
-
   if (!user) return <Skeleton className="mx-auto h-[24rem] w-full max-w-[400px] rounded-[1.75rem]" />;
 
   return (
@@ -145,10 +133,12 @@ function VerifyWhatsappInner() {
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366]/10">
               <MessageCircle className="h-6 w-6 text-[#25D366]" />
             </span>
-            <h1 className="mt-3 text-xl font-bold text-brand-navy dark:text-white">Confirm your WhatsApp</h1>
+            <h1 className="mt-3 text-xl font-bold text-brand-navy dark:text-white">{step === "number" ? "Add your WhatsApp number" : "Confirm your WhatsApp"}</h1>
             {step === "number" ? (
               <>
-                <p className="mt-1.5 text-sm text-muted-foreground">We will send a 6-digit code to your WhatsApp.</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">
+                  We use WhatsApp to send your login codes, payment receipts and course reminders. Enter your number and we will send you a code to confirm it.
+                </p>
                 <form onSubmit={send} className="mt-6 space-y-4 text-left">
                   <div className="space-y-1.5">
                     <Label htmlFor="wa-number">WhatsApp number</Label>
@@ -156,15 +146,13 @@ function VerifyWhatsappInner() {
                       id="wa-number"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="61 234 5678 (or +44 … outside Somalia)"
+                      placeholder="+252 61 234 5678"
                       inputMode="tel"
                       autoComplete="tel"
                       disabled={busy}
                       autoFocus
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Laambad may send you course updates on WhatsApp. You can turn them off any time in Settings.
-                    </p>
+                    <p className="text-xs text-muted-foreground">Include the country code, for example +252 61 234 5678</p>
                   </div>
                   <Button type="submit" disabled={busy || !phone.trim()} className="h-11 w-full rounded-full bg-brand font-bold text-white hover:bg-brand-hover">
                     {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
@@ -200,14 +188,9 @@ function VerifyWhatsappInner() {
               </>
             )}
             <div className="mt-6 border-t pt-4 text-[13px]">
-              <button type="button" className="font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" onClick={skip} disabled={busy}>
-                I don&apos;t have WhatsApp — verify by e-mail instead
+              <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => logout()}>
+                Use another account
               </button>
-              <div className="mt-2">
-                <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => logout()}>
-                  Use another account
-                </button>
-              </div>
             </div>
           </>
         )}
