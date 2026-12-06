@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Loader2, MessageCircle } from "lucide-react";
+import { BadgeCheck, CircleAlert, KeyRound, Loader2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -51,7 +51,10 @@ export function WhatsappConsentCard() {
         ) : data?.consent ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium">On · {data.whatsapp_phone}</p>
+              <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                On · {data.whatsapp_phone}
+                <WhatsappVerifiedBadge verified={data.number_verified} />
+              </p>
               {data.consent_at ? (
                 <p className="text-xs text-muted-foreground">Allowed on {formatDateTime(data.consent_at)}</p>
               ) : null}
@@ -88,6 +91,19 @@ export function WhatsappConsentCard() {
         {data?.consent && data.codes_available ? <WhatsappCodesSection data={data} /> : null}
       </CardContent>
     </Card>
+  );
+}
+
+/** A59: green "Verified" when the number was proved with a WhatsApp code, otherwise "Not verified" */
+export function WhatsappVerifiedBadge({ verified }: { verified?: boolean }) {
+  return verified ? (
+    <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">
+      <BadgeCheck className="h-3.5 w-3.5" /> Verified
+    </span>
+  ) : (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+      <CircleAlert className="h-3.5 w-3.5" /> Not verified
+    </span>
   );
 }
 

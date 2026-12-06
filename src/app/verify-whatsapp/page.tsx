@@ -8,7 +8,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, MessageCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Loader2, MessageCircle } from "lucide-react";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
@@ -123,6 +123,11 @@ function VerifyWhatsappInner() {
           <>
             <CheckCircle2 className="mx-auto h-14 w-14 text-success" />
             <h1 className="mt-3 text-xl font-bold text-brand-navy dark:text-white">WhatsApp confirmed</h1>
+            {phone ? (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-success/10 px-3 py-1 text-sm font-semibold text-success">
+                {phone} <BadgeCheck className="h-4 w-4" /> Verified
+              </p>
+            ) : null}
             <p className="mt-2 text-sm text-muted-foreground">Thank you. We will send your course updates here.</p>
             <Button className="mt-6 h-11 w-full rounded-full bg-brand font-bold text-white hover:bg-brand-hover" onClick={() => void goOn()}>
               Continue
