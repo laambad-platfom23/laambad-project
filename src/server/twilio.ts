@@ -197,6 +197,34 @@ export async function twilioCreateAuthTemplate(name: string, minutes: number) {
   return { sid: data.sid, ...(await twilioSubmitForWhatsapp(data.sid, name, "AUTHENTICATION")) };
 }
 
+/**
+ * A60: creates a WhatsApp UTILITY template — body with {{1}}, {{2}} … + one link button — and submits it to
+ * WhatsApp for approval. `samples` = example values for {{1}}, {{2}} … (Meta needs them to review).
+ */
+export async function twilioCreateUtilityTemplate(name: string, t: { body: string; button: string; url: string; samples: string[] }) {
+  if (!twilioConfigured() || twilioAccountBlocked()) throw new TwilioError("twilio not configured", null);
+  const variables = Object.fromEntries(t.samples.map((v, i) => [String(i + 1), v]));
+  const res = await fetch("https://content.twilio.com/v1/Content", {
+    method: "POST",
+    headers: { Authorization: basicAuth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      friendly_name: name,
+      language: "en",
+      variables,
+      types: {
+        "twilio/call-to-action": { body: t.body, actions: [{ type: "URL", title: t.button, url: t.url }] },
+      },
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { sid?: string; message?: string; code?: number };
+  if (!res.ok || !data.sid) {
+    noteAccountRefusal(res.status);
+    throw new TwilioError(`twilio content ${res.status}: ${String(data.message ?? "").slice(0, 160)}`, data.code != null ? String(data.code) : null);
+  }
+  return { sid: data.sid, ...(await twilioSubmitForWhatsapp(data.sid, name, "UTILITY")) };
+}
+
 /** A58: asks WhatsApp (Meta) to approve a Content template under this name + category */
 export async function twilioSubmitForWhatsapp(sid: string, name: string, category: "AUTHENTICATION" | "UTILITY") {
   const res = await fetch(`https://content.twilio.com/v1/Content/${encodeURIComponent(sid)}/ApprovalRequests/whatsapp`, {

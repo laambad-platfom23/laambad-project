@@ -13,7 +13,7 @@ import { prisma } from "@/lib/db";
 import * as whatsapp from "@/server/services/whatsapp";
 import * as notificationRules from "@/server/notification-rules";
 import * as channels from "@/server/channels";
-import { ensureCodeTemplate, templateOverview } from "@/server/wa-templates";
+import { createMissingTemplates, ensureCodeTemplate, templateOverview } from "@/server/wa-templates";
 import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -149,6 +149,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     return json(await whatsapp.adminWhatsappHealth());
+  }
+  // A60: create the event templates that are missing in Twilio
+  if (v1 === "admin/whatsapp/templates/create-missing" && method === "POST") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await createMissingTemplates());
   }
   // A58: create / submit the OTP template (laambad_otp_code) in Twilio
   if (v1 === "admin/whatsapp/code-template" && method === "POST") {

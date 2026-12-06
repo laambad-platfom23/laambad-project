@@ -1,7 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
-import { FileCheck2, RefreshCw } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { FileCheck2, FilePlus2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,19 @@ export function WhatsappTemplatesCard() {
     queryKey: ["wa-templates"],
     queryFn: () => whatsappApi.templates().then((r) => r.data),
     staleTime: 60_000,
+  });
+  // A60: create the templates Twilio does not have (same text as the approved list) and submit them to WhatsApp
+  const missing = data?.templates.filter((t) => t.status === "not found") ?? [];
+  const create = useMutation({
+    mutationFn: () => whatsappApi.createMissingTemplates().then((r) => r.data),
+    onSuccess: ({ results }) => {
+      const bad = results.filter((r) => r.status === "error" || r.status.startsWith("not"));
+      if (bad.length) toast.error(bad.map((r) => `${r.name}: ${r.detail || r.status}`).join("\n"));
+      const ok = results.length - bad.length;
+      if (ok) toast.success(`${ok} template${ok === 1 ? "" : "s"} sent to WhatsApp for approval. Check again in a few minutes.`);
+      refetch();
+    },
+    onError: (e: Error) => toast.error(e.message || "Could not create the templates"),
   });
   return (
     <Card>
@@ -43,6 +57,19 @@ export function WhatsappTemplatesCard() {
         ) : !data?.configured ? (
           <p className="text-sm text-muted-foreground">Twilio is not set up yet (TWILIO_* keys).</p>
         ) : (
+          <div className="space-y-3">
+          {missing.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3 text-sm">
+              <span className="text-muted-foreground">
+                {missing.length} template{missing.length === 1 ? " is" : "s are"} not in Twilio ({missing.map((t) => t.name).join(", ")}). Until
+                then these messages go by e-mail.
+              </span>
+              <Button size="sm" onClick={() => create.mutate()} disabled={create.isPending}>
+                <FilePlus2 className="mr-1.5 h-4 w-4" />
+                {create.isPending ? "Creating…" : "Create missing templates"}
+              </Button>
+            </div>
+          ) : null}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -66,6 +93,7 @@ export function WhatsappTemplatesCard() {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         )}
       </CardContent>

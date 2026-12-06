@@ -364,6 +364,9 @@ export const whatsappApi = {
       configured: boolean;
       templates: { key: string; name: string; variables: string[]; sid: string | null; status: string; source: string }[];
     }>("/api/v1/admin/whatsapp/templates"),
+  /** A60: create the event templates Twilio does not have, and submit them to WhatsApp */
+  createMissingTemplates: () =>
+    apiClient.post<{ results: { name: string; status: string; detail: string }[] }>("/api/v1/admin/whatsapp/templates/create-missing", {}),
   /** A55: Twilio checks for admins (nothing is sent) */
   health: () => apiClient.get<WhatsappHealth>("/api/v1/admin/whatsapp/health"),
   /** A58: create the OTP template in Twilio and submit it to WhatsApp (or submit an existing one) */
