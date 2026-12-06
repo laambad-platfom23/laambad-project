@@ -6,7 +6,7 @@
  * set by hand with WA_TPL_<KEY> (e.g. WA_TPL_ENROLLMENT_CONFIRMED=HX…). A template that is missing or not yet
  * approved is skipped: the event then uses the general alert template (WA_TPL_ACCOUNT_ALERT) if there is one.
  */
-import { twilioConfigured, twilioContentList } from "@/server/twilio";
+import { rememberCodeTemplate, twilioConfigured, twilioContentList, twilioCreateAuthTemplate, twilioSubmitForWhatsapp } from "@/server/twilio";
 
 export const WA_TEMPLATES = {
   // students
@@ -76,6 +76,49 @@ export async function templateOverview() {
     out.push({ key, name: WA_TEMPLATES[key].name, variables: ["first name", ...WA_TEMPLATES[key].vars], sid: r.sid, status: r.status, source: r.source });
   }
   return { configured: twilioConfigured(), templates: out };
+}
+
+// ───────────────────────── A58: the OTP (authentication) template ─────────────────────────
+
+/** the code template the site creates itself in Twilio (Meta's authentication format + "Copy code" button) */
+export const CODE_TEMPLATE_NAME = "laambad_otp_code";
+const CODE_TEMPLATE_MINUTES = 10;
+
+/** the self-made OTP template when WhatsApp approved it (cached 10 min), else null → WA_TPL_LOGIN_CODE */
+export async function codeTemplateSid(): Promise<string | null> {
+  if (!twilioConfigured()) return null;
+  const hit = (await contentByName()).get(CODE_TEMPLATE_NAME);
+  const sid = hit && hit.status === "approved" ? hit.sid : null;
+  rememberCodeTemplate(sid);
+  return sid;
+}
+
+/** admin: the OTP template's state, fresh from Twilio */
+export async function codeTemplateState() {
+  cache = null;
+  const hit = (await contentByName()).get(CODE_TEMPLATE_NAME);
+  rememberCodeTemplate(hit?.status === "approved" ? hit.sid : null);
+  return { name: CODE_TEMPLATE_NAME, sid: hit?.sid ?? null, status: hit?.status ?? "not created" };
+}
+
+/**
+ * A58 admin: makes sure laambad_otp_code exists in Twilio and is submitted to WhatsApp. Creates it when missing,
+ * submits it when it was never submitted. Approved / pending / rejected ones are left as they are.
+ */
+export async function ensureCodeTemplate() {
+  if (!twilioConfigured()) return { name: CODE_TEMPLATE_NAME, sid: null, status: "not configured", detail: "Twilio keys are missing", created: false };
+  const now = await codeTemplateState();
+  if (!now.sid) {
+    const made = await twilioCreateAuthTemplate(CODE_TEMPLATE_NAME, CODE_TEMPLATE_MINUTES);
+    cache = null;
+    return { name: CODE_TEMPLATE_NAME, sid: made.sid, status: made.status, detail: made.detail, created: true };
+  }
+  if (["unknown", "unsubmitted", "not submitted"].includes(now.status)) {
+    const sub = await twilioSubmitForWhatsapp(now.sid, CODE_TEMPLATE_NAME, "AUTHENTICATION");
+    cache = null;
+    return { ...now, status: sub.status, detail: sub.detail, created: false };
+  }
+  return { ...now, detail: "", created: false };
 }
 
 /** money as the templates show it: $25.00 */

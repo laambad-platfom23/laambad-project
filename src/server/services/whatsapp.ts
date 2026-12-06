@@ -12,6 +12,7 @@ import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
 import { cancelUnsentCode, consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
 import { sendWhatsappCheckCode } from "@/server/message-delivery";
+import { CODE_TEMPLATE_NAME, codeTemplateState } from "@/server/wa-templates";
 import { TwilioError, twilioAccountBlocked, twilioHealth, twilioMessageInfo, twilioTemplateReady } from "@/server/twilio";
 
 /** Any international number (E.164 digits, 8–15), Somali numbers also without the country code. */
@@ -339,6 +340,27 @@ export async function skipWhatsappCheck(userId: string) {
  */
 export async function adminWhatsappHealth() {
   const twilio = await twilioHealth();
+  // A58: the site's own OTP template (laambad_otp_code). Once approved it is the one used for codes.
+  const otp = twilio.configured
+    ? await codeTemplateState().catch((e) => ({ name: CODE_TEMPLATE_NAME, sid: null, status: `error: ${(e as Error).message.slice(0, 120)}` }))
+    : { name: CODE_TEMPLATE_NAME, sid: null, status: "not configured" };
+  if (twilio.configured) {
+    const approved = otp.status === "approved";
+    twilio.checks.push({
+      ok: approved ? true : otp.sid ? null : false,
+      label: `OTP template (${CODE_TEMPLATE_NAME})`,
+      detail: approved
+        ? `WhatsApp: approved — every code is sent with this template (${otp.sid})`
+        : otp.sid
+          ? `WhatsApp: ${otp.status} — codes keep using WA_TPL_LOGIN_CODE until it is approved`
+          : "not created yet — use “Create OTP template” below",
+    });
+    if (approved) {
+      const old = twilio.checks.find((c) => c.label.startsWith("Code template"));
+      if (old && old.ok === false) Object.assign(old, { ok: null, detail: `${old.detail} — not used (the OTP template is approved)` });
+    }
+    twilio.all_ok = twilio.checks.every((c) => c.ok !== false);
+  }
   const signupEnv = process.env.WHATSAPP_SIGNUP?.trim().toLowerCase() === "off" ? "off" : "on";
   let recent: { template: string; status: string; error_code: string | null; n: number; last_at: string }[] = [];
   try {
@@ -366,6 +388,7 @@ export async function adminWhatsappHealth() {
   }
   return {
     ...twilio,
+    otp_template: otp,
     signup: { env: signupEnv, active: whatsappSignupOn() },
     recent,
     failures,

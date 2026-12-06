@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Activity, CheckCircle2, CircleDashed, RefreshCw, XCircle } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { Activity, CheckCircle2, CircleDashed, KeyRound, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +35,19 @@ export function WhatsappHealthCard() {
     queryFn: () => whatsappApi.health().then((r) => r.data),
     staleTime: 30_000,
   });
+  // A58: create / submit the OTP template (laambad_otp_code)
+  const makeOtp = useMutation({
+    mutationFn: () => whatsappApi.createCodeTemplate().then((r) => r.data),
+    onSuccess: (r) => {
+      if (r.status === "approved") toast.success("The OTP template is approved — codes now use it.");
+      else if (r.status === "not submitted" || r.status.startsWith("not")) toast.error(`Not sent to WhatsApp: ${r.detail || r.status}`);
+      else toast.success(`${r.created ? "Created" : "OTP template"} — WhatsApp status: ${r.status}. Check again in a few minutes.`);
+      refetch();
+    },
+    onError: (e: Error) => toast.error(e.message || "Could not create the OTP template"),
+  });
+  const otp = data?.otp_template;
+  const otpButton = !!data?.configured && (!otp?.sid || ["unknown", "unsubmitted", "not submitted"].includes(otp.status));
 
   return (
     <Card>
@@ -89,6 +103,20 @@ export function WhatsappHealthCard() {
                 </span>
               </li>
             </ul>
+
+            {otpButton ? (
+              <div className="rounded-lg border border-dashed p-3 text-sm">
+                <p className="mb-2 text-muted-foreground">
+                  Creates <span className="font-mono">laambad_otp_code</span> in Twilio — WhatsApp’s authentication format
+                  (“123456 is your verification code…” + a Copy code button) — and sends it to WhatsApp for approval. Once
+                  approved, every sign-in, reset and WhatsApp check code uses it. Nothing else changes.
+                </p>
+                <Button size="sm" onClick={() => makeOtp.mutate()} disabled={makeOtp.isPending}>
+                  <KeyRound className="mr-1.5 h-4 w-4" />
+                  {makeOtp.isPending ? "Creating…" : otp?.sid ? "Submit OTP template to WhatsApp" : "Create OTP template"}
+                </Button>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap gap-1.5">
               {Object.entries(data.keys).map(([k, set]) => (

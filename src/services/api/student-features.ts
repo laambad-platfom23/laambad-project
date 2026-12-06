@@ -332,6 +332,8 @@ export type WhatsappHealth = {
   keys: Record<string, boolean>;
   checks: { ok: boolean | null; label: string; detail: string }[];
   all_ok: boolean;
+  /** A58: the site's own OTP template (laambad_otp_code) */
+  otp_template?: { name: string; sid: string | null; status: string };
   signup: { env: "on" | "off"; active: boolean };
   recent: { template: string; status: string; error_code: string | null; n: number; last_at: string }[];
   failures: {
@@ -364,6 +366,12 @@ export const whatsappApi = {
     }>("/api/v1/admin/whatsapp/templates"),
   /** A55: Twilio checks for admins (nothing is sent) */
   health: () => apiClient.get<WhatsappHealth>("/api/v1/admin/whatsapp/health"),
+  /** A58: create the OTP template in Twilio and submit it to WhatsApp (or submit an existing one) */
+  createCodeTemplate: () =>
+    apiClient.post<{ name: string; sid: string | null; status: string; detail: string; created: boolean }>(
+      "/api/v1/admin/whatsapp/code-template",
+      {}
+    ),
   contacts: (segment: string, days = 7, q?: string) =>
     apiClient.get<{ segment: string; days: number; total: number; data: WhatsappContact[] }>(
       "/api/v1/admin/whatsapp/contacts",

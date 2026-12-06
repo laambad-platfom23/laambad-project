@@ -16,7 +16,7 @@ import { prisma, newId } from "@/lib/db";
 import { loginCodeMail, noticeMail, resetPasswordMail, sendEmail } from "@/server/email";
 import { setCodeChannel, type CodeChannel } from "@/server/email-codes";
 import { channelOn } from "@/server/notification-rules";
-import { templateSidIfApproved, type WaMessage } from "@/server/wa-templates";
+import { codeTemplateSid, templateSidIfApproved, type WaMessage } from "@/server/wa-templates";
 import {
   sendWhatsappTemplate,
   siteUrl,
@@ -107,13 +107,15 @@ export async function deliverCode(input: {
   link?: string;
 }): Promise<{ ok: boolean; channel: CodeChannel }> {
   const template: WaTemplate = input.purpose === "reset_password" ? "passwordReset" : "loginCode";
+  // A58: the site's own approved OTP template (laambad_otp_code) wins over WA_TPL_LOGIN_CODE
+  const otpSid = await codeTemplateSid().catch(() => null);
   const target = twilioTemplateReady(template) ? await codeTarget(input.user.id) : { channel: "email" as const, number: null };
   const payload: CodePayload = { kind: "code", purpose: input.purpose, code: input.code, minutes: input.minutes, link: input.link };
 
   let waOk = false;
   if (target.number) {
     try {
-      const sid = await sendWhatsappTemplate({ to: target.number, template, variables: { "1": input.code } });
+      const sid = await sendWhatsappTemplate({ to: target.number, template, contentSid: otpSid ?? undefined, variables: { "1": input.code } });
       waOk = true;
       // keep an (encrypted) e-mail copy only when no e-mail goes out now
       await logWhatsapp({ userId: input.user.id, template, sid, codeId: input.codeId, payload: target.channel === "both" ? undefined : payload });
@@ -131,7 +133,8 @@ export async function deliverCode(input: {
 
 /** A code that proves a WhatsApp number (Settings). No e-mail fallback: the point is to reach WhatsApp. */
 export async function sendWhatsappCheckCode(userId: string, number: string, code: string, codeId: string) {
-  const sid = await sendWhatsappTemplate({ to: number, template: "verifyWhatsapp", variables: { "1": code } });
+  const otpSid = await codeTemplateSid().catch(() => null);
+  const sid = await sendWhatsappTemplate({ to: number, template: "verifyWhatsapp", contentSid: otpSid ?? undefined, variables: { "1": code } });
   await logWhatsapp({ userId, template: "verifyWhatsapp", sid, codeId });
 }
 

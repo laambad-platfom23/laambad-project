@@ -35,8 +35,18 @@ export function siteUrl() {
 
 export const TWILIO_STATUS_PATH = "/api/webhooks/twilio-status";
 
+/**
+ * A58: the approved OTP template the site created itself (laambad_otp_code, see wa-templates.ts). Once it is
+ * found approved it is used for every code instead of WA_TPL_LOGIN_CODE / WA_TPL_PASSWORD_RESET.
+ */
+let approvedCodeSid = "";
+export function rememberCodeTemplate(sid: string | null) {
+  approvedCodeSid = sid && /^HX[0-9a-f]{32}$/i.test(sid) ? sid : "";
+}
+
 function templateSid(t: WaTemplate): string {
   if (t === "accountAlert") return env("WA_TPL_ACCOUNT_ALERT");
+  if (approvedCodeSid) return approvedCodeSid;
   if (t === "passwordReset") return env("WA_TPL_PASSWORD_RESET") || env("WA_TPL_LOGIN_CODE");
   return env("WA_TPL_LOGIN_CODE");
 }
@@ -154,6 +164,50 @@ export async function twilioContentList(): Promise<{ sid: string; names: string[
     url = next && next.startsWith("https://content.twilio.com/") ? next : null;
   }
   return out;
+}
+
+/**
+ * A58: creates a WhatsApp AUTHENTICATION template (Meta's fixed text "<code> is your verification code. For your
+ * security, do not share this code. This code expires in N minutes." + a "Copy code" button) and submits it to
+ * WhatsApp for approval. {{1}} = the code when it is sent. Returns the new Content SID and the approval status.
+ */
+export async function twilioCreateAuthTemplate(name: string, minutes: number) {
+  if (!twilioConfigured() || twilioAccountBlocked()) throw new TwilioError("twilio not configured", null);
+  const res = await fetch("https://content.twilio.com/v1/Content", {
+    method: "POST",
+    headers: { Authorization: basicAuth(), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      friendly_name: name,
+      language: "en",
+      types: {
+        "whatsapp/authentication": {
+          add_security_recommendation: true,
+          code_expiration_minutes: minutes,
+          actions: [{ type: "COPY_CODE", copy_code_text: "Copy code" }],
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { sid?: string; message?: string; code?: number };
+  if (!res.ok || !data.sid) {
+    noteAccountRefusal(res.status);
+    throw new TwilioError(`twilio content ${res.status}: ${String(data.message ?? "").slice(0, 160)}`, data.code != null ? String(data.code) : null);
+  }
+  return { sid: data.sid, ...(await twilioSubmitForWhatsapp(data.sid, name, "AUTHENTICATION")) };
+}
+
+/** A58: asks WhatsApp (Meta) to approve a Content template under this name + category */
+export async function twilioSubmitForWhatsapp(sid: string, name: string, category: "AUTHENTICATION" | "UTILITY") {
+  const res = await fetch(`https://content.twilio.com/v1/Content/${encodeURIComponent(sid)}/ApprovalRequests/whatsapp`, {
+    method: "POST",
+    headers: { Authorization: basicAuth(), "Content-Type": "application/json" },
+    body: JSON.stringify({ name, category }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const data = (await res.json().catch(() => ({}))) as { status?: string; rejection_reason?: string; message?: string };
+  if (!res.ok) return { status: "not submitted", detail: `HTTP ${res.status}${data.message ? ` — ${String(data.message).slice(0, 160)}` : ""}` };
+  return { status: String(data.status ?? "received").toLowerCase(), detail: data.rejection_reason ? String(data.rejection_reason) : "" };
 }
 
 /**
