@@ -12,7 +12,7 @@ import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
 import { cancelUnsentCode, consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
 import { sendWhatsappCheckCode } from "@/server/message-delivery";
-import { TwilioError, twilioAccountBlocked, twilioHealth, twilioTemplateReady } from "@/server/twilio";
+import { TwilioError, twilioAccountBlocked, twilioHealth, twilioMessageInfo, twilioTemplateReady } from "@/server/twilio";
 
 /** Any international number (E.164 digits, 8–15), Somali numbers also without the country code. */
 export function normalizeWhatsappNumber(raw: string | null | undefined): string | null {
@@ -345,9 +345,23 @@ export async function adminWhatsappHealth() {
   } catch {
     recent = []; // A48 SQL not applied
   }
+  // A55c: the last failed sends as Twilio stored them (sender used + Twilio's error text)
+  let failures: NonNullable<Awaited<ReturnType<typeof twilioMessageInfo>>>[] = [];
+  try {
+    const ids = (await prisma.$queryRaw`
+      SELECT provider_id FROM message_log
+       WHERE channel = 'whatsapp' AND status IN ('failed', 'undelivered') AND provider_id IS NOT NULL
+         AND created_at > now() - interval '7 days'
+       ORDER BY created_at DESC LIMIT 3`) as { provider_id: string }[];
+    const got = await Promise.all(ids.map((r) => twilioMessageInfo(r.provider_id)));
+    failures = got.filter((x): x is NonNullable<typeof x> => !!x);
+  } catch {
+    failures = [];
+  }
   return {
     ...twilio,
     signup: { env: signupEnv, active: whatsappSignupOn() },
     recent,
+    failures,
   };
 }

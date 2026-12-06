@@ -154,6 +154,36 @@ export function WhatsappHealthCard() {
                 </div>
               )}
             </div>
+
+            {data.failures?.length ? (
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-muted-foreground">Last failed sends — as Twilio stored them</p>
+                <ul className="space-y-2">
+                  {data.failures.map((f) => (
+                    <li key={f.sid} className="rounded-lg border p-2.5 text-xs">
+                      <div className="font-mono text-muted-foreground">{f.sid}</div>
+                      {f.error ? (
+                        <div className="text-destructive">{f.error}</div>
+                      ) : (
+                        <div className="mt-1 grid gap-0.5">
+                          <span>
+                            <span className="text-muted-foreground">From:</span> <span className="font-mono">{f.from}</span>
+                            {" · "}
+                            <span className="text-muted-foreground">To:</span> <span className="font-mono">{f.to}</span>
+                          </span>
+                          <span>
+                            <span className="text-muted-foreground">Status:</span> {f.status}
+                            {f.error_code ? ` · error ${f.error_code}` : ""}
+                          </span>
+                          {f.error_message ? <span className="text-destructive">{f.error_message}</span> : null}
+                          {f.date ? <span className="text-muted-foreground">{f.date}</span> : null}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </>
         )}
       </CardContent>

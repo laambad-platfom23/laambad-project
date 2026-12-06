@@ -288,3 +288,25 @@ export async function twilioHealth() {
     all_ok: checks.length > 0 && checks.every((c) => c.ok !== false),
   };
 }
+
+/**
+ * A55c: one sent message as Twilio stored it (admin diagnosis of failures): status, error, the sender used.
+ * The recipient is masked; nothing else personal is returned.
+ */
+export async function twilioMessageInfo(sid: string) {
+  if (!twilioConfigured() || !/^(SM|MM)[0-9a-f]{32}$/i.test(sid)) return null;
+  const account = env("TWILIO_ACCOUNT_SID");
+  const r = await twilioGet(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(account)}/Messages/${sid}.json`, basicAuth());
+  if (r.status !== 200) return { sid, error: httpWhy(r.status, r.data) };
+  const to = String(r.data.to ?? "");
+  return {
+    sid,
+    status: String(r.data.status ?? ""),
+    error_code: r.data.error_code != null ? String(r.data.error_code) : null,
+    error_message: r.data.error_message ? String(r.data.error_message).slice(0, 300) : null,
+    from: String(r.data.from ?? ""),
+    to: to.replace(/\d(?=\d{3})/g, "•"),
+    messaging_service: r.data.messaging_service_sid ? String(r.data.messaging_service_sid) : null,
+    date: String(r.data.date_created ?? ""),
+  };
+}

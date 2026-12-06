@@ -334,6 +334,17 @@ export type WhatsappHealth = {
   all_ok: boolean;
   signup: { env: "on" | "off"; active: boolean };
   recent: { template: string; status: string; error_code: string | null; n: number; last_at: string }[];
+  failures: {
+    sid: string;
+    error?: string;
+    status?: string;
+    error_code?: string | null;
+    error_message?: string | null;
+    from?: string;
+    to?: string;
+    messaging_service?: string | null;
+    date?: string;
+  }[];
 };
 
 export const whatsappApi = {
