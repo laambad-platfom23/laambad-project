@@ -261,12 +261,21 @@ export async function twilioHealth() {
       checks.push({ ok: false, label: "Code template", detail: "WA_TPL_LOGIN_CODE is not set (HX…)" });
     } else {
       const c = await twilioGet(`https://content.twilio.com/v1/Content/${encodeURIComponent(hx)}/ApprovalRequests`, basicAuth());
-      const wa = (c.data.whatsapp ?? {}) as { status?: string; rejection_reason?: string };
+      const wa = (c.data.whatsapp ?? {}) as { status?: string; rejection_reason?: string; category?: string; name?: string };
       const st = String(wa.status ?? (c.status === 200 ? "unknown" : "")).toLowerCase();
+      // A55: language + type of the template (error 63027 = no approved template in this language for the sender)
+      const d = await twilioGet(`https://content.twilio.com/v1/Content/${encodeURIComponent(hx)}`, basicAuth());
+      const types = d.status === 200 ? Object.keys((d.data.types ?? {}) as object).join(", ") : "";
+      const info = [
+        wa.name || (d.data.friendly_name as string | undefined),
+        d.data.language ? `language ${String(d.data.language)}` : "",
+        types ? `type ${types}` : "",
+        wa.category ? `category ${String(wa.category).toLowerCase()}` : "",
+      ].filter(Boolean).join(" · ");
       checks.push({
         ok: c.status === 200 ? st === "approved" : false,
         label: "Code template (WA_TPL_LOGIN_CODE)",
-        detail: c.status === 200 ? `WhatsApp: ${st}${wa.rejection_reason ? ` — ${wa.rejection_reason}` : ""}` : httpWhy(c.status, c.data),
+        detail: c.status === 200 ? `WhatsApp: ${st}${wa.rejection_reason ? ` — ${wa.rejection_reason}` : ""}${info ? ` — ${info}` : ""}` : httpWhy(c.status, c.data),
       });
     }
   }
