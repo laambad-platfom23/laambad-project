@@ -20,20 +20,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { AtSign, Eye, EyeOff, Loader2, Lock, Mail, Phone, User, Users } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { defaultDashboardPathForUser } from "@/lib/auth-routing";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { postLoginPath } from "@/lib/post-login-path";
-import { AuthPageShell } from "@/components/auth/auth-page-shell";
+import { AuthIconField, AuthPageShell, authInput, authLabel } from "@/components/auth/auth-page-shell";
 
 const MIN_PASSWORD_LEN = 8;
-
-const authField =
-  "h-11 rounded-xl border-input bg-background text-[15px] text-foreground placeholder:text-muted-foreground/70 " +
-  "[--autofill-bg:hsl(var(--background))] focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20 focus-visible:ring-offset-0 " +
-  "focus:border-brand focus:ring-2 focus:ring-brand/20 focus:ring-offset-0";
 
 const GENDER_OPTIONS = [
   { value: "male", label: "Male" },
@@ -56,10 +51,29 @@ function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={htmlFor} className="text-sm font-semibold text-foreground">
+      <Label htmlFor={htmlFor} className={authLabel}>
         {label}
       </Label>
       {children}
+    </div>
+  );
+}
+
+/** A65: a small 3-step strength bar under the password (length + mix of letters, numbers, symbols). */
+function PasswordStrength({ value }: { value: string }) {
+  if (!value) return null;
+  const mix = [/[a-z]/, /[A-Z]/, /\d/, /[^a-zA-Z0-9]/].filter((r) => r.test(value)).length;
+  const level = value.length < MIN_PASSWORD_LEN ? 1 : value.length >= 12 && mix >= 3 ? 3 : 2;
+  const label = level === 1 ? `At least ${MIN_PASSWORD_LEN} characters` : level === 2 ? "Good password" : "Strong password";
+  const tone = level === 1 ? "bg-red-500" : level === 2 ? "bg-lb-orange" : "bg-emerald-500";
+  return (
+    <div className="flex items-center gap-3 pt-0.5" aria-live="polite">
+      <div className="flex flex-1 gap-1.5">
+        {[1, 2, 3].map((i) => (
+          <span key={i} className={cn("h-1.5 flex-1 rounded-full transition-colors", i <= level ? tone : "bg-lb-line")} />
+        ))}
+      </div>
+      <span className="shrink-0 text-xs font-medium text-lb-soft">{label}</span>
     </div>
   );
 }
@@ -157,61 +171,72 @@ export function RegisterForm() {
             <h1 className="m-0 mt-6 text-[26px] font-bold leading-8 tracking-[-0.02em] text-lb-ink">Create your account</h1>
             <p className="m-0 mt-1.5 text-sm text-lb-soft">Join Laambad and start learning practical skills today.</p>
           </CardHeader>
-          <CardContent className="p-5 sm:p-7">
+          <CardContent className="px-5 pb-7 pt-4 sm:px-9 sm:pb-9">
             {/* A17: one click, no password (the account is created with the Google e-mail, already verified) */}
-            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-2 h-12 rounded-xl" />
-            <p className="mb-4 text-center text-[11px] text-muted-foreground">
+            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="h-12 rounded-xl" />
+            <p className="mb-5 mt-2.5 text-center text-xs leading-5 text-lb-soft">
               By continuing with Google you agree to the{" "}
-              <Link href="/terms" className="underline hover:text-brand">Terms of Use</Link> and the{" "}
-              <Link href="/community-guidelines" className="underline hover:text-brand">Community Guidelines</Link>.
+              <Link href="/terms" className="font-medium text-lb-ink underline underline-offset-2 hover:text-lb-accent">Terms of Use</Link> and the{" "}
+              <Link href="/community-guidelines" className="font-medium text-lb-ink underline underline-offset-2 hover:text-lb-accent">Community Guidelines</Link>.
             </p>
-            <div className="mb-5 flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" /> or with your e-mail <span className="h-px flex-1 bg-border" />
+            <div className="mb-6 flex items-center gap-3 text-xs font-medium uppercase tracking-[0.08em] text-lb-soft">
+              <span className="h-px flex-1 bg-lb-line" /> or with your e-mail <span className="h-px flex-1 bg-lb-line" />
             </div>
             <form
               onSubmit={handleSubmit}
               className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-x-5 sm:gap-y-5"
             >
               <Field label="Full name" htmlFor="name">
-                <Input
-                  id="name"
-                  autoComplete="name"
-                  placeholder="Magacaaga oo buuxa"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  disabled={loading}
-                  className={`${authField}`}
-                />
+                <AuthIconField icon={User}>
+                  <Input
+                    id="name"
+                    autoComplete="name"
+                    placeholder="Magacaaga oo buuxa"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    disabled={loading}
+                    className={authInput}
+                  />
+                </AuthIconField>
               </Field>
               <Field label="Email" htmlFor="email">
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="Iimaylkaaga"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={loading}
-                  className={`${authField}`}
-                />
+                <AuthIconField icon={Mail}>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Iimaylkaaga"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={loading}
+                    className={authInput}
+                  />
+                </AuthIconField>
               </Field>
               <Field label="WhatsApp number" htmlFor="phone">
-                <Input
-                  id="phone"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="Lambarka WhatsApp-ka (61 234 5678)"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={loading}
-                  className={`${authField}`}
-                />
+                <AuthIconField icon={Phone}>
+                  <Input
+                    id="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="61 234 5678"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    disabled={loading}
+                    className={authInput}
+                  />
+                </AuthIconField>
               </Field>
               <Field label="Gender" htmlFor="gender">
                 <Select value={gender || undefined} onValueChange={setGender} disabled={loading}>
-                  <SelectTrigger id="gender" className={`w-full ${authField}`}>
-                    <SelectValue placeholder="Dooro" />
-                  </SelectTrigger>
+                  <AuthIconField icon={Users}>
+                    <SelectTrigger
+                      id="gender"
+                      className={cn(authInput, "w-full justify-between pr-3.5 focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-lb-soft")}
+                    >
+                      <SelectValue placeholder="Dooro" />
+                    </SelectTrigger>
+                  </AuthIconField>
                   <SelectContent>
                     {GENDER_OPTIONS.map((o) => (
                       <SelectItem key={o.value} value={o.value}>
@@ -223,23 +248,37 @@ export function RegisterForm() {
               </Field>
 
               <Field label="Username" htmlFor="username" className="sm:col-span-2">
-                <Input
-                  id="username"
-                  autoComplete="username"
-                  placeholder="Magaca isticmaalaha"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  disabled={loading}
-                  className={`${authField}`}
-                />
-                <p className="text-[11px] leading-snug text-muted-foreground sm:text-xs">
+                <AuthIconField icon={AtSign}>
+                  <Input
+                    id="username"
+                    autoComplete="username"
+                    placeholder="Magaca isticmaalaha"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={loading}
+                    className={authInput}
+                  />
+                </AuthIconField>
+                <p className="m-0 text-xs leading-snug text-lb-soft">
                   3–32 characters: letters, numbers, and <span className="font-mono">.</span>{" "}
                   <span className="font-mono">_</span> <span className="font-mono">-</span>
                 </p>
               </Field>
 
               <Field label="Password" htmlFor="password" className="sm:col-span-2">
-                <div className="relative">
+                <AuthIconField
+                  icon={Lock}
+                  end={
+                    <button
+                      type="button"
+                      className="flex h-full w-11 shrink-0 items-center justify-center text-lb-soft transition hover:text-lb-ink"
+                      onClick={() => setShowPassword(!showPassword)}
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                    </button>
+                  }
+                >
                   <Input
                     id="password"
                     type={showPassword ? "text" : "password"}
@@ -248,40 +287,31 @@ export function RegisterForm() {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}
-                    className={`pr-11 ${authField}`}
+                    className={cn(authInput, "pr-1")}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1.5 top-1/2 h-8 w-8 shrink-0 -translate-y-1/2 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
+                </AuthIconField>
+                <PasswordStrength value={password} />
               </Field>
 
-              <label className="flex items-start gap-2.5 text-sm text-muted-foreground sm:col-span-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-lb-line bg-lb-muted/50 p-3.5 text-[13.5px] leading-[21px] text-lb-soft transition hover:border-lb-orange/50 sm:col-span-2">
                 <input
                   type="checkbox"
                   checked={accepted}
                   onChange={(e) => setAccepted(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand-orange"
+                  className="mt-0.5 h-[18px] w-[18px] shrink-0 cursor-pointer rounded accent-[#FF8F00]"
                   required
                 />
                 <span>
                   I agree to the{" "}
-                  <Link href="/terms" target="_blank" className="font-semibold text-brand hover:underline">
+                  <Link href="/terms" target="_blank" className="font-semibold text-lb-accent hover:underline">
                     Terms of Use
                   </Link>{" "}
                   and the{" "}
-                  <Link href="/community-guidelines" target="_blank" className="font-semibold text-brand hover:underline">
+                  <Link href="/community-guidelines" target="_blank" className="font-semibold text-lb-accent hover:underline">
                     Community Guidelines
                   </Link>
                   , and I have read the{" "}
-                  <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">
+                  <Link href="/privacy" target="_blank" className="font-semibold text-lb-accent hover:underline">
                     Privacy Policy
                   </Link>
                   .
@@ -303,9 +333,9 @@ export function RegisterForm() {
           </CardContent>
         </Card>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
+        <p className="mt-6 text-center text-sm text-lb-soft">
           Already have an account?{" "}
-          <Link href={loginHref} className="font-semibold text-brand underline-offset-4 hover:underline">
+          <Link href={loginHref} className="font-semibold text-lb-accent underline-offset-4 hover:underline">
             Sign in
           </Link>
         </p>

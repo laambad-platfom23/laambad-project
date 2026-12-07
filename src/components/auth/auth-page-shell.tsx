@@ -67,3 +67,33 @@ export const authPrimary =
   "group h-12 w-full rounded-xl border-0 bg-lb-orange text-[15px] font-semibold !text-lb-navy shadow-lb-orange transition hover:bg-lb-orange hover:brightness-105 disabled:opacity-70";
 export const authSecondary =
   "h-12 w-full rounded-xl border border-lb-line bg-lb-card text-[14px] font-semibold text-lb-ink hover:border-lb-orange/60 hover:bg-lb-muted hover:text-lb-ink";
+
+/**
+ * A65: an auth field with a leading icon and a thin divider (same look as the sign-in form). Pass the input (or a
+ * select trigger) styled with `authInput` as the child; `end` adds a trailing button such as show / hide password.
+ */
+export function AuthIconField({
+  icon: Icon,
+  end,
+  children,
+  className,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>;
+  end?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn(authField, className)}>
+      <span className="flex h-full w-11 shrink-0 items-center justify-center text-lb-soft">
+        <Icon className="h-[18px] w-[18px]" strokeWidth={2.1} aria-hidden />
+      </span>
+      <span className="h-5 w-px shrink-0 bg-lb-line" aria-hidden />
+      {children}
+      {end}
+    </div>
+  );
+}
+
+/** Field label above an auth input. */
+export const authLabel = "text-[13.5px] font-semibold text-lb-ink";
