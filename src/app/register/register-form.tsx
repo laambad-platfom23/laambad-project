@@ -191,7 +191,7 @@ export function RegisterForm() {
                   <Input
                     id="name"
                     autoComplete="name"
-                    placeholder="Magacaaga oo buuxa"
+                    placeholder="Your full name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     disabled={loading}
@@ -205,7 +205,7 @@ export function RegisterForm() {
                     id="email"
                     type="email"
                     autoComplete="email"
-                    placeholder="Iimaylkaaga"
+                    placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={loading}
@@ -234,7 +234,7 @@ export function RegisterForm() {
                       id="gender"
                       className={cn(authInput, "w-full justify-between pr-3.5 focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-lb-soft")}
                     >
-                      <SelectValue placeholder="Dooro" />
+                      <SelectValue placeholder="Select" />
                     </SelectTrigger>
                   </AuthIconField>
                   <SelectContent>
@@ -252,7 +252,7 @@ export function RegisterForm() {
                   <Input
                     id="username"
                     autoComplete="username"
-                    placeholder="Magaca isticmaalaha"
+                    placeholder="Choose a username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     disabled={loading}
@@ -283,7 +283,7 @@ export function RegisterForm() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder={`Ugu yaraan ${MIN_PASSWORD_LEN} xaraf`}
+                    placeholder={`At least ${MIN_PASSWORD_LEN} characters`}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}

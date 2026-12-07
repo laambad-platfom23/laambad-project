@@ -1,28 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Award, Flag, Layers, Play } from "lucide-react";
+import type { Course } from "@/types";
+import { coursesApi } from "@/services/api/courses";
 import { learningPathsApi, type LearningPath } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
-import { categoryIcon } from "@/lib/category-display";
+import { NON_SUBJECT_SLUGS, categoryIcon, shortCategoryLabel } from "@/lib/category-display";
 import { Container, Eyebrow, LbButton, Reveal } from "./lb-ui";
 
 /*
- * A64 — "Learn step by step" (the learning-path branch diagram of the old home page, in the Laambad brand):
- * Start here → one branch per learning path → first course → last course → Certificate. The lines grow while the
- * section scrolls into view; the chips filter one path and the button opens it. A65: only the real published paths
- * (up to 4; the section hides when there are none) — every step links to its course. Phones/tablets get a vertical list.
+ * A64/A66 — "Learn step by step" (the learning-path branch diagram, in the Laambad brand): always 3 routes × 3 real
+ * courses = 9 courses, between "Start here" and "Certificate". A route is a published learning path with 3+ courses
+ * (its first 3 courses, in order) or, to fill the 3 rows, a course category with its 3 most popular courses (beginner
+ * first). Every course opens its page; the chips filter one route and the button opens it (path page / category).
+ * The lines grow while the section scrolls into view. Phones/tablets get the same routes as a vertical list.
  */
 
+const ROWS = 3;
+const STEPS = 3;
 const VB_W = 1200;
-const X = { start: 100, branch: 350, a: 612, b: 868, end: 1102 };
-/** Diagram height follows the number of paths (1 path = one straight line, no empty space). */
-const HEIGHT: Record<number, number> = { 1: 190, 2: 330, 3: 500, 4: 600 };
-const rowYs = (n: number, h: number) => Array.from({ length: n }, (_, i) => ((i + 0.5) * h) / n);
-const MAX_ROWS = 4;
+const VB_H = 500;
+const MID = VB_H / 2;
+const X = { start: 92, s1: 322, s2: 600, s3: 878, end: 1108 };
+const YS = [83, 250, 417];
 
 /** Brand colours on the navy card (no gradients) */
 const NODE_BG = "#132B4D";
@@ -36,56 +40,84 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
 };
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(2)}%`;
-
-type Row = {
-  id: string;
-  title: string;
-  sub: string;
-  icon: ReactNode;
-  href: string | null;
-  a: Step;
-  b: Step;
-};
-type Step = { title: string; sub: string; href: string | null };
-
 const ic = "h-[17px] w-[17px]";
 
-/** The icon of the subject the path is about (same icons as the course categories). */
-function PathIcon({ title }: { title: string }) {
-  const Icon = categoryIcon(title);
+type Step = { id: string; title: string; sub: string; href: string };
+type Row = { id: string; label: string; kind: "path" | "category"; icon: ReactNode; href: string; steps: Step[] };
+
+const LEVEL_RANK: Record<string, number> = { beginner: 0, intermediate: 1, advanced: 2 };
+const levelRank = (l?: string | null) => LEVEL_RANK[(l ?? "").toLowerCase()] ?? 1;
+/** "beginner" → "Beginner"; "all_levels" and unknown values → nothing */
+const levelLabel = (l?: string | null) => {
+  const k = (l ?? "").toLowerCase();
+  return k in LEVEL_RANK ? k[0].toUpperCase() + k.slice(1) : "";
+};
+const courseHref = (slug: string) => `/courses/${encodeURIComponent(slug)}`;
+
+function RowIcon({ name }: { name: string }) {
+  const Icon = categoryIcon(name);
   return <Icon className={ic} />;
 }
 
-function pathRow(p: LearningPath): Row {
-  const cs = [...(p.courses ?? [])].sort((a, b) => a.sort_order - b.sort_order);
-  const first = cs[0];
-  const last = cs.length > 1 ? cs[cs.length - 1] : null;
-  const count = p.course_count || cs.length;
+function pathRow(p: LearningPath): Row | null {
+  const cs = [...(p.courses ?? [])].sort((a, b) => a.sort_order - b.sort_order).slice(0, STEPS);
+  if (cs.length < STEPS) return null;
   return {
-    id: p.id,
-    title: p.title,
-    sub: `${count} ${count === 1 ? "course" : "courses"}`,
-    icon: <PathIcon title={p.title} />,
+    id: `path-${p.id}`,
+    label: p.title,
+    kind: "path",
+    icon: <RowIcon name={p.title} />,
     href: `/learning-paths/${encodeURIComponent(p.slug)}`,
-    a: first
-      ? { title: first.title, sub: cs.length > 1 ? "Course 1 · start" : "The course", href: `/courses/${encodeURIComponent(first.slug)}` }
-      : { title: "First course", sub: "Coming soon", href: null },
-    b: last
-      ? { title: last.title, sub: `Course ${cs.length} · finish`, href: `/courses/${encodeURIComponent(last.slug)}` }
-      : { title: "Finish the path", sub: "Earn the certificate", href: null },
+    steps: cs.map((c, k) => ({
+      id: c.id,
+      title: c.title,
+      sub: k === 0 ? shortCategoryLabel(p.title, 22) : `Step ${k + 1}${levelLabel(c.level) ? ` · ${levelLabel(c.level)}` : ""}`,
+      href: courseHref(c.slug),
+    })),
   };
 }
 
-/** A pill on the diagram (start / step / certificate). */
-function Pill({ big, icon, title, sub, branch }: { big?: boolean; icon: ReactNode; title: string; sub: string; branch?: boolean }) {
+/** Categories with 3+ popular courses → one route each (beginner → advanced, then by popularity). */
+function categoryRows(courses: Course[], skip: Set<string>): Row[] {
+  const groups = new Map<string, { name: string; slug: string; list: Course[] }>();
+  for (const c of courses) {
+    const cat = c.category;
+    if (!cat?.id || skip.has(c.id) || NON_SUBJECT_SLUGS.has(cat.slug)) continue;
+    const g = groups.get(cat.id) ?? { name: cat.name, slug: cat.slug, list: [] };
+    g.list.push(c);
+    groups.set(cat.id, g);
+  }
+  return [...groups.entries()]
+    .filter(([, g]) => g.list.length >= STEPS)
+    .sort((a, b) => b[1].list.length - a[1].list.length)
+    .map(([id, g]) => {
+      const picked = g.list.slice(0, STEPS).sort((a, b) => levelRank(a.level) - levelRank(b.level));
+      return {
+        id: `cat-${id}`,
+        label: g.name,
+        kind: "category" as const,
+        icon: <RowIcon name={g.name} />,
+        href: `/courses?category=${encodeURIComponent(g.slug)}`,
+        steps: picked.map((c, k) => ({
+          id: c.id,
+          title: c.title,
+          sub: k === 0 ? shortCategoryLabel(g.name, 22) : `Step ${k + 1}${c.instructor_name ? ` · ${c.instructor_name}` : ""}`,
+          href: courseHref(c.slug),
+        })),
+      };
+    });
+}
+
+/** A pill on the diagram (start / course / certificate). */
+function Pill({ big, icon, title, sub, first }: { big?: boolean; icon: ReactNode; title: string; sub: string; first?: boolean }) {
   return (
     <div
       className={cn(
         "flex items-center gap-3 whitespace-nowrap rounded-full border transition-colors",
-        big ? "max-w-[230px]" : "max-w-[200px]",
+        big ? "max-w-[230px]" : "max-w-[184px] xl:max-w-[200px]",
         big
           ? "border-lb-orange bg-lb-orange py-3 pl-3 pr-[18px] shadow-[0_14px_30px_-12px_rgba(255,143,0,0.6)]"
-          : branch
+          : first
             ? "border-lb-orange/80 py-2.5 pl-2.5 pr-4"
             : "border-white/10 py-2.5 pl-2.5 pr-4",
       )}
@@ -108,31 +140,15 @@ function Pill({ big, icon, title, sub, branch }: { big?: boolean; icon: ReactNod
   );
 }
 
-function Node({
-  x,
-  y,
-  h,
-  v,
-  dim,
-  href,
-  children,
-}: {
-  x: number;
-  y: number;
-  h: number;
-  v: number;
-  dim?: boolean;
-  href?: string | null;
-  children: ReactNode;
-}) {
+function Node({ x, y, v, dim, href, children }: { x: number; y: number; v: number; dim?: boolean; href?: string; children: ReactNode }) {
   const style: CSSProperties = {
     left: pct(x, VB_W),
-    top: pct(y, h),
+    top: pct(y, VB_H),
     transform: `translate(-50%, -50%) scale(${(0.6 + 0.4 * v).toFixed(3)})`,
     opacity: v * (dim ? 0.3 : 1),
   };
   return (
-    <div className="absolute transition-[opacity,transform] duration-[400ms]" style={style}>
+    <div className="absolute z-[2] transition-[opacity,transform] duration-[400ms]" style={style}>
       {href ? (
         <Link
           href={href}
@@ -147,58 +163,41 @@ function Node({
   );
 }
 
-/** Phones / tablets: the same route as a vertical list. */
-function RouteList({ rows, track, onPick }: { rows: Row[]; track: number; onPick: (i: number) => void }) {
-  const shown = rows.map((r, i) => ({ r, i })).filter(({ i }) => track === -1 || track === i);
+const stepIcon = (k: number, cls: string) => (k === 0 ? null : k === STEPS - 1 ? <Flag className={cls} /> : <Layers className={cls} />);
+
+/** Phones / tablets: the same routes as a vertical list. */
+function RouteList({ rows, track }: { rows: Row[]; track: number }) {
+  const shown = rows.filter((_, i) => track === -1 || track === i);
   return (
     <div className="flex flex-col gap-3">
       <div className="self-start">
-        <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your path" />
+        <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your route" />
       </div>
       <div className="ml-[34px] flex flex-col gap-3 border-l-2 border-dashed border-lb-orange/50 pl-5">
-        {shown.map(({ r, i }) => (
+        {shown.map((r) => (
           <div key={r.id} className="rounded-2xl border border-white/10 p-4" style={{ backgroundColor: NODE_BG }}>
-            <button type="button" onClick={() => onPick(track === i ? -1 : i)} aria-pressed={track === i} className="flex w-full items-center gap-3 text-left">
+            <Link href={r.href} className="group flex w-full items-center gap-3 text-left">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lb-orange/[0.16] text-lb-orange">{r.icon}</span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-bold text-white">{r.title}</span>
-                <span className="truncate text-xs text-white/60">{r.sub}</span>
+                <span className="truncate text-[15px] font-bold text-white group-hover:text-lb-orange">{r.label}</span>
+                <span className="truncate text-xs text-white/60">{r.kind === "path" ? "Learning path" : "Category"} · 3 courses in order</span>
               </span>
-            </button>
+              <ArrowRight className="h-4 w-4 shrink-0 text-white/40 group-hover:text-lb-orange" aria-hidden />
+            </Link>
             <ol className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
-              {[
-                { icon: <Layers className="h-4 w-4" />, ...r.a },
-                { icon: <Flag className="h-4 w-4" />, ...r.b },
-              ].map((st, k) => {
-                const body = (
-                  <>
+              {r.steps.map((st, k) => (
+                <li key={st.id}>
+                  <Link href={st.href} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5 transition-colors hover:bg-white/[0.08]">
                     <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lb-orange text-[13px] font-bold text-lb-navy">{k + 1}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-semibold text-white">{st.title}</span>
                       <span className="truncate text-xs text-white/60">{st.sub}</span>
                     </span>
-                    <span className="text-lb-orange">{st.icon}</span>
-                  </>
-                );
-                const cls = "flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5";
-                return (
-                  <li key={k}>
-                    {st.href ? (
-                      <Link href={st.href} className={cn(cls, "transition-colors hover:bg-white/[0.08]")}>
-                        {body}
-                      </Link>
-                    ) : (
-                      <div className={cls}>{body}</div>
-                    )}
-                  </li>
-                );
-              })}
+                    <span className="text-lb-orange">{stepIcon(k, "h-4 w-4")}</span>
+                  </Link>
+                </li>
+              ))}
             </ol>
-            {r.href ? (
-              <Link href={r.href} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-lb-orange hover:underline">
-                Open this path <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            ) : null}
           </div>
         ))}
       </div>
@@ -216,8 +215,19 @@ export function LbLearningPaths() {
     queryFn: () => learningPathsApi.list().then((r) => r.data.filter((p) => p.status === "published")),
     staleTime: 5 * 60_000,
   });
-  const rows = (paths.data ?? []).slice(0, MAX_ROWS).map(pathRow);
-  const more = Math.max(0, (paths.data?.length ?? 0) - rows.length);
+  const courses = useQuery({
+    queryKey: ["public-courses", "home-routes"],
+    queryFn: () => coursesApi.publicList(1, 100, "popular").then((r) => r.data.data),
+    staleTime: 5 * 60_000,
+  });
+
+  const rows = useMemo(() => {
+    const fromPaths = (paths.data ?? []).map(pathRow).filter((r): r is Row => !!r).slice(0, ROWS);
+    const used = new Set(fromPaths.flatMap((r) => r.steps.map((s) => s.id)));
+    const fill = categoryRows(courses.data ?? [], used);
+    return [...fromPaths, ...fill].slice(0, ROWS);
+  }, [paths.data, courses.data]);
+
   const boxRef = useRef<HTMLDivElement>(null);
   const [L, setL] = useState(0);
   const [track, setTrack] = useState<number>(-1);
@@ -254,17 +264,22 @@ export function LbLearningPaths() {
     if (track >= rows.length) setTrack(-1);
   }, [rows.length, track]);
 
-  // only real, published learning paths — nothing to show yet: no section
+  // only real courses — nothing to show yet: no section
   if (!rows.length) return null;
 
-  const VB_H = HEIGHT[rows.length] ?? 500;
-  const MID = VB_H / 2;
-  const ys = rowYs(rows.length, VB_H);
+  // rows are centred on the middle line when there are fewer than 3
+  const ys = rows.length === ROWS ? YS : rows.length === 2 ? [167, 333] : [MID];
   const seg = (a: number, b: number) => clamp01((L - a) / (b - a));
   const sg = [seg(0, 0.25), seg(0.25, 0.5), seg(0.5, 0.72), seg(0.72, 0.92)];
   const dim = (i: number) => track !== -1 && track !== i;
-  const legs = (y: number) => [curve(X.start, MID, X.branch, y), curve(X.branch, y, X.a, y), curve(X.a, y, X.b, y), curve(X.b, y, X.end, MID)];
+  const legs = (y: number) => [curve(X.start, MID, X.s1, y), curve(X.s1, y, X.s2, y), curve(X.s2, y, X.s3, y), curve(X.s3, y, X.end, MID)];
   const picked = track >= 0 ? rows[track] : null;
+  const stepX = [X.s1, X.s2, X.s3];
+  const stepAt = [
+    [0.2, 0.3],
+    [0.45, 0.55],
+    [0.67, 0.77],
+  ];
 
   return (
     <section id="learning-paths" className="scroll-mt-24 py-14 sm:py-16 lg:py-20">
@@ -277,12 +292,12 @@ export function LbLearningPaths() {
                 Learn step by step — <span className="text-lb-orange">grow your skill</span>
               </h2>
               <p className="m-0 text-base leading-[26px] text-white/70 sm:text-[17px]">
-                Courses in the right order, from your first lesson to a real, job-ready skill. Pick a path to see its route — every step opens its course.
+                Courses in the right order, from your first lesson to a real, job-ready skill. Pick a route — every step opens its course.
               </p>
             </div>
             {rows.length > 1 ? (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a path">
-                {[{ id: "all", title: "All paths" }, ...rows].map((r, j) => {
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a route">
+                {[{ id: "all", label: "All routes" }, ...rows].map((r, j) => {
                   const i = j - 1;
                   const on = track === i;
                   return (
@@ -296,7 +311,7 @@ export function LbLearningPaths() {
                         on ? "border-lb-orange bg-lb-orange text-lb-navy" : "border-white/20 bg-transparent text-white hover:border-white/40 hover:bg-white/10",
                       )}
                     >
-                      {r.title}
+                      {r.label}
                     </button>
                   );
                 })}
@@ -304,7 +319,7 @@ export function LbLearningPaths() {
             ) : null}
           </Reveal>
 
-          {/* desktop: the branch diagram */}
+          {/* desktop: the branch diagram, 3 routes × 3 courses */}
           <div className="relative hidden lg:block">
             <div className="relative" style={{ aspectRatio: `${VB_W} / ${VB_H}` }}>
               <svg aria-hidden viewBox={`0 0 ${VB_W} ${VB_H}`} fill="none" className="absolute inset-0 h-full w-full">
@@ -345,35 +360,17 @@ export function LbLearningPaths() {
                   : null}
               </svg>
 
-              <Node x={X.start} y={MID} h={VB_H} v={Math.min(1, L / 0.06)}>
-                <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your path" />
+              <Node x={X.start} y={MID} v={Math.min(1, L / 0.06)}>
+                <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your route" />
               </Node>
-              {rows.map((r, i) => (
-                <div key={r.id}>
-                  <button
-                    type="button"
-                    onClick={() => setTrack(track === i ? -1 : i)}
-                    aria-pressed={track === i}
-                    aria-label={`Show the ${r.title} path`}
-                    className="absolute z-[2] block rounded-full transition-[opacity,transform] duration-[400ms] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange"
-                    style={{
-                      left: pct(X.branch, VB_W),
-                      top: pct(ys[i], VB_H),
-                      transform: `translate(-50%, -50%) scale(${(0.6 + 0.4 * seg(0.2, 0.3)).toFixed(3)})`,
-                      opacity: seg(0.2, 0.3) * (dim(i) ? 0.3 : 1),
-                    }}
-                  >
-                    <Pill branch icon={r.icon} title={r.title} sub={r.sub} />
-                  </button>
-                  <Node x={X.a} y={ys[i]} h={VB_H} v={seg(0.45, 0.55)} dim={dim(i)} href={r.a.href}>
-                    <Pill icon={<Layers className={ic} />} title={r.a.title} sub={r.a.sub} />
+              {rows.map((r, i) =>
+                r.steps.map((st, k) => (
+                  <Node key={`${r.id}-${st.id}`} x={stepX[k]} y={ys[i]} v={seg(stepAt[k][0], stepAt[k][1])} dim={dim(i)} href={st.href}>
+                    <Pill first={k === 0} icon={k === 0 ? r.icon : stepIcon(k, ic)} title={st.title} sub={st.sub} />
                   </Node>
-                  <Node x={X.b} y={ys[i]} h={VB_H} v={seg(0.67, 0.77)} dim={dim(i)} href={r.b.href}>
-                    <Pill icon={<Flag className={ic} />} title={r.b.title} sub={r.b.sub} />
-                  </Node>
-                </div>
-              ))}
-              <Node x={X.end} y={MID} h={VB_H} v={seg(0.88, 1)}>
+                )),
+              )}
+              <Node x={X.end} y={MID} v={seg(0.88, 1)}>
                 <Pill big icon={<Award className="h-5 w-5" />} title="Certificate" sub="Job-ready skill" />
               </Node>
             </div>
@@ -381,12 +378,12 @@ export function LbLearningPaths() {
 
           {/* phones / tablets: a vertical route */}
           <div className="lg:hidden">
-            <RouteList rows={rows} track={track} onPick={setTrack} />
+            <RouteList rows={rows} track={track} />
           </div>
 
           <div className="mt-6 flex justify-center border-t border-white/10 pt-7">
             <LbButton href={picked?.href ?? "/learning-paths"} className="max-w-full truncate px-6">
-              {picked?.href ? `Open ${picked.title}` : more ? `Explore all ${rows.length + more} learning paths` : "Explore all learning paths"}
+              {picked ? `Open ${picked.label}` : "Explore all learning paths"}
             </LbButton>
           </div>
         </div>

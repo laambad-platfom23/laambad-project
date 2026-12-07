@@ -21,7 +21,7 @@ import {
 import type { PublicCourseCategory } from "@/types";
 
 /** "Meta" categories that group courses but are not a subject area (kept in the catalog filter only). */
-const NON_SUBJECT_SLUGS = new Set(["new-courses"]);
+export const NON_SUBJECT_SLUGS = new Set(["new-courses"]);
 
 /** Subject categories for marketing sections (hero, pillars, footer), most courses first. */
 export function subjectCategories(cats: PublicCourseCategory[] | undefined, limit?: number) {
