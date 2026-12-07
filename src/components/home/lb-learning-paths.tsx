@@ -109,12 +109,12 @@ function categoryRows(courses: Course[], skip: Set<string>): Row[] {
 }
 
 /** A pill on the diagram (start / course / certificate). */
-function Pill({ big, icon, title, sub, first }: { big?: boolean; icon: ReactNode; title: string; sub: string; first?: boolean }) {
+function Pill({ big, icon, title, sub, first, wide }: { big?: boolean; icon: ReactNode; title: string; sub: string; first?: boolean; wide?: boolean }) {
   return (
     <div
       className={cn(
         "flex items-center gap-3 whitespace-nowrap rounded-full border transition-colors",
-        big ? "max-w-[230px]" : "max-w-[184px] xl:max-w-[200px]",
+        big ? "max-w-[230px]" : wide ? "w-[min(260px,72vw)]" : "max-w-[184px] xl:max-w-[200px]",
         big
           ? "border-lb-orange bg-lb-orange py-3 pl-3 pr-[18px] shadow-[0_14px_30px_-12px_rgba(255,143,0,0.6)]"
           : first
@@ -165,45 +165,86 @@ function Node({ x, y, v, dim, href, children }: { x: number; y: number; v: numbe
 
 const stepIcon = (k: number, cls: string) => (k === 0 ? null : k === STEPS - 1 ? <Flag className={cls} /> : <Layers className={cls} />);
 
-/** Phones / tablets: the same routes as a vertical list. */
-function RouteList({ rows, track }: { rows: Row[]; track: number }) {
-  const shown = rows.filter((_, i) => track === -1 || track === i);
+/*
+ * Phones / tablets (A67): the same flow as the desktop diagram, top to bottom — Start here → the 3 courses of the chosen
+ * route (zig-zag, joined by curved orange lines with the running light) → Certificate.
+ */
+const M_ROW = 92;
+const M_XS = [50, 40, 60, 40, 50];
+
+function MobileFlow({ row, sg, L }: { row: Row; sg: number[]; L: number }) {
+  const H = M_ROW * 5;
+  const ys = M_XS.map((_, i) => M_ROW / 2 + i * M_ROW);
+  const legs = M_XS.slice(0, -1).map((x, i) => {
+    const y1 = ys[i];
+    const y2 = ys[i + 1];
+    const my = (y1 + y2) / 2;
+    return `M${x} ${y1} C${x} ${my}, ${M_XS[i + 1]} ${my}, ${M_XS[i + 1]} ${y2}`;
+  });
+  const nodes: { key: string; x: number; y: number; href?: string; pill: ReactNode }[] = [
+    { key: "start", x: M_XS[0], y: ys[0], pill: <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your route" /> },
+    ...row.steps.map((st, k) => ({
+      key: st.id,
+      x: M_XS[k + 1],
+      y: ys[k + 1],
+      href: st.href,
+      pill: <Pill wide first={k === 0} icon={k === 0 ? row.icon : stepIcon(k, ic)} title={st.title} sub={st.sub} />,
+    })),
+    { key: "end", x: M_XS[4], y: ys[4], pill: <Pill big icon={<Award className="h-5 w-5" />} title="Certificate" sub="Job-ready skill" /> },
+  ];
   return (
-    <div className="flex flex-col gap-3">
-      <div className="self-start">
-        <Pill big icon={<Play className="ml-0.5 h-5 w-5 fill-current" />} title="Start here" sub="Pick your route" />
-      </div>
-      <div className="ml-[34px] flex flex-col gap-3 border-l-2 border-dashed border-lb-orange/50 pl-5">
-        {shown.map((r) => (
-          <div key={r.id} className="rounded-2xl border border-white/10 p-4" style={{ backgroundColor: NODE_BG }}>
-            <Link href={r.href} className="group flex w-full items-center gap-3 text-left">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lb-orange/[0.16] text-lb-orange">{r.icon}</span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[15px] font-bold text-white group-hover:text-lb-orange">{r.label}</span>
-                <span className="truncate text-xs text-white/60">{r.kind === "path" ? "Learning path" : "Category"} · 3 courses in order</span>
-              </span>
-              <ArrowRight className="h-4 w-4 shrink-0 text-white/40 group-hover:text-lb-orange" aria-hidden />
-            </Link>
-            <ol className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
-              {r.steps.map((st, k) => (
-                <li key={st.id}>
-                  <Link href={st.href} className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5 transition-colors hover:bg-white/[0.08]">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lb-orange text-[13px] font-bold text-lb-navy">{k + 1}</span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-semibold text-white">{st.title}</span>
-                      <span className="truncate text-xs text-white/60">{st.sub}</span>
-                    </span>
-                    <span className="text-lb-orange">{stepIcon(k, "h-4 w-4")}</span>
-                  </Link>
-                </li>
-              ))}
-            </ol>
-          </div>
+    <div className="relative mx-auto w-full max-w-[420px]" style={{ height: H }}>
+      <svg aria-hidden viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" fill="none" className="absolute inset-0 h-full w-full">
+        {legs.map((d, k) => (
+          <path key={`bg-${k}`} d={d} stroke={LINE_IDLE} strokeWidth={2} vectorEffect="non-scaling-stroke" />
         ))}
-      </div>
-      <div className="self-start">
-        <Pill big icon={<Award className="h-5 w-5" />} title="Certificate" sub="Job-ready skill" />
-      </div>
+        {legs.map((d, k) => (
+          <path
+            key={`on-${k}`}
+            d={d}
+            pathLength={100}
+            stroke={LINE_ON}
+            strokeWidth={3}
+            strokeLinecap="round"
+            strokeDasharray={100}
+            strokeDashoffset={(100 - 100 * sg[k]).toFixed(1)}
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+        {L > 0.95
+          ? legs.map((d, k) => (
+              <path
+                key={`pulse-${k}`}
+                d={d}
+                pathLength={100}
+                stroke={LINE_PULSE}
+                strokeWidth={3}
+                strokeLinecap="round"
+                strokeDasharray="6 94"
+                vectorEffect="non-scaling-stroke"
+                className="lb-path-pulse"
+                style={{ animationDelay: `${k * 0.35}s` }}
+              />
+            ))
+          : null}
+      </svg>
+      {nodes.map((n) => {
+        const style: CSSProperties = { left: `${n.x}%`, top: n.y, transform: "translate(-50%, -50%)" };
+        return n.href ? (
+          <Link
+            key={n.key}
+            href={n.href}
+            className="absolute z-[2] block rounded-full transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange"
+            style={style}
+          >
+            {n.pill}
+          </Link>
+        ) : (
+          <div key={n.key} className="absolute z-[2]" style={style}>
+            {n.pill}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -274,6 +315,8 @@ export function LbLearningPaths() {
   const dim = (i: number) => track !== -1 && track !== i;
   const legs = (y: number) => [curve(X.start, MID, X.s1, y), curve(X.s1, y, X.s2, y), curve(X.s2, y, X.s3, y), curve(X.s3, y, X.end, MID)];
   const picked = track >= 0 ? rows[track] : null;
+  /** phones show one route at a time (the first until one is picked) */
+  const mIdx = track >= 0 && track < rows.length ? track : 0;
   const stepX = [X.s1, X.s2, X.s3];
   const stepAt = [
     [0.2, 0.3],
@@ -296,7 +339,7 @@ export function LbLearningPaths() {
               </p>
             </div>
             {rows.length > 1 ? (
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a route">
+              <div className="hidden flex-wrap gap-2 lg:flex" role="group" aria-label="Choose a route">
                 {[{ id: "all", label: "All routes" }, ...rows].map((r, j) => {
                   const i = j - 1;
                   const on = track === i;
@@ -378,13 +421,43 @@ export function LbLearningPaths() {
 
           {/* phones / tablets: a vertical route */}
           <div className="lg:hidden">
-            <RouteList rows={rows} track={track} />
+            {rows.length > 1 ? (
+              <div className="lb-no-scrollbar -mx-5 mb-5 flex gap-2 overflow-x-auto px-5 sm:-mx-9 sm:px-9" role="group" aria-label="Choose a route">
+                {rows.map((r, i) => {
+                  const on = mIdx === i;
+                  return (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => setTrack(i)}
+                      className={cn(
+                        "inline-flex max-w-[230px] shrink-0 items-center gap-2 truncate rounded-full border py-2 pl-2 pr-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange",
+                        on ? "border-lb-orange bg-lb-orange text-lb-navy" : "border-white/20 text-white hover:bg-white/10",
+                      )}
+                    >
+                      <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-lb-navy text-lb-orange" : "bg-white/10 text-white")}>{i + 1}</span>
+                      <span className="truncate">{r.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+            <MobileFlow row={rows[mIdx]} sg={sg} L={L} />
           </div>
 
-          <div className="mt-6 flex justify-center border-t border-white/10 pt-7">
+          <div className="mt-6 hidden justify-center border-t border-white/10 pt-7 lg:flex">
             <LbButton href={picked?.href ?? "/learning-paths"} className="max-w-full truncate px-6">
-              {picked ? `Open ${picked.label}` : "Explore all learning paths"}
+              <span className="min-w-0 truncate">{picked ? `Open ${picked.label}` : "Explore all learning paths"}</span>
             </LbButton>
+          </div>
+          <div className="mt-4 flex flex-col items-stretch gap-2.5 border-t border-white/10 pt-6 sm:items-center lg:hidden">
+            <LbButton href={rows[mIdx].href} className="max-w-full truncate px-6">
+              <span className="min-w-0 truncate">{`Open ${rows[mIdx].label}`}</span>
+            </LbButton>
+            <Link href="/learning-paths" className="text-center text-sm font-semibold text-white/70 hover:text-lb-orange">
+              All learning paths
+            </Link>
           </div>
         </div>
       </Container>

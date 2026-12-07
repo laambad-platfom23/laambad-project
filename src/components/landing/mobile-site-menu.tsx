@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -8,18 +8,22 @@ import {
   Award,
   Bell,
   BookMarked,
-  FileQuestion,
   BookOpen,
   ChevronRight,
+  FileQuestion,
   GraduationCap,
+  HelpCircle,
+  Home,
   Layers,
-  LogIn,
+  LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  Route,
   ShoppingCart,
   Sun,
-  UserPlus,
+  Trophy,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -32,29 +36,99 @@ import { useCartStore } from "@/store/cart-store";
 import { defaultDashboardPathForUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getInitials } from "@/lib/utils";
 
-/** The website's main pages (learning paths are reached from the home page and the footer, not from the menu). */
-const LINKS = [
-  { href: "/courses", label: "Courses", text: "All courses by category", icon: BookOpen },
-  { href: "/diplomas", label: "Diplomas", text: "Several courses, one price", icon: Layers },
-  { href: "/books", label: "E-Books", text: "Read and listen online", icon: BookMarked },
-  { href: "/exam-prep", label: "Exam prep", text: "Practice exams with answers", icon: FileQuestion },
+type Item = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; count?: number };
+
+/** The website's main pages */
+const EXPLORE: Item[] = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/diplomas", label: "Diplomas", icon: Layers },
+  { href: "/learning-paths", label: "Learning paths", icon: Route },
+  { href: "/books", label: "E-Books", icon: BookMarked },
+  { href: "/exam-prep", label: "Exam prep", icon: FileQuestion },
 ];
 
+const MORE: Item[] = [
+  { href: "/instructors", label: "Instructors", icon: Users },
+  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
+  { href: "/faq", label: "Help center", icon: HelpCircle },
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <nav aria-label={title}>
+      <p className="m-0 mb-1 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-lb-soft">{title}</p>
+      <ul className="m-0 list-none space-y-0.5 p-0">{children}</ul>
+    </nav>
+  );
+}
+
+function Row({ item, active, onClick }: { item: Item; active: boolean; onClick: () => void }) {
+  const Icon = item.icon;
+  return (
+    <li>
+      <Link
+        href={item.href}
+        onClick={onClick}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          "group flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
+          active ? "bg-lb-orange/[0.12] text-lb-ink" : "text-lb-ink hover:bg-lb-muted",
+        )}
+      >
+        <Icon className={cn("h-[18px] w-[18px] shrink-0", active ? "text-lb-orange" : "text-lb-soft group-hover:text-lb-ink")} />
+        <span className="flex-1 truncate">{item.label}</span>
+        {item.count ? (
+          <span className="min-w-[20px] rounded-full bg-lb-orange px-1.5 text-center text-[11px] font-bold leading-5 text-lb-navy">{item.count}</span>
+        ) : active ? (
+          <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
+        ) : (
+          <ChevronRight className="h-4 w-4 text-lb-soft/60" aria-hidden />
+        )}
+      </Link>
+    </li>
+  );
+}
+
+/** Light / dark as a small two-button switch */
+function ThemeSwitch() {
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const dark = mounted && resolvedTheme === "dark";
+  const opt = (on: boolean) =>
+    cn("flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition-colors", on ? "bg-lb-card text-lb-ink shadow-sm" : "text-lb-soft hover:text-lb-ink");
+  return (
+    <div className="flex items-center justify-between gap-3 px-3">
+      <span className="text-sm font-medium text-lb-ink">Appearance</span>
+      <div className="flex w-[168px] rounded-xl bg-lb-muted p-1" role="radiogroup" aria-label="Theme">
+        <button type="button" role="radio" aria-checked={!dark} onClick={() => setTheme("light")} className={opt(!dark)}>
+          <Sun className="h-3.5 w-3.5" /> Light
+        </button>
+        <button type="button" role="radio" aria-checked={dark} onClick={() => setTheme("dark")} className={opt(dark)}>
+          <Moon className="h-3.5 w-3.5" /> Dark
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
- * The phone menu of the website. The important actions come first and are buttons (sign in / sign up /
- * Google, or my dashboard), then quick links, then the website pages; no form to fill inside the menu.
+ * The phone menu of the website (A67 redesign): logo on top, the pages as clean rows in sections (Explore, My
+ * account, More), appearance switch, and the account actions pinned at the bottom (sign in / sign up / Google, or the
+ * signed-in user with "Continue learning" and log out).
  */
 export function MobileSiteMenu({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { theme, setTheme } = useTheme();
   const user = useAuthStore((s) => s.user);
   const logoutStore = useAuthStore((s) => s.logout);
   const cartCount = useCartStore((s) => s.items.length);
   const close = () => setOpen(false);
   const staff = !!user && isStaffUser(user);
   const home = user ? defaultDashboardPathForUser(user) : "/dashboard";
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   const signOut = async () => {
     try {
@@ -68,8 +142,9 @@ export function MobileSiteMenu({ className }: { className?: string }) {
     router.push("/");
   };
 
-  const quick = user
+  const account: Item[] = user
     ? [
+        { href: home, label: staff ? "Dashboard" : "My dashboard", icon: LayoutDashboard },
         ...(staff
           ? [{ href: "/dashboard/courses", label: "My courses", icon: BookOpen }]
           : [
@@ -79,7 +154,9 @@ export function MobileSiteMenu({ className }: { className?: string }) {
         { href: "/dashboard/notifications", label: "Notifications", icon: Bell },
         { href: "/cart", label: "Cart", icon: ShoppingCart, count: cartCount },
       ]
-    : [];
+    : [{ href: "/cart", label: "Cart", icon: ShoppingCart, count: cartCount }];
+
+  const more: Item[] = [...MORE, ...(!staff ? [{ href: "/instructor/apply", label: "Become an instructor", icon: GraduationCap }] : [])];
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -88,164 +165,99 @@ export function MobileSiteMenu({ className }: { className?: string }) {
           type="button"
           className={cn(
             "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20",
-            className
+            className,
           )}
           aria-label="Open the menu"
         >
           <Menu className="h-5 w-5" />
         </button>
       </SheetTrigger>
-      <SheetContent side="right" className="flex w-[88vw] max-w-sm flex-col gap-0 p-0">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4 pr-12">
+      <SheetContent side="right" className="flex w-[86vw] max-w-[360px] flex-col gap-0 border-l border-lb-line bg-lb-card p-0 text-lb-ink">
+        <div className="flex h-[68px] shrink-0 items-center border-b border-lb-line px-5 pr-12">
           <Logo size="sm" href="/" />
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Pages of the Laambad website and your account</SheetDescription>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
-          {/* ── account: the most important buttons first ── */}
+        <div className="lb-scroll min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4">
+          <Section title="Explore">
+            {EXPLORE.map((it) => (
+              <Row key={it.href} item={it} active={isActive(it.href)} onClick={close} />
+            ))}
+          </Section>
+
+          <Section title={user ? "My account" : "Shopping"}>
+            {account.map((it) => (
+              <Row key={it.href + it.label} item={it} active={isActive(it.href)} onClick={close} />
+            ))}
+          </Section>
+
+          <Section title="More">
+            {more.map((it) => (
+              <Row key={it.href} item={it} active={isActive(it.href)} onClick={close} />
+            ))}
+          </Section>
+
+          <div className="border-t border-lb-line pt-4">
+            <ThemeSwitch />
+          </div>
+        </div>
+
+        {/* ── account actions: always visible at the bottom ── */}
+        <div className="shrink-0 border-t border-lb-line bg-lb-card px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3.5">
           {user ? (
-            <div className="rounded-2xl bg-brand-navy p-4 text-white">
+            <div className="space-y-3">
               <div className="flex items-center gap-3">
-                <Avatar className="h-11 w-11 ring-2 ring-white/20">
+                <Avatar className="h-10 w-10 ring-2 ring-lb-line">
                   {user.avatar_url ? <AvatarImage src={user.avatar_url} alt="" className="object-cover" /> : null}
-                  <AvatarFallback className="bg-brand-orange text-sm font-bold text-white">{getInitials(user.name || "?")}</AvatarFallback>
+                  <AvatarFallback className="bg-lb-orange text-sm font-bold text-lb-navy">{getInitials(user.name || "?")}</AvatarFallback>
                 </Avatar>
-                <div className="min-w-0">
-                  <p className="truncate font-bold">{user.name}</p>
-                  <p className="truncate text-xs text-white/65">{user.email}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 truncate text-sm font-semibold text-lb-ink">{user.name}</p>
+                  <p className="m-0 truncate text-xs text-lb-soft">{user.email}</p>
                 </div>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-lb-line text-lb-soft transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-600"
+                  aria-label="Log out"
+                  title="Log out"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
               </div>
               <Link
                 href={home}
                 onClick={close}
-                className="mt-3 flex h-11 items-center justify-center gap-2 rounded-full bg-brand-orange text-sm font-semibold text-white transition hover:bg-brand-orange-hover"
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-lb-orange text-sm font-semibold text-lb-navy shadow-lb-orange transition hover:brightness-105"
               >
                 <GraduationCap className="h-4 w-4" /> {staff ? "Open the dashboard" : "Continue learning"}
               </Link>
             </div>
           ) : (
-            <div className="space-y-2.5 rounded-2xl bg-brand-navy p-4 text-white">
-              <p className="font-bold">Welcome to Laambad</p>
-              <p className="-mt-1.5 text-xs text-white/70">Sign in to continue your courses, or create a free account.</p>
-              <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/login"
                   onClick={close}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-brand-orange text-sm font-semibold text-white transition hover:bg-brand-orange-hover"
+                  className="flex h-11 items-center justify-center rounded-xl border border-lb-line text-sm font-semibold text-lb-ink transition hover:border-lb-orange/60 hover:bg-lb-muted"
                 >
-                  <LogIn className="h-4 w-4" /> Sign in
+                  Log in
                 </Link>
                 <Link
                   href="/register"
                   onClick={close}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-white text-sm font-semibold text-brand-navy transition hover:bg-white/90"
+                  className="flex h-11 items-center justify-center rounded-xl bg-lb-orange text-sm font-semibold text-lb-navy shadow-lb-orange transition hover:brightness-105"
                 >
-                  <UserPlus className="h-4 w-4" /> Sign up
+                  Sign up free
                 </Link>
               </div>
-              <ContinueWithGoogleButton className="h-11 rounded-full border-white/20" />
+              <ContinueWithGoogleButton className="h-11 rounded-xl" />
+              <Link href="/forgot-password" onClick={close} className="block pt-0.5 text-center text-xs font-medium text-lb-soft hover:text-lb-accent">
+                Forgot your password?
+              </Link>
             </div>
           )}
-
-          {/* ── quick links (signed in) ── */}
-          {quick.length ? (
-            <div className="grid grid-cols-2 gap-2">
-              {quick.map((q) => (
-                <Link
-                  key={q.href + q.label}
-                  href={q.href}
-                  onClick={close}
-                  className="relative flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-3 text-sm font-semibold transition hover:bg-muted"
-                >
-                  <q.icon className="h-4 w-4 text-brand" /> {q.label}
-                  {"count" in q && q.count ? (
-                    <span className="ml-auto rounded-full bg-brand-orange px-1.5 text-[11px] font-bold text-white">{q.count}</span>
-                  ) : null}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-
-          {/* ── website pages ── */}
-          <nav aria-label="Website pages">
-            <p className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">Explore</p>
-            <ul className="overflow-hidden rounded-2xl border border-border bg-card">
-              {LINKS.map(({ href, label, text, icon: Icon }) => {
-                const active = pathname === href || pathname.startsWith(`${href}/`);
-                return (
-                  <li key={href} className="border-b border-border last:border-b-0">
-                    <Link
-                      href={href}
-                      onClick={close}
-                      className={cn("flex items-center gap-3 px-3 py-3 transition", active ? "bg-brand-soft" : "hover:bg-muted")}
-                    >
-                      <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl", active ? "bg-brand text-white" : "bg-muted text-foreground")}>
-                        <Icon className="h-[18px] w-[18px]" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className={cn("block text-[15px] font-semibold", active ? "text-brand" : "text-foreground")}>{label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{text}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-
-          {!user ? (
-            <Link
-              href="/cart"
-              onClick={close}
-              className="flex items-center gap-3 rounded-2xl border border-border bg-card px-3 py-3 text-[15px] font-semibold hover:bg-muted"
-            >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-muted">
-                <ShoppingCart className="h-[18px] w-[18px]" />
-              </span>
-              Cart
-              {cartCount ? <span className="ml-auto rounded-full bg-brand-orange px-2 text-xs font-bold text-white">{cartCount}</span> : null}
-            </Link>
-          ) : null}
-        </div>
-
-        {/* ── bottom bar: always visible ── */}
-        <div className="space-y-2 border-t border-border bg-background px-5 py-4">
-          {!staff ? (
-            <Link
-              href="/instructor/apply"
-              onClick={close}
-              className="flex h-11 items-center justify-center gap-2 rounded-full border-2 border-brand-orange text-sm font-semibold text-brand-orange transition hover:bg-brand-orange hover:text-white"
-            >
-              <GraduationCap className="h-4 w-4" /> Be Instructor
-            </Link>
-          ) : null}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              className="flex h-10 items-center justify-center gap-2 rounded-full border border-border text-sm font-semibold hover:bg-muted"
-            >
-              <Sun className="h-4 w-4 dark:hidden" />
-              <Moon className="hidden h-4 w-4 dark:block" />
-              <span className="dark:hidden">Dark mode</span>
-              <span className="hidden dark:inline">Light mode</span>
-            </button>
-            {user ? (
-              <button
-                type="button"
-                onClick={signOut}
-                className="flex h-10 items-center justify-center gap-2 rounded-full border border-border text-sm font-semibold hover:bg-muted"
-              >
-                <LogOut className="h-4 w-4" /> Log out
-              </button>
-            ) : (
-              <Link href="/forgot-password" onClick={close} className="flex h-10 items-center justify-center rounded-full border border-border text-sm font-semibold hover:bg-muted">
-                Forgot password?
-              </Link>
-            )}
-          </div>
         </div>
       </SheetContent>
     </Sheet>

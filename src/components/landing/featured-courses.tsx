@@ -11,6 +11,7 @@ import { useAuthenticatedImageSrc } from "@/hooks/use-authenticated-image-src";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Reveal } from "@/components/ui/reveal";
+import { LaambadMark } from "@/components/ui/logo";
 function courseLandingHref(slug: string) {
   return `/courses/${encodeURIComponent(slug)}`;
 }
@@ -92,6 +93,11 @@ export function FeaturedCourseCardHeader({
     <div
       className={cn(coverShell, SOLID_HEADER_FALLBACKS[index % SOLID_HEADER_FALLBACKS.length])}
     >
+      {/* no cover yet: the Laambad mark + the course title, so the card never looks empty */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 px-6 text-center text-white">
+        <LaambadMark className="h-12 w-auto opacity-90" />
+        <span className="line-clamp-2 max-w-[260px] text-[13px] font-semibold leading-snug text-white/75">{course.title}</span>
+      </div>
       {categoryName ? (
         <span className="absolute left-2 top-2 rounded-md border border-white/25 bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white backdrop-blur-sm dark:border-white/40 dark:bg-brand-navy/90 dark:text-white">
           {categoryName}
