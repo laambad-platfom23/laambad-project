@@ -71,7 +71,7 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
     <article className="group relative flex h-full flex-col gap-4 rounded-[20px] border border-lb-line bg-lb-card px-3 pb-4 pt-3 shadow-lb-landing transition-[border-color,box-shadow,transform] duration-300 hover:-translate-y-1 hover:border-lb-orange/50 hover:shadow-lb-hover">
       <div className="relative aspect-[304/184] overflow-hidden rounded-[14px] bg-lb-muted">
         <Cover course={course} />
-        <div className="absolute inset-0 bg-gradient-to-b from-[rgba(11,31,58,0)] from-45% to-[rgba(11,31,58,0.3)] transition-colors group-hover:to-[rgba(11,31,58,0.45)]" aria-hidden />
+        <div className="absolute inset-0 bg-lb-navy/0 transition-colors group-hover:bg-lb-navy/[0.12]" aria-hidden />
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           {trending ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-lb-navy px-2.5 py-[5px] text-xs font-semibold leading-none text-white">

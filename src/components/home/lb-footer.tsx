@@ -86,7 +86,6 @@ export function LbFooter() {
 
   return (
     <footer className="lb-on-navy relative overflow-hidden rounded-t-[28px] bg-lb-navy text-white sm:rounded-t-[40px]">
-      <div className="pointer-events-none absolute -right-48 -top-48 h-[620px] w-[620px] rounded-full bg-[radial-gradient(closest-side,rgba(111,141,184,0.22),transparent)]" aria-hidden />
       <div className="relative mx-auto w-full max-w-[1180px] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-6 border-b border-white/15 py-12 sm:flex-row sm:items-center sm:justify-between sm:py-16">
           <h2 className="m-0 max-w-[600px] text-[clamp(1.75rem,1.2rem+2.2vw,2.75rem)] font-bold leading-[1.18] tracking-[-0.02em] text-white">

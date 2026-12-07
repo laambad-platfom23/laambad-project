@@ -295,12 +295,6 @@ export default function DashboardPage() {
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={enrollmentChart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="lbEnrollFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#FF8F00" stopOpacity={0.28} />
-                      <stop offset="100%" stopColor="#FF8F00" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid vertical={false} stroke={CHART.grid} />
                   <XAxis dataKey="month" tick={chartTick} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={chartTick} axisLine={false} tickLine={false} width={48} />
@@ -310,7 +304,8 @@ export default function DashboardPage() {
                     dataKey="enrollments"
                     stroke={CHART.orange}
                     strokeWidth={2}
-                    fill="url(#lbEnrollFill)"
+                    fill="#FF8F00"
+                    fillOpacity={0.14}
                     activeDot={{ r: 5, stroke: "rgb(var(--lb-surface-card))", strokeWidth: 2 }}
                   />
                 </AreaChart>

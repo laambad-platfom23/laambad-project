@@ -435,25 +435,9 @@ h3,
   letter-spacing: -0.02em;
 }
 
-/* Hero mesh: the Figma "Hero mesh background" (6 blurred ellipses + a bottom fade), drawn with gradients */
+/* Hero background: flat page colour (no gradients on the site) */
 .lb-hero-mesh {
-  background:
-    radial-gradient(ellipse 560px 470px at 7.8% 9%, rgb(var(--lb-hero-glow-1) / var(--lb-glow-a1)), transparent 70%),
-    radial-gradient(ellipse 380px 380px at 0.8% 59%, rgb(var(--lb-hero-glow-2) / var(--lb-glow-a2)), transparent 70%),
-    radial-gradient(ellipse 550px 470px at 93% 7%, rgb(var(--lb-hero-glow-3) / var(--lb-glow-a3)), transparent 70%),
-    radial-gradient(ellipse 350px 350px at 96% 52%, rgb(var(--lb-hero-glow-4) / var(--lb-glow-a4)), transparent 70%),
-    radial-gradient(ellipse 330px 300px at 84% 82%, rgb(var(--lb-hero-glow-5) / var(--lb-glow-a5)), transparent 70%),
-    radial-gradient(ellipse 330px 290px at 23% 86%, rgb(var(--lb-hero-glow-6) / var(--lb-glow-a6)), transparent 70%),
-    rgb(var(--lb-bg-page));
-}
-.lb-hero-mesh::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0 0;
-  height: 220px;
-  pointer-events: none;
-  /* fade to the section colour, never to white (a grey band shows in dark) */
-  background: linear-gradient(to bottom, rgb(var(--lb-bg-page) / 0), rgb(var(--lb-bg-page)));
+  background: rgb(var(--lb-bg-page));
 }
 
 /* Partners marquee: two copies of the row slide left forever; pauses on hover */
@@ -498,6 +482,44 @@ h3,
 }
 .lb-no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* A64: learning-path diagram — a light dot runs along each line */
+@keyframes lb-path-pulse {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lb-path-pulse {
+  animation: lb-path-pulse 2.6s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lb-path-pulse {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* A64: thin, visible scrollbar (dashboard sidebar menu) in the theme colours */
+.lb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--lb-border-default)) transparent;
+}
+.lb-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.lb-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.lb-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgb(var(--lb-border-default));
+}
+.lb-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgb(var(--lb-text-muted) / 0.6);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen, Users } from "lucide-react";
 import apiClient from "@/services/api/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { Container, Eyebrow, LbButton, Reveal } from "./lb-ui";
 
 type PublicInstructor = { id: string; name: string; avatar_url: string | null; course_count: number; student_count: number };
@@ -30,7 +31,7 @@ function Portrait({ name, src }: { name: string; src: string | null }) {
   const [broken, setBroken] = useState(false);
   const photo = !!src && !broken;
   return (
-    <div className="relative aspect-[305/236] overflow-hidden rounded-[14px] bg-gradient-to-br from-[#16345E] to-lb-navy">
+    <div className="relative aspect-[305/236] overflow-hidden rounded-[14px] bg-lb-navy">
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- migrated photos of unknown size
         <img
@@ -46,8 +47,7 @@ function Portrait({ name, src }: { name: string; src: string | null }) {
           {initials(name)}
         </span>
       )}
-      {photo ? <div className="absolute inset-0 bg-gradient-to-b from-[rgba(11,31,58,0)] from-50% to-[rgba(11,31,58,0.78)]" aria-hidden /> : null}
-      <div className="absolute inset-x-0 bottom-0 p-3">
+      <div className={cn("absolute inset-x-0 bottom-0 p-3", photo && "bg-lb-navy/[0.82]")}>
         <p className="m-0 truncate text-[17px] font-bold leading-6 text-white">{name}</p>
         <p className="m-0 flex items-center gap-1.5 text-xs font-medium text-white/80">
           <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
@@ -84,7 +84,6 @@ export function LbInstructors() {
 
   return (
     <section id="instructors" className="relative scroll-mt-24 overflow-hidden bg-lb-subtle py-16 sm:py-20 lg:py-[88px]">
-      <div className="pointer-events-none absolute -left-48 -top-40 h-[560px] w-[560px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.12),transparent)]" aria-hidden />
       <Container className="relative">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-col gap-3.5">

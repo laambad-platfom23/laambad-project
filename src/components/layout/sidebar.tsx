@@ -331,7 +331,6 @@ function SidebarStreak() {
       href="/dashboard/streak"
       className="relative block overflow-hidden rounded-[18px] bg-lb-navy p-[18px] text-white shadow-[0_14px_30px_-16px_rgba(11,31,58,0.7)] ring-1 ring-white/[0.06] transition hover:-translate-y-0.5"
     >
-      <span className="pointer-events-none absolute -right-10 -top-16 h-[140px] w-[140px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.45),transparent)]" aria-hidden />
       <span className="relative flex items-center gap-2 text-[15px] font-semibold">
         <Flame className="h-4 w-4 text-lb-orange" aria-hidden />
         {n} day{n === 1 ? "" : "s"} streak
@@ -365,7 +364,6 @@ function SidebarStreak() {
 function SidebarHelp() {
   return (
     <div className="relative overflow-hidden rounded-[18px] bg-lb-navy p-[18px] text-white ring-1 ring-white/[0.06]">
-      <span className="pointer-events-none absolute -right-10 -top-16 h-[140px] w-[140px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.4),transparent)]" aria-hidden />
       <span className="relative flex items-center gap-2 text-[15px] font-semibold">
         <LifeBuoy className="h-4 w-4 text-lb-orange" aria-hidden /> Need help?
       </span>
@@ -645,7 +643,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
           </div>
         ) : null}
 
-        <nav className="lb-no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
+        <nav className="lb-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
           {groups.map((g, gi) => {
             const open = collapsed || isGroupOpen(g, gi);
             const groupCount = g.items.reduce((s, it) => s + badgeValue(it.badge), 0);

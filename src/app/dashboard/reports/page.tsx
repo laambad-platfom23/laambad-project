@@ -279,12 +279,6 @@ function TrendChart({ series }: { series: NonNullable<Report["series"]> }) {
       <div className="h-72 w-full px-2 pb-3 pt-4">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={series.data} margin={{ left: 4, right: 12, top: 4, bottom: 0 }}>
-            <defs>
-              <linearGradient id="rp-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#FF8F00" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#FF8F00" stopOpacity={0.02} />
-              </linearGradient>
-            </defs>
             <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="hsl(var(--border))" />
             <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} tickFormatter={(d: string) => (d.length === 7 ? d : d.slice(5))} minTickGap={18} />
             <YAxis yAxisId="a" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => short(v, money)} />
@@ -297,7 +291,7 @@ function TrendChart({ series }: { series: NonNullable<Report["series"]> }) {
               }}
             />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
-            <Area yAxisId="a" dataKey={first.key} name={first.label} type="monotone" stroke="#FF8F00" strokeWidth={2.5} fill="url(#rp-area)" dot={false} activeDot={{ r: 4 }} />
+            <Area yAxisId="a" dataKey={first.key} name={first.label} type="monotone" stroke="#FF8F00" strokeWidth={2.5} fill="#FF8F00" fillOpacity={0.16} dot={false} activeDot={{ r: 4 }} />
             {rest.map((k, i) => (
               <Line
                 key={k.key}

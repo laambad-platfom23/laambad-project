@@ -19,7 +19,6 @@ export function LbAbout() {
 
   return (
     <section id="about" className="relative scroll-mt-24 overflow-hidden bg-lb-page py-16 sm:py-20 lg:py-[88px]">
-      <div className="pointer-events-none absolute -bottom-40 -left-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.12),transparent)]" aria-hidden />
       <Container className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,503px)_minmax(0,1fr)] lg:gap-14">
         <Reveal>
           <div className="relative aspect-[503/385] overflow-hidden rounded-3xl shadow-lb-media">

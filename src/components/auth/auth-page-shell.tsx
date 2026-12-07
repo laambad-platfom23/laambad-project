@@ -7,17 +7,12 @@ import { Logo } from "@/components/ui/logo";
 import { cn } from "@/lib/utils";
 
 /**
- * A60 — sign-in / sign-up / password pages in the Laambad Theme: soft brand glows on the page colour,
+ * A60 — sign-in / sign-up / password pages in the Laambad Theme: flat page colour (no gradients),
  * "Home" back link and the theme switch on top.
  */
 export function AuthPageShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="relative flex min-h-[100dvh] flex-col overflow-hidden bg-lb-subtle text-lb-ink">
-      <div className="pointer-events-none absolute inset-0" aria-hidden>
-        <span className="absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(var(--lb-hero-glow-1)/var(--lb-glow-a1)),transparent)]" />
-        <span className="absolute -right-48 top-10 h-[560px] w-[560px] rounded-full bg-[radial-gradient(closest-side,rgb(var(--lb-hero-glow-3)/var(--lb-glow-a3)),transparent)]" />
-        <span className="absolute -bottom-56 left-1/3 h-[520px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(var(--lb-hero-glow-5)/var(--lb-glow-a5)),transparent)]" />
-      </div>
 
       <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <Link

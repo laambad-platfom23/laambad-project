@@ -21,9 +21,6 @@ export function LbCategories() {
 
   return (
     <section id="categories" className="relative scroll-mt-24 overflow-hidden bg-lb-navy py-12 sm:py-14 lg:py-16">
-      {/* soft glows (orange top right, blue bottom left) */}
-      <div className="pointer-events-none absolute -right-40 -top-56 h-[460px] w-[460px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.14),transparent)]" aria-hidden />
-      <div className="pointer-events-none absolute -bottom-40 -left-40 h-[360px] w-[360px] rounded-full bg-[radial-gradient(closest-side,rgba(111,141,184,0.16),transparent)]" aria-hidden />
 
       <div className="relative mx-auto flex w-full max-w-[1180px] flex-col gap-8 px-4 sm:px-6 lg:px-8">
         <Reveal className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">

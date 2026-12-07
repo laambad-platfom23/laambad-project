@@ -1,9 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { resolveSiteImage, useSiteSettings } from "@/hooks/use-site-settings";
 import { LOGO_HORIZONTAL, LOGO_MARK, LOGO_STACKED, type LogoShape } from "./laambad-logo-art";
 
 interface LogoProps {
@@ -29,15 +27,6 @@ interface LogoProps {
 const sizes = { xs: 32, sm: 40, md: 50, lg: 62 } as const;
 
 const ORANGE = "#FF8F00";
-
-/** Site CMS → Site logo: an uploaded logo replaces the built-in one (leave empty for the official Laambad logo). */
-function useCmsLogo(override?: string): string {
-  const { data: settings } = useSiteSettings();
-  if (override?.trim()) return override.trim();
-  const v = resolveSiteImage(settings, "logo_image") || "";
-  // the old built-in file is not a custom upload
-  return v && !v.includes("/images/laambad-logo") ? v : "";
-}
 
 function LogoSvg({
   art,
@@ -99,25 +88,13 @@ export function LogoIcon({
 }
 
 export function Logo({ size = "md", className, href = "/", variant = "auto", align = "left", layout = "horizontal" }: LogoProps) {
-  const custom = useCmsLogo();
   const art = layout === "stacked" ? LOGO_STACKED : LOGO_HORIZONTAL;
   const h = layout === "stacked" ? sizes[size] * 2 : sizes[size];
   const w = Math.round(h * art.ratio);
   const ink = variant === "dark" ? "text-white" : variant === "light" ? "text-lb-navy" : "text-lb-navy dark:text-white";
 
-  const content = custom ? (
-    <span className={cn("relative inline-block shrink-0", className)} style={{ height: h, width: Math.round(h * 3) }}>
-      <Image
-        src={custom}
-        alt="Laambad — E-Learning Platform"
-        fill
-        className={cn("object-contain", align === "center" ? "object-center" : "object-left")}
-        priority
-        sizes={`${Math.round(h * 3)}px`}
-        unoptimized={custom.startsWith("http")}
-      />
-    </span>
-  ) : (
+  // A64: always the official brand-pack logo (an old upload in Site CMS → Site logo no longer replaces it)
+  const content = (
     <LogoSvg
       art={art}
       title="Laambad — E-Learning Platform"

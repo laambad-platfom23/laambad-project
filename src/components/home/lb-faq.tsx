@@ -75,8 +75,7 @@ export function LbFaq() {
             Get answers to the most common questions about Laambad courses, certificates and how learning works.
           </p>
           <div
-            className="mt-4 flex flex-col items-start gap-3 rounded-[20px] p-6 text-white shadow-[0_16px_36px_-14px_rgba(11,31,58,0.45)] ring-1 ring-white/[0.06]"
-            style={{ backgroundImage: "linear-gradient(149.5deg, #16345E 0%, #0B1F3A 71.4%)" }}
+            className="mt-4 flex flex-col items-start gap-3 rounded-[20px] bg-lb-navy p-6 text-white shadow-[0_16px_36px_-14px_rgba(11,31,58,0.45)] ring-1 ring-white/[0.06]"
           >
             <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-lb-orange text-lb-navy">
               <MessageSquare className="h-5 w-5" aria-hidden />

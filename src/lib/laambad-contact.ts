@@ -147,7 +147,7 @@ export const SITE_CMS_SECTIONS: {
   {
     id: "brand",
     title: "Brand",
-    description: "Logo shown in the header, footer, and login screens.",
+    description: "The header, footer and login screens always show the official Laambad logo (brand pack). An image here is not used on the site.",
     keys: ["logo_image"],
   },
   {

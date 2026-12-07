@@ -28,10 +28,10 @@ function StatCard({
   return (
     <div
       className={cn(
-        "flex min-h-[170px] flex-col justify-between gap-5 rounded-3xl p-6 shadow-[0_16px_36px_-12px_rgba(11,31,58,0.35)] ring-1 ring-white/[0.06] transition-[opacity,transform] duration-700 sm:min-h-[190px] sm:p-7",
+        "flex min-h-[170px] flex-col justify-between gap-5 rounded-3xl bg-lb-navy p-6 shadow-[0_16px_36px_-12px_rgba(11,31,58,0.35)] ring-1 ring-white/[0.06] transition-[opacity,transform] duration-700 sm:min-h-[190px] sm:p-7",
         show ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
       )}
-      style={{ backgroundImage: "linear-gradient(149.5deg, #16345E 0%, #0B1F3A 71.4%)", transitionDelay: `${delay}ms` }}
+      style={{ transitionDelay: `${delay}ms` }}
     >
       <div className="flex items-start justify-between gap-3">
         <p className="m-0 flex items-start gap-0.5 text-[clamp(2.5rem,2rem+2vw,3.25rem)] font-bold leading-none tracking-[-0.02em] text-white tabular-nums">
@@ -90,8 +90,7 @@ export function LbImpact() {
               sizes="(max-width: 1024px) 100vw, 330px"
               className="object-cover object-[38%_30%]"
             />
-            <div className="absolute inset-0 bg-gradient-to-b from-[rgba(11,31,58,0)] from-30% to-[rgba(11,31,58,0.92)]" aria-hidden />
-            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-7">
+            <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 bg-lb-navy/[0.88] p-7">
               <p className="m-0 flex items-start gap-0.5 text-[64px] font-extrabold leading-[70px] tracking-[-0.03em] text-white tabular-nums">
                 {years || (data ? data.years : "")}
                 <span className="text-lb-orange">+</span>

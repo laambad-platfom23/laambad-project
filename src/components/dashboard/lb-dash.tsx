@@ -59,11 +59,8 @@ export function DashBanner({
 }) {
   return (
     <section
-      className="relative overflow-hidden rounded-[24px] p-6 text-white shadow-[0_24px_48px_-24px_rgba(11,31,58,0.6)] ring-1 ring-white/[0.06] sm:p-8"
-      style={{ backgroundImage: "linear-gradient(135deg, #16345E 0%, #0B1F3A 62%)" }}
+      className="relative overflow-hidden rounded-[24px] bg-lb-navy p-6 text-white shadow-[0_24px_48px_-24px_rgba(11,31,58,0.6)] ring-1 ring-white/[0.06] sm:p-8"
     >
-      <span className="pointer-events-none absolute -right-16 -top-24 h-[260px] w-[260px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.38),transparent)]" aria-hidden />
-      <span className="pointer-events-none absolute -bottom-32 left-1/3 h-[240px] w-[240px] rounded-full bg-[radial-gradient(closest-side,rgba(111,141,184,0.3),transparent)]" aria-hidden />
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex min-w-0 max-w-[520px] flex-col items-start gap-2.5">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[12px] font-semibold uppercase tracking-[0.1em] text-lb-orange ring-1 ring-white/10">
