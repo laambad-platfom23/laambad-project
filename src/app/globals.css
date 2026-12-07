@@ -331,69 +331,174 @@
   }
 }
 
-/* Home page (design "Home (Landing)", 2026-12-05): its own light / dark surfaces */
-.lb-home {
-  --lb-bg: #f6f8fb;
-  --lb-surface: #ffffff;
-  --lb-surface2: #eef2f7;
-  --lb-line: #e1e7ef;
-  --lb-text: #05203e;
-  --lb-muted: #4a5d75;
-  --lb-accent-text: #c23a18;
-  --lb-header: rgba(246, 248, 251, 0.88);
-  --lb-grid: rgba(5, 32, 62, 0.05);
-  background: var(--lb-bg);
-  color: var(--lb-text);
+/*
+ * Laambad Theme (Figma "Laambad · Design Guidelines", 2026-12-07).
+ * One set of tokens, two modes: light on :root, dark on .dark (next-themes puts the class on <html>).
+ * Values are RGB channels so Tailwind can add opacity: bg-lb-card/55 → rgb(var(--lb-surface-card) / 0.55).
+ * Orange and navy are the same in both themes; text on orange is always navy.
+ */
+:root {
+  --lb-orange: 255 143 0;
+  --lb-navy: 11 31 58;
+  --lb-success: 22 163 74;
+  --lb-info: 37 99 235;
+
+  --lb-bg-page: 255 255 255;
+  --lb-bg-subtle: 247 249 252;
+  --lb-surface-card: 255 255 255;
+  --lb-surface-muted: 241 244 248;
+  --lb-surface-accent-tint: 255 244 224;
+  --lb-surface-inverse: 11 31 58;
+  --lb-border-default: 230 236 243;
+  --lb-text-primary: 11 31 58;
+  --lb-text-muted: 91 107 130;
+  --lb-text-accent-strong: 184 102 0;
+  --lb-chart-neutral: 11 31 58;
+  --lb-chart-muted: 197 206 218;
+  /* logo plate: transparent in light, a white plate in dark (the logo has navy text) */
+  --lb-logo-plate: rgba(255, 255, 255, 0);
+
+  /* hero mesh: 6 blurred glows (colour + its own opacity) */
+  --lb-hero-glow-1: 159 180 211;
+  --lb-hero-glow-2: 195 208 228;
+  --lb-hero-glow-3: 255 194 122;
+  --lb-hero-glow-4: 255 143 0;
+  --lb-hero-glow-5: 185 200 223;
+  --lb-hero-glow-6: 255 216 168;
+  --lb-glow-a1: 0.55;
+  --lb-glow-a2: 0.5;
+  --lb-glow-a3: 0.55;
+  --lb-glow-a4: 0.18;
+  --lb-glow-a5: 0.35;
+  --lb-glow-a6: 0.35;
+
+  /* elevation */
+  --lb-shadow-card: 0 6px 18px rgba(11, 31, 58, 0.04);
+  --lb-shadow-landing: 0 10px 28px rgba(11, 31, 58, 0.06);
+  --lb-shadow-hover: 0 18px 36px -8px rgba(11, 31, 58, 0.14);
+  --lb-shadow-orange: 0 10px 24px -6px rgba(255, 143, 0, 0.38);
+  --lb-shadow-media: 0 24px 48px -12px rgba(11, 31, 58, 0.16);
 }
-.dark .lb-home {
-  --lb-bg: #041a33;
-  --lb-surface: #0a2747;
-  --lb-surface2: #103258;
-  --lb-line: #1e3f66;
-  --lb-text: #ffffff;
-  --lb-muted: #a9b8cc;
-  --lb-accent-text: #ff8a66;
-  --lb-header: rgba(4, 26, 51, 0.85);
-  --lb-grid: rgba(255, 255, 255, 0.04);
+.dark {
+  --lb-bg-page: 7 20 35;
+  --lb-bg-subtle: 10 26 46;
+  --lb-surface-card: 15 37 64;
+  --lb-surface-muted: 22 48 79;
+  --lb-surface-accent-tint: 51 36 14;
+  --lb-surface-inverse: 29 61 102;
+  --lb-border-default: 30 58 92;
+  --lb-text-primary: 241 245 250;
+  --lb-text-muted: 163 179 199;
+  --lb-text-accent-strong: 255 179 71;
+  --lb-chart-neutral: 111 141 184;
+  --lb-chart-muted: 58 85 120;
+  --lb-logo-plate: rgba(255, 255, 255, 0);
+
+  --lb-hero-glow-1: 43 91 160;
+  --lb-hero-glow-2: 30 70 119;
+  --lb-hero-glow-3: 255 143 0;
+  --lb-hero-glow-4: 255 143 0;
+  --lb-hero-glow-5: 30 70 119;
+  --lb-hero-glow-6: 255 143 0;
+  --lb-glow-a1: 0.75;
+  --lb-glow-a2: 0.6;
+  --lb-glow-a3: 0.72;
+  --lb-glow-a4: 0.2;
+  --lb-glow-a5: 0.5;
+  --lb-glow-a6: 0.5;
+
+  --lb-shadow-card: 0 6px 18px rgba(0, 0, 0, 0.22);
+  --lb-shadow-landing: 0 10px 28px rgba(0, 0, 0, 0.28);
+  --lb-shadow-hover: 0 18px 36px -8px rgba(0, 0, 0, 0.45);
+  --lb-shadow-media: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Home page wrapper: page colours + the brand typeface (Inter until TBJ Neuetra is licensed for the web) */
+.lb-home {
+  background: rgb(var(--lb-bg-page));
+  color: rgb(var(--lb-text-primary));
+  font-family: var(--font-lb, "TBJ Neuetra"), Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 .lb-home h1,
 .lb-home h2,
 .lb-home h3 {
-  font-family: var(--font-jakarta), Inter, system-ui, sans-serif;
   letter-spacing: -0.02em;
 }
-.lb-grid-bg {
-  background-image: linear-gradient(var(--lb-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--lb-grid) 1px, transparent 1px);
-  background-size: 56px 56px;
+
+/* Hero mesh: the Figma "Hero mesh background" (6 blurred ellipses + a bottom fade), drawn with gradients */
+.lb-hero-mesh {
+  background:
+    radial-gradient(ellipse 560px 470px at 7.8% 9%, rgb(var(--lb-hero-glow-1) / var(--lb-glow-a1)), transparent 70%),
+    radial-gradient(ellipse 380px 380px at 0.8% 59%, rgb(var(--lb-hero-glow-2) / var(--lb-glow-a2)), transparent 70%),
+    radial-gradient(ellipse 550px 470px at 93% 7%, rgb(var(--lb-hero-glow-3) / var(--lb-glow-a3)), transparent 70%),
+    radial-gradient(ellipse 350px 350px at 96% 52%, rgb(var(--lb-hero-glow-4) / var(--lb-glow-a4)), transparent 70%),
+    radial-gradient(ellipse 330px 300px at 84% 82%, rgb(var(--lb-hero-glow-5) / var(--lb-glow-a5)), transparent 70%),
+    radial-gradient(ellipse 330px 290px at 23% 86%, rgb(var(--lb-hero-glow-6) / var(--lb-glow-a6)), transparent 70%),
+    rgb(var(--lb-bg-page));
 }
-@keyframes lb-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
+.lb-hero-mesh::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 220px;
+  pointer-events: none;
+  /* fade to the section colour, never to white (a grey band shows in dark) */
+  background: linear-gradient(to bottom, rgb(var(--lb-bg-page) / 0), rgb(var(--lb-bg-page)));
 }
-@keyframes lb-dash {
+
+/* Partners marquee: two copies of the row slide left forever; pauses on hover */
+@keyframes lb-marquee {
   from {
-    stroke-dashoffset: 100;
+    transform: translateX(0);
   }
   to {
-    stroke-dashoffset: 0;
+    transform: translateX(-50%);
   }
 }
-.lb-float {
-  animation: lb-float 6s ease-in-out infinite;
+.lb-marquee {
+  animation: lb-marquee var(--lb-marquee-time, 38s) linear infinite;
 }
-.lb-dash {
-  animation: lb-dash 2.6s linear infinite;
+.lb-marquee-reverse {
+  animation-direction: reverse;
 }
+.lb-marquee-wrap:hover .lb-marquee {
+  animation-play-state: paused;
+}
+.lb-fade-x {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
+
+/* Sections fade / rise in when they scroll into view (Figma motion spec) */
+.lb-reveal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lb-reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+.lb-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.lb-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lb-float,
-  .lb-dash {
+  .lb-marquee {
     animation: none !important;
+  }
+  .lb-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 

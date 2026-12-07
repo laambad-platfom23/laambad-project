@@ -420,7 +420,8 @@ export async function mapCourseList(rows: Parameters<typeof mapCourse>[0][]) {
   );
 }
 
-export async function publicList(page = 1, pageSize = 20) {
+/** sort "popular" (home page Featured Courses): most enrolled first; default: newest first. */
+export async function publicList(page = 1, pageSize = 20, sort?: string | null) {
   const take = Math.min(Math.max(pageSize, 1), 100);
   const skip = (Math.max(page, 1) - 1) * take;
   const where = { status: "published", deletedAt: null };
@@ -430,7 +431,10 @@ export async function publicList(page = 1, pageSize = 20) {
       where,
       skip,
       take,
-      orderBy: { createdAt: "desc" },
+      orderBy:
+        sort === "popular"
+          ? [{ enrollments: { _count: "desc" as const } }, { createdAt: "desc" as const }]
+          : { createdAt: "desc" as const },
       include: {
         instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
         category: true,

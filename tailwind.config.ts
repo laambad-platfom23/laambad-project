@@ -17,6 +17,26 @@ const config: Config = {
         38: "0.38", 68: "0.68", 78: "0.78", 88: "0.88", 92: "0.92", 98: "0.98",
       },
       colors: {
+        /**
+         * Laambad Theme (Figma design guidelines, 2026-12-07): tokens from globals.css, light + dark.
+         * e.g. bg-lb-card, text-lb-ink, text-lb-soft, border-lb-line, bg-lb-orange, bg-lb-navy/60.
+         */
+        lb: {
+          orange: "rgb(var(--lb-orange) / <alpha-value>)",
+          navy: "rgb(var(--lb-navy) / <alpha-value>)",
+          success: "rgb(var(--lb-success) / <alpha-value>)",
+          info: "rgb(var(--lb-info) / <alpha-value>)",
+          page: "rgb(var(--lb-bg-page) / <alpha-value>)",
+          subtle: "rgb(var(--lb-bg-subtle) / <alpha-value>)",
+          card: "rgb(var(--lb-surface-card) / <alpha-value>)",
+          muted: "rgb(var(--lb-surface-muted) / <alpha-value>)",
+          tint: "rgb(var(--lb-surface-accent-tint) / <alpha-value>)",
+          inverse: "rgb(var(--lb-surface-inverse) / <alpha-value>)",
+          line: "rgb(var(--lb-border-default) / <alpha-value>)",
+          ink: "rgb(var(--lb-text-primary) / <alpha-value>)",
+          soft: "rgb(var(--lb-text-muted) / <alpha-value>)",
+          accent: "rgb(var(--lb-text-accent-strong) / <alpha-value>)",
+        },
         /** Laambad brand (logo): navy + orange. Use these instead of raw hex values. */
         brand: {
           DEFAULT: "hsl(var(--brand))",
@@ -77,6 +97,13 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+      },
+      boxShadow: {
+        "lb-card": "var(--lb-shadow-card)",
+        "lb-landing": "var(--lb-shadow-landing)",
+        "lb-hover": "var(--lb-shadow-hover)",
+        "lb-orange": "var(--lb-shadow-orange)",
+        "lb-media": "var(--lb-shadow-media)",
       },
       borderRadius: {
         lg: "var(--radius)",

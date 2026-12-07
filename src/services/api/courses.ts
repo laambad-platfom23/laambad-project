@@ -67,9 +67,9 @@ export type CourseDetailsInput = {
 
 export const coursesApi = {
   // Public
-  publicList: (page = 1, pageSize = 20) =>
+  publicList: (page = 1, pageSize = 20, sort?: "popular") =>
     apiClient.get<PaginatedResponse<Course>>("/api/courses", {
-      params: { page, page_size: pageSize },
+      params: { page, page_size: pageSize, ...(sort ? { sort } : {}) },
     }),
 
   /** A44: courses on sale right now (home page "Discounts"), biggest discount first. */

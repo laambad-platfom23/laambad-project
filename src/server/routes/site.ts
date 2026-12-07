@@ -13,6 +13,7 @@ import * as publicStats from "@/server/services/public-stats";
 import * as leaderboard from "@/server/services/leaderboard";
 import * as campaigns from "@/server/services/campaigns";
 import * as badges from "@/server/services/badges";
+import * as reviews from "@/server/services/reviews";
 import { type RouteContext, readJson, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -24,6 +25,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // A45: public leaderboard (top 20, first names only) and the streak badge levels
   if (path === "public/leaderboard" && method === "GET") {
     return publicJson(await leaderboard.publicLeaderboard(ctx.url.searchParams.get("period")), 300);
+  }
+  // home page "What Our Learners Say": approved 4–5 star reviews with a comment (CDN 10 min)
+  if (path === "public/testimonials" && method === "GET") {
+    return publicJson({ data: await reviews.publicTestimonials(9) }, 600);
   }
   if (path === "public/badges" && method === "GET") {
     return publicJson(await badges.publicLevels(), 300);

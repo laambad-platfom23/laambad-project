@@ -79,6 +79,58 @@ export async function publicReviews(courseId: string, page = 1) {
   };
 }
 
+let testimonialsCache: { at: number; data: PublicTestimonial[] } | null = null;
+export type PublicTestimonial = {
+  id: string;
+  rating: number;
+  comment: string;
+  name: string;
+  avatar_url: string | null;
+  course: string;
+  category: string | null;
+};
+
+/**
+ * Home page → "What Our Learners Say": real, approved 4–5 star reviews with a written comment,
+ * newest first (first name + photo only, like the course page). Cached 10 minutes.
+ */
+export async function publicTestimonials(limit = 9): Promise<PublicTestimonial[]> {
+  if (testimonialsCache && Date.now() - testimonialsCache.at < 600_000) return testimonialsCache.data.slice(0, limit);
+  const rows = await prisma.courseReview.findMany({
+    where: {
+      deletedAt: null,
+      isApproved: true,
+      rating: { gte: 4 },
+      comment: { not: null },
+      course: { deletedAt: null, status: "published" },
+    },
+    include: {
+      user: { select: { id: true, name: true, avatarUrl: true } },
+      course: { select: { title: true, category: { select: { name: true } } } },
+    },
+    orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
+    take: 60,
+  });
+  const data: PublicTestimonial[] = [];
+  for (const r of rows) {
+    const comment = plain(r.comment)?.trim() ?? "";
+    // short "good" / "thanks" comments do not read as a testimonial
+    if (comment.length < 40 || comment.length > 420) continue;
+    data.push({
+      id: r.id,
+      rating: Number(r.rating),
+      comment,
+      name: (r.user.name ?? "").trim().split(/\s+/).slice(0, 2).join(" ") || "Laambad learner",
+      avatar_url: userPhotoUrl(r.user.id, r.user.avatarUrl),
+      course: decodeHtmlEntities(r.course.title),
+      category: r.course.category?.name ?? null,
+    });
+    if (data.length >= 12) break;
+  }
+  testimonialsCache = { at: Date.now(), data };
+  return data.slice(0, limit);
+}
+
 /** Learn page → Reviews: average, 5…1 star bars, my review, and the newest reviews. */
 export async function summary(user: AuthUser, courseId: string) {
   const ctx = await courseContext(user, courseId, "member");

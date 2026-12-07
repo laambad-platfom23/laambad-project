@@ -1,47 +1,43 @@
 "use client";
 
 import { CampaignPopup, CampaignSlider } from "@/components/landing/campaign-banners";
-import { SiteFooter } from "@/components/landing/site-footer";
 import { cn } from "@/lib/utils";
-import { HomeHeader, HomePromoBar } from "./home-header";
-import { HomeHero } from "./home-hero";
-import { HomeCourses } from "./home-courses";
-import { HomeDiplomas, HomeLearningPaths } from "./home-programs";
-import { HomeInstructors } from "./home-instructors";
-import {
-  HomeAboutContact,
-  HomeClosing,
-  HomeFaq,
-  HomeInstructorCta,
-  HomePartners,
-  HomeStreaks,
-  HomeTeam,
-} from "./home-sections";
+import { LbHeader } from "./lb-header";
+import { LbHero } from "./lb-hero";
+import { LbImpact } from "./lb-impact";
+import { LbCategories } from "./lb-categories";
+import { LbFeatured } from "./lb-featured";
+import { LbInstructors } from "./lb-instructors";
+import { LbPartners } from "./lb-partners";
+import { LbAbout, LbWhy } from "./lb-about";
+import { LbTestimonials } from "./lb-testimonials";
+import { LbFaq } from "./lb-faq";
+import { LbFooter } from "./lb-footer";
 
-/** The home page, built from the design "Home (Landing)" (2026-12-05). */
+/**
+ * The home page, built from the Figma file "Lamaabr ui design website" → "Laambard Home page option22"
+ * (light) and "· Dark" (2026-12-07). Same layout in both themes; only the Laambad Theme tokens change.
+ */
 export function HomeLanding({ fontClassName }: { fontClassName?: string }) {
   return (
-    <div className={cn("lb-home min-h-screen transition-colors duration-300", fontClassName)}>
-      <HomePromoBar />
-      <HomeHeader />
-      {/* A18: running discount campaigns (slide under the header + a pop-up once per visitor) */}
-      <CampaignSlider />
-      <CampaignPopup />
+    <div className={cn("lb-home min-h-screen overflow-x-clip", fontClassName)}>
+      <LbHeader />
       <main>
-        <HomeHero />
-        <HomeCourses />
-        <HomeDiplomas />
-        <HomeLearningPaths />
-        <HomeInstructors />
-        <HomeStreaks />
-        <HomeTeam />
-        <HomeInstructorCta />
-        <HomePartners />
-        <HomeAboutContact />
-        <HomeFaq />
-        <HomeClosing />
+        <LbHero />
+        {/* A18: running discount campaigns (slide under the hero + a pop-up once per visitor) */}
+        <CampaignSlider />
+        <CampaignPopup />
+        <LbImpact />
+        <LbCategories />
+        <LbFeatured />
+        <LbInstructors />
+        <LbPartners />
+        <LbAbout />
+        <LbWhy />
+        <LbTestimonials />
+        <LbFaq />
       </main>
-      <SiteFooter />
+      <LbFooter />
     </div>
   );
 }

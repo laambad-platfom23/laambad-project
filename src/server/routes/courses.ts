@@ -21,7 +21,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── Public courses ──
   if (path === "courses" && method === "GET") {
     const { page, pageSize } = pageParams(url);
-    const result = await courses.publicList(page, pageSize);
+    const result = await courses.publicList(page, pageSize, url.searchParams.get("sort"));
     return pricedJson({ data: result.data, total: result.total, page: result.page });
   }
   // A44: home page "Discounts" — courses with a sale price or a campaign right now
