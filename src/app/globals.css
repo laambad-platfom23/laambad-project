@@ -413,11 +413,20 @@
   --lb-shadow-media: 0 24px 48px -12px rgba(0, 0, 0, 0.5);
 }
 
-/* Home page wrapper: page colours + the brand typeface (Inter until TBJ Neuetra is licensed for the web) */
+/* A63 brand typeface (brand pack "06 Brand Fonts"): TBJ Neuetra for headings and display text, Inter for body text.
+   Glyphs the font lacks (the demo files have no $ % ! ? : / & @) fall back to Inter. */
+h1,
+h2,
+h3,
+.font-brand {
+  font-family: var(--font-brand), var(--font-body), Inter, system-ui, sans-serif;
+}
+
+/* Home page wrapper: page colours + body typeface (Inter; headings use the brand typeface above) */
 .lb-home {
   background: rgb(var(--lb-bg-page));
   color: rgb(var(--lb-text-primary));
-  font-family: var(--font-lb, "TBJ Neuetra"), Inter, system-ui, sans-serif;
+  font-family: var(--font-lb), var(--font-body), Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .lb-home h1,

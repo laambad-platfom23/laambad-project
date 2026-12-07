@@ -4,33 +4,33 @@ import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { resolveSiteImage, useSiteSettings } from "@/hooks/use-site-settings";
+import { LOGO_HORIZONTAL, LOGO_MARK, LOGO_STACKED, type LogoShape } from "./laambad-logo-art";
 
 interface LogoProps {
   size?: "xs" | "sm" | "md" | "lg";
-  /** @deprecated the new logo always has its wordmark; kept for call-site compat */
+  /** @deprecated the official logo always has its wordmark; kept for call-site compat */
   showText?: boolean;
   className?: string;
   href?: string;
   /**
-   * dark = the logo sits on a navy / dark surface (footer, navy panels): white wordmark.
-   * light = a white card (even in the dark theme): navy wordmark.
+   * dark = the logo sits on a navy / dark surface (footer, navy panels): white "Laambad" (brand file -02).
+   * light = a white card (even in the dark theme): navy "Laambad" (brand file -01).
    * auto = follow the theme.
-   * The orange play mark, swoosh and "E-Learning Platform" stay orange on both.
+   * The orange parts (play button, swoosh, "E-Learning Platform") stay orange on both.
    */
   variant?: "auto" | "dark" | "light";
   /** Centre the logo inside its box (default: left, for headers/sidebars). */
   align?: "left" | "center";
+  /** horizontal (default) or the stacked logo (mark above the wordmark). */
+  layout?: "horizontal" | "stacked";
 }
 
-/** Height of the mark; the wordmark scales with it. */
-const sizes = {
-  xs: { h: 26, word: 15, tag: 6.5, gap: 6 },
-  sm: { h: 32, word: 18, tag: 7.5, gap: 7 },
-  md: { h: 40, word: 22, tag: 9, gap: 8 },
-  lg: { h: 52, word: 29, tag: 11.5, gap: 10 },
-};
+/** Logo height in px (the horizontal logo is ~2.6× as wide). */
+const sizes = { xs: 32, sm: 40, md: 50, lg: 62 } as const;
 
-/** Site CMS → Site logo: an uploaded logo replaces the built-in one (leave empty for the Laambad logo). */
+const ORANGE = "#FF8F00";
+
+/** Site CMS → Site logo: an uploaded logo replaces the built-in one (leave empty for the official Laambad logo). */
 function useCmsLogo(override?: string): string {
   const { data: settings } = useSiteSettings();
   if (override?.trim()) return override.trim();
@@ -39,26 +39,40 @@ function useCmsLogo(override?: string): string {
   return v && !v.includes("/images/laambad-logo") ? v : "";
 }
 
-/**
- * A60 — the Laambad mark (Figma "LAAMBAD Logo"): graduation cap over an open circle with an orange play button
- * and an orange swoosh. Navy parts follow `currentColor`.
- */
-export function LaambadMark({ className, style }: { className?: string; style?: React.CSSProperties }) {
+function LogoSvg({
+  art,
+  className,
+  style,
+  title,
+}: {
+  art: { viewBox: string; shapes: readonly LogoShape[] };
+  className?: string;
+  style?: React.CSSProperties;
+  title?: string;
+}) {
   return (
-    <svg viewBox="0 0 48 56" className={className} style={style} fill="none" aria-hidden focusable="false">
-      {/* cap */}
-      <path d="M11.5 14.6v5.6c3.4 2.3 7.6 3.4 12.5 3.4s9.1-1.1 12.5-3.4v-4.6L24 20.6Z" fill="currentColor" />
-      <path d="M24 3.5 45 12 24 20.5 3 12Z" fill="currentColor" />
-      <path d="M41.6 13.4v8.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="41.6" cy="23.2" r="2" fill="currentColor" />
-      {/* open circle */}
-      <path d="M35.3 28.6A14 14 0 1 0 31 45.6" stroke="currentColor" strokeWidth="4.4" strokeLinecap="round" />
-      {/* play */}
-      <path d="M19.6 30.6v9.8a.9.9 0 0 0 1.37.77l7.9-4.9a.9.9 0 0 0 0-1.54l-7.9-4.9a.9.9 0 0 0-1.37.77Z" fill="#FF8F00" />
-      {/* swoosh */}
-      <path d="M9.5 50.2 33.5 54.6" stroke="#FF8F00" strokeWidth="4.2" strokeLinecap="round" />
+    <svg
+      viewBox={art.viewBox}
+      className={className}
+      style={style}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      focusable="false"
+    >
+      {art.shapes.map(([tone, d], i) => (
+        <path key={i} d={d} fill={tone === 1 ? ORANGE : "currentColor"} />
+      ))}
     </svg>
   );
+}
+
+/**
+ * The official Laambad mark (brand file "Laambad Logo SVG-13"): graduation cap over the "C" with the orange play
+ * button and swoosh. Navy parts follow `currentColor`.
+ */
+export function LaambadMark({ className, style }: { className?: string; style?: React.CSSProperties }) {
+  return <LogoSvg art={LOGO_MARK} className={className} style={style} />;
 }
 
 /** The mark alone (icon size), e.g. on a navy hero card. */
@@ -75,44 +89,41 @@ export function LogoIcon({
   onDark?: boolean;
   forceLight?: boolean;
 }) {
-  const s = sizes[size];
+  const h = sizes[size];
   return (
     <LaambadMark
       className={cn("shrink-0", onDark ? "text-white" : forceLight ? "text-lb-navy" : "text-lb-navy dark:text-white", className)}
-      style={{ height: s.h, width: (s.h * 48) / 56 }}
+      style={{ height: h, width: h * LOGO_MARK.ratio }}
     />
   );
 }
 
-export function Logo({ size = "md", className, href = "/", variant = "auto", align = "left" }: LogoProps) {
-  const s = sizes[size];
+export function Logo({ size = "md", className, href = "/", variant = "auto", align = "left", layout = "horizontal" }: LogoProps) {
   const custom = useCmsLogo();
+  const art = layout === "stacked" ? LOGO_STACKED : LOGO_HORIZONTAL;
+  const h = layout === "stacked" ? sizes[size] * 2 : sizes[size];
+  const w = Math.round(h * art.ratio);
   const ink = variant === "dark" ? "text-white" : variant === "light" ? "text-lb-navy" : "text-lb-navy dark:text-white";
 
   const content = custom ? (
-    <span className={cn("relative inline-block shrink-0", className)} style={{ height: s.h, width: Math.round(s.h * 3) }}>
+    <span className={cn("relative inline-block shrink-0", className)} style={{ height: h, width: Math.round(h * 3) }}>
       <Image
         src={custom}
-        alt="Laambad — E-learning platform"
+        alt="Laambad — E-Learning Platform"
         fill
         className={cn("object-contain", align === "center" ? "object-center" : "object-left")}
         priority
-        sizes={`${Math.round(s.h * 3)}px`}
+        sizes={`${Math.round(h * 3)}px`}
         unoptimized={custom.startsWith("http")}
       />
     </span>
   ) : (
-    <span className={cn("inline-flex shrink-0 items-center", ink, align === "center" && "justify-center", className)} style={{ gap: s.gap }}>
-      <LaambadMark style={{ height: s.h, width: (s.h * 48) / 56 }} className="shrink-0" />
-      <span className="flex flex-col justify-center" style={{ lineHeight: 1 }}>
-        <span className="font-bold tracking-[-0.02em]" style={{ fontSize: s.word, lineHeight: 1.05 }}>
-          Laambad
-        </span>
-        <span className="font-medium tracking-[0.01em] text-[#FF8F00]" style={{ fontSize: s.tag, marginTop: s.h * 0.06 }}>
-          E-Learning Platform
-        </span>
-      </span>
-    </span>
+    <LogoSvg
+      art={art}
+      title="Laambad — E-Learning Platform"
+      className={cn("block shrink-0", ink, align === "center" && "mx-auto", className)}
+      style={{ height: h, width: w }}
+    />
   );
 
   if (href) {

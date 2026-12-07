@@ -192,7 +192,7 @@ export function LbFooter() {
 
       {/* big wordmark, cut off by the bottom edge */}
       <div
-        className="pointer-events-none -mb-[0.28em] select-none text-center text-[clamp(4.5rem,18vw,11.875rem)] font-extrabold leading-none tracking-[0.04em] text-white/[0.06]"
+        className="font-brand pointer-events-none -mb-[0.28em] select-none text-center text-[clamp(4.5rem,18vw,11.875rem)] font-extrabold leading-none tracking-[0.04em] text-white/[0.06]"
         aria-hidden
       >
         LAAMBAD
