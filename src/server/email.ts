@@ -157,7 +157,7 @@ function layout(title: string, inner: string, footerHtml: string = esc(CODE_FOOT
   return `<!doctype html><html><body style="margin:0;background:#EEF1F5;font-family:Arial,Helvetica,sans-serif;color:#0B1F3A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0B1F3A;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">Laambad<span style="color:#E84A27">.</span>
+<tr><td style="background:#0B1F3A;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">Laambad<span style="color:#FF8F00">.</span>
 <div style="font-size:12px;font-weight:normal;color:#cbd5e1;margin-top:2px">E-learning platform</div></td></tr>
 <tr><td style="padding:28px">
 <h1 style="margin:0 0 12px;font-size:20px">${esc(title)}</h1>
@@ -182,7 +182,7 @@ export function resetPasswordMail(input: { to: string; name: string; code: strin
       `<p style="margin:0 0 8px;line-height:1.5">${hi}</p>
 <p style="margin:0;line-height:1.5">Use this code to set a new password for your Laambad account:</p>
 ${codeBlock(input.code)}
-<p style="text-align:center;margin:0 0 20px"><a href="${esc(input.link)}" style="display:inline-block;background:#E84A27;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">Reset password</a></p>
+<p style="text-align:center;margin:0 0 20px"><a href="${esc(input.link)}" style="display:inline-block;background:#FF8F00;color:#0B1F3A;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">Reset password</a></p>
 <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5">The code and the button work once and expire in ${input.minutes} minutes.</p>`
     ),
     text: `${input.name ? `Hi ${input.name},` : "Hi,"}\n\nYour Laambad password reset code: ${input.code}\nOr open: ${input.link}\n\nIt works once and expires in ${input.minutes} minutes. If you did not request this, ignore this e-mail.`,
@@ -238,7 +238,7 @@ export function noticeMail(input: {
   const hi = input.name ? `Hi ${esc(input.name)},` : "Hi,";
   const body = input.lines.map((l) => `<p style="margin:0 0 10px;line-height:1.55">${esc(l)}</p>`).join("\n");
   const button = input.cta
-    ? `<p style="text-align:center;margin:20px 0 4px"><a href="${esc(input.cta.url)}" style="display:inline-block;background:#E84A27;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">${esc(input.cta.label)}</a></p>`
+    ? `<p style="text-align:center;margin:20px 0 4px"><a href="${esc(input.cta.url)}" style="display:inline-block;background:#FF8F00;color:#0B1F3A;text-decoration:none;font-weight:bold;padding:12px 24px;border-radius:999px">${esc(input.cta.label)}</a></p>`
     : "";
   const footer = input.unsubscribeUrl
     ? `You receive learning reminders from Laambad. <a href="${esc(input.unsubscribeUrl)}" style="color:#64748b">Stop these reminders</a>.`

@@ -789,7 +789,7 @@ export default function PublicCourseDetailPage() {
                     <>
                       <Button
                         asChild
-                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-soft hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)]"
+                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-lb-orange text-base font-bold text-lb-navy shadow-lb-orange transition hover:bg-lb-orange hover:brightness-105"
                       >
                         <Link href={learnHref}>
                           <Play className="mr-2 h-5 w-5 shrink-0 fill-current" aria-hidden />
@@ -804,7 +804,7 @@ export default function PublicCourseDetailPage() {
                     <>
                       <Button
                         type="button"
-                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-brand-navy dark:bg-brand dark:hover:bg-brand-hover text-base font-bold text-white shadow-lg shadow-brand-navy/25 transition hover:bg-brand-navy-soft hover:shadow-[0_0_32px_-4px_rgba(11,31,58,0.45)] disabled:opacity-60"
+                        className="group relative h-12 w-full overflow-hidden rounded-xl bg-lb-orange text-base font-bold text-lb-navy shadow-lb-orange transition hover:bg-lb-orange hover:brightness-105 disabled:opacity-60"
                         disabled={!live || (isFree && !!user && enrollMutation.isPending)}
                         onClick={handleBuyNow}
                       >
@@ -816,7 +816,7 @@ export default function PublicCourseDetailPage() {
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-11 w-full rounded-xl border-2 border-brand-navy/25 bg-white text-sm font-semibold text-brand-navy transition hover:bg-brand-navy/5 dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:bg-white/10"
+                        className="h-11 w-full rounded-xl border border-lb-line bg-lb-card text-sm font-semibold text-lb-ink transition hover:border-lb-orange/60 hover:bg-lb-muted"
                         disabled={!live}
                         onClick={handleAddToCart}
                       >

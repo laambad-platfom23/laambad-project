@@ -534,18 +534,12 @@
 }
 
 /* ──────────────────────────────────────────────────────────────────────────────
- * A60 — Laambad Theme for every dashboard page (Figma "Student / Teacher Dashboard v2").
- * DashboardLayout puts .lb-dash on its wrapper and on <html> (so dialogs, menus and sheets
- * that render in a portal get it too). The shadcn tokens below are the Figma tokens in HSL,
- * so all existing pages take the new look without touching their logic.
+ * A60 — Laambad Theme on every page (website + dashboards), from the Figma design guidelines.
+ * The shadcn tokens below are the Figma tokens in HSL and brand-orange* is the Figma orange
+ * #FF8F00, so every existing page takes the new brand without touching its logic.
+ * (.lb-dash is still set by DashboardLayout; it now only adds dashboard-specific rules.)
  * ────────────────────────────────────────────────────────────────────────────── */
-:root {
-  /* brand orange used by brand-orange* classes outside the dashboard (old website pages) */
-  --brand-orange-rgb: 232 74 39;
-  --brand-orange-hover-rgb: 208 63 31;
-  --brand-orange-bright-rgb: 255 107 69;
-  --brand-orange-light-rgb: 255 138 102;
-}
+:root,
 .lb-dash {
   --brand-orange-rgb: 255 143 0;
   --brand-orange-hover-rgb: 230 128 0;
@@ -576,8 +570,8 @@
   --brand-soft: 39 100% 93.9%;
   --success: 142 76% 36.3%;
 }
-.dark .lb-dash,
-.dark.lb-dash {
+.dark,
+.dark .lb-dash {
   --background: 212 67% 8.2%;
   --foreground: 213 47% 96.3%;
   --card: 213 62% 15.5%;
@@ -601,16 +595,22 @@
   --brand-soft: 36 57% 12.7%;
 }
 /* Figma: text on orange is always navy */
-.lb-dash :is(.bg-brand-orange, .bg-brand, .bg-primary):is(.text-white, .text-primary-foreground, .text-brand-foreground),
-.lb-dash :is(.bg-brand-orange, .bg-brand, .bg-primary) > :is(svg, span.text-white) {
+:is(.bg-brand-orange, .bg-brand, .bg-primary):is(.text-white, .text-primary-foreground, .text-brand-foreground),
+:is(.bg-brand-orange, .bg-brand, .bg-primary) > :is(svg, span.text-white) {
   color: rgb(var(--lb-navy));
 }
 /* orange text on light surfaces uses the stronger accent (readable), bright orange in dark */
-.lb-dash :is(.text-brand, .text-primary, .text-brand-orange, .text-brand-orange-light):not(:is(.bg-brand-orange, .bg-brand, .bg-primary, .bg-lb-navy, .bg-lb-orange) *) {
+:is(.text-brand, .text-primary, .text-brand-orange, .text-brand-orange-light):not(
+    :is(.bg-brand-orange, .bg-brand, .bg-primary, .bg-lb-orange, .bg-lb-navy, .bg-lb-inverse, [class^="bg-brand-navy"], [class*=" bg-brand-navy"], [class^="from-brand-navy"], [class*=" from-brand-navy"], .lb-on-navy, footer) *
+  ) {
   color: rgb(var(--lb-text-accent-strong));
 }
-.lb-dash [class*="hover:text-brand"]:hover {
+:not(:is([class^="bg-brand-navy"], [class*=" bg-brand-navy"], [class^="from-brand-navy"], [class*=" from-brand-navy"], .bg-lb-navy, .lb-on-navy, footer) *)[class*="hover:text-brand"]:hover {
   color: rgb(var(--lb-text-accent-strong));
+}
+/* on navy surfaces (both themes) orange text stays the bright Figma orange */
+:is([class^="bg-brand-navy"], [class*=" bg-brand-navy"], [class^="from-brand-navy"], [class*=" from-brand-navy"], .bg-lb-navy, .lb-on-navy) :is(.text-brand, .text-brand-orange, .text-primary) {
+  color: rgb(var(--lb-orange));
 }
 /* cards / panels: Figma 20px radius and the soft card shadow */
 .lb-dash main :is(.rounded-xl, .rounded-2xl).border.bg-card {

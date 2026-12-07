@@ -70,7 +70,7 @@ export function CategoryPillarsSection() {
                   "shadow-[0_6px_24px_-16px_rgba(11,31,58,0.35)] dark:shadow-[0_6px_24px_-16px_rgba(0,0,0,0.6)]",
                   // hover: lift, brand border, warm tint and an orange glow
                   "hover:-translate-y-1 hover:border-brand/60 hover:bg-brand-soft/60",
-                  "hover:shadow-[0_22px_44px_-20px_rgba(232,74,39,0.45)] dark:hover:shadow-[0_22px_44px_-20px_rgba(255,107,69,0.35)]",
+                  "hover:shadow-[0_22px_44px_-20px_rgba(255,143,0,0.45)] dark:hover:shadow-[0_22px_44px_-20px_rgba(255,107,69,0.35)]",
                   "active:translate-y-0 active:scale-[0.99]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 )}
@@ -80,7 +80,7 @@ export function CategoryPillarsSection() {
                   className="pointer-events-none absolute inset-y-3 left-0 w-1 origin-center scale-y-0 rounded-r-full bg-brand transition-transform duration-300 group-hover:scale-y-100"
                   aria-hidden
                 />
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand transition-all duration-300 group-hover:scale-105 group-hover:rotate-[-4deg] group-hover:bg-brand group-hover:text-brand-foreground group-hover:shadow-[0_8px_18px_-6px_rgba(232,74,39,0.6)]">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand transition-all duration-300 group-hover:scale-105 group-hover:rotate-[-4deg] group-hover:bg-brand group-hover:text-brand-foreground group-hover:shadow-[0_8px_18px_-6px_rgba(255,143,0,0.6)]">
                   <cat.icon className="h-[22px] w-[22px]" strokeWidth={2.1} aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1">

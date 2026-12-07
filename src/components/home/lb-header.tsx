@@ -143,8 +143,8 @@ export function LbHeader() {
             <SmartSearch
               variant="header"
               headerTone="nav"
+              embedCategories
               placeholder="Search courses or books…"
-              inputClassName="h-12 rounded-xl border-lb-line bg-lb-card text-lb-ink placeholder:text-lb-soft focus-visible:border-lb-orange/60 dark:border-lb-line dark:bg-lb-card dark:text-lb-ink dark:placeholder:text-lb-soft dark:focus-visible:bg-lb-card"
             />
           </div>
         </div>

@@ -43,7 +43,7 @@ function HeroBackdropDark() {
             <path d="M14 0H0V14" fill="none" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="0.45" />
           </pattern>
           <pattern id="hero-diag" width="40" height="40" patternUnits="userSpaceOnUse">
-            <path d="M0 40 L40 0" fill="none" stroke="#E84A27" strokeOpacity="0.04" strokeWidth="0.6" />
+            <path d="M0 40 L40 0" fill="none" stroke="#FF8F00" strokeOpacity="0.04" strokeWidth="0.6" />
           </pattern>
         </defs>
         <rect width="1600" height="900" fill="url(#hero-grid)" />

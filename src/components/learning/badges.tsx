@@ -30,7 +30,7 @@ export function BadgeMedal({ icon, earned, size = "lg" }: { icon: string; earned
       className={cn(
         "relative flex shrink-0 items-center justify-center rounded-full",
         size === "lg" ? "h-20 w-20" : "h-9 w-9",
-        earned ? "bg-brand-orange text-white shadow-[0_12px_28px_-12px_rgba(232,74,39,0.9)] ring-4 ring-brand-orange/20" : "bg-muted text-muted-foreground/60 ring-4 ring-muted/60"
+        earned ? "bg-brand-orange text-white shadow-[0_12px_28px_-12px_rgba(255,143,0,0.9)] ring-4 ring-brand-orange/20" : "bg-muted text-muted-foreground/60 ring-4 ring-muted/60"
       )}
     >
       <I className={size === "lg" ? "h-9 w-9" : "h-4 w-4"} />

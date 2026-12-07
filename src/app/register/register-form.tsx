@@ -151,14 +151,15 @@ export function RegisterForm() {
   return (
     <AuthPageShell>
       <div className="animate-fade-in-up mx-auto w-full max-w-xl">
-        <Card className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_24px_60px_-30px_rgba(11,31,58,0.45)] dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)]">
-          <CardHeader className="relative flex items-center justify-center border-b border-border bg-muted/40 px-6 py-7 sm:py-8">
-            <span className="absolute inset-x-0 top-0 h-1 bg-brand" aria-hidden />
+        <Card className="overflow-hidden rounded-[24px] border border-lb-line bg-lb-card shadow-lb-media">
+          <CardHeader className="relative flex flex-col items-center justify-center px-6 pb-2 pt-9 text-center sm:pt-10">
             <Logo size="lg" href="/" align="center" />
+            <h1 className="m-0 mt-6 text-[26px] font-bold leading-8 tracking-[-0.02em] text-lb-ink">Create your account</h1>
+            <p className="m-0 mt-1.5 text-sm text-lb-soft">Join Laambad and start learning practical skills today.</p>
           </CardHeader>
           <CardContent className="p-5 sm:p-7">
             {/* A17: one click, no password (the account is created with the Google e-mail, already verified) */}
-            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-2 rounded-full" />
+            <ContinueWithGoogleButton next={nextParam} label="Sign up with Google" className="mb-2 h-12 rounded-xl" />
             <p className="mb-4 text-center text-[11px] text-muted-foreground">
               By continuing with Google you agree to the{" "}
               <Link href="/terms" className="underline hover:text-brand">Terms of Use</Link> and the{" "}
@@ -292,7 +293,7 @@ export function RegisterForm() {
                   type="submit"
                   size="lg"
                   disabled={loading}
-                  className="mt-1 h-12 w-full rounded-xl bg-brand text-[15px] font-bold !text-white shadow-[0_14px_30px_-12px_rgba(232,74,39,0.6)] transition hover:bg-brand-hover hover:!text-white"
+                  className="mt-1 h-12 w-full rounded-xl bg-lb-orange text-[15px] font-semibold !text-lb-navy shadow-lb-orange transition hover:bg-lb-orange hover:brightness-105"
                 >
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Create account

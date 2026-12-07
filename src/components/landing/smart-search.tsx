@@ -103,7 +103,7 @@ export function SmartSearch({
         }}
         className={cn(
           navMerged
-            ? "flex h-12 w-full max-w-full items-stretch overflow-hidden rounded-full border border-gray-200/90 bg-white shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-shadow duration-200 focus-within:border-gray-300 focus-within:shadow-[0_4px_20px_rgba(15,23,42,0.12)] dark:border-2 dark:border-white/40 dark:bg-brand-navy-deep dark:shadow-lg dark:focus-within:border-white dark:focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.2)]"
+            ? "flex h-12 w-full max-w-full items-stretch overflow-hidden rounded-xl border border-lb-line bg-lb-card shadow-lb-card transition-[border-color,box-shadow] duration-200 focus-within:border-lb-orange/60 focus-within:shadow-[0_0_0_3px_rgba(255,143,0,0.18)]"
             : "relative"
         )}
       >
@@ -114,11 +114,11 @@ export function SmartSearch({
                 <button
                   type="button"
                   aria-label="Browse categories"
-                  className="flex h-12 w-[8.5rem] shrink-0 items-center gap-1.5 border-r border-slate-200 bg-slate-50 px-3 text-left text-[13px] font-semibold text-brand-navy transition hover:bg-slate-100 dark:border-white/20 dark:bg-brand-navy-soft dark:text-white dark:hover:bg-[#1E4A8A] sm:w-[10rem] sm:gap-2 sm:pl-4"
+                  className="flex h-12 w-[8.5rem] shrink-0 items-center gap-1.5 border-r border-lb-line bg-lb-muted px-3 text-left text-[13px] font-semibold text-lb-ink transition hover:bg-lb-tint sm:w-[10rem] sm:gap-2 sm:pl-4"
                 >
-                  <LayoutGrid className="h-4 w-4 shrink-0 text-brand-navy dark:text-white" aria-hidden />
+                  <LayoutGrid className="h-4 w-4 shrink-0 text-lb-orange" aria-hidden />
                   <span className="min-w-0 flex-1 truncate">Categories</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-brand-navy/70 dark:text-white/70" aria-hidden />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-lb-soft" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -172,9 +172,9 @@ export function SmartSearch({
                 </div>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className="relative flex min-h-0 min-w-0 flex-1 basis-0 items-center bg-white dark:bg-brand-navy-deep">
+            <div className="relative flex min-h-0 min-w-0 flex-1 basis-0 items-center bg-lb-card">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-white/70"
+                className="pointer-events-none absolute left-3 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-lb-soft"
                 aria-hidden
               />
               <Input
@@ -190,7 +190,7 @@ export function SmartSearch({
                 aria-expanded={open}
                 aria-controls="search-suggestions"
                 className={cn(
-                  "h-12 w-full rounded-none border-0 bg-transparent pl-10 pr-4 text-[15px] text-gray-900 shadow-none placeholder:text-gray-400 focus-visible:ring-0 dark:text-white dark:placeholder:text-white/55 sm:text-[15px]",
+                  "h-12 w-full rounded-none border-0 bg-transparent pl-10 pr-4 text-[15px] text-lb-ink shadow-none placeholder:text-lb-soft focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[15px]",
                   compact && "h-11",
                   inputClassName
                 )}

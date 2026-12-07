@@ -281,8 +281,8 @@ function TrendChart({ series }: { series: NonNullable<Report["series"]> }) {
           <ComposedChart data={series.data} margin={{ left: 4, right: 12, top: 4, bottom: 0 }}>
             <defs>
               <linearGradient id="rp-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#E84A27" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#E84A27" stopOpacity={0.02} />
+                <stop offset="0%" stopColor="#FF8F00" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="#FF8F00" stopOpacity={0.02} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="4 4" vertical={false} stroke="hsl(var(--border))" />
@@ -297,7 +297,7 @@ function TrendChart({ series }: { series: NonNullable<Report["series"]> }) {
               }}
             />
             <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
-            <Area yAxisId="a" dataKey={first.key} name={first.label} type="monotone" stroke="#E84A27" strokeWidth={2.5} fill="url(#rp-area)" dot={false} activeDot={{ r: 4 }} />
+            <Area yAxisId="a" dataKey={first.key} name={first.label} type="monotone" stroke="#FF8F00" strokeWidth={2.5} fill="url(#rp-area)" dot={false} activeDot={{ r: 4 }} />
             {rest.map((k, i) => (
               <Line
                 key={k.key}

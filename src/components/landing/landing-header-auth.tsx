@@ -137,7 +137,7 @@ export function LandingHeaderAuth({ variant = "default" }: LandingHeaderAuthProp
         size="sm"
         className={cn(
           "group hidden rounded-full border border-brand-orange bg-brand-orange px-5 font-semibold text-white md:inline-flex",
-          "shadow-[0_8px_20px_-8px_rgba(232,74,39,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-orange-hover hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(232,74,39,0.85)]",
+          "shadow-[0_8px_20px_-8px_rgba(255,143,0,0.75)] transition duration-200 hover:-translate-y-0.5 hover:bg-brand-orange-hover hover:text-white hover:shadow-[0_12px_24px_-8px_rgba(255,143,0,0.85)]",
           "focus-visible:ring-2 focus-visible:ring-brand-orange-light focus-visible:ring-offset-2 focus-visible:ring-offset-brand-navy"
         )}
         asChild

@@ -243,7 +243,7 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
             <Button
               type="submit"
               disabled={loading}
-              className="mt-2 h-[52px] w-full rounded-xl bg-brand text-[15px] font-bold text-brand-foreground shadow-[0_14px_30px_-12px_rgba(232,74,39,0.6)] transition hover:bg-brand-hover disabled:opacity-70"
+              className="mt-2 h-[52px] w-full rounded-xl bg-brand text-[15px] font-bold text-brand-foreground shadow-[0_14px_30px_-12px_rgba(255,143,0,0.6)] transition hover:bg-brand-hover disabled:opacity-70"
             >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Sign in to dashboard

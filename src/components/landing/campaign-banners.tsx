@@ -176,7 +176,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
         <div className="absolute inset-0 bg-brand-navy/75" />
         <div className="relative mx-auto flex min-h-[300px] max-w-7xl flex-col justify-center gap-4 px-4 py-10 sm:min-h-[340px] sm:px-6">
           {badge ? (
-            <span className="w-fit rounded-full bg-brand-orange px-4 py-1.5 text-lg font-black shadow-[0_10px_30px_-10px_rgba(232,74,39,1)]">{badge}</span>
+            <span className="w-fit rounded-full bg-brand-orange px-4 py-1.5 text-lg font-black shadow-[0_10px_30px_-10px_rgba(255,143,0,1)]">{badge}</span>
           ) : null}
           <h2 className="max-w-2xl text-3xl font-extrabold leading-tight sm:text-5xl">{c.headline}</h2>
           {c.message ? <p className="max-w-xl text-base text-white/85 sm:text-lg">{c.message}</p> : null}
@@ -226,7 +226,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
           ) : badge ? (
             <div className="relative flex h-40 w-40 items-center justify-center">
               <div className="absolute inset-0 animate-[spin_18s_linear_infinite] rounded-full border-2 border-dashed border-brand-orange/60" />
-              <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-brand-orange text-white shadow-[0_20px_45px_-15px_rgba(232,74,39,1)]">
+              <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-brand-orange text-white shadow-[0_20px_45px_-15px_rgba(255,143,0,1)]">
                 <span className="text-3xl font-black leading-none">{badge}</span>
                 <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-white/85">{c.discount_type === "fixed_price" ? "only" : "off"}</span>
               </div>

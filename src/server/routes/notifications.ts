@@ -31,7 +31,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
       ? "You will not receive learning reminder e-mails any more. You can turn them on again in Settings."
       : "This link is not valid.";
     return new Response(
-      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laambad</title><body style="font-family:Arial,sans-serif;background:#EEF1F5;margin:0;padding:48px 16px;text-align:center;color:#0B1F3A"><div style="max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:28px"><h1 style="font-size:20px">Laambad</h1><p>${msg}</p><p><a href="/dashboard/settings" style="color:#E84A27">Open settings</a></p></div></body>`,
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Laambad</title><body style="font-family:Arial,sans-serif;background:#EEF1F5;margin:0;padding:48px 16px;text-align:center;color:#0B1F3A"><div style="max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:28px"><h1 style="font-size:20px">Laambad</h1><p>${msg}</p><p><a href="/dashboard/settings" style="color:#FF8F00">Open settings</a></p></div></body>`,
       { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }
     );
   }
