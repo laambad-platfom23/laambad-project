@@ -40,7 +40,7 @@ export default function NotificationCenterPage() {
             <Link href="/dashboard/notification-settings">Settings & broadcast</Link>
           </Button>
           <Button asChild variant="outline" size="sm">
-            <Link href="/dashboard/whatsapp">WhatsApp contacts</Link>
+            <Link href="/dashboard/whatsapp">WhatsApp status</Link>
           </Button>
         </div>
       </div>
