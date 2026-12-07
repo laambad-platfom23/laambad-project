@@ -15,12 +15,12 @@ export function PageHeader({ icon: I, title, description, actions, className }: 
   return (
     <div className={cn("flex flex-wrap items-center justify-between gap-4", className)}>
       <div className="flex min-w-0 items-center gap-3.5">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-[0_10px_24px_-12px_rgba(11,31,58,0.8)] ring-1 ring-white/10 dark:bg-brand-orange">
-          <I className="h-6 w-6" />
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-lb-navy text-lb-orange shadow-[0_10px_24px_-12px_rgba(11,31,58,0.8)] ring-1 ring-white/10 dark:bg-lb-inverse">
+          <I className="h-[22px] w-[22px]" />
         </span>
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight text-brand-navy dark:text-white">{title}</h1>
-          {description ? <p className="mt-0.5 text-sm text-muted-foreground">{description}</p> : null}
+          <h1 className="text-[22px] font-bold leading-tight tracking-[-0.01em] text-lb-ink sm:text-2xl">{title}</h1>
+          {description ? <p className="mt-1 text-[13px] leading-5 text-lb-soft sm:text-sm">{description}</p> : null}
         </div>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -31,8 +31,8 @@ export function PageHeader({ icon: I, title, description, actions, className }: 
 /** Just the page title with its Laambad icon tile (for pages that lay out their own header). */
 export function PageTitle({ icon: I, children, className }: { icon: Icon; children: React.ReactNode; className?: string }) {
   return (
-    <h1 className={cn("flex items-center gap-3 text-2xl font-bold tracking-tight text-brand-navy dark:text-white", className)}>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-white shadow-[0_10px_24px_-12px_rgba(11,31,58,0.8)] dark:bg-brand-orange">
+    <h1 className={cn("flex items-center gap-3 text-[22px] font-bold tracking-[-0.01em] text-lb-ink sm:text-2xl", className)}>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-lb-navy text-lb-orange shadow-[0_10px_24px_-12px_rgba(11,31,58,0.8)] dark:bg-lb-inverse">
         <I className="h-5 w-5" />
       </span>
       {children}
@@ -49,12 +49,12 @@ export const CreateButton = React.forwardRef<HTMLButtonElement, ButtonProps & { 
     <Button
       ref={ref}
       className={cn(
-        "h-11 rounded-xl bg-brand-orange px-5 text-[15px] font-bold text-white shadow-[0_12px_26px_-12px_rgba(232,74,39,0.9)] transition hover:bg-brand-orange-hover hover:shadow-[0_14px_30px_-12px_rgba(232,74,39,1)]",
+        "h-11 rounded-xl bg-lb-orange px-5 text-[15px] font-semibold text-lb-navy shadow-lb-orange transition hover:bg-lb-orange hover:brightness-105",
         className
       )}
       {...props}
     >
-      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20">
+      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-lb-navy/10">
         <I className="h-4 w-4" />
       </span>
       {children}
@@ -64,28 +64,28 @@ export const CreateButton = React.forwardRef<HTMLButtonElement, ButtonProps & { 
 
 /** Solid tiles (no gradients): the two logo colours, plus the status colours for good / warning / bad. */
 const TONES = {
-  orange: "bg-brand-orange text-white",
-  navy: "bg-brand-navy text-white dark:bg-brand-navy-soft",
-  green: "bg-success text-success-foreground",
-  amber: "bg-warning text-warning-foreground",
+  orange: "bg-lb-orange text-lb-navy",
+  navy: "bg-lb-navy text-white dark:bg-lb-inverse",
+  green: "bg-lb-success text-white",
+  amber: "bg-amber-500 text-lb-navy",
   red: "bg-destructive text-destructive-foreground",
   /** kept so existing callers still compile; violet is not a Laambad colour, so it shows the brand navy */
-  violet: "bg-brand-navy text-white dark:bg-brand-navy-soft",
+  violet: "bg-lb-navy text-white dark:bg-lb-inverse",
 } as const;
 export type Tone = keyof typeof TONES;
 
 /** A KPI card: coloured icon tile, the value, a label and an optional small line. */
 export function StatTile({ icon: I, label, value, hint, tone = "navy", className }: { icon: Icon; label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: Tone; className?: string }) {
   return (
-    <div className={cn("relative overflow-hidden rounded-2xl border bg-card p-4 shadow-sm transition hover:shadow-md", className)}>
+    <div className={cn("relative h-full overflow-hidden rounded-[20px] border border-lb-line bg-lb-card p-5 shadow-lb-card transition duration-300 hover:-translate-y-0.5 hover:shadow-lb-hover", className)}>
       <div className={cn("pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full opacity-[0.08]", TONES[tone])} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="mt-1 truncate text-2xl font-extrabold tabular-nums tracking-tight text-brand-navy dark:text-white">{value}</p>
-          {hint ? <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{hint}</p> : null}
+          <p className="text-[13px] font-medium text-lb-soft">{label}</p>
+          <p className="mt-1.5 truncate text-[26px] font-bold leading-8 tabular-nums tracking-[-0.02em] text-lb-ink">{value}</p>
+          {hint ? <p className="mt-1 truncate text-xs text-lb-soft">{hint}</p> : null}
         </div>
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl shadow-sm", TONES[tone])}>
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", TONES[tone])}>
           <I className="h-5 w-5" />
         </span>
       </div>
@@ -96,11 +96,11 @@ export function StatTile({ icon: I, label, value, hint, tone = "navy", className
 /** A titled white panel (charts, lists). */
 export function Panel({ title, icon: I, action, children, className, bodyClassName }: { title?: React.ReactNode; icon?: Icon; action?: React.ReactNode; children: React.ReactNode; className?: string; bodyClassName?: string }) {
   return (
-    <section className={cn("overflow-hidden rounded-2xl border bg-card shadow-sm", className)}>
+    <section className={cn("overflow-hidden rounded-[20px] border border-lb-line bg-lb-card shadow-lb-card", className)}>
       {title ? (
-        <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-brand-navy dark:text-white">
-            {I ? <I className="h-4 w-4 shrink-0 text-brand-orange" /> : null}
+        <div className="flex items-center justify-between gap-3 border-b border-lb-line px-5 py-4">
+          <p className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-lb-ink">
+            {I ? <I className="h-4 w-4 shrink-0 text-lb-orange" /> : null}
             <span className="truncate">{title}</span>
           </p>
           {action}
@@ -112,4 +112,4 @@ export function Panel({ title, icon: I, action, children, className, bodyClassNa
 }
 
 /** Laambad chart colours: orange, navy and their softer shades. */
-export const BRAND_CHART = ["#E84A27", "#0B1F3A", "#FF8A66", "#2E5A8C", "#F6B26B", "#7A8CA5", "#B83A1D", "#9FB4D3"];
+export const BRAND_CHART = ["#FF8F00", "rgb(var(--lb-chart-neutral))", "#FFB347", "#2E5A8C", "#F6B26B", "rgb(var(--lb-chart-muted))", "#B86600", "#9FB4D3"];

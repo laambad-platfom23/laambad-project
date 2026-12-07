@@ -24,7 +24,7 @@ const ICON_BTN =
   "relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-full border border-lb-ink bg-lb-card text-lb-ink transition-colors hover:border-lb-orange hover:text-lb-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60";
 
 /** Light / dark switch: a 68×36 track with a 28px knob (sun on the left, moon on the right). */
-function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);

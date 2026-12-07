@@ -48,11 +48,11 @@ const config: Config = {
           "navy-soft": "#123252",
           "navy-deep": "#061528",
           "navy-ink": "#030A14",
-          orange: "#E84A27",
-          "orange-hover": "#D03F1F",
-          "orange-bright": "#FF6B45",
+          orange: "rgb(var(--brand-orange-rgb) / <alpha-value>)",
+          "orange-hover": "rgb(var(--brand-orange-hover-rgb) / <alpha-value>)",
+          "orange-bright": "rgb(var(--brand-orange-bright-rgb) / <alpha-value>)",
           /** soft orange: text / icons on navy and in dark mode */
-          "orange-light": "#FF8A66",
+          "orange-light": "rgb(var(--brand-orange-light-rgb) / <alpha-value>)",
         },
         success: {
           DEFAULT: "hsl(var(--success))",

@@ -52,7 +52,7 @@ async function allPublicCourses(): Promise<Course[]> {
  * Phase 2: the search box of the dashboard header — dashboard pages, my courses, the catalog and books
  * (staff: the courses they manage; admins: users too). ↑ ↓ to move, Enter to open, Esc to close, Ctrl K to focus.
  */
-export function DashboardSearch() {
+export function DashboardSearch({ className }: { className?: string } = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((s) => s.user);
@@ -256,8 +256,8 @@ export function DashboardSearch() {
 
   let lastGroup = "";
   return (
-    <div ref={boxRef} className="relative min-w-0 max-w-md flex-1">
-      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-navy/50 dark:text-white/70" />
+    <div ref={boxRef} className={cn("relative min-w-0 max-w-md flex-1", className)}>
+      <Search className="pointer-events-none absolute left-[15px] top-1/2 h-[17px] w-[17px] -translate-y-1/2 text-lb-soft" />
       <Input
         ref={inputRef}
         type="search"
@@ -279,14 +279,13 @@ export function DashboardSearch() {
         role="combobox"
         autoComplete="off"
         className={cn(
-          "border border-brand-navy/10 bg-white/80 pl-9 shadow-sm sm:pr-14",
-          "placeholder:text-muted-foreground/80",
-          "focus-visible:border-brand-navy/25 focus-visible:ring-2 focus-visible:ring-brand-orange/45",
-          "dark:border-white/30 dark:bg-brand-navy-deep dark:text-white dark:placeholder:text-white/50",
+          "h-[42px] rounded-xl border border-lb-line bg-lb-subtle pl-[42px] text-sm text-lb-ink shadow-none sm:pr-14",
+          "placeholder:text-lb-soft",
+          "focus-visible:border-lb-orange/60 focus-visible:bg-lb-card focus-visible:ring-2 focus-visible:ring-lb-orange/30 focus-visible:ring-offset-0",
           "[&::-webkit-search-cancel-button]:hidden",
         )}
       />
-      <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground sm:block">
+      <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-md border border-lb-line bg-lb-card px-1.5 py-0.5 text-[11px] font-semibold text-lb-soft sm:block">
         Ctrl K
       </kbd>
 

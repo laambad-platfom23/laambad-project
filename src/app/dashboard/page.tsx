@@ -4,26 +4,52 @@ import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
-import { isStaffUser } from "@/lib/auth-routing";
+import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { dashboardApi } from "@/services/api/dashboard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { Users, BookOpen, FlaskConical, ClipboardList, TrendingUp, Activity, Loader2, BrainCircuit, ArrowRight, LayoutDashboard } from "lucide-react";
-import { instructorApi } from "@/services/api/instructor";
-import { cn, formatDateTime } from "@/lib/utils";
 import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-} from "recharts";
-import { PageTitle, Panel, StatTile } from "@/components/dashboard/page-header";
-import { Award, CircleDollarSign, MessageCircleQuestion, Star, Wallet } from "lucide-react";
+  Users,
+  BookOpen,
+  FlaskConical,
+  ClipboardList,
+  TrendingUp,
+  Activity,
+  Loader2,
+  BrainCircuit,
+  ArrowRight,
+  Award,
+  CircleDollarSign,
+  MessageCircleQuestion,
+  Star,
+  Wallet,
+  Video,
+  Plus,
+  ChartNoAxesCombined,
+  ShoppingBag,
+  ClipboardCheck,
+  Image as ImageIcon,
+  Banknote,
+  CalendarDays,
+  Zap,
+} from "lucide-react";
+import { instructorApi } from "@/services/api/instructor";
+import { liveApi } from "@/services/api/course-features";
+import { cn, formatDateTime } from "@/lib/utils";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
+import {
+  CHART,
+  CardLink,
+  DashBanner,
+  DashButton,
+  DashCard,
+  DashStack,
+  Donut,
+  EmptyNote,
+  KpiCard,
+  LegendRow,
+  chartTick,
+  chartTooltip,
+} from "@/components/dashboard/lb-dash";
 
 const money = (n: number) => `${n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
@@ -37,18 +63,22 @@ function formatMomPct(pct: number | undefined): string {
   return `${sign}${pct.toFixed(1)}%`;
 }
 
-/** One brand style for KPI icons: navy tiles, orange for the headline metric. */
-const statStyles = [
-  "bg-brand-soft text-brand",
-  "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
-  "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
-  "bg-brand-navy/10 text-brand-navy dark:bg-white/10 dark:text-white",
-];
+type Kpi = {
+  title: string;
+  value: string;
+  change: string;
+  icon: React.ComponentType<{ className?: string }>;
+  tone: "orange" | "navy" | "tint" | "green";
+  href?: string;
+};
 
+/** A60 — staff home (Figma "Teacher Dashboard · v2"): banner, KPIs, charts, courses, live sessions, activity. */
 export default function DashboardPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const staff = !!(user && isStaffUser(user));
+  const admin = !!(user && isAdminUser(user));
+  const first = user?.name?.trim().split(/\s+/)[0] ?? "";
 
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ["dashboard-institute-stats", user?.id],
@@ -72,22 +102,33 @@ export default function DashboardPage() {
     queryFn: () => instructorApi.quizAttempts({ page: 1 }).then((r) => r.data.data.slice(0, 6)),
     enabled: instructorScope,
   });
+  const live = useQuery({
+    queryKey: ["my-live-sessions"],
+    queryFn: () => liveApi.mine().then((r) => r.data),
+    staleTime: 60_000,
+    enabled: staff,
+  });
+  const sessions = useMemo(
+    () => (live.data ?? []).filter((s) => s.phase !== "ended" && s.phase !== "cancelled" && !s.is_past).slice(0, 3),
+    [live.data],
+  );
+  const next = sessions[0] ?? null;
 
-  const stats = useMemo(() => {
+  const stats = useMemo<Kpi[]>(() => {
     if (!data) return [];
     if (data.scope === "instructor") {
       return [
-        { title: "Enrollments", value: formatCount(data.counts.learners), change: formatMomPct(data.learners_mom_pct), icon: Users, color: statStyles[0], href: "/dashboard/students" },
+        { title: "Enrollments", value: formatCount(data.counts.learners), change: `${formatMomPct(data.learners_mom_pct)} vs last month`, icon: Users, tone: "orange", href: "/dashboard/students" },
         {
           title: "My published courses",
           value: formatCount(data.counts.programmes),
           change: `${formatCount(data.counts.courses_total ?? 0)} in total`,
           icon: BookOpen,
-          color: statStyles[1],
+          tone: "navy",
           href: "/dashboard/courses",
         },
-        { title: "Quiz attempts", value: formatCount(data.counts.quiz_attempts ?? 0), change: "on your quizzes", icon: BrainCircuit, color: statStyles[2], href: "/dashboard/quiz-attempts" },
-        { title: "To grade", value: formatCount(data.counts.to_grade ?? 0), change: "assignment submissions", icon: ClipboardList, color: statStyles[3], href: "/dashboard/assignments" },
+        { title: "Quiz attempts", value: formatCount(data.counts.quiz_attempts ?? 0), change: "on your quizzes", icon: BrainCircuit, tone: "tint", href: "/dashboard/quiz-attempts" },
+        { title: "To grade", value: formatCount(data.counts.to_grade ?? 0), change: "assignment submissions", icon: ClipboardList, tone: "tint", href: "/dashboard/assignments" },
       ];
     }
     return [
@@ -97,30 +138,12 @@ export default function DashboardPage() {
         value: formatCount(data.counts.students ?? 0),
         change: `${formatCount(data.counts.learners)} studying a course now`,
         icon: Users,
-        color: statStyles[0],
+        tone: "orange",
         href: "/dashboard/reports?tab=users",
       },
-      {
-        title: "Programmes",
-        value: formatCount(data.counts.programmes),
-        change: "—",
-        icon: BookOpen,
-        color: statStyles[1],
-      },
-      {
-        title: "Research papers",
-        value: formatCount(data.counts.research_papers ?? 0),
-        change: "—",
-        icon: FlaskConical,
-        color: statStyles[2],
-      },
-      {
-        title: "Case & finance tasks",
-        value: formatCount(data.counts.assignment_tasks ?? 0),
-        change: "—",
-        icon: ClipboardList,
-        color: statStyles[3],
-      },
+      { title: "Programmes", value: formatCount(data.counts.programmes), change: "published courses", icon: BookOpen, tone: "navy", href: "/dashboard/courses" },
+      { title: "Research papers", value: formatCount(data.counts.research_papers ?? 0), change: "—", icon: FlaskConical, tone: "tint" },
+      { title: "Case & finance tasks", value: formatCount(data.counts.assignment_tasks ?? 0), change: "—", icon: ClipboardList, tone: "tint", href: "/dashboard/assignments" },
     ];
   }, [data]);
 
@@ -130,7 +153,7 @@ export default function DashboardPage() {
         month: row.month,
         enrollments: row.count,
       })),
-    [data]
+    [data],
   );
 
   const activityChart = useMemo(() => data?.weekly_activity ?? [], [data]);
@@ -153,226 +176,346 @@ export default function DashboardPage() {
     );
   }
 
+  const perf = instructorScope ? data?.performance : undefined;
+  const summary = !data
+    ? "Your courses and your students at a glance."
+    : instructorScope
+      ? `${formatCount(data.counts.learners)} enrollments on ${formatCount(data.counts.programmes)} published course${data.counts.programmes === 1 ? "" : "s"}${data.counts.to_grade ? ` · ${formatCount(data.counts.to_grade)} submission${data.counts.to_grade === 1 ? "" : "s"} to grade` : ""}.`
+      : `${formatCount(data.counts.students ?? 0)} students · ${formatCount(data.counts.learners)} studying a course now · ${formatCount(data.counts.programmes)} published courses.`;
+
+  const weeklyNames = !admin ? (["Assignment submissions", "Quiz attempts"] as const) : (["Assignment submissions", "Research reviews"] as const);
+  const weeklyTotals = activityChart.reduce(
+    (s, d) => ({ a: s.a + (d.submissions ?? 0), b: s.b + ((instructorScope ? d.quiz_attempts : d.reviews) ?? 0) }),
+    { a: 0, b: 0 },
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
-        <PageTitle icon={LayoutDashboard}>Dashboard</PageTitle>
-        <p className="mt-1 text-muted-foreground">
-          {instructorScope ? "Your courses and your students at a glance." : "Your learning and platform activity at a glance."}
-        </p>
-      </div>
+    <DashStack>
+      <DashBanner
+        eyebrow={admin ? "Admin console" : "Instructor studio"}
+        title={`Welcome back${first ? `, ${first}` : ""}!`}
+        summary={summary}
+        actions={
+          admin ? (
+            <>
+              <DashButton href="/dashboard/reports">
+                <ChartNoAxesCombined className="h-4 w-4" /> Reports
+              </DashButton>
+              <DashButton href="/dashboard/orders" tone="glass">
+                Orders &amp; payments
+              </DashButton>
+            </>
+          ) : (
+            <>
+              <DashButton href="/dashboard/courses">
+                <Plus className="h-4 w-4" /> Create course
+              </DashButton>
+              <DashButton href="/dashboard/reports" tone="glass">
+                Course analytics
+              </DashButton>
+            </>
+          )
+        }
+        aside={
+          <div className="rounded-2xl bg-white/[0.08] p-4 ring-1 ring-white/10">
+            <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-lb-orange">
+              <Video className="h-3.5 w-3.5" /> {next?.is_live ? "Live now" : "Next live session"}
+            </span>
+            {next ? (
+              <>
+                <p className="m-0 mt-2 truncate text-[15px] font-semibold text-white">{next.title}</p>
+                <p className="m-0 mt-0.5 truncate text-xs text-white/70">
+                  {next.course_title ? `${next.course_title} · ` : ""}
+                  {formatDateTime(next.starts_at)}
+                </p>
+                <DashButton href="/dashboard/live-sessions" className="mt-3 h-9 w-full text-[13px]">
+                  {next.is_live ? "Join now" : "Open live sessions"}
+                </DashButton>
+              </>
+            ) : (
+              <>
+                <p className="m-0 mt-2 text-sm text-white/75">No live session scheduled.</p>
+                <DashButton href="/dashboard/live-sessions" tone="glass" className="mt-3 h-9 w-full text-[13px]">
+                  <CalendarDays className="h-4 w-4" /> Schedule one
+                </DashButton>
+              </>
+            )}
+          </div>
+        }
+      />
 
-      {isError && (
-        <p className="text-sm text-destructive">
-          {error instanceof Error ? error.message : "Could not load institute statistics."}
-        </p>
-      )}
+      {isError && <p className="text-sm text-destructive">{error instanceof Error ? error.message : "Could not load institute statistics."}</p>}
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {isLoading &&
-          [0, 1, 2, 3].map((i) => (
-            <Card key={i} className="border-brand-navy/10 shadow-sm dark:border-white/20">
-              <CardContent className="p-6">
-                <div className="h-20 animate-pulse rounded-lg bg-muted" />
-              </CardContent>
-            </Card>
-          ))}
-        {!isLoading &&
-          stats.map((stat) => (
-            <Card
-              key={stat.title}
-              className={cn("relative shadow-sm transition-shadow hover:border-brand/30 hover:shadow-md")}
-            >
-              {"href" in stat && stat.href ? (
-                <Link href={stat.href as string} className="absolute inset-0 z-10 rounded-xl" aria-label={stat.title} />
-              ) : null}
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{stat.title}</p>
-                    <p className="text-2xl font-bold mt-1">{stat.value}</p>
-                    <div className="flex items-center gap-1 mt-1">
-                      <TrendingUp className="h-3 w-3 text-success" />
-                      <span className="text-xs font-medium text-muted-foreground">{stat.change}</span>
-                    </div>
-                  </div>
-                  <div className={`p-3 rounded-xl ${stat.color}`}>
-                    <stat.icon className="h-5 w-5" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+      {/* KPI row */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+        {isLoading
+          ? [0, 1, 2, 3].map((i) => <KpiCard key={i} icon={Activity} label="Loading" value="" loading />)
+          : stats.map((s) => <KpiCard key={s.title} icon={s.icon} tone={s.tone} label={s.title} value={s.value} hint={s.change} href={s.href} />)}
       </div>
 
       {/* A25: an instructor's revenue and performance */}
-      {instructorScope && data?.revenue && data.performance ? (
-        <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Link href="/dashboard/earnings" className="block">
-              <StatTile
-                icon={CircleDollarSign}
-                tone="orange"
-                label="Sales of my courses"
-                value={money(data.revenue.sales)}
-                hint={`${money(data.revenue.month_sales)} this month`}
-              />
-            </Link>
-            <Link href="/dashboard/earnings" className="block">
-              <StatTile icon={Wallet} tone="green" label="My net earnings" value={money(data.revenue.earned)} hint={`${money(data.revenue.month_earned)} this month`} />
-            </Link>
-            <Link href="/dashboard/reports?tab=learning" className="block">
-              <StatTile
-                icon={Award}
-                tone="navy"
-                label="Completion rate"
-                value={`${data.performance.completion_rate}%`}
-                hint={`${data.performance.completed} of ${data.performance.enrollments} enrollments · quiz avg ${data.performance.avg_quiz_score}%`}
-              />
-            </Link>
-            <Link href="/dashboard/questions" className="block">
-              <StatTile
-                icon={data.performance.open_questions ? MessageCircleQuestion : Star}
-                tone={data.performance.open_questions ? "red" : "amber"}
-                label={data.performance.open_questions ? "Questions to answer" : "Average rating"}
-                value={data.performance.open_questions ? data.performance.open_questions : data.performance.rating ? `${data.performance.rating.toFixed(1)} ★` : "—"}
-                hint={data.performance.open_questions ? `rating ${data.performance.rating ? data.performance.rating.toFixed(1) : "—"} ★ (${data.performance.reviews} reviews)` : `${data.performance.reviews} reviews`}
-              />
-            </Link>
-          </div>
-          {data.top_courses?.length ? (
-            <Panel title="My top courses" icon={TrendingUp} action={<Link href="/dashboard/reports?tab=courses" className="text-sm font-semibold text-brand hover:underline">Course analytics →</Link>}>
-              <ul className="divide-y">
-                {data.top_courses.map((c, i) => (
-                  <li key={c.id} className="flex items-center gap-3 py-2.5">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-navy/[0.07] text-xs font-bold text-brand-navy dark:bg-white/10 dark:text-white">{i + 1}</span>
-                    <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:text-brand">
-                      {c.title}
-                    </Link>
-                    <span className="hidden text-xs text-muted-foreground sm:inline">{c.learners} enrollments</span>
-                    <span className="w-20 text-right text-sm font-bold tabular-nums">{money(c.sales)}</span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          ) : null}
-        </>
+      {instructorScope && data?.revenue && perf ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-4">
+          <KpiCard
+            icon={CircleDollarSign}
+            tone="orange"
+            label="Sales of my courses"
+            value={money(data.revenue.sales)}
+            hint={`${money(data.revenue.month_sales)} this month`}
+            href="/dashboard/earnings"
+          />
+          <KpiCard icon={Wallet} tone="green" label="My net earnings" value={money(data.revenue.earned)} hint={`${money(data.revenue.month_earned)} this month`} href="/dashboard/earnings" />
+          <KpiCard
+            icon={Award}
+            tone="navy"
+            label="Completion rate"
+            value={`${perf.completion_rate}%`}
+            hint={`${perf.completed} of ${perf.enrollments} enrollments · quiz avg ${perf.avg_quiz_score}%`}
+            href="/dashboard/reports?tab=learning"
+          />
+          <KpiCard
+            icon={perf.open_questions ? MessageCircleQuestion : Star}
+            tone="tint"
+            label={perf.open_questions ? "Questions to answer" : "Average rating"}
+            value={perf.open_questions ? perf.open_questions : perf.rating ? `${perf.rating.toFixed(1)} ★` : "—"}
+            hint={perf.open_questions ? `rating ${perf.rating ? perf.rating.toFixed(1) : "—"} ★ (${perf.reviews} reviews)` : `${perf.reviews} reviews`}
+            href="/dashboard/questions"
+          />
+        </div>
       ) : null}
 
-      {/* Charts */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Enrollment Trend</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px]">
-              {isLoading ? (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={enrollmentChart}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="month" className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))" }} />
-                    <YAxis className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))" }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "0.75rem",
-                        color: "hsl(var(--foreground))",
-                      }}
-                    />
-                    <Area type="monotone" dataKey="enrollments" stroke="hsl(var(--brand))" strokeWidth={2} fill="hsl(var(--brand))" fillOpacity={0.18} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      {/* charts row */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
+        <DashCard title="Enrollment trend" subtitle="New enrollments per month" icon={TrendingUp}>
+          <div className="h-[280px]">
+            {isLoading ? (
+              <div className="flex h-full items-center justify-center text-lb-soft">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={enrollmentChart} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="lbEnrollFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#FF8F00" stopOpacity={0.28} />
+                      <stop offset="100%" stopColor="#FF8F00" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid vertical={false} stroke={CHART.grid} />
+                  <XAxis dataKey="month" tick={chartTick} axisLine={false} tickLine={false} />
+                  <YAxis allowDecimals={false} tick={chartTick} axisLine={false} tickLine={false} width={48} />
+                  <Tooltip {...chartTooltip} cursor={{ stroke: CHART.muted, strokeWidth: 1 }} formatter={(v: number) => [formatCount(v), "Enrollments"]} />
+                  <Area
+                    type="monotone"
+                    dataKey="enrollments"
+                    stroke={CHART.orange}
+                    strokeWidth={2}
+                    fill="url(#lbEnrollFill)"
+                    activeDot={{ r: 5, stroke: "rgb(var(--lb-surface-card))", strokeWidth: 2 }}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        </DashCard>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Weekly Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[300px]">
-              {isLoading ? (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={activityChart}>
-                    <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                    <XAxis dataKey="day" className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))" }} />
-                    <YAxis className="text-xs" tick={{ fill: "hsl(var(--muted-foreground))" }} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "hsl(var(--card))",
-                        border: "1px solid hsl(var(--border))",
-                        borderRadius: "0.75rem",
-                        color: "hsl(var(--foreground))",
-                      }}
-                    />
-                    <Bar dataKey="submissions" name="Assignment submissions" fill="hsl(var(--brand))" radius={[4, 4, 0, 0]} />
-                    {instructorScope ? (
-                      <Bar dataKey="quiz_attempts" name="Quiz attempts" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
-                    ) : (
-                      <Bar dataKey="reviews" name="Research reviews" fill="hsl(var(--muted-foreground))" radius={[4, 4, 0, 0]} />
-                    )}
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
+        {perf ? (
+          <DashCard title="Course completion" subtitle={`${perf.enrollments} enrollments`}>
+            <div className="flex flex-col items-center gap-5 sm:flex-row lg:flex-col">
+              <Donut
+                segments={[
+                  { label: "Completed", value: perf.completed, color: CHART.neutral },
+                  { label: "In progress", value: Math.max(0, perf.enrollments - perf.completed), color: CHART.orange },
+                ]}
+                centerValue={`${perf.completion_rate}%`}
+                centerLabel="completed"
+              />
+              <ul className="m-0 flex w-full list-none flex-col gap-2.5 p-0">
+                <LegendRow color={CHART.neutral} label="Completed" value={perf.completed} />
+                <LegendRow color={CHART.orange} label="In progress" value={Math.max(0, perf.enrollments - perf.completed)} />
+                <LegendRow color={CHART.muted} label="Quiz average" value={`${perf.avg_quiz_score}%`} />
+              </ul>
             </div>
-          </CardContent>
-        </Card>
+          </DashCard>
+        ) : (
+          <WeeklyCard data={activityChart} names={weeklyNames} totals={weeklyTotals} loading={isLoading} instructor={!admin} />
+        )}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Activity className="h-5 w-5" />
-            {instructorScope ? "Latest quiz attempts" : "Recent Activity"}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {instructorScope ? (
-            !recentAttempts.data?.length ? (
-              <p className="text-sm text-muted-foreground">{recentAttempts.isLoading ? "Loading…" : "No quiz attempts on your courses yet."}</p>
+      {/* courses + live sessions */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
+        {!admin ? (
+          <DashCard title="My top courses" icon={BookOpen} action={<CardLink href="/dashboard/reports?tab=courses">Course analytics</CardLink>}>
+            {data?.top_courses?.length ? (
+              <div className="-mx-1 overflow-x-auto">
+                <table className="w-full min-w-[420px] table-fixed border-separate border-spacing-0 text-sm">
+                  <thead>
+                    <tr className="text-left text-xs font-semibold uppercase tracking-[0.06em] text-lb-soft">
+                      <th className="w-14 rounded-l-lg bg-lb-subtle px-3 py-2.5 font-semibold">#</th>
+                      <th className="bg-lb-subtle px-3 py-2.5 font-semibold">Course</th>
+                      <th className="w-32 bg-lb-subtle px-3 py-2.5 text-right font-semibold">Enrollments</th>
+                      <th className="w-24 rounded-r-lg bg-lb-subtle px-3 py-2.5 text-right font-semibold">Sales</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.top_courses.map((c, i) => (
+                      <tr key={c.id} className="[&>td]:border-b [&>td]:border-lb-line last:[&>td]:border-0">
+                        <td className="px-3 py-3">
+                          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-lb-tint text-xs font-bold text-lb-accent">{i + 1}</span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <Link href={`/courses/${encodeURIComponent(c.slug)}`} className="block truncate font-semibold text-lb-ink hover:text-lb-accent">
+                            {c.title}
+                          </Link>
+                        </td>
+                        <td className="px-3 py-3 text-right tabular-nums text-lb-soft">{formatCount(c.learners)}</td>
+                        <td className="px-3 py-3 text-right font-bold tabular-nums text-lb-ink">{money(c.sales)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyNote>{isLoading ? "Loading…" : "Your best-selling courses show here."}</EmptyNote>
+            )}
+          </DashCard>
+        ) : (
+          <DashCard title="Quick actions" icon={Zap}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {[
+                { label: "Orders & payments", href: "/dashboard/orders", icon: ShoppingBag },
+                { label: "Course reviews", href: "/dashboard/course-reviews", icon: ClipboardCheck },
+                { label: "Users", href: "/dashboard/users", icon: Users },
+                { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined },
+                { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon },
+                { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote },
+              ].map((q) => (
+                <Link
+                  key={q.href}
+                  href={q.href}
+                  className="group flex flex-col gap-3 rounded-2xl border border-lb-line bg-lb-subtle p-4 transition hover:-translate-y-0.5 hover:border-lb-orange/50 hover:bg-lb-card hover:shadow-lb-hover"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-lb-navy text-lb-orange dark:bg-lb-inverse">
+                    <q.icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="text-sm font-semibold text-lb-ink">{q.label}</span>
+                </Link>
+              ))}
+            </div>
+          </DashCard>
+        )}
+
+        <DashCard title="Upcoming sessions" subtitle="Live classes" icon={Video}>
+          {sessions.length ? (
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
+              {sessions.map((s) => {
+                const d = new Date(s.starts_at);
+                return (
+                  <li key={s.id} className="flex items-center gap-3 rounded-2xl border border-lb-line p-3">
+                    <span className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl", s.is_live ? "bg-lb-orange text-lb-navy" : "bg-lb-tint text-lb-accent")}>
+                      <span className="text-[10px] font-semibold uppercase leading-none">{d.toLocaleDateString("en-GB", { month: "short" })}</span>
+                      <span className="text-lg font-bold leading-5">{d.getDate()}</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-lb-ink">{s.title}</span>
+                      <span className="block truncate text-xs text-lb-soft">
+                        {s.is_live ? "Live now" : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })} · {s.duration_min} min
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyNote>{live.isLoading ? "Loading…" : "No upcoming sessions."}</EmptyNote>
+          )}
+          <DashButton href="/dashboard/live-sessions" tone="outline" className="mt-4 w-full">
+            <CalendarDays className="h-4 w-4" /> Live sessions
+          </DashButton>
+        </DashCard>
+      </div>
+
+      {/* activity row (instructors: their latest quiz attempts + the weekly chart) */}
+      {instructorScope ? (
+      <div className={cn("grid gap-5 lg:gap-6", perf && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]")}>
+        <DashCard title="Latest quiz attempts" icon={Activity}>
+          {!recentAttempts.data?.length ? (
+              <EmptyNote>{recentAttempts.isLoading ? "Loading…" : "No quiz attempts on your courses yet."}</EmptyNote>
             ) : (
               <div className="space-y-3">
-                <ul className="divide-y rounded-xl border">
+                <ul className="m-0 flex list-none flex-col divide-y divide-lb-line p-0">
                   {recentAttempts.data.map((a) => (
-                    <li key={a.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <li key={a.id} className="flex items-center gap-3 py-2.5 text-sm first:pt-0">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{a.student.name}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
+                        <span className="block truncate font-semibold text-lb-ink">{a.student.name}</span>
+                        <span className="block truncate text-xs text-lb-soft">
                           {a.quiz.title} · {a.course.title}
                         </span>
                       </span>
-                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold", a.passed ? "bg-success-soft text-success" : "bg-destructive/10 text-destructive")}>
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold",
+                          a.passed ? "bg-lb-success/12 text-lb-success" : "bg-destructive/10 text-destructive",
+                        )}
+                      >
                         {Math.round(a.percent)}% {a.passed ? "passed" : "failed"}
                       </span>
-                      <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{formatDateTime(a.finished_at)}</span>
+                      <span className="hidden shrink-0 text-xs text-lb-soft sm:block">{formatDateTime(a.finished_at)}</span>
                     </li>
                   ))}
                 </ul>
-                <Link href="/dashboard/quiz-attempts" className="inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+                <Link href="/dashboard/quiz-attempts" className="inline-flex items-center gap-1 text-sm font-semibold text-lb-accent hover:underline">
                   All quiz attempts <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
-            )
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              A live activity feed is not wired yet; KPIs and charts above reflect your database.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+            )}
+        </DashCard>
+
+        {perf ? <WeeklyCard data={activityChart} names={weeklyNames} totals={weeklyTotals} loading={isLoading} instructor={instructorScope} /> : null}
+      </div>
+      ) : null}
+    </DashStack>
+  );
+}
+
+/** Figma "Dash · Weekly Engagement": two series over the last 7 days, legend with totals. */
+function WeeklyCard({
+  data,
+  names,
+  totals,
+  loading,
+  instructor,
+}: {
+  data: { day: string; submissions: number; reviews?: number; quiz_attempts?: number }[];
+  names: readonly [string, string];
+  totals: { a: number; b: number };
+  loading: boolean;
+  instructor: boolean;
+}) {
+  return (
+    <DashCard title="Weekly activity" subtitle="Last 7 days">
+      <div className="h-[200px]">
+        {loading ? (
+          <div className="flex h-full items-center justify-center text-lb-soft">
+            <Loader2 className="h-7 w-7 animate-spin" />
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={data} margin={{ top: 8, right: 0, left: -24, bottom: 0 }} barGap={2} barCategoryGap="24%">
+              <CartesianGrid vertical={false} stroke={CHART.grid} />
+              <XAxis dataKey="day" tick={chartTick} axisLine={false} tickLine={false} />
+              <YAxis allowDecimals={false} tick={chartTick} axisLine={false} tickLine={false} width={40} />
+              <Tooltip {...chartTooltip} />
+              <Bar dataKey="submissions" name={names[0]} fill={CHART.orange} radius={[4, 4, 0, 0]} maxBarSize={14} />
+              <Bar dataKey={instructor ? "quiz_attempts" : "reviews"} name={names[1]} fill={CHART.neutral} radius={[4, 4, 0, 0]} maxBarSize={14} />
+            </BarChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+      <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+        <LegendRow color={CHART.orange} label={names[0]} value={totals.a} />
+        <LegendRow color={CHART.neutral} label={names[1]} value={totals.b} />
+      </ul>
+    </DashCard>
   );
 }

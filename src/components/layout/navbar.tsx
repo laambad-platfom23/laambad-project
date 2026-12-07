@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Menu, Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Bell, ChevronDown, Headset, LogOut, Menu, Moon, Plus, Settings, Sun } from "lucide-react";
 import { DashboardSearch } from "@/components/layout/dashboard-search";
+import { dashboardPageFor } from "@/components/layout/sidebar";
+import { ThemeToggle } from "@/components/home/lb-header";
 import { notificationsApi } from "@/services/api/notifications";
 import {
   DropdownMenu,
@@ -17,6 +19,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ShoppingCartSheet } from "@/components/cart/shopping-cart-sheet";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
+import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getInitials } from "@/lib/utils";
 import type { User } from "@/types";
 
@@ -27,7 +31,22 @@ interface NavbarProps {
   onOpenMenu?: () => void;
 }
 
+const iconBtn =
+  "relative flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-lb-line bg-lb-card text-lb-ink transition-colors hover:border-lb-orange/60 hover:bg-lb-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60";
+
+function roleLabel(user: User | null) {
+  if (!user) return "";
+  if (isAdminUser(user)) return "Admin";
+  if (isStaffUser(user)) return "Instructor";
+  return "Student";
+}
+
+/**
+ * A60 (Figma "Top header", 76px): page title + subtitle, search with Ctrl K, quick create (staff), cart, notifications
+ * with the unread count, theme switch, support and the profile chip (menu with settings + log out).
+ */
 export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
+  const pathname = usePathname();
   const { setTheme, resolvedTheme } = useTheme();
   // the bell: unread notifications (one small count, refreshed every minute)
   const { data: unread = 0 } = useQuery({
@@ -37,87 +56,101 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
     refetchInterval: 60_000,
   });
 
-  return (
-    <header
-      className={cn(
-        "sticky top-0 z-30 flex h-16 items-center gap-4 border-b px-4 backdrop-blur-md sm:px-6",
-        "border-brand-navy/12 bg-white/95",
-        "shadow-[0_1px_0_0_rgba(11,31,58,0.06)]",
-        "dark:border-white/20 dark:bg-brand-navy-ink/98",
-      )}
-    >
-      <Button
-        variant="ghost"
-        size="icon"
-        className="shrink-0 rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15 lg:hidden"
-        onClick={onOpenMenu}
-        aria-label="Open menu"
-      >
-        <Menu className="h-5 w-5" />
-      </Button>
-      {/* Search: pages, courses, books (staff: their courses; admins: users) */}
-      <DashboardSearch />
+  const staff = !!user && isStaffUser(user);
+  const page = dashboardPageFor(user, pathname);
+  const home = pathname === "/dashboard" || pathname === "/dashboard/my-learning";
+  const first = user?.name?.trim().split(/\s+/)[0] ?? "";
+  const title = home ? "Dashboard" : page?.label ?? "Dashboard";
+  const subtitle = home ? `Welcome back${first ? `, ${first}` : ""}` : page?.group ?? "Laambad";
 
-      <div className="ml-auto flex items-center gap-2">
-        {/* Theme Toggle */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15"
-        >
-          <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+  return (
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-2.5 border-b border-lb-line bg-lb-card/90 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:h-[76px] lg:px-7">
+      <button type="button" className={cn(iconBtn, "lg:hidden")} onClick={onOpenMenu} aria-label="Open menu">
+        <Menu className="h-[18px] w-[18px]" />
+      </button>
+
+      <div className="mr-2 hidden min-w-0 shrink-0 flex-col lg:flex xl:mr-4">
+        <h1 className="m-0 truncate text-[22px] font-bold leading-[27px] tracking-[-0.01em] text-lb-ink">{title}</h1>
+        <p className="m-0 mt-0.5 truncate text-[13px] leading-4 text-lb-soft">{subtitle}</p>
+      </div>
+
+      {/* Search: pages, courses, books (staff: their courses; admins: users) */}
+      <DashboardSearch className="lg:max-w-[280px]" />
+
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
+        {staff ? (
+          <Link
+            href="/dashboard/courses"
+            className="hidden h-[40px] items-center gap-2 rounded-xl bg-lb-orange px-4 text-sm font-semibold text-lb-navy shadow-lb-orange transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 xl:inline-flex"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.4} /> Quick create
+          </Link>
+        ) : null}
 
         {/* Cart (courses and books) */}
-        <ShoppingCartSheet className="flex h-10 w-10 items-center justify-center text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15" />
+        <ShoppingCartSheet className={cn(iconBtn, "p-0 [&_svg]:h-[18px] [&_svg]:w-[18px]")} />
 
         {/* Notifications */}
-        <Button
-          asChild
-          variant="ghost"
-          size="icon"
-          className="relative rounded-full text-brand-navy hover:bg-brand-navy/10 dark:text-white dark:hover:bg-white/15"
-        >
-          <Link href="/dashboard/notifications" aria-label={unread ? `Notifications (${unread} unread)` : "Notifications"}>
-            <Bell className="h-5 w-5" />
-            {unread ? (
-              <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-orange px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-brand-navy-ink">
-                {unread > 99 ? "99+" : unread}
-              </span>
-            ) : null}
-          </Link>
-        </Button>
+        <Link href="/dashboard/notifications" className={iconBtn} aria-label={unread ? `Notifications (${unread} unread)` : "Notifications"}>
+          <Bell className="h-[18px] w-[18px]" />
+          {unread ? (
+            <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-lb-orange px-1 text-[10px] font-bold leading-none text-lb-navy ring-2 ring-lb-card">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          ) : null}
+        </Link>
+
+        <ThemeToggle className="hidden md:block" />
+
+        <a href={LAAMBAD_CONTACT.whatsappUrl} target="_blank" rel="noopener noreferrer" className={cn(iconBtn, "hidden xl:flex")} aria-label="Support on WhatsApp" title="Support">
+          <Headset className="h-[18px] w-[18px]" />
+        </a>
 
         {/* Profile */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              className="relative h-9 w-9 rounded-full ring-2 ring-brand-navy/15 ring-offset-2 hover:ring-brand-orange/40 dark:ring-white/40 dark:ring-offset-brand-navy-ink"
+            <button
+              type="button"
+              className="flex h-[42px] items-center gap-2.5 rounded-full border border-transparent p-0.5 pr-0.5 transition-colors hover:border-lb-line hover:bg-lb-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 xl:pr-2"
+              aria-label="Account menu"
             >
-              <Avatar className="h-9 w-9">
-                {user?.avatar_url ? (
-                  <AvatarImage src={user.avatar_url} alt={user.name} className="object-cover" />
-                ) : null}
-                <AvatarFallback className="bg-brand-navy text-sm font-semibold text-white dark:bg-white dark:text-brand-navy">
-                  {user ? getInitials(user.name) : "U"}
-                </AvatarFallback>
+              <Avatar className="h-9 w-9 lg:h-10 lg:w-10">
+                {user?.avatar_url ? <AvatarImage src={user.avatar_url} alt={user.name} className="object-cover" /> : null}
+                <AvatarFallback className="bg-lb-navy text-sm font-bold text-lb-orange">{user ? getInitials(user.name) : "U"}</AvatarFallback>
               </Avatar>
-            </Button>
+              <span className="hidden min-w-0 max-w-[110px] flex-col text-left xl:flex">
+                <span className="truncate text-sm font-semibold leading-[17px] text-lb-ink">{user?.name || "User"}</span>
+                <span className="truncate text-xs leading-[15px] text-lb-soft">{roleLabel(user)}</span>
+              </span>
+              <ChevronDown className="hidden h-4 w-4 text-lb-soft xl:block" />
+            </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-56" align="end" forceMount>
+          <DropdownMenuContent className="w-60 rounded-xl p-1.5" align="end" forceMount>
             <DropdownMenuLabel className="font-normal">
               <div className="flex flex-col space-y-1">
-                <p className="text-sm font-medium">{user?.name || "User"}</p>
-                <p className="text-xs text-muted-foreground">{user?.email || ""}</p>
+                <p className="text-sm font-semibold">{user?.name || "User"}</p>
+                <p className="truncate text-xs text-muted-foreground">{user?.email || ""}</p>
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
-              Log out
+            <DropdownMenuItem asChild className="cursor-pointer rounded-lg">
+              <Link href="/dashboard/settings">
+                <Settings className="mr-2 h-4 w-4" /> Settings
+              </Link>
+            </DropdownMenuItem>
+            {/* phones / tablets: the theme switch and support live here */}
+            <DropdownMenuItem className="cursor-pointer rounded-lg md:hidden" onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
+              {resolvedTheme === "dark" ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+              {resolvedTheme === "dark" ? "Light mode" : "Dark mode"}
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="cursor-pointer rounded-lg xl:hidden">
+              <a href={LAAMBAD_CONTACT.whatsappUrl} target="_blank" rel="noopener noreferrer">
+                <Headset className="mr-2 h-4 w-4" /> Support
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onLogout} className="cursor-pointer rounded-lg text-destructive focus:text-destructive">
+              <LogOut className="mr-2 h-4 w-4" /> Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

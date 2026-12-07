@@ -25,7 +25,7 @@ export function StreakCard() {
     staleTime: 60_000,
   });
 
-  if (isLoading) return <Skeleton className="h-36 rounded-xl" />;
+  if (isLoading) return <Skeleton className="h-36 rounded-[20px]" />;
   if (!data) return null;
 
   const current = data.current_streak;
@@ -37,7 +37,7 @@ export function StreakCard() {
   const focus = plans?.courses.find((c) => c.status === "behind" && c.started) ?? plans?.courses.find((c) => c.started) ?? null;
 
   return (
-    <Card className="border-none shadow-sm">
+    <Card className="h-full rounded-[20px] border border-lb-line shadow-lb-card">
       <CardContent className="space-y-4 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">

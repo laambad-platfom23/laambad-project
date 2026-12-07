@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -56,171 +56,240 @@ import {
   MessageCircleQuestion,
   Building2,
   PieChart,
+  Flame,
+  LifeBuoy,
+  X,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { paymentsApi } from "@/services/api/payments";
 import { reviewApi } from "@/services/api/course-features";
-import { booksApi } from "@/services/api/student-features";
+import { booksApi, learningApi } from "@/services/api/student-features";
 import { financeApi } from "@/services/api/finance";
 import apiClient from "@/services/api/client";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/ui/logo";
 import { useAuthStore } from "@/store/auth-store";
-import {
-  isAdminUser,
-  isStaffUser,
-  type AuthLikeUser,
-} from "@/lib/auth-routing";
+import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
+import { isAdminUser, isStaffUser, type AuthLikeUser } from "@/lib/auth-routing";
+
+type IconT = React.ComponentType<{ className?: string; strokeWidth?: number }>;
 
 type NavItem = {
   label: string;
   href: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: IconT;
   /** When set, item is shown only if the predicate returns true. */
   visible?: (user: AuthLikeUser) => boolean;
-  children?: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[];
+  children?: { label: string; href: string; icon: IconT }[];
   /** Live counter shown next to the label. */
   badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps" | "openQuestions";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
   needs?: "diplomas" | "books" | "paths";
 };
 
+/** A60 (Figma "Dash · Sidebar Group"): the menu in titled groups that open and close. */
+type NavGroup = { id: string; label: string; items: NavItem[] };
+
+const admin = (u: AuthLikeUser) => isAdminUser(u);
+const notAdmin = (u: AuthLikeUser) => !isAdminUser(u);
+
 /** Learners: My Learning first — no institute-wide admin stats or staff tools. */
-const studentNavItems: NavItem[] = [
-  // flat list (the former "My Learning" group's tabs are top-level items)
-  { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
-  { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
-  // A44: the lessons planned for today / this week / month / year over all my courses
-  { label: "My schedule", href: "/dashboard/schedule", icon: CalendarDays },
-  // A17: streak history + leaderboard
-  { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
-  { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
-  // Phase 2: only the student's own paths / diplomas (all of them are on the website)
-  { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route, needs: "paths" },
-  { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
-  { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
-  { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
-  { label: "E-Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
-  { label: "Browse catalog", href: "/courses", icon: Library },
-  { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
-  { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
-  // A20: practice exams (bought like a course / a book)
-  { label: "Exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
-  { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
-  { label: "Resources", href: "/dashboard/resources", icon: FolderOpen },
-  { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
-  { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
-  { label: "Certificates", href: "/dashboard/certificates", icon: Award },
-  { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
-  // A20: refund to balance + the balance itself
-  { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
-  { label: "Affiliate program", href: "/dashboard/affiliate", icon: Handshake },
-  { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  { label: "Settings", href: "/dashboard/settings", icon: Settings },
+const studentNavGroups: NavGroup[] = [
+  {
+    id: "learning",
+    label: "Learning",
+    items: [
+      { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
+      { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
+      // Phase 2: only the student's own paths / diplomas (all of them are on the website)
+      { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route, needs: "paths" },
+      { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
+      { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
+      { label: "E-Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
+      { label: "Browse catalog", href: "/courses", icon: Library },
+      { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
+    ],
+  },
+  {
+    id: "overview",
+    label: "Overview",
+    items: [
+      // A44: the lessons planned for today / this week / month / year over all my courses
+      { label: "My schedule", href: "/dashboard/schedule", icon: CalendarDays },
+      // A17: streak history + leaderboard
+      { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
+      { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+      { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
+    ],
+  },
+  {
+    id: "assessments",
+    label: "Assessments",
+    items: [
+      { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
+      // A20: practice exams (bought like a course / a book)
+      { label: "Exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
+      { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+    ],
+  },
+  {
+    id: "community",
+    label: "Community",
+    items: [
+      { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
+      { label: "Resources", href: "/dashboard/resources", icon: FolderOpen },
+      { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
+    ],
+  },
+  {
+    id: "achievements",
+    label: "Achievements",
+    items: [{ label: "Certificates", href: "/dashboard/certificates", icon: Award }],
+  },
+  {
+    id: "account",
+    label: "Account",
+    items: [
+      { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+      // A20: refund to balance + the balance itself
+      { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
+      { label: "Affiliate program", href: "/dashboard/affiliate", icon: Handshake },
+      { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+      { label: "Settings", href: "/dashboard/settings", icon: Settings },
+    ],
+  },
 ];
 
 /**
  * Staff nav — filtered by role/permissions.
  * Admin-only: Users, institute Enrollments (cancel/approve). Instructors share courses/content tools.
  */
-const staffNavItems: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  // A21: reports & business analytics (filters + CSV)
-  { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined, visible: (u) => isAdminUser(u) },
-  // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
-  { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: (u) => !isAdminUser(u) },
+const staffNavGroups: NavGroup[] = [
   {
-    label: "Orders & payments",
-    href: "/dashboard/orders",
-    icon: ShoppingBag,
-    visible: (u) => isAdminUser(u),
-    badge: "pendingOrders",
-  },
-  { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: (u) => isAdminUser(u) },
-  { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: (u) => isAdminUser(u) },
-  // A18: discounts, commission and payouts
-  { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: (u) => isAdminUser(u) },
-  { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: (u) => isAdminUser(u) },
-  { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: (u) => isAdminUser(u), badge: "pendingWithdrawals" },
-  { label: "My earnings", href: "/dashboard/earnings", icon: Wallet, visible: (u) => !isAdminUser(u) },
-  { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
-  {
-    label: "Course reviews",
-    href: "/dashboard/course-reviews",
-    icon: ClipboardCheck,
-    visible: (u) => isAdminUser(u),
-    badge: "pendingReviews",
-  },
-  { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
-  {
-    label: "Course categories",
-    href: "/dashboard/course-categories",
-    icon: Tags,
-    visible: (u) => isAdminUser(u),
+    id: "overview",
+    label: "Overview",
+    items: [
+      { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+      // A21: reports & business analytics (filters + CSV)
+      { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined, visible: admin },
+      // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
+      { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: notAdmin },
+      { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
+    ],
   },
   {
-    label: "Site CMS",
-    href: "/dashboard/site",
-    icon: ImageIcon,
-    visible: (u) => isAdminUser(u),
+    id: "content",
+    label: "Content",
+    items: [
+      { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
+      { label: "Course reviews", href: "/dashboard/course-reviews", icon: ClipboardCheck, visible: admin, badge: "pendingReviews" },
+      { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
+      { label: "Course categories", href: "/dashboard/course-categories", icon: Tags, visible: admin },
+      { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: admin },
+      { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: admin, badge: "pendingBooks" },
+      // Phase 2: instructors add books like courses (an admin reviews them)
+      { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: notAdmin },
+      { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: admin },
+      { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: admin },
+      { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon, visible: admin },
+      { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: admin },
+    ],
   },
   {
-    label: "Enrollments",
-    href: "/dashboard/enrollments",
-    icon: GraduationCap,
-    visible: (u) => isAdminUser(u),
+    id: "students",
+    label: "Students",
+    items: [
+      { label: "Enrollments", href: "/dashboard/enrollments", icon: GraduationCap, visible: admin },
+      // Phase 2: an instructor sees only their own students
+      { label: "My students", href: "/dashboard/students", icon: Users, visible: notAdmin },
+      { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
+      { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+      // A38: streak badge levels and their gifts
+      { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: admin },
+      { label: "Users", href: "/dashboard/users", icon: Users, visible: admin },
+      { label: "Instructor applications", href: "/dashboard/instructor-applications", icon: GraduationCap, visible: admin, badge: "pendingApplications" },
+      { label: "Training providers", href: "/dashboard/providers", icon: Building2, visible: admin },
+    ],
   },
-  // Phase 2: an instructor sees only their own students
-  { label: "My students", href: "/dashboard/students", icon: Users, visible: (u) => !isAdminUser(u) },
-  { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
-  { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion, badge: "openQuestions" },
-  { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
-  { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
-  { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
-  // A38: streak badge levels and their gifts
-  { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: (u) => isAdminUser(u) },
-  { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: (u) => isAdminUser(u) },
-  { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => isAdminUser(u), badge: "pendingBooks" },
-  // Phase 2: instructors add books like courses (an admin reviews them)
-  { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: (u) => !isAdminUser(u) },
-  // A20: practice exams (instructors build them, an admin reviews and publishes)
-  { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
-  { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: (u) => isAdminUser(u) },
-  { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: (u) => isAdminUser(u) },
-  { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
-  { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: (u) => isAdminUser(u) },
-  { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
-  { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: (u) => !isAdminUser(u) },
-  { label: "Instructor applications", href: "/dashboard/instructor-applications", icon: GraduationCap, visible: (u) => isAdminUser(u), badge: "pendingApplications" },
-  { label: "Training providers", href: "/dashboard/providers", icon: Building2, visible: (u) => isAdminUser(u) },
-  { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: (u) => isAdminUser(u) },
   {
-    label: "Users",
-    href: "/dashboard/users",
-    icon: Users,
-    visible: (u) => isAdminUser(u),
+    id: "assessments",
+    label: "Assessments",
+    items: [
+      { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+      { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
+      // A20: practice exams (instructors build them, an admin reviews and publishes)
+      { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
+    ],
   },
-  { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-  // A21: system management
-  { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox, visible: (u) => isAdminUser(u) },
-  { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: (u) => isAdminUser(u) },
-  { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: (u) => isAdminUser(u) },
-  { label: "Security & audit", href: "/dashboard/security", icon: ShieldCheck, visible: (u) => isAdminUser(u) },
-  { label: "Backups", href: "/dashboard/backups", icon: DatabaseBackup, visible: (u) => isAdminUser(u) },
-  { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: (u) => isAdminUser(u) },
-  { label: "Settings", href: "/dashboard/settings", icon: Settings },
+  {
+    id: "engagement",
+    label: "Engagement",
+    items: [
+      { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion, badge: "openQuestions" },
+      { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
+      { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
+      { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: notAdmin },
+      { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: admin },
+      // A21: system management
+      { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox, visible: admin },
+      { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: admin },
+    ],
+  },
+  {
+    id: "earnings",
+    label: "Earnings",
+    items: [
+      { label: "Orders & payments", href: "/dashboard/orders", icon: ShoppingBag, visible: admin, badge: "pendingOrders" },
+      { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: admin },
+      { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: admin },
+      // A18: discounts, commission and payouts
+      { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: admin },
+      { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: admin },
+      { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: admin, badge: "pendingWithdrawals" },
+      { label: "My earnings", href: "/dashboard/earnings", icon: Wallet, visible: notAdmin },
+      { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: admin },
+    ],
+  },
+  {
+    id: "system",
+    label: "System",
+    items: [
+      { label: "Security & audit", href: "/dashboard/security", icon: ShieldCheck, visible: admin },
+      { label: "Backups", href: "/dashboard/backups", icon: DatabaseBackup, visible: admin },
+      { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: admin },
+      { label: "Settings", href: "/dashboard/settings", icon: Settings },
+    ],
+  },
 ];
+
+function groupsFor(user: AuthLikeUser | null | undefined): NavGroup[] {
+  const groups = isStaffUser(user) ? staffNavGroups : studentNavGroups;
+  return groups
+    .map((g) => ({ ...g, items: g.items.filter((item) => !item.visible || (user ? item.visible(user) : false)) }))
+    .filter((g) => g.items.length > 0);
+}
 
 /** Phase 2: every page of this user's menu (groups flattened) — the header search finds pages here. */
 export function dashboardNavFor(user: AuthLikeUser | null | undefined) {
-  const items = (isStaffUser(user) ? staffNavItems : studentNavItems).filter((item) => !item.visible || (user ? item.visible(user) : false));
   const out: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[] = [];
-  for (const it of items) {
-    out.push({ label: it.label, href: it.href, icon: it.icon });
-    for (const ch of it.children ?? []) out.push({ label: `${it.label} · ${ch.label}`, href: ch.href, icon: ch.icon });
+  for (const g of groupsFor(user)) {
+    for (const it of g.items) {
+      out.push({ label: it.label, href: it.href, icon: it.icon });
+      for (const ch of it.children ?? []) out.push({ label: `${it.label} · ${ch.label}`, href: ch.href, icon: ch.icon });
+    }
   }
   return out;
+}
+
+/** A60: the page name for the header title — the menu item the current path belongs to (longest match). */
+export function dashboardPageFor(user: AuthLikeUser | null | undefined, pathname: string) {
+  let best: { label: string; group: string; len: number } | null = null;
+  for (const g of groupsFor(user)) {
+    for (const it of g.items) {
+      const hit = it.href === "/dashboard" ? pathname === "/dashboard" : pathname === it.href || pathname.startsWith(`${it.href}/`);
+      if (hit && (!best || it.href.length > best.len)) best = { label: it.label, group: g.label, len: it.href.length };
+    }
+  }
+  return best;
 }
 
 /** Exact index vs nested paths (e.g. /dashboard/research vs /dashboard/research/categories). */
@@ -228,6 +297,11 @@ function pathMatchesChild(pathname: string, childHref: string): boolean {
   if (pathname === childHref) return true;
   if (childHref === "/dashboard/research") return false;
   return pathname.startsWith(`${childHref}/`);
+}
+
+function itemActive(item: NavItem, pathname: string) {
+  if (item.children) return item.children.some((ch) => pathMatchesChild(pathname, ch.href)) || pathname.startsWith(`${item.href}/`);
+  return item.href === "/dashboard" ? pathname === "/dashboard" : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
 interface SidebarProps {
@@ -240,21 +314,77 @@ interface SidebarProps {
   onCloseMobile: () => void;
 }
 
-const navInactive =
-  "text-white/85 hover:bg-white/15 hover:text-white";
-const navActive =
-  "bg-white font-semibold text-brand-navy shadow-md";
-const subNavInactive = "text-white/75 hover:bg-white/12 hover:text-white";
-const subNavActive =
-  "bg-white font-semibold text-brand-navy shadow-sm";
-const parentOpenStyle =
-  "border border-white/25 bg-white/15 text-white shadow-inner";
+const GROUPS_KEY = "lb-dash-groups";
+
+/** Figma "Streak card": this week's learning days (Mon … Sun) on a navy card. */
+function SidebarStreak() {
+  const { data } = useQuery({
+    queryKey: ["my-streak"],
+    queryFn: () => learningApi.streak().then((r) => r.data),
+    staleTime: 60_000,
+  });
+  if (!data) return null;
+  const week = data.last_28_days.slice(-7);
+  const n = data.current_streak;
+  return (
+    <Link
+      href="/dashboard/streak"
+      className="relative block overflow-hidden rounded-[18px] bg-lb-navy p-[18px] text-white shadow-[0_14px_30px_-16px_rgba(11,31,58,0.7)] ring-1 ring-white/[0.06] transition hover:-translate-y-0.5"
+    >
+      <span className="pointer-events-none absolute -right-10 -top-16 h-[140px] w-[140px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.45),transparent)]" aria-hidden />
+      <span className="relative flex items-center gap-2 text-[15px] font-semibold">
+        <Flame className="h-4 w-4 text-lb-orange" aria-hidden />
+        {n} day{n === 1 ? "" : "s"} streak
+      </span>
+      <span className="relative mt-1.5 block text-xs leading-[18px] text-white/70">
+        {data.active_today ? "You learned today — keep it going!" : n > 0 ? "Watch a lesson today to keep it alive." : "Watch a lesson today to start a streak."}
+      </span>
+      <span className="relative mt-3 flex justify-between">
+        {week.map((d) => {
+          const wd = new Date(`${d.day}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "narrow", timeZone: "UTC" });
+          return (
+            <span
+              key={d.day}
+              title={d.day}
+              className={cn(
+                "flex h-[22px] w-[22px] items-center justify-center rounded-full text-[11px] font-semibold",
+                d.active ? "bg-lb-orange text-lb-navy" : "bg-white/10 text-white/60",
+                d.day === data.today && !d.active && "ring-1 ring-lb-orange/70",
+              )}
+            >
+              {wd}
+            </span>
+          );
+        })}
+      </span>
+    </Link>
+  );
+}
+
+/** Figma teacher "Help card". */
+function SidebarHelp() {
+  return (
+    <div className="relative overflow-hidden rounded-[18px] bg-lb-navy p-[18px] text-white ring-1 ring-white/[0.06]">
+      <span className="pointer-events-none absolute -right-10 -top-16 h-[140px] w-[140px] rounded-full bg-[radial-gradient(closest-side,rgba(255,143,0,0.4),transparent)]" aria-hidden />
+      <span className="relative flex items-center gap-2 text-[15px] font-semibold">
+        <LifeBuoy className="h-4 w-4 text-lb-orange" aria-hidden /> Need help?
+      </span>
+      <span className="relative mt-1.5 block text-xs leading-[18px] text-white/70">Our support team answers on WhatsApp.</span>
+      <a
+        href={LAAMBAD_CONTACT.whatsappUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="relative mt-3 inline-flex rounded-[10px] bg-lb-orange px-3.5 py-2 text-xs font-semibold text-lb-navy transition hover:brightness-105"
+      >
+        Contact us
+      </a>
+    </div>
+  );
+}
 
 export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollapsed, mobileOpen, onCloseMobile }: SidebarProps) {
   const user = useAuthStore((s) => s.user);
-  const navItems = (isStaffUser(user) ? staffNavItems : studentNavItems).filter(
-    (item) => !item.visible || item.visible(user),
-  );
+  const staff = !!user && isStaffUser(user);
   // the logo always opens the website's home page (students, instructors and admins)
   const logoHref = "/";
 
@@ -314,22 +444,25 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: !!user && isStaffUser(user),
     refetchInterval: 300_000,
   });
-  const badgeValue = (b?: NavItem["badge"]) =>
-    b === "openQuestions" && openQuestions
-      ? openQuestions
-      : b === "pendingExamPreps" && pendingExamPreps
-      ? pendingExamPreps
-      : b === "pendingOrders" && pending
-      ? pending
-      : b === "pendingReviews" && pendingReviews
-        ? pendingReviews
-        : b === "pendingBooks" && pendingBooks
-          ? pendingBooks
-          : b === "pendingWithdrawals" && pendingWithdrawals
-            ? pendingWithdrawals
-            : b === "pendingApplications" && pendingApplications
-              ? pendingApplications
-              : 0;
+  const badgeValue = (b?: NavItem["badge"]): number => {
+    const v =
+      b === "openQuestions"
+        ? openQuestions
+        : b === "pendingExamPreps"
+          ? pendingExamPreps
+          : b === "pendingOrders"
+            ? pending
+            : b === "pendingReviews"
+              ? pendingReviews
+              : b === "pendingBooks"
+                ? pendingBooks
+                : b === "pendingWithdrawals"
+                  ? pendingWithdrawals
+                  : b === "pendingApplications"
+                    ? pendingApplications
+                    : 0;
+    return v || 0;
+  };
 
   // The drawer on mobile is always full width; the icon rail only exists on desktop.
   const [isDesktop, setIsDesktop] = useState(true);
@@ -344,172 +477,216 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({});
   const pathname = usePathname();
 
+  const groups = useMemo(
+    () =>
+      groupsFor(user)
+        .map((g) => ({ ...g, items: g.items.filter((item) => !item.needs || (myNav?.[item.needs] ?? 0) > 0) }))
+        .filter((g) => g.items.length > 0),
+    [user, myNav],
+  );
+
+  // which groups are open: remembered in this browser; by default the first two + the one with the current page
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(GROUPS_KEY);
+      setOpenGroups(raw ? (JSON.parse(raw) as Record<string, boolean>) : {});
+    } catch {
+      setOpenGroups({});
+    }
+  }, []);
+  const isGroupOpen = (g: NavGroup, i: number) => {
+    const saved = openGroups?.[g.id];
+    if (saved !== undefined) return saved;
+    if (g.items.some((it) => itemActive(it, pathname))) return true;
+    return i < 2;
+  };
+  // opening a page (menu, search, a link) opens its group
+  useEffect(() => {
+    const g = groups.find((x) => x.items.some((it) => itemActive(it, pathname)));
+    if (!g) return;
+    setOpenGroups((prev) => (prev && prev[g.id] === false ? { ...prev, [g.id]: true } : prev));
+  }, [pathname, groups]);
+  const toggleGroup = (g: NavGroup, i: number) => {
+    const next = { ...(openGroups ?? {}), [g.id]: !isGroupOpen(g, i) };
+    setOpenGroups(next);
+    try {
+      localStorage.setItem(GROUPS_KEY, JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+  };
+
   const toggleMenu = (label: string) => {
     setOpenMenus((prev) => ({ ...prev, [label]: !prev[label] }));
   };
 
+  const itemBase =
+    "group/item relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60";
+  const itemIdle = "text-lb-soft hover:bg-lb-muted hover:text-lb-ink";
+  const itemOn = "bg-lb-tint font-semibold text-lb-ink before:absolute before:left-0 before:top-2 before:h-[calc(100%-16px)] before:w-[3px] before:rounded-full before:bg-lb-orange";
+
+  const renderItem = (item: NavItem) => {
+    const active = itemActive(item, pathname);
+    const count = badgeValue(item.badge);
+
+    if (item.children) {
+      const isOpen = !!openMenus[item.label];
+      return (
+        <div key={item.label}>
+          <button
+            type="button"
+            onClick={() => {
+              if (!collapsed) toggleMenu(item.label);
+            }}
+            title={collapsed ? item.label : undefined}
+            className={cn(itemBase, "w-full", collapsed && "justify-center px-0", active ? itemOn : itemIdle)}
+          >
+            <item.icon className={cn("h-[18px] w-[18px] shrink-0", active && "text-lb-orange")} strokeWidth={1.9} />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">{item.label}</span>
+                <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform duration-200", isOpen && "rotate-180")} />
+              </>
+            )}
+          </button>
+          {!collapsed && isOpen && (
+            <div className="ml-5 mt-1 space-y-0.5 border-l border-lb-line pl-3">
+              {item.children.map((child) => {
+                const on = pathMatchesChild(pathname, child.href);
+                return (
+                  <Link
+                    key={child.href}
+                    href={child.href}
+                    className={cn("flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors", on ? "bg-lb-tint text-lb-ink" : itemIdle)}
+                  >
+                    <child.icon className="h-4 w-4 shrink-0" />
+                    <span>{child.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <Link
+        key={`${item.href}-${item.label}`}
+        href={item.href}
+        title={collapsed ? item.label : undefined}
+        aria-current={active ? "page" : undefined}
+        className={cn(itemBase, collapsed && "mx-auto h-11 w-11 justify-center px-0 before:hidden", active ? itemOn : itemIdle)}
+      >
+        <span className="relative shrink-0">
+          <item.icon className={cn("h-[18px] w-[18px]", active ? "text-lb-orange" : "text-lb-soft group-hover/item:text-lb-ink")} strokeWidth={1.9} />
+          {collapsed && count ? <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-lb-orange ring-2 ring-lb-card" /> : null}
+        </span>
+        {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+        {!collapsed && count ? (
+          <span className="min-w-[1.5rem] rounded-full bg-lb-orange px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-lb-navy">
+            {count > 99 ? "99+" : count}
+          </span>
+        ) : null}
+      </Link>
+    );
+  };
+
   return (
     <>
-    {/* mobile backdrop */}
-    <div
-      className={cn(
-        "fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px] transition-opacity lg:hidden",
-        mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
-      )}
-      onClick={onCloseMobile}
-      aria-hidden
-    />
-    <aside
-      className={cn(
-        "fixed left-0 top-0 z-40 flex h-[100dvh] flex-col border-r transition-all duration-300 ease-in-out",
-        mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
-        "border-brand-navy-deep bg-brand-navy",
-        "shadow-[6px_0_32px_-12px_rgba(11,31,58,0.55)]",
-        "dark:border-white/10 dark:bg-brand-navy-deep",
-        collapsed ? "w-[70px]" : "w-[268px]",
-      )}
-    >
+      {/* mobile backdrop */}
       <div
         className={cn(
-          "flex h-16 items-center justify-between px-4",
-          "border-b border-white/10 dark:border-white/10",
+          "fixed inset-0 z-30 bg-lb-navy/50 backdrop-blur-[2px] transition-opacity lg:hidden",
+          mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
-      >
-        {/* collapsed: the header only holds the centred expand arrow (the logo would collide with it) */}
-        {!collapsed ? <Logo size="sm" href={logoHref} variant="dark" /> : null}
-        {/* mobile: close the drawer */}
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          className="flex h-9 w-9 items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white lg:hidden"
-          aria-label="Close menu"
-        >
-          <ChevronLeft className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* desktop: collapse / expand handle on the sidebar edge, level with the header line */}
-      <button
-        type="button"
-        onClick={onToggleCollapsed}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        onClick={onCloseMobile}
+        aria-hidden
+      />
+      <aside
         className={cn(
-          "absolute top-[18px] z-50 hidden h-7 w-7 items-center justify-center rounded-md lg:flex",
-          collapsed ? "left-1/2 -translate-x-1/2" : "right-2",
-          "text-white/60 transition-colors duration-200 hover:text-brand-orange-bright",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50",
+          "fixed left-0 top-0 z-40 flex h-[100dvh] flex-col border-r border-lb-line bg-lb-card transition-[width,transform] duration-300 ease-in-out",
+          mobileOpen ? "translate-x-0 shadow-lb-media" : "-translate-x-full lg:translate-x-0",
+          collapsed ? "w-[72px]" : "w-[264px]",
         )}
+        aria-label="Dashboard menu"
       >
-        <ChevronLeft className={cn("h-5 w-5 transition-transform duration-300", collapsed && "rotate-180")} />
-      </button>
+        {/* logo + collapse */}
+        <div className={cn("flex h-[76px] shrink-0 items-center px-4", collapsed ? "justify-center" : "justify-between pl-5")}>
+          {!collapsed ? <Logo size="md" href={logoHref} /> : null}
+          {/* mobile: close the drawer */}
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-lb-soft transition hover:bg-lb-muted hover:text-lb-ink lg:hidden"
+            aria-label="Close menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {/* desktop: collapse / expand */}
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border border-lb-line text-lb-soft transition-colors hover:border-lb-orange/60 hover:text-lb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 lg:flex"
+          >
+            <ChevronLeft className={cn("h-[18px] w-[18px] transition-transform duration-300", collapsed && "rotate-180")} />
+          </button>
+        </div>
 
-      <Separator className="bg-white/10 dark:bg-white/10" />
+        {!collapsed && staff ? (
+          <div className="px-5 pb-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-lb-tint px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-lb-accent">
+              <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
+              {isAdminUser(user) ? "Admin console" : "Instructor studio"}
+            </span>
+          </div>
+        ) : null}
 
-      <nav className="scroll-visible-dark flex-1 space-y-1.5 overflow-y-auto overscroll-contain py-4 pl-3 pr-2">
-        {navItems.filter((item) => !item.needs || (myNav?.[item.needs] ?? 0) > 0).map((item) => {
-          const isParentActive = item.children
-            ? item.children.some((ch) => pathMatchesChild(pathname, ch.href)) ||
-              pathname.startsWith(`${item.href}/`)
-            : item.href === "/dashboard"
-              ? pathname === "/dashboard"
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-          const isOpen = !!openMenus[item.label];
-
-          if (item.children) {
+        <nav className="lb-no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
+          {groups.map((g, gi) => {
+            const open = collapsed || isGroupOpen(g, gi);
+            const groupCount = g.items.reduce((s, it) => s + badgeValue(it.badge), 0);
             return (
-              <div key={item.label}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!collapsed) toggleMenu(item.label);
-                  }}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
-                    collapsed && "justify-center px-2",
-                    isOpen && !collapsed ? parentOpenStyle : navInactive,
-                    isParentActive && !isOpen && "text-white ring-1 ring-white/40",
-                  )}
-                >
-                  <item.icon className="h-5 w-5 shrink-0" />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 text-left">{item.label}</span>
-                      <ChevronDown
-                        className={cn("h-4 w-4 shrink-0 transition-transform duration-200", isOpen && "rotate-180")}
-                      />
-                    </>
-                  )}
-                </button>
-                {!collapsed && isOpen && (
-                  <div className="ml-3 mt-1.5 space-y-0.5 border-l-2 border-brand-navy/55 pl-3 pt-0.5">
-                    {item.children.map((child) => {
-                      const isChildActive = pathMatchesChild(pathname, child.href);
-                      return (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          className={cn(
-                            "flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-200",
-                            isChildActive ? subNavActive : subNavInactive,
-                          )}
-                        >
-                          <child.icon className="h-4 w-4 shrink-0" />
-                          <span>{child.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
+              <div key={g.id} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-lb-line pt-2" : "mt-1.5"))}>
+                {!collapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(g, gi)}
+                    aria-expanded={open}
+                    className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-lb-soft/90 transition-colors hover:text-lb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60"
+                  >
+                    <span className="flex-1 text-left">{g.label}</span>
+                    {!open && groupCount ? <span className="h-2 w-2 rounded-full bg-lb-orange" aria-label={`${groupCount} waiting`} /> : null}
+                    <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", open ? "rotate-0" : "-rotate-90")} aria-hidden />
+                  </button>
+                ) : null}
+                <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
+                  <div className="space-y-0.5 overflow-hidden">{g.items.map(renderItem)}</div>
+                </div>
               </div>
             );
-          }
+          })}
+        </nav>
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200",
-                isParentActive ? navActive : navInactive,
-                collapsed && "justify-center px-2",
-              )}
-            >
-              <span className="relative shrink-0">
-                <item.icon className="h-5 w-5" />
-                {collapsed && badgeValue(item.badge) ? (
-                  <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-brand-orange ring-2 ring-brand-navy" />
-                ) : null}
-              </span>
-              {!collapsed && <span className="flex-1">{item.label}</span>}
-              {!collapsed && badgeValue(item.badge) ? (
-                <span className="min-w-[1.5rem] rounded-full bg-brand-orange px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white">
-                  {badgeValue(item.badge) > 99 ? "99+" : badgeValue(item.badge)}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <Separator className="bg-white/10 dark:bg-white/10" />
-
-      <div className="space-y-2 p-3">
-        <Button
-          variant="ghost"
-          className={cn(
-            "w-full justify-start gap-3 rounded-xl text-white/80 hover:bg-white/10 hover:text-white dark:text-white/75",
-            collapsed && "justify-center px-2",
-          )}
-          onClick={onLogout}
-        >
-          <LogOut className="h-5 w-5 shrink-0" />
-          {!collapsed && <span>Logout</span>}
-        </Button>
-
-      </div>
-    </aside>
+        <div className={cn("shrink-0 space-y-3 border-t border-lb-line p-4", collapsed && "px-2")}>
+          {!collapsed ? <div className="[@media(max-height:760px)]:hidden">{staff ? <SidebarHelp /> : <SidebarStreak />}</div> : null}
+          <button
+            type="button"
+            onClick={onLogout}
+            title={collapsed ? "Logout" : undefined}
+            className={cn(
+              "flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-lb-soft transition-colors hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <LogOut className="h-[18px] w-[18px] shrink-0" strokeWidth={1.9} />
+            {!collapsed && <span>Logout</span>}
+          </button>
+        </div>
+      </aside>
     </>
   );
 }

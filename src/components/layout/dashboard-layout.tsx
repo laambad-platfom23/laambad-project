@@ -26,6 +26,12 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const isStaffLoginRoute = pathname === "/dashboard";
 
+  // A60: the Laambad Theme tokens also reach dialogs / menus / sheets that render outside this tree (portals)
+  useEffect(() => {
+    document.documentElement.classList.add("lb-dash");
+    return () => document.documentElement.classList.remove("lb-dash");
+  }, []);
+
   useEffect(() => {
     const token = localStorage.getItem("access_token");
     if (!token) {
@@ -100,11 +106,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div
-      className={cn(
-        "min-h-screen bg-background",
-      )}
-    >
+    <div className="lb-dash min-h-screen bg-background text-foreground">
       <Sidebar
         onLogout={handleLogout}
         collapsed={sidebarCollapsed}
@@ -115,7 +117,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
       <div
         className={cn(
           "min-w-0 transition-all duration-300 ease-in-out",
-          sidebarCollapsed ? "lg:ml-[70px]" : "lg:ml-[268px]",
+          sidebarCollapsed ? "lg:ml-[72px]" : "lg:ml-[264px]",
         )}
       >
         <Navbar user={user} onLogout={handleLogout} onOpenMenu={() => setMobileNavOpen(true)} />
@@ -125,7 +127,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         />
         {/* A44: browser notifications + WhatsApp reminders for students and instructors (on until turned off) */}
         {user && !isAdminUser(user) ? <StayUpdated /> : null}
-        <main className="min-h-[calc(100dvh-4rem)] p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto min-h-[calc(100dvh-4rem)] w-full max-w-[1440px] p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)] lg:p-7">{children}</main>
       </div>
     </div>
   );

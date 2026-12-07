@@ -532,3 +532,88 @@
     height: 8.5in !important;
   }
 }
+
+/* ──────────────────────────────────────────────────────────────────────────────
+ * A60 — Laambad Theme for every dashboard page (Figma "Student / Teacher Dashboard v2").
+ * DashboardLayout puts .lb-dash on its wrapper and on <html> (so dialogs, menus and sheets
+ * that render in a portal get it too). The shadcn tokens below are the Figma tokens in HSL,
+ * so all existing pages take the new look without touching their logic.
+ * ────────────────────────────────────────────────────────────────────────────── */
+:root {
+  /* brand orange used by brand-orange* classes outside the dashboard (old website pages) */
+  --brand-orange-rgb: 232 74 39;
+  --brand-orange-hover-rgb: 208 63 31;
+  --brand-orange-bright-rgb: 255 107 69;
+  --brand-orange-light-rgb: 255 138 102;
+}
+.lb-dash {
+  --brand-orange-rgb: 255 143 0;
+  --brand-orange-hover-rgb: 230 128 0;
+  --brand-orange-bright-rgb: 255 167 51;
+  --brand-orange-light-rgb: 255 179 71;
+
+  --background: 216 45% 97.8%;
+  --foreground: 214 68% 13.5%;
+  --card: 0 0% 100%;
+  --card-foreground: 214 68% 13.5%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 214 68% 13.5%;
+  --primary: 34 100% 50%;
+  --primary-foreground: 214 68% 13.5%;
+  --secondary: 214 33% 95.9%;
+  --secondary-foreground: 214 68% 13.5%;
+  --muted: 214 33% 95.9%;
+  --muted-foreground: 215 18% 43.3%;
+  --accent: 214 33% 95.9%;
+  --accent-foreground: 214 68% 13.5%;
+  --border: 212 35% 92.7%;
+  --input: 214 30% 89.4%;
+  --ring: 34 100% 50%;
+  --radius: 0.75rem;
+  --brand: 34 100% 50%;
+  --brand-foreground: 214 68% 13.5%;
+  --brand-hover: 33 100% 45.1%;
+  --brand-soft: 39 100% 93.9%;
+  --success: 142 76% 36.3%;
+}
+.dark .lb-dash,
+.dark.lb-dash {
+  --background: 212 67% 8.2%;
+  --foreground: 213 47% 96.3%;
+  --card: 213 62% 15.5%;
+  --card-foreground: 213 47% 96.3%;
+  --popover: 213 62% 15.5%;
+  --popover-foreground: 213 47% 96.3%;
+  --primary: 34 100% 50%;
+  --primary-foreground: 214 68% 13.5%;
+  --secondary: 213 56% 19.8%;
+  --secondary-foreground: 213 47% 96.3%;
+  --muted: 213 56% 19.8%;
+  --muted-foreground: 213 24% 71%;
+  --accent: 213 56% 19.8%;
+  --accent-foreground: 213 47% 96.3%;
+  --border: 213 51% 23.9%;
+  --input: 213 47% 29.6%;
+  --ring: 34 100% 50%;
+  --brand: 34 100% 50%;
+  --brand-foreground: 214 68% 13.5%;
+  --brand-hover: 33 100% 45.1%;
+  --brand-soft: 36 57% 12.7%;
+}
+/* Figma: text on orange is always navy */
+.lb-dash :is(.bg-brand-orange, .bg-brand, .bg-primary):is(.text-white, .text-primary-foreground, .text-brand-foreground),
+.lb-dash :is(.bg-brand-orange, .bg-brand, .bg-primary) > :is(svg, span.text-white) {
+  color: rgb(var(--lb-navy));
+}
+/* orange text on light surfaces uses the stronger accent (readable), bright orange in dark */
+.lb-dash :is(.text-brand, .text-primary, .text-brand-orange, .text-brand-orange-light):not(:is(.bg-brand-orange, .bg-brand, .bg-primary, .bg-lb-navy, .bg-lb-orange) *) {
+  color: rgb(var(--lb-text-accent-strong));
+}
+.lb-dash [class*="hover:text-brand"]:hover {
+  color: rgb(var(--lb-text-accent-strong));
+}
+/* cards / panels: Figma 20px radius and the soft card shadow */
+.lb-dash main :is(.rounded-xl, .rounded-2xl).border.bg-card {
+  border-radius: 20px;
+  box-shadow: var(--lb-shadow-card);
+}

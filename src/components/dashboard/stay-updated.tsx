@@ -71,9 +71,9 @@ export function StayUpdated() {
   };
 
   return (
-    <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-brand-orange/30 bg-brand-orange/5 px-4 py-3 sm:mx-6 lg:mx-8">
+    <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-lb-orange/30 bg-lb-tint/70 px-4 py-3 sm:mx-6 lg:mx-7">
       <BellRing className="h-5 w-5 shrink-0 text-brand-orange" />
-      <p className="min-w-0 flex-1 text-sm">
+      <p className="min-w-0 flex-1 basis-[220px] text-sm text-lb-ink">
         <strong>Stay updated.</strong> Get reminders, new questions, grades and live sessions as they happen
         {askPush && askWa ? " — in this browser and on WhatsApp." : askPush ? " — in this browser." : " — on WhatsApp."}
       </p>
