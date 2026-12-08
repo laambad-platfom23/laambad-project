@@ -13,14 +13,26 @@ import path from "node:path";
 import os from "node:os";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..");
+// the key: the environment, else the first OpenRouter key (sk-or-…) in .env.tts.local / .env.local / .env
 let key = process.env.OPENROUTER_API_KEY?.trim() || "";
-const file = path.join(root, ".env.tts.local");
-if (!key && fs.existsSync(file)) {
-  const line = fs.readFileSync(file, "utf8").split(/\r?\n/).find((l) => l.startsWith("OPENROUTER_API_KEY="));
-  key = line ? line.slice("OPENROUTER_API_KEY=".length).trim().replace(/^["']|["']$/g, "") : "";
+for (const name of [".env.tts.local", ".env.local", ".env"]) {
+  if (key) break;
+  const file = path.join(root, name);
+  if (!fs.existsSync(file)) continue;
+  const textOf = fs.readFileSync(file, "utf8");
+  key = textOf.match(/sk-or-[A-Za-z0-9_-]{20,}/)?.[0] ?? "";
+  if (!key) {
+    // a line like OPENROUTER_API_KEY=… / OPEN_ROUTER_KEY = "…"
+    const m = textOf.match(/^\s*(?:export\s+)?([A-Za-z_ ]*ROUTER[A-Za-z_ ]*?)\s*[=:]\s*["']?([^"'\s#]{20,})/im);
+    if (m) {
+      key = m[2];
+      console.log(`Using the value of "${m[1].trim()}" in ${name} (not shown).`);
+    }
+  } else console.log(`Key found in ${name} (not shown).`);
+  if (!key && /router/i.test(textOf)) console.log(`${name} mentions OpenRouter, but no key value could be read from it.`);
 }
 if (!key) {
-  console.error("No OPENROUTER_API_KEY: put it in .env.tts.local (OPENROUTER_API_KEY=...) and run again.");
+  console.error("No OpenRouter key (sk-or-…) found: put OPENROUTER_API_KEY=sk-or-… in .env and run again.");
   process.exit(1);
 }
 
