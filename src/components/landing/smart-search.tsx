@@ -114,11 +114,11 @@ export function SmartSearch({
                 <button
                   type="button"
                   aria-label="Browse categories"
-                  className="flex h-12 w-[8.5rem] shrink-0 items-center gap-1.5 border-r border-lb-line bg-lb-muted px-3 text-left text-[13px] font-semibold text-lb-ink transition hover:bg-lb-tint sm:w-[10rem] sm:gap-2 sm:pl-4"
+                  className="flex h-12 w-auto shrink-0 items-center gap-1.5 border-r border-lb-line bg-lb-muted px-3 text-left text-[13px] font-semibold text-lb-ink transition hover:bg-lb-tint"
                 >
                   <LayoutGrid className="h-4 w-4 shrink-0 text-lb-orange" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">Categories</span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-lb-soft" aria-hidden />
+                  <span className="whitespace-nowrap">Categories</span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-lb-soft" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent

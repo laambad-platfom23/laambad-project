@@ -232,13 +232,14 @@ export function LbFeatured() {
           <div
             ref={track}
             onScroll={measure}
-            className="lb-no-scrollbar -mx-4 mt-10 flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-6 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
+            className="lb-no-scrollbar mt-10 flex flex-col gap-5 pt-1 sm:-mx-6 sm:snap-x sm:snap-mandatory sm:flex-row sm:overflow-x-auto sm:scroll-px-6 sm:px-6 sm:pb-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
             aria-label="Featured courses"
           >
+            {/* A68: phones = one under the other (first 4), no sideways scroll; tablets and up = the carousel */}
             {courses.map((c, n) => (
               <div
                 key={c.id}
-                className="w-[85%] max-w-[340px] shrink-0 snap-start sm:w-[calc((100%-20px)/2)] sm:max-w-none lg:w-[calc((100%-40px)/3)]"
+                className={cn("w-full shrink-0 snap-start sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)]", n >= 4 && "hidden sm:block")}
               >
                 <CourseCard course={c} trending={n < 3 && (c.enrollment_count ?? 0) > 0} />
               </div>

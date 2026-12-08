@@ -612,9 +612,10 @@ function LearnCoursePageInner() {
             </div>
           ) : (
             <>
+              {/* A68: on phones the video stays pinned under the header while the student scrolls to Notes / Q&A */}
               <div
                 className={cn(
-                  "relative w-full max-w-full overflow-hidden rounded-2xl border border-brand-navy/10 bg-black shadow-[0_24px_56px_-28px_rgba(232,93,4,0.45)] ring-1 ring-black/5",
+                  "sticky top-[3.75rem] z-30 w-full max-w-full overflow-hidden rounded-2xl border border-brand-navy/10 bg-black shadow-[0_24px_56px_-28px_rgba(232,93,4,0.45)] ring-1 ring-black/5 sm:relative sm:top-auto sm:z-auto",
                   "dark:border-white/30 dark:shadow-[0_28px_64px_-24px_rgba(0,0,0,0.75)] dark:ring-white/10",
                 )}
               >
@@ -650,7 +651,8 @@ function LearnCoursePageInner() {
 
               <div
                 className={cn(
-                  "mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3",
+                  // A68: the two buttons stay side by side on phones
+                  "mt-3 flex items-center justify-between gap-2 rounded-2xl border px-3 py-3 sm:gap-3 sm:px-4",
                   "border-brand-navy/10 bg-white/85 shadow-[0_12px_40px_-20px_rgba(232,93,4,0.2)] backdrop-blur-md",
                   "dark:border-white/25 dark:bg-brand-navy-deep dark:shadow-[0_16px_48px_-24px_rgba(0,0,0,0.55)]",
                 )}
@@ -662,7 +664,7 @@ function LearnCoursePageInner() {
                   disabled={!canGoPrevious}
                   onClick={handlePreviousLesson}
                   className={cn(
-                    "rounded-xl border-brand-navy/18 bg-white/95 text-[13px] text-brand-navy shadow-sm transition-all hover:bg-brand-navy/8",
+                    "shrink-0 rounded-xl border-brand-navy/18 bg-white/95 px-3 text-[13px] text-brand-navy shadow-sm transition-all hover:bg-brand-navy/8 sm:px-4",
                     "dark:border-white/40 dark:bg-[#143d6e]/90 dark:text-brand-orange-light dark:hover:bg-brand-navy/70 dark:hover:text-white",
                   )}
                 >
@@ -674,13 +676,16 @@ function LearnCoursePageInner() {
                   disabled={completeMutation.isPending || !selected?.lesson || !!selected?.lesson.locked}
                   onClick={() => completeMutation.mutate()}
                   className={cn(
-                    "gap-1.5 rounded-xl bg-brand-navy px-6 text-sm font-bold text-white shadow-lg dark:bg-brand dark:hover:bg-brand-hover",
+                    "min-w-0 flex-1 gap-1.5 rounded-xl bg-brand-navy px-3 text-sm font-bold text-white shadow-lg dark:bg-brand dark:hover:bg-brand-hover sm:flex-none sm:px-6",
                     "shadow-brand-navy/35 ring-1 ring-brand-navy/40 hover:bg-brand-navy-deep",
                     "disabled:opacity-60 sm:min-w-[210px]",
                   )}
                 >
                   {completeMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                  {isLastLesson ? "Complete lesson" : "Complete and continue"}
+                  <span className="truncate">
+                    <span className="sm:hidden">{isLastLesson ? "Complete" : "Complete & next"}</span>
+                    <span className="hidden sm:inline">{isLastLesson ? "Complete lesson" : "Complete and continue"}</span>
+                  </span>
                   {!completeMutation.isPending ? <ChevronRight className="h-4 w-4" aria-hidden /> : null}
                 </Button>
               </div>
@@ -712,7 +717,7 @@ function LearnCoursePageInner() {
               <CourseLiveSessions courseId={course.id} />
 
               {/* lesson title + tabs: Content · Notes · Q&A · Lesson resources (+ the section opened from "More") */}
-              <div ref={tabsRef} className="scroll-mt-4 pt-5">
+              <div ref={tabsRef} className="scroll-mt-[calc(4.5rem_+_(100vw_-_2rem)_*_0.5625)] pt-5 sm:scroll-mt-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-brand-navy/65 dark:text-brand-orange-light/85">
                   {selected?.section.title}
                 </p>

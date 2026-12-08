@@ -69,7 +69,8 @@ export default function LearnLayout({ children }: { children: React.ReactNode })
       </header>
       {/* A15: a student watching a lesson is "active now" in their class discussion */}
       <PresenceBeacon place="learning" />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>
+      {/* A68: overflow-x-clip on phones (not hidden) so the lesson video can stay pinned (sticky) while scrolling */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-x-clip lg:overflow-hidden">{children}</div>
     </div>
   );
 }

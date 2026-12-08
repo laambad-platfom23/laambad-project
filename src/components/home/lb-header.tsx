@@ -72,11 +72,11 @@ export function LbHeader() {
         <div className="flex items-center gap-3 lg:gap-5">
           <Logo size="md" href="/" className="shrink-0" />
 
-          <div className="hidden min-w-[220px] flex-1 md:block xl:max-w-[400px]">
+          <div className="hidden min-w-[260px] flex-1 md:block xl:min-w-[360px] xl:max-w-[500px]">
             <SmartSearch variant="header" headerTone="nav" embedCategories placeholder="Search courses or e-books…" />
           </div>
 
-          <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 whitespace-nowrap xl:flex">
+          <nav aria-label="Main" className="hidden shrink-0 items-center justify-center gap-5 whitespace-nowrap xl:flex 2xl:gap-6">
             {NAV.map((l) => {
               const active = pathname === l.href || pathname.startsWith(`${l.href}/`);
               return (

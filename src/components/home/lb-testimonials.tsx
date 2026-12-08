@@ -67,13 +67,17 @@ export function LbTestimonials() {
         <div
           ref={track}
           onScroll={measure}
-          className="lb-no-scrollbar -mx-4 mt-10 flex snap-x snap-mandatory scroll-px-4 gap-5 overflow-x-auto px-4 pb-6 pt-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
+          className="lb-no-scrollbar mt-10 flex flex-col gap-5 pt-1 sm:-mx-6 sm:snap-x sm:snap-mandatory sm:flex-row sm:overflow-x-auto sm:scroll-px-6 sm:px-6 sm:pb-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
           aria-label="Learner reviews"
         >
-          {list.map((t) => (
+          {/* A68: phones = one under the other (first 4), no sideways scroll */}
+          {list.map((t, n) => (
             <figure
               key={t.id}
-              className="m-0 flex w-[88%] max-w-[420px] shrink-0 snap-start flex-col rounded-[20px] border border-lb-line bg-lb-card p-6 shadow-lb-landing sm:w-[calc((100%-20px)/2)] sm:max-w-none sm:p-7"
+              className={cn(
+                "m-0 flex w-full shrink-0 snap-start flex-col rounded-[20px] border border-lb-line bg-lb-card p-6 shadow-lb-landing sm:w-[calc((100%-20px)/2)] sm:p-7",
+                n >= 4 && "hidden sm:flex",
+              )}
             >
               <div className="flex items-start justify-between gap-4">
                 <span className="flex gap-1" aria-label={`${t.rating} out of 5 stars`}>
