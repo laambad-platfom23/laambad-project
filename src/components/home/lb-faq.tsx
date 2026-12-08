@@ -57,7 +57,7 @@ export function LbFaq() {
   const base = useId();
 
   return (
-    <section id="faq" className="scroll-mt-24 bg-lb-subtle py-16 sm:py-20 lg:py-[88px]">
+    <section id="faq" className="scroll-mt-24 bg-lb-page py-16 sm:py-20 lg:py-[88px]">
       <Container className="grid gap-10 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-[30px] xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="flex flex-col gap-4">
           <Eyebrow>FAQ&apos;s</Eyebrow>
