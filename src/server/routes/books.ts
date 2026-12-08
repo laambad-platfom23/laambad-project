@@ -77,7 +77,14 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ text?: unknown; gender?: unknown; rate?: unknown; lang?: unknown }>(req);
     const out = await aiStudy.readAloud(user, v1.split("/")[1], body ?? {});
     return new Response(out.audio, {
-      headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store", "X-Tts-Lang": out.lang, "X-Tts-Voice": out.voice },
+      headers: {
+        "Content-Type": out.contentType,
+        "Cache-Control": "private, no-store",
+        "X-Tts-Lang": out.lang,
+        "X-Tts-Voice": out.voice,
+        // "0" = the reader sets the speed itself (the service could not)
+        "X-Tts-Rate-Applied": out.rateApplied ? "1" : "0",
+      },
     });
   }
   // ── A2: books ──

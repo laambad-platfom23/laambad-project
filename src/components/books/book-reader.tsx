@@ -1127,7 +1127,7 @@ function ListenBar({
   /** stops the AI voice's audio that is playing (resolves its sentence as "interrupted") */
   const stopAudio = useRef<(() => void) | null>(null);
   /** AI voice: sentence MP3s already fetched (object URLs), so the next one starts at once */
-  const audioCache = useRef(new Map<string, Promise<string>>());
+  const audioCache = useRef(new Map<string, Promise<{ url: string; clientRate: boolean }>>());
 
   const releaseWake = () => {
     void wake.current?.release().catch(() => undefined);
@@ -1159,7 +1159,7 @@ function ListenBar({
       run.current++;
       silence();
       releaseWake();
-      cache.forEach((p) => void p.then((u) => URL.revokeObjectURL(u)).catch(() => undefined));
+      cache.forEach((p) => void p.then((a) => URL.revokeObjectURL(a.url)).catch(() => undefined));
       cache.clear();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
@@ -1196,7 +1196,11 @@ function ListenBar({
     const key = `${g}|${r}|${lang}|${text}`;
     let p = audioCache.current.get(key);
     if (!p) {
-      p = booksApi.tts(bookId, { text, gender: g, rate: r, lang }).then((res) => URL.createObjectURL(res.data));
+      p = booksApi.tts(bookId, { text, gender: g, rate: r, lang }).then((res) => ({
+        url: URL.createObjectURL(res.data),
+        // A74: some voice services cannot change speed — then the reader plays faster / slower itself
+        clientRate: String(res.headers["x-tts-rate-applied"] ?? "1") === "0",
+      }));
       p.catch(() => audioCache.current.delete(key));
       audioCache.current.set(key, p);
       // keep the last ~40 sentences
@@ -1204,7 +1208,7 @@ function ListenBar({
         const first = audioCache.current.keys().next().value as string;
         const old = audioCache.current.get(first);
         audioCache.current.delete(first);
-        void old?.then((u) => URL.revokeObjectURL(u)).catch(() => undefined);
+        void old?.then((a) => URL.revokeObjectURL(a.url)).catch(() => undefined);
       }
     }
     return p;
@@ -1212,10 +1216,11 @@ function ListenBar({
 
   /** AI voice: one sentence; true = finished, false = interrupted; throws when the voice service fails */
   const speakAi = async (text: string, lang: TtsLang, my: number) => {
-    const url = await fetchAudio(text, lang);
+    const got = await fetchAudio(text, lang);
     if (run.current !== my) return false;
     return new Promise<boolean>((resolve) => {
-      const a = new Audio(url);
+      const a = new Audio(got.url);
+      if (got.clientRate) a.playbackRate = settings.current.rate;
       let settled = false;
       const end = (v: boolean) => {
         if (settled) return;
@@ -1380,9 +1385,9 @@ function ListenBar({
     restartIfPlaying();
   };
 
-  const aiName = (g: Gender) => (aiVoices ? `${aiVoices[g].so} / ${aiVoices[g].en}` : "");
+  const aiName = (g: Gender) => (aiVoices ? (aiVoices[g].so === aiVoices[g].en ? aiVoices[g].so : `${aiVoices[g].so} / ${aiVoices[g].en}`) : "");
   const intro = useAi
-    ? `The AI voice reads from page ${page} — Somali (${aiVoices![gender].so}), English (${aiVoices![gender].en}) or Arabic, as the page is written.`
+    ? `The AI voice reads from page ${page} — ${aiName(gender)}, in Somali, English or Arabic, as the page is written.`
     : `A natural voice reads the book aloud from page ${page}${current ? ` (${voiceLabel(current)}, ${accentOf(current) === "gb" ? "British" : "American"})` : ""}.`;
 
   return (

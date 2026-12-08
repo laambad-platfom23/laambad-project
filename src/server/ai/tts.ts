@@ -1,62 +1,125 @@
 /**
- * A73 — the AI voice for "Listen" in the book reader: Microsoft Azure Speech (neural voices), which reads
- * Somali (Ubax / Muuse), English and Arabic naturally. The device voice stays as the fallback.
+ * A73 — the AI voice for "Listen" in the book reader. Two services (the device voice stays as the fallback):
  *
- * Vercel env (never in the repo):
- *   AZURE_SPEECH_KEY     the Speech resource key
- *   AZURE_SPEECH_REGION  its region, e.g. eastus / westeurope
- * Optional: AZURE_TTS_VOICE_<LANG>_<GENDER> to use another voice, e.g. AZURE_TTS_VOICE_EN_FEMALE=en-US-JennyNeural
+ *  - "openrouter" (A74): OpenRouter's speech API (POST https://openrouter.ai/api/v1/audio/speech, OpenAI style),
+ *      OPENROUTER_API_KEY          the OpenRouter key (Vercel only — never in the repo)
+ *      OPENROUTER_TTS_MODEL        e.g. elevenlabs/eleven-v4, google/gemini-3.8-flash-tts (default elevenlabs/eleven-v4)
+ *      OPENROUTER_TTS_VOICE_FEMALE / OPENROUTER_TTS_VOICE_MALE   optional, a voice of that model
+ *  - "azure": Microsoft Azure Speech neural voices (Somali Ubax / Muuse, English Ava / Andrew, Arabic),
+ *      AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (e.g. eastus); AZURE_TTS_VOICE_<LANG>_<GENDER> to change a voice
+ *
+ * TTS_PROVIDER = "openrouter" | "azure" chooses; empty = Azure when its key is there, else OpenRouter.
  */
 import { ApiError } from "@/lib/api/errors";
 import { detectLang, type TtsLang } from "@/lib/tts-lang";
 
 export type { TtsLang };
 export type TtsGender = "female" | "male";
+export type TtsProvider = "azure" | "openrouter";
 
 const env = (k: string) => process.env[k]?.trim() || "";
 
+export function ttsProvider(): TtsProvider | null {
+  const azure = !!(env("AZURE_SPEECH_KEY") && env("AZURE_SPEECH_REGION"));
+  const openrouter = !!env("OPENROUTER_API_KEY");
+  const p = env("TTS_PROVIDER").toLowerCase();
+  if (p === "azure") return azure ? "azure" : null;
+  if (p === "openrouter") return openrouter ? "openrouter" : null;
+  return azure ? "azure" : openrouter ? "openrouter" : null;
+}
 export function ttsConfigured() {
-  return !!(env("AZURE_SPEECH_KEY") && env("AZURE_SPEECH_REGION"));
+  return !!ttsProvider();
 }
 
-const VOICES: Record<TtsLang, Record<TtsGender, string>> = {
+// ───────────────────────── voices ─────────────────────────
+
+const AZURE_VOICES: Record<TtsLang, Record<TtsGender, string>> = {
   so: { female: "so-SO-UbaxNeural", male: "so-SO-MuuseNeural" },
   en: { female: "en-US-AvaMultilingualNeural", male: "en-US-AndrewMultilingualNeural" },
   ar: { female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
 };
 const LOCALE: Record<TtsLang, string> = { so: "so-SO", en: "en-US", ar: "ar-SA" };
+const LANG_NAME: Record<TtsLang, string> = { so: "Somali", en: "English", ar: "Arabic" };
 
-export function voiceFor(lang: TtsLang, gender: TtsGender) {
-  return env(`AZURE_TTS_VOICE_${lang.toUpperCase()}_${gender.toUpperCase()}`) || VOICES[lang][gender];
+function azureVoice(lang: TtsLang, gender: TtsGender) {
+  return env(`AZURE_TTS_VOICE_${lang.toUpperCase()}_${gender.toUpperCase()}`) || AZURE_VOICES[lang][gender];
 }
 
-/** the voices shown in the reader */
+export function openrouterModel() {
+  return env("OPENROUTER_TTS_MODEL") || "elevenlabs/eleven-v4";
+}
+/** a female and a male voice of each model family (the model's own voice names) */
+export function defaultOpenrouterVoice(model: string, gender: TtsGender) {
+  const family = model.split("/")[0];
+  const table: Record<string, Record<TtsGender, string>> = {
+    elevenlabs: { female: "sarah", male: "brian" },
+    google: { female: "Kore", male: "Charon" },
+    openai: { female: "nova", male: "onyx" },
+  };
+  return table[family]?.[gender] ?? "";
+}
+function openrouterVoice(gender: TtsGender) {
+  return env(`OPENROUTER_TTS_VOICE_${gender.toUpperCase()}`) || defaultOpenrouterVoice(openrouterModel(), gender);
+}
+
+/** the voices shown in the reader, per gender and language */
 export function voiceNames() {
+  const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1).replace(/_/g, " ") : "AI voice");
+  if (ttsProvider() === "openrouter") {
+    const f = cap(openrouterVoice("female"));
+    const m = cap(openrouterVoice("male"));
+    return { female: { so: f, en: f, ar: f }, male: { so: m, en: m, ar: m } };
+  }
   const short = (v: string) => v.replace(/^[a-z]{2}-[A-Z]{2}-/, "").replace(/(Multilingual)?Neural$/, "");
   return {
-    female: { so: short(voiceFor("so", "female")), en: short(voiceFor("en", "female")), ar: short(voiceFor("ar", "female")) },
-    male: { so: short(voiceFor("so", "male")), en: short(voiceFor("en", "male")), ar: short(voiceFor("ar", "male")) },
+    female: { so: short(azureVoice("so", "female")), en: short(azureVoice("en", "female")), ar: short(azureVoice("ar", "female")) },
+    male: { so: short(azureVoice("so", "male")), en: short(azureVoice("en", "male")), ar: short(azureVoice("ar", "male")) },
   };
 }
 
 const escapeXml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-/**
- * One piece of text as MP3. `rate` 0.5–2 (1 = normal); Somali and Arabic voices get commas as small pauses,
- * every voice a short pause after a sentence, so it sounds calm and easy to follow.
- */
-export async function synthesize(input: { text: string; gender: TtsGender; rate: number; lang?: TtsLang }): Promise<{ audio: ArrayBuffer; lang: TtsLang; voice: string }> {
-  if (!ttsConfigured()) throw new ApiError(503, "tts_not_configured", "The AI voice is not switched on (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION).");
+export type TtsResult = {
+  audio: ArrayBuffer;
+  contentType: string;
+  lang: TtsLang;
+  voice: string;
+  /** false = the service could not slow down / speed up: the reader sets the playback speed itself */
+  rateApplied: boolean;
+};
+
+/** One piece of text as audio. `rate` 0.5–2 (1 = normal). */
+export async function synthesize(input: { text: string; gender: TtsGender; rate: number; lang?: TtsLang }): Promise<TtsResult> {
+  const provider = ttsProvider();
+  if (!provider) throw new ApiError(503, "tts_not_configured", "The AI voice is not switched on (OPENROUTER_API_KEY or AZURE_SPEECH_KEY).");
   const text = input.text.replace(/\s+/g, " ").trim();
   if (!text) throw new ApiError(422, "empty", "Nothing to read.");
   const lang = input.lang ?? detectLang(text);
-  const voice = voiceFor(lang, input.gender);
-  const pct = Math.round((Math.min(2, Math.max(0.5, input.rate)) - 1) * 100);
+  const rate = Math.min(2, Math.max(0.5, input.rate || 1));
+  return provider === "azure" ? azureSpeak(text, lang, input.gender, rate) : openrouterSpeak(text, lang, input.gender, rate);
+}
+
+async function failOn(res: Response | null, service: string) {
+  if (!res) throw new ApiError(502, "tts_unreachable", "The voice service did not answer — try again.");
+  if (res.status === 401 || res.status === 403) throw new ApiError(502, "tts_key", `The ${service} key is wrong or not allowed.`);
+  if (res.status === 402) throw new ApiError(502, "tts_credits", `The ${service} account has no credits left.`);
+  if (res.status === 429) throw new ApiError(429, "tts_busy", "The voice service is busy — try again in a moment.");
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => "")).slice(0, 200);
+    throw new ApiError(502, "tts_failed", `The voice service failed (${res.status})${detail ? `: ${detail}` : ""}.`);
+  }
+}
+
+// ───────────────────────── Azure ─────────────────────────
+
+async function azureSpeak(text: string, lang: TtsLang, gender: TtsGender, rate: number): Promise<TtsResult> {
+  const voice = azureVoice(lang, gender);
+  const pct = Math.round((rate - 1) * 100);
+  // a short pause after each sentence, so it sounds calm and easy to follow
   const body = escapeXml(text).replace(/([.!?؟])\s+/g, '$1<break time="350ms"/> ');
   const ssml =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${LOCALE[lang]}">` +
     `<voice name="${voice}"><prosody rate="${pct >= 0 ? "+" : ""}${pct}%">${body}</prosody><break time="250ms"/></voice></speak>`;
-
   const res = await fetch(`https://${env("AZURE_SPEECH_REGION")}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: "POST",
     headers: {
@@ -68,9 +131,47 @@ export async function synthesize(input: { text: string; gender: TtsGender; rate:
     body: ssml,
     signal: AbortSignal.timeout(30_000),
   }).catch(() => null);
-  if (!res) throw new ApiError(502, "tts_unreachable", "The voice service did not answer — try again.");
-  if (res.status === 401 || res.status === 403) throw new ApiError(502, "tts_key", "The voice service key is wrong (AZURE_SPEECH_KEY / AZURE_SPEECH_REGION).");
-  if (res.status === 429) throw new ApiError(429, "tts_busy", "The voice service is busy — try again in a moment.");
-  if (!res.ok) throw new ApiError(502, "tts_failed", `The voice service failed (${res.status}).`);
-  return { audio: await res.arrayBuffer(), lang, voice };
+  await failOn(res, "Azure Speech");
+  return { audio: await res!.arrayBuffer(), contentType: "audio/mpeg", lang, voice, rateApplied: true };
+}
+
+// ───────────────────────── OpenRouter ─────────────────────────
+
+export function openrouterBody(model: string, text: string, lang: TtsLang, voice: string, rate: number) {
+  // Gemini voices give WAV / PCM only; the others MP3
+  const format = model.startsWith("google/") ? "wav" : "mp3";
+  const body: Record<string, unknown> = { model, input: text, response_format: format };
+  if (voice) body.voice = voice;
+  // models that take spoken directions: language, calm pace, clear pronunciation
+  if (model.startsWith("google/") || model.startsWith("openai/")) {
+    body.instructions = `Read this ${LANG_NAME[lang]} text aloud like a calm, friendly teacher: clear pronunciation, natural pauses between sentences, not fast.`;
+  }
+  if (model.startsWith("openai/")) body.speed = rate;
+  return { body, format };
+}
+
+async function openrouterSpeak(text: string, lang: TtsLang, gender: TtsGender, rate: number): Promise<TtsResult> {
+  const model = openrouterModel();
+  const voice = openrouterVoice(gender);
+  const { body, format } = openrouterBody(model, text, lang, voice, rate);
+  const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${env("OPENROUTER_API_KEY")}`,
+      "Content-Type": "application/json",
+      "HTTP-Referer": "https://laambad.online",
+      "X-Title": "Laambad",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(45_000),
+  }).catch(() => null);
+  await failOn(res, "OpenRouter");
+  const type = res!.headers.get("content-type") ?? "";
+  return {
+    audio: await res!.arrayBuffer(),
+    contentType: type.startsWith("audio/") ? type : format === "wav" ? "audio/wav" : "audio/mpeg",
+    lang,
+    voice: `${model} ${voice || "default"}`,
+    rateApplied: model.startsWith("openai/"),
+  };
 }
