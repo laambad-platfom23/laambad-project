@@ -12,15 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
-import { AtSign, Eye, EyeOff, Loader2, Lock, Mail, Phone, User, Users } from "lucide-react";
+import { AtSign, Eye, EyeOff, Loader2, Lock, Mail, Phone, User } from "lucide-react";
 import { Logo } from "@/components/ui/logo";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { defaultDashboardPathForUser } from "@/lib/auth-routing";
@@ -29,11 +22,6 @@ import { postLoginPath } from "@/lib/post-login-path";
 import { AuthIconField, AuthPageShell, authInput, authLabel } from "@/components/auth/auth-page-shell";
 
 const MIN_PASSWORD_LEN = 8;
-
-const GENDER_OPTIONS = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
-] as const;
 
 /** Matches typical handles; backend stores up to 100 chars, unique. */
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
@@ -86,9 +74,10 @@ export function RegisterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState<string>("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  // A68: "Retype password" replaces the gender field
+  const [password2, setPassword2] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   // A19: the Terms of service and the Privacy policy must be accepted
@@ -101,7 +90,7 @@ export function RegisterForm() {
     const phoneTrim = phone.trim();
     const userTrim = username.trim();
 
-    if (!nameTrim || !emailTrim || !phoneTrim || !gender || !userTrim || !password) {
+    if (!nameTrim || !emailTrim || !phoneTrim || !userTrim || !password || !password2) {
       toast.error("Please fill in all fields");
       return;
     }
@@ -117,6 +106,10 @@ export function RegisterForm() {
       toast.error(`Password must be at least ${MIN_PASSWORD_LEN} characters`);
       return;
     }
+    if (password !== password2) {
+      toast.error("The two passwords do not match");
+      return;
+    }
     if (!accepted) {
       toast.error("Please accept the Terms of Use and the Community Guidelines");
       return;
@@ -128,7 +121,6 @@ export function RegisterForm() {
         name: nameTrim,
         email: emailTrim,
         phone: phoneTrim,
-        gender,
         username: userTrim,
         password,
         accept_terms: true,
@@ -227,27 +219,7 @@ export function RegisterForm() {
                   />
                 </AuthIconField>
               </Field>
-              <Field label="Gender" htmlFor="gender">
-                <Select value={gender || undefined} onValueChange={setGender} disabled={loading}>
-                  <AuthIconField icon={Users}>
-                    <SelectTrigger
-                      id="gender"
-                      className={cn(authInput, "w-full justify-between pr-3.5 focus:ring-0 focus:ring-offset-0 data-[placeholder]:text-lb-soft")}
-                    >
-                      <SelectValue placeholder="Select" />
-                    </SelectTrigger>
-                  </AuthIconField>
-                  <SelectContent>
-                    {GENDER_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-
-              <Field label="Username" htmlFor="username" className="sm:col-span-2">
+              <Field label="Username" htmlFor="username">
                 <AuthIconField icon={AtSign}>
                   <Input
                     id="username"
@@ -265,7 +237,7 @@ export function RegisterForm() {
                 </p>
               </Field>
 
-              <Field label="Password" htmlFor="password" className="sm:col-span-2">
+              <Field label="Password" htmlFor="password">
                 <AuthIconField
                   icon={Lock}
                   end={
@@ -291,6 +263,29 @@ export function RegisterForm() {
                   />
                 </AuthIconField>
                 <PasswordStrength value={password} />
+              </Field>
+
+              <Field label="Retype password" htmlFor="password2">
+                <AuthIconField icon={Lock}>
+                  <Input
+                    id="password2"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Type the password again"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    disabled={loading}
+                    aria-invalid={password2.length > 0 && password2 !== password}
+                    className={authInput}
+                  />
+                </AuthIconField>
+                {password2.length > 0 ? (
+                  password2 === password ? (
+                    <p className="m-0 text-xs font-medium text-emerald-600 dark:text-emerald-400">Passwords match</p>
+                  ) : (
+                    <p className="m-0 text-xs font-medium text-red-600 dark:text-red-400">Passwords do not match</p>
+                  )
+                ) : null}
               </Field>
 
               <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-lb-line bg-lb-muted/50 p-3.5 text-[13.5px] leading-[21px] text-lb-soft transition hover:border-lb-orange/50 sm:col-span-2">

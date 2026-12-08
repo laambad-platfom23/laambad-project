@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Star, Users } from "lucide-react";
@@ -111,7 +112,7 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
 
         <div className="flex items-center gap-2">
           <Face name={instructor} src={course.instructor_avatar_url} className="h-7 w-7 text-[10px]" />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-lb-soft">{instructor}</span>
+          <InstructorName id={course.instructor_name ? course.instructor_id : null} name={instructor} className="min-w-0 flex-1 truncate text-sm font-medium text-lb-soft" />
           {rating && rating.count > 0 ? (
             <span className="inline-flex shrink-0 items-center gap-1">
               <Star className="h-3.5 w-3.5 fill-lb-orange text-lb-orange" aria-hidden />

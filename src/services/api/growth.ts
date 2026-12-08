@@ -286,12 +286,14 @@ export const growthApi = {
   updateBadge: (id: string, b: BadgeInput) => apiClient.put<{ icons: string[]; data: StreakBadge[] }>(`/api/v1/admin/badges/${id}`, b),
   deleteBadge: (id: string) => apiClient.delete<{ icons: string[]; data: StreakBadge[] }>(`/api/v1/admin/badges/${id}`),
   joinAffiliate: () => apiClient.post<MyAffiliate>("/api/v1/me/affiliate", {}),
-  adminAffiliates: (p: { q?: string; page?: number }) =>
+  adminAffiliates: (p: { q?: string; page?: number; status?: string }) =>
     apiClient.get<{
       data: AdminAffiliate[];
       total: number;
       page: number;
       page_size: number;
+      /** A68: requests waiting for an admin */
+      pending_requests: number;
       settings: { rate: number; days: number };
       totals: Record<string, { amount: number; count: number }>;
     }>("/api/v1/admin/affiliates", { params: p }),

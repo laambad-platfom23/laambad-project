@@ -13,13 +13,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Logo } from "@/components/ui/logo";
 import { useAuthStore } from "@/store/auth-store";
 import { authApi } from "@/services/api/auth";
@@ -29,11 +22,6 @@ import { getApiErrorMessage, cn } from "@/lib/utils";
 
 const MIN_PASSWORD_LEN = 8;
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
-
-const GENDER_OPTIONS = [
-  { value: "male", label: "Male" },
-  { value: "female", label: "Female" },
-] as const;
 
 /** White fields on blue dark body — readable in both themes */
 const fieldBase =
@@ -69,9 +57,9 @@ export function CourseCheckoutAuthModal({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [gender, setGender] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [password2, setPassword2] = useState("");
   const [showUpPw, setShowUpPw] = useState(false);
   const [signUpLoading, setSignUpLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -129,7 +117,7 @@ export function CourseCheckoutAuthModal({
     const phoneTrim = phone.trim();
     const userTrim = username.trim();
 
-    if (!nameTrim || !emailTrim || !phoneTrim || !gender || !userTrim || !password) {
+    if (!nameTrim || !emailTrim || !phoneTrim || !userTrim || !password || !password2) {
       toast.error("Please fill in all fields");
       return;
     }
@@ -145,6 +133,10 @@ export function CourseCheckoutAuthModal({
       toast.error(`Password must be at least ${MIN_PASSWORD_LEN} characters`);
       return;
     }
+    if (password !== password2) {
+      toast.error("The two passwords do not match");
+      return;
+    }
 
     if (!accepted) {
       toast.error("Please accept the Terms of Use and the Community Guidelines");
@@ -156,7 +148,6 @@ export function CourseCheckoutAuthModal({
         name: nameTrim,
         email: emailTrim,
         phone: phoneTrim,
-        gender,
         username: userTrim,
         password,
         accept_terms: true,
@@ -329,7 +320,7 @@ export function CourseCheckoutAuthModal({
                       className={cn("h-10 sm:h-11", fieldBase)}
                     />
                   </div>
-                  <div className="space-y-1.5 sm:col-span-1">
+                  <div className="space-y-1.5 sm:col-span-2">
                     <Label htmlFor="su-phone" className="dark:text-white/85">
                       Phone
                     </Label>
@@ -343,23 +334,6 @@ export function CourseCheckoutAuthModal({
                       disabled={signUpLoading}
                       className={cn("h-10 sm:h-11", fieldBase)}
                     />
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-1">
-                    <Label htmlFor="su-gender" className="dark:text-white/85">
-                      Gender
-                    </Label>
-                    <Select value={gender || undefined} onValueChange={setGender} disabled={signUpLoading}>
-                      <SelectTrigger id="su-gender" className={cn("h-10 sm:h-11", fieldBase)}>
-                        <SelectValue placeholder="Select" />
-                      </SelectTrigger>
-                      <SelectContent className="z-[250] dark:border-white/20 dark:bg-brand-navy dark:text-white">
-                        {GENDER_OPTIONS.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            {o.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
                 </div>
                 <div className="space-y-1.5">
@@ -404,6 +378,25 @@ export function CourseCheckoutAuthModal({
                       {showUpPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
                   </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="su-pw2" className="dark:text-white/85">
+                    Retype password
+                  </Label>
+                  <Input
+                    id="su-pw2"
+                    type={showUpPw ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Type the password again"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    disabled={signUpLoading}
+                    aria-invalid={password2.length > 0 && password2 !== password}
+                    className={cn("h-10 sm:h-11", fieldBase)}
+                  />
+                  {password2.length > 0 && password2 !== password ? (
+                    <p className="text-[11px] font-medium text-red-600 dark:text-red-400">Passwords do not match</p>
+                  ) : null}
                 </div>
                 <label className="flex items-start gap-2 text-xs text-muted-foreground">
                   <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-brand-orange" />

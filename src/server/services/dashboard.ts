@@ -88,6 +88,7 @@ export async function overview(userId: string, courseSlug?: string | null) {
       description: e.course.description || undefined,
       cover_image_url: courseCoverUrl(e.course) ?? undefined,
       instructor_name: e.course.instructor?.name || "",
+      instructor_id: e.course.instructor?.id ?? undefined,
       instructor_avatar_url: e.course.instructor
         ? userPhotoUrl(e.course.instructor.id, e.course.instructor.avatarUrl) ?? undefined
         : undefined,

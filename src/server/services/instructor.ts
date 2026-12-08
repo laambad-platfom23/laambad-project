@@ -299,3 +299,204 @@ export async function instructorStats(user: AuthUser) {
     learners_mom_pct: a === 0 ? (b > 0 ? 100 : 0) : ((b - a) / a) * 100,
   };
 }
+
+/**
+ * A68 GET staff/students/:enrollmentId — one student in one of my courses: every lesson (watched % / done),
+ * the quizzes (attempts, best score, passed), the assignments (submitted, grade) and how active they are
+ * (learning days of the last 30 days). Instructors: only their own courses; admins: any course.
+ */
+export async function staffStudentDetail(user: AuthUser, enrollmentId: string) {
+  requireStaff(user);
+  if (!isUuid(enrollmentId)) throw Err.notFound("enrollment not found");
+  const e = await prisma.enrollment.findFirst({
+    where: { id: enrollmentId, deletedAt: null, course: myCourses(user) },
+    select: {
+      id: true,
+      userId: true,
+      courseId: true,
+      status: true,
+      paymentStatus: true,
+      enrolledAt: true,
+      completedAt: true,
+      user: { select: { id: true, name: true, email: true, avatarUrl: true, phone: true } },
+      course: { select: { id: true, title: true, slug: true } },
+    },
+  });
+  if (!e) throw Err.notFound("enrollment not found");
+
+  const since = new Date(Date.now() - 29 * 86_400_000);
+  since.setUTCHours(0, 0, 0, 0);
+  const [sections, quizzes, assignments, days] = await Promise.all([
+    prisma.section.findMany({
+      where: { courseId: e.courseId, deletedAt: null },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        title: true,
+        lessons: {
+          where: { deletedAt: null },
+          orderBy: { sortOrder: "asc" },
+          select: { id: true, title: true, durationSeconds: true },
+        },
+      },
+    }),
+    prisma.quiz.findMany({
+      where: { courseId: e.courseId, deletedAt: null, published: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        passPercent: true,
+        attempts: {
+          where: { userId: e.userId, deletedAt: null },
+          orderBy: { startedAt: "desc" },
+          select: { percent: true, passed: true, finishedAt: true, startedAt: true },
+        },
+      },
+    }),
+    prisma.assignment.findMany({
+      where: { courseId: e.courseId, deletedAt: null, published: true },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        dueAt: true,
+        maxPoints: true,
+        passPoints: true,
+        submissions: {
+          where: { studentId: e.userId, deletedAt: null },
+          orderBy: { submittedAt: "desc" },
+          take: 1,
+          select: { submittedAt: true, grade: true, gradedAt: true },
+        },
+      },
+    }),
+    prisma.learningDay.findMany({
+      where: { userId: e.userId, day: { gte: since } },
+      orderBy: { day: "asc" },
+      select: { day: true, activityCount: true },
+    }),
+  ]);
+
+  const lessonIds = sections.flatMap((s) => s.lessons.map((l) => l.id));
+  const progress = lessonIds.length
+    ? await prisma.lessonProgress.findMany({
+        where: { userId: e.userId, deletedAt: null, lessonId: { in: lessonIds } },
+        select: { lessonId: true, completed: true, completedPercent: true, completedAt: true, updatedAt: true },
+      })
+    : [];
+  const pBy = new Map(progress.map((p) => [p.lessonId, p]));
+  let doneN = 0;
+  let startedN = 0;
+  let lastActivity: Date | null = null;
+  const sectionsOut = sections.map((s) => ({
+    id: s.id,
+    title: decodeHtmlEntities(s.title),
+    lessons: s.lessons.map((l) => {
+      const p = pBy.get(l.id);
+      const pct = p ? (p.completed ? 100 : Math.max(0, Math.min(100, Number(p.completedPercent)))) : 0;
+      if (p?.completed) doneN += 1;
+      else if (pct > 0) startedN += 1;
+      const at = p ? p.completedAt ?? p.updatedAt : null;
+      if (at && (!lastActivity || at > lastActivity)) lastActivity = at;
+      return {
+        id: l.id,
+        title: decodeHtmlEntities(l.title),
+        minutes: l.durationSeconds ? Math.round(l.durationSeconds / 60) : null,
+        percent: pct,
+        completed: !!p?.completed,
+        at: at?.toISOString() ?? null,
+      };
+    }),
+  }));
+
+  const quizzesOut = quizzes.map((q) => {
+    const finished = q.attempts.filter((a) => a.finishedAt);
+    const best = finished.reduce((m, a) => Math.max(m, Number(a.percent)), 0);
+    const last = q.attempts[0];
+    const at = last ? last.finishedAt ?? last.startedAt : null;
+    if (at && (!lastActivity || at > lastActivity)) lastActivity = at;
+    return {
+      id: q.id,
+      title: decodeHtmlEntities(q.title),
+      pass_percent: Number(q.passPercent),
+      attempts: q.attempts.length,
+      best_percent: finished.length ? Math.round(best) : null,
+      passed: q.attempts.some((a) => a.passed),
+      last_at: at?.toISOString() ?? null,
+    };
+  });
+
+  const assignmentsOut = assignments.map((a) => {
+    const sub = a.submissions[0];
+    if (sub && (!lastActivity || sub.submittedAt > lastActivity)) lastActivity = sub.submittedAt;
+    const grade = sub?.grade != null ? Number(sub.grade) : null;
+    return {
+      id: a.id,
+      title: decodeHtmlEntities(a.title),
+      due_at: a.dueAt?.toISOString() ?? null,
+      max_points: Number(a.maxPoints),
+      pass_points: a.passPoints != null ? Number(a.passPoints) : null,
+      submitted_at: sub?.submittedAt.toISOString() ?? null,
+      grade,
+      graded: !!sub?.gradedAt,
+      passed: grade != null ? grade >= (a.passPoints != null ? Number(a.passPoints) : Number(a.maxPoints) * 0.5) : null,
+    };
+  });
+
+  // the last 30 days (UTC dates), oldest first, with how many learning actions each day had
+  const byDay = new Map(days.map((d) => [d.day.toISOString().slice(0, 10), d.activityCount]));
+  const calendar = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(since.getTime() + i * 86_400_000).toISOString().slice(0, 10);
+    return { day: d, count: byDay.get(d) ?? 0 };
+  });
+  const active30 = calendar.filter((d) => d.count > 0).length;
+  const active7 = calendar.slice(-7).filter((d) => d.count > 0).length;
+  let streak = 0;
+  for (let i = calendar.length - 1; i >= 0; i--) {
+    if (calendar[i].count > 0) streak += 1;
+    else if (i === calendar.length - 1) continue; // today not yet
+    else break;
+  }
+  const lastDay = [...calendar].reverse().find((d) => d.count > 0)?.day ?? null;
+  const total = lessonIds.length;
+  const last = lastActivity as Date | null;
+
+  return {
+    enrollment: {
+      id: e.id,
+      status: apiEnrollmentStatus(e),
+      payment_status: apiPaymentStatus(e),
+      enrolled_at: e.enrolledAt?.toISOString() ?? null,
+      completed_at: e.completedAt?.toISOString() ?? null,
+    },
+    student: {
+      id: e.user.id,
+      name: decodeHtmlEntities(e.user.name ?? ""),
+      email: e.user.email,
+      phone: e.user.phone ?? null,
+      avatar_url: userPhotoUrl(e.user.id, e.user.avatarUrl),
+    },
+    course: { id: e.course.id, title: decodeHtmlEntities(e.course.title), slug: e.course.slug },
+    summary: {
+      lessons_total: total,
+      lessons_done: doneN,
+      lessons_started: startedN,
+      percent: total ? Math.round((100 * doneN) / total) : 0,
+      quizzes_total: quizzesOut.length,
+      quizzes_passed: quizzesOut.filter((q) => q.passed).length,
+      assignments_total: assignmentsOut.length,
+      assignments_submitted: assignmentsOut.filter((a) => a.submitted_at).length,
+      active_days_7: active7,
+      active_days_30: active30,
+      streak,
+      last_learning_day: lastDay,
+      last_activity_at: last ? last.toISOString() : null,
+      activeness: active7 >= 3 ? "very_active" : active30 >= 4 ? "active" : active30 > 0 ? "low" : "inactive",
+    },
+    sections: sectionsOut,
+    quizzes: quizzesOut,
+    assignments: assignmentsOut,
+    calendar,
+  };
+}

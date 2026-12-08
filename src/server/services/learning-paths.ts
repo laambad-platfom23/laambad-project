@@ -50,7 +50,7 @@ const COURSE_SELECT = {
   status: true,
   legacyThumbnailId: true,
   deletedAt: true,
-  instructor: { select: { name: true } },
+  instructor: { select: { id: true, name: true } },
 } as const;
 
 type PathRow = Awaited<ReturnType<typeof loadPath>>;
@@ -127,6 +127,7 @@ function pathView(
       level: pc.course.level,
       status: pc.course.status,
       instructor_name: pc.course.instructor?.name ?? null,
+      instructor_id: pc.course.instructor?.id ?? null,
       cover_url: opts.covers.get(pc.course.id) ?? null,
       sort_order: pc.sortOrder,
       lesson_count: opts.covers.sizes?.get(pc.course.id)?.lessons ?? 0,

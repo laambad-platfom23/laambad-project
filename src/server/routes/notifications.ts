@@ -11,6 +11,7 @@ import { checkUnsubscribeToken } from "@/server/notify";
 import { isUuid } from "@/lib/uuid";
 import { prisma } from "@/lib/db";
 import * as whatsapp from "@/server/services/whatsapp";
+import * as authService from "@/server/services/auth";
 import * as notificationRules from "@/server/notification-rules";
 import * as channels from "@/server/channels";
 import { createMissingTemplates, ensureCodeTemplate, templateOverview } from "@/server/wa-templates";
@@ -129,9 +130,17 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ code?: string }>(req);
     return json(await whatsapp.confirmWhatsappVerification(user.user_id, String(body?.code ?? "")));
   }
+  // A68: confirm another way (e-mail code or password) when the WhatsApp code does not arrive → 24 hours
+  if (v1 === "me/whatsapp/skip/email-code" && method === "POST") {
+    const user = await requireAuth(req);
+    ipLimit(`wa-later-send:${meta.ip}`, 20, 3_600_000);
+    return json(await authService.sendWhatsappLaterCode(user.user_id, meta.ip));
+  }
   if (v1 === "me/whatsapp/skip" && method === "POST") {
     const user = await requireAuth(req);
-    return json(await whatsapp.skipWhatsappCheck(user.user_id));
+    ipLimit(`wa-later:${meta.ip}`, 30, 3_600_000);
+    const body = await readJson<{ method?: string; code?: string; password?: string }>(req);
+    return json(await authService.confirmWhatsappLater(user.user_id, body ?? {}));
   }
   if (v1 === "me/whatsapp/code-channel" && method === "PUT") {
     const user = await requireAuth(req);

@@ -61,3 +61,44 @@ export const instructorApi = {
   quizAttempts: (q: { course?: string; quiz?: string; result?: "all" | "passed" | "failed"; q?: string; page?: number }) =>
     apiClient.get<AttemptList>("/api/v1/staff/quiz-attempts", { params: clean({ ...q, page: q.page ?? 1 }) }),
 };
+
+/** A68: one student in one of my courses (GET staff/students/:enrollmentId) */
+export type StudentDetail = {
+  enrollment: { id: string; status: string; payment_status: string; enrolled_at: string | null; completed_at: string | null };
+  student: { id: string; name: string; email: string; phone: string | null; avatar_url: string | null };
+  course: { id: string; title: string; slug: string };
+  summary: {
+    lessons_total: number;
+    lessons_done: number;
+    lessons_started: number;
+    percent: number;
+    quizzes_total: number;
+    quizzes_passed: number;
+    assignments_total: number;
+    assignments_submitted: number;
+    active_days_7: number;
+    active_days_30: number;
+    streak: number;
+    last_learning_day: string | null;
+    last_activity_at: string | null;
+    activeness: "very_active" | "active" | "low" | "inactive";
+  };
+  sections: { id: string; title: string; lessons: { id: string; title: string; minutes: number | null; percent: number; completed: boolean; at: string | null }[] }[];
+  quizzes: { id: string; title: string; pass_percent: number; attempts: number; best_percent: number | null; passed: boolean; last_at: string | null }[];
+  assignments: {
+    id: string;
+    title: string;
+    due_at: string | null;
+    max_points: number;
+    pass_points: number | null;
+    submitted_at: string | null;
+    grade: number | null;
+    graded: boolean;
+    passed: boolean | null;
+  }[];
+  calendar: { day: string; count: number }[];
+};
+
+export const studentDetailApi = {
+  get: (enrollmentId: string) => apiClient.get<StudentDetail>(`/api/v1/staff/students/${enrollmentId}`),
+};

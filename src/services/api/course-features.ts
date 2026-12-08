@@ -52,7 +52,7 @@ export const certTemplateApi = {
 };
 
 // ── bundles ──
-export type BundleCourse = { id: string; title: string; slug: string; status: string; instructor_name: string | null; cover_url: string | null; price: number };
+export type BundleCourse = { id: string; title: string; slug: string; status: string; instructor_name: string | null; instructor_id?: string | null; cover_url: string | null; price: number };
 export type Bundle = {
   id: string;
   title: string;

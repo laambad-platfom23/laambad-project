@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Star, Users } from "lucide-react";
 import type { Course } from "@/types";
@@ -39,7 +40,9 @@ export function SimpleCourseCard({
         <Link href={`/courses/${encodeURIComponent(course.slug)}`}>
           <h3 className="line-clamp-2 min-h-[2.7em] text-[15.5px] font-bold leading-snug tracking-tight hover:text-brand">{course.title}</h3>
         </Link>
-        <p className="truncate text-[13px] text-muted-foreground">{teacher}</p>
+        <p className="truncate text-[13px] text-muted-foreground">
+          <InstructorName id={course.instructor_name ? course.instructor_id : null} name={teacher} />
+        </p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">
           {course.rating && course.rating.count > 0 ? (
             <span className="inline-flex items-center gap-1">

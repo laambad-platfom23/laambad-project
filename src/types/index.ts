@@ -12,7 +12,8 @@ export interface RegisterRequest {
   /** Unique login handle; mirrors backend `username` */
   username: string;
   phone: string;
-  gender: string;
+  /** A68: no longer asked at sign-up (optional) */
+  gender?: string;
   /** A19: the Terms and the Privacy policy were accepted */
   accept_terms: boolean;
 }
@@ -509,6 +510,8 @@ export interface EnrolledCourseDTO {
   /** Markdown body; first `![...](url)` is treated as cover image (see course-cover helpers). */
   description?: string;
   instructor_name: string;
+  /** A68: links the name to the instructor's profile */
+  instructor_id?: string;
   /** uploaded avatar or migrated Tutor profile photo */
   instructor_avatar_url?: string;
   enrolled_at: string;

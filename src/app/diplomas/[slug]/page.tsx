@@ -5,6 +5,7 @@
  * its totals (courses, sections, lessons, hours, reviews), "What will be covered", the courses with their size,
  * and the price card.
  */
+import { InstructorName } from "@/components/courses/instructor-name";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -272,7 +273,7 @@ export default function DiplomaPage() {
                         <span className="min-w-0 flex-1">
                           <span className="line-clamp-2 font-semibold text-foreground group-hover:text-brand">{c.title}</span>
                           <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                            {c.instructor_name ? <span className="truncate">{c.instructor_name}</span> : null}
+                            {c.instructor_name ? <InstructorName id={c.instructor_id} name={c.instructor_name} nested className="truncate" /> : null}
                             {cs ? (
                               <>
                                 <span>{cs.sections} sections</span>

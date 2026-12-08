@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Container, Eyebrow, LbButton, Reveal } from "./lb-ui";
 
-type PublicInstructor = { id: string; name: string; avatar_url: string | null; course_count: number; student_count: number };
+export type PublicInstructor = { id: string; name: string; avatar_url: string | null; course_count: number; student_count: number };
 type InstructorsPage = { data: PublicInstructor[]; total: number; page: number; pages: number };
 
 const SHOWN = 6;
@@ -27,7 +27,7 @@ function initials(name: string) {
 }
 
 /** Portrait area (305×236): photo top-centred, or a navy box with orange initials when there is no photo. */
-function Portrait({ name, src }: { name: string; src: string | null }) {
+export function Portrait({ name, src }: { name: string; src: string | null }) {
   const [broken, setBroken] = useState(false);
   const photo = !!src && !broken;
   return (
@@ -72,6 +72,28 @@ function Stat({ icon: Icon, value, label }: { icon: typeof BookOpen; value: numb
   );
 }
 
+/** One instructor card (photo, courses, students, "View profile") — the home section and the /instructors page. */
+export function InstructorCard({ ins }: { ins: PublicInstructor }) {
+  return (
+    <article className="group flex h-full flex-col gap-3 rounded-[20px] border border-lb-line bg-lb-card p-2 pb-3 shadow-lb-landing transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-lb-orange/40 hover:shadow-lb-hover">
+      <Link href={`/instructors/${ins.id}`} aria-label={`${ins.name} — profile`}>
+        <Portrait name={ins.name} src={ins.avatar_url} />
+      </Link>
+      <div className="flex items-center px-2 py-1">
+        <Stat icon={BookOpen} value={ins.course_count} label={ins.course_count === 1 ? "Course" : "Courses"} />
+        <span className="mx-3 h-9 w-px bg-lb-line" aria-hidden />
+        <Stat icon={Users} value={ins.student_count} label={ins.student_count === 1 ? "Student" : "Students"} />
+      </div>
+      <Link
+        href={`/instructors/${ins.id}`}
+        className="mx-1 mt-auto flex h-10 items-center justify-center gap-2 rounded-[10px] bg-lb-muted text-sm font-semibold text-lb-ink transition-colors hover:bg-lb-inverse hover:text-white"
+      >
+        View profile <ArrowRight className="h-4 w-4" aria-hidden />
+      </Link>
+    </article>
+  );
+}
+
 /** "Learn from experienced instructors" (Figma "Instructors · New"): the 6 instructors with the most learners. */
 export function LbInstructors() {
   const { data, isLoading } = useQuery({
@@ -106,20 +128,7 @@ export function LbInstructors() {
             ? Array.from({ length: SHOWN }).map((_, i) => <Skeleton key={i} className="h-[380px] rounded-[20px]" />)
             : data?.data.slice(0, SHOWN).map((ins, n) => (
                 <Reveal key={ins.id} delay={(n % 3) * 80}>
-                  <article className="group flex h-full flex-col gap-3 rounded-[20px] border border-lb-line bg-lb-card p-2 pb-3 shadow-lb-landing transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-lb-orange/40 hover:shadow-lb-hover">
-                    <Portrait name={ins.name} src={ins.avatar_url} />
-                    <div className="flex items-center px-2 py-1">
-                      <Stat icon={BookOpen} value={ins.course_count} label={ins.course_count === 1 ? "Course" : "Courses"} />
-                      <span className="mx-3 h-9 w-px bg-lb-line" aria-hidden />
-                      <Stat icon={Users} value={ins.student_count} label={ins.student_count === 1 ? "Student" : "Students"} />
-                    </div>
-                    <Link
-                      href={`/instructors/${ins.id}`}
-                      className="mx-1 flex h-10 items-center justify-center gap-2 rounded-[10px] bg-lb-muted text-sm font-semibold text-lb-ink transition-colors hover:bg-lb-inverse hover:text-white"
-                    >
-                      View profile <ArrowRight className="h-4 w-4" aria-hidden />
-                    </Link>
-                  </article>
+                  <InstructorCard ins={ins} />
                 </Reveal>
               ))}
         </div>

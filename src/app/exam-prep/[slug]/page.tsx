@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import { useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -80,7 +81,11 @@ export default function ExamPrepPage() {
         <div className="min-w-0 space-y-5">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white">{e.title}</h1>
-            {e.instructor_name ? <p className="mt-1 text-sm text-muted-foreground">by {e.instructor_name}</p> : null}
+            {e.instructor_name ? (
+              <p className="mt-1 text-sm text-muted-foreground">
+                by <InstructorName id={e.instructor_id} name={e.instructor_name} className="font-medium text-foreground" />
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             {/* A46: a whole-exam practice can draw part of the questions */}

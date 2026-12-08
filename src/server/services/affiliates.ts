@@ -150,7 +150,8 @@ export async function join(user: AuthUser) {
   const u = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true } });
   for (let i = 0; i < 5; i++) {
     try {
-      await prisma.affiliate.create({ data: { id: newId(), userId: user.user_id, code: newCode(u?.name ?? "") } });
+      // A68: a new affiliate is a REQUEST — "pending" until an admin accepts it (links count only when "active")
+      await prisma.affiliate.create({ data: { id: newId(), userId: user.user_id, code: newCode(u?.name ?? ""), status: "pending" } });
       break;
     } catch (e) {
       if (i === 4) throw e;
@@ -289,7 +290,13 @@ export async function mine(user: AuthUser, page = 1, filter: ActivityFilter = {}
 }
 
 // ── admin ──
-export async function adminList(user: AuthUser, opts: { q?: string | null; page: number }) {
+/** A68: affiliate requests waiting for an admin */
+export async function pendingCount(user: AuthUser) {
+  if (user.role !== "admin") throw Err.forbidden();
+  return { total: await prisma.affiliate.count({ where: { status: "pending" } }) };
+}
+
+export async function adminList(user: AuthUser, opts: { q?: string | null; page: number; status?: string | null }) {
   if (user.role !== "admin") throw Err.forbidden();
   await sync();
   const size = 20;
@@ -306,10 +313,13 @@ export async function adminList(user: AuthUser, opts: { q?: string | null; page:
     ).map((u) => u.id);
   }
   const where: Prisma.AffiliateWhereInput = q ? { OR: [{ code: { contains: q.toLowerCase() } }, { userId: { in: userIds ?? [] } }] } : {};
-  const [rows, total, cfg] = await Promise.all([
+  const st = String(opts.status ?? "");
+  if (["pending", "active", "paused", "rejected"].includes(st)) where.status = st;
+  const [rows, total, cfg, pendingRequests] = await Promise.all([
     prisma.affiliate.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * size, take: size }),
     prisma.affiliate.count({ where }),
     settings(),
+    prisma.affiliate.count({ where: { status: "pending" } }),
   ]);
   const [people, stats, totals] = await Promise.all([
     prisma.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true, email: true } }),
@@ -320,6 +330,7 @@ export async function adminList(user: AuthUser, opts: { q?: string | null; page:
   const who = new Map(people.map((p) => [p.id, p]));
   return {
     settings: cfg,
+    pending_requests: pendingRequests,
     totals: Object.fromEntries(totals.map((t) => [t.status, { amount: n(t.total), count: t.n }])),
     data: rows.map((r) => ({
       id: r.id,
@@ -350,9 +361,34 @@ export async function adminUpdate(user: AuthUser, id: string, input: { rate?: un
       rate = new Prisma.Decimal(r);
     }
   }
-  const status = input.status === undefined ? undefined : input.status === "paused" ? "paused" : "active";
-  const r = await prisma.affiliate.updateMany({ where: { id }, data: { rate, status, updatedAt: now() } });
-  if (!r.count) throw Err.notFound("affiliate not found");
+  // A68: "active" also accepts a pending request; "rejected" turns a request down
+  const status =
+    input.status === undefined ? undefined : input.status === "paused" ? "paused" : input.status === "rejected" ? "rejected" : "active";
+  const before = await prisma.affiliate.findUnique({ where: { id }, select: { userId: true, status: true } });
+  if (!before) throw Err.notFound("affiliate not found");
+  await prisma.affiliate.update({ where: { id }, data: { rate, status, updatedAt: now() } });
+  if (status && status !== before.status && (before.status === "pending" || before.status === "rejected")) {
+    if (status === "active") {
+      notify({
+        userId: before.userId,
+        kind: "affiliate_approved",
+        ref: `affiliate-approved:${id}`,
+        title: "Your affiliate request was accepted",
+        body: "You can now share your Laambad link and earn a commission on purchases.",
+        link: "/dashboard/affiliate",
+        email: { subject: "Your Laambad affiliate request was accepted", lines: ["Your affiliate request was accepted. Open your dashboard to copy your link and start sharing."], cta: "Open affiliate program" },
+      });
+    } else if (status === "rejected") {
+      notify({
+        userId: before.userId,
+        kind: "affiliate_rejected",
+        ref: `affiliate-rejected:${id}`,
+        title: "Your affiliate request was not accepted",
+        body: "Contact us on WhatsApp if you have questions.",
+        link: "/dashboard/affiliate",
+      });
+    }
+  }
   return { ok: true };
 }
 

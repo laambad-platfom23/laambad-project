@@ -129,7 +129,7 @@ function ManageBooksInner() {
               <ArrowLeft className="h-4 w-4" /> Books
             </Link>
           ) : null}
-          <PageTitle icon={BookMarked} className="mt-1">{admin ? "Manage books" : "My books"}</PageTitle>
+          <PageTitle icon={BookMarked} className="mt-1">{admin ? "Manage e-books" : "My e-books"}</PageTitle>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {admin
               ? "Every book, who added it and its state. Books from instructors wait for your review before students see them."

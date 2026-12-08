@@ -61,7 +61,7 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
   const home = pathname === "/dashboard" || pathname === "/dashboard/my-learning";
   const first = user?.name?.trim().split(/\s+/)[0] ?? "";
   const title = home ? "Dashboard" : page?.label ?? "Dashboard";
-  const subtitle = home ? `Welcome back${first ? `, ${first}` : ""}` : page?.group ?? "Laambad";
+  const subtitle = home ? `Welcome back${first ? `, ${first}` : ""}` : page?.group || "Laambad";
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2.5 border-b border-lb-line bg-lb-card/90 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:h-[76px] lg:px-7">
@@ -100,7 +100,7 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
           ) : null}
         </Link>
 
-        <ThemeToggle className="hidden md:block" />
+        <ThemeToggle className="hidden md:flex" />
 
         <a href={LAAMBAD_CONTACT.whatsappUrl} target="_blank" rel="noopener noreferrer" className={cn(iconBtn, "hidden xl:flex")} aria-label="Support on WhatsApp" title="Support">
           <Headset className="h-[18px] w-[18px]" />

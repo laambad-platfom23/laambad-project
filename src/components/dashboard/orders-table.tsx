@@ -163,7 +163,7 @@ export function OrdersTable({
               <SelectContent>
                 <SelectItem value="all">Courses &amp; books</SelectItem>
                 <SelectItem value="course">Courses</SelectItem>
-                <SelectItem value="book">Books</SelectItem>
+                <SelectItem value="book">E-Books</SelectItem>
               </SelectContent>
             </Select>
           )}

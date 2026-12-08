@@ -32,6 +32,7 @@ export type ExamPrepCard = {
   question_types: Partial<Record<QuestionType, number>>;
   owned: boolean;
   instructor_name: string | null;
+  instructor_id?: string | null;
   updated_at: string;
 };
 

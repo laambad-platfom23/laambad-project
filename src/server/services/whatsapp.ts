@@ -131,7 +131,9 @@ export async function confirmWhatsappVerification(userId: string, code: string) 
   if (!(await consumeCode(userId, "verify_whatsapp", code))) {
     throw new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
   }
-  await prisma.$executeRaw`UPDATE users SET whatsapp_verified_phone = ${u.whatsappPhone}, whatsapp_verified_at = now(), updated_at = now()
+  // A68: a confirmed number gets codes on BOTH e-mail and WhatsApp unless the person chose WhatsApp only
+  await prisma.$executeRaw`UPDATE users SET whatsapp_verified_phone = ${u.whatsappPhone}, whatsapp_verified_at = now(), updated_at = now(),
+       notify_channel = CASE WHEN notify_channel = 'whatsapp' THEN 'whatsapp' ELSE 'both' END
      WHERE id = ${userId}::uuid`;
   return getMyWhatsapp(userId);
 }
@@ -315,7 +317,9 @@ export async function needsWhatsapp(userId: string, role?: string | null) {
   if (!whatsappSignupOn()) return false;
   try {
     const r = (await prisma.$queryRaw`
-      SELECT (u.whatsapp_phone IS NULL OR u.whatsapp_verified_phone IS DISTINCT FROM u.whatsapp_phone) AS needs,
+      SELECT (u.whatsapp_phone IS NULL OR u.whatsapp_verified_phone IS DISTINCT FROM u.whatsapp_phone)
+             -- A68: "confirm another way" (e-mail code / password) lets the person go on for 24 hours
+             AND (u.whatsapp_skipped_at IS NULL OR u.whatsapp_skipped_at < now() - interval '24 hours') AS needs,
              r.slug AS role
         FROM users u LEFT JOIN roles r ON r.id = u.role_id
        WHERE u.id = ${userId}::uuid`) as { needs: boolean; role: string | null }[];
@@ -325,10 +329,12 @@ export async function needsWhatsapp(userId: string, role?: string | null) {
   }
 }
 
-/** A50 POST me/whatsapp/skip — A56: no longer offered (WhatsApp is required); recorded only, it does not skip */
+/**
+ * A50 POST me/whatsapp/skip. A68: only after the person proved it is them another way (an e-mail code or the
+ * account password — see services/auth.ts confirmWhatsappLater); then the check waits 24 hours.
+ */
 export async function skipWhatsappCheck(userId: string) {
-  await prisma.$executeRaw`UPDATE users SET whatsapp_skipped_at = now(), updated_at = now()
-     WHERE id = ${userId}::uuid AND whatsapp_required_at IS NOT NULL`;
+  await prisma.$executeRaw`UPDATE users SET whatsapp_skipped_at = now(), updated_at = now() WHERE id = ${userId}::uuid`;
   return { ok: true };
 }
 

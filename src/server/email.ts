@@ -153,12 +153,18 @@ const esc = (s: string) =>
 
 const CODE_FOOTER = "If you did not request this, you can ignore this e-mail. Nobody at Laambad will ever ask you for this code.";
 
+/** A68: the official logo (white + orange PNG, made from the brand-pack SVG) on the navy header of every e-mail */
+function logoUrl() {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+  return `${base.startsWith("https://") ? base : "https://laambad.online"}/images/email/laambad-logo-white.png`;
+}
+
 function layout(title: string, inner: string, footerHtml: string = esc(CODE_FOOTER)) {
   return `<!doctype html><html><body style="margin:0;background:#EEF1F5;font-family:Arial,Helvetica,sans-serif;color:#0B1F3A">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:16px;overflow:hidden">
-<tr><td style="background:#0B1F3A;padding:20px 28px;color:#ffffff;font-size:20px;font-weight:bold">Laambad<span style="color:#FF8F00">.</span>
-<div style="font-size:12px;font-weight:normal;color:#cbd5e1;margin-top:2px">E-learning platform</div></td></tr>
+<tr><td style="background:#0B1F3A;padding:18px 28px;color:#ffffff;font-size:20px;font-weight:bold">
+<a href="https://laambad.online" style="text-decoration:none;color:#ffffff"><img src="${logoUrl()}" width="158" height="60" alt="Laambad — E-Learning Platform" style="display:block;border:0;outline:none;width:158px;height:60px"></a></td></tr>
 <tr><td style="padding:28px">
 <h1 style="margin:0 0 12px;font-size:20px">${esc(title)}</h1>
 ${inner}
@@ -219,6 +225,27 @@ ${codeBlock(input.code)}
 <p style="margin:0;font-size:13px;color:#64748b;line-height:1.5">The code expires in ${input.minutes} minutes and works once. If you did not ask for it, ignore this e-mail — nobody can sign in without the code.</p>`
     ),
     text: `${input.name ? `Hi ${input.name},` : "Hi,"}${"\n\n"}Your Laambad sign-in code: ${input.code}${"\n\n"}It expires in ${input.minutes} minutes. If you did not ask for it, ignore this e-mail.`,
+  };
+}
+
+/** A68: a code by e-mail to go on today when the WhatsApp code does not arrive */
+export function confirmCodeMail(input: { to: string; name: string; code: string; minutes: number }): Mail {
+  const hi = input.name ? `Hi ${esc(input.name)},` : "Hi,";
+  return {
+    to: input.to,
+    subject: `${input.code} is your Laambad confirmation code`,
+    html: layout(
+      "Confirm it is you",
+      `<p style="margin:0 0 8px;line-height:1.5">${hi}</p>
+<p style="margin:0;line-height:1.5">The WhatsApp code did not reach you? Enter this code on Laambad to go on for today:</p>
+${codeBlock(input.code)}
+<p style="margin:0;font-size:13px;color:#64748b;line-height:1.5">The code expires in ${input.minutes} minutes and works once. We will ask for your WhatsApp number again at a later sign-in.</p>`
+    ),
+    text: `${input.name ? `Hi ${input.name},` : "Hi,"}
+
+Your Laambad confirmation code: ${input.code}
+
+It expires in ${input.minutes} minutes. If you did not ask for it, ignore this e-mail.`,
   };
 }
 

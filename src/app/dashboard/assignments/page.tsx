@@ -272,11 +272,17 @@ function Submissions({ assignmentId }: { assignmentId: string }) {
     queryKey: ["assignment-submissions", assignmentId],
     queryFn: () => assignmentApi.submissions(assignmentId).then((r) => r.data),
   });
-  const [show, setShow] = useState<"todo" | "all">("todo");
+  const [show, setShow] = useState<"todo" | "graded" | "all">("todo");
+  // A68: find one student quickly (like the Quiz attempts page) — name or e-mail
+  const [who, setWho] = useState("");
   const all = data?.data ?? [];
   const todo = all.filter((s) => !s.graded_at);
-  const rows = show === "todo" ? todo : all;
-  const paged = usePaged(rows, { resetKey: show });
+  const graded = all.filter((s) => !!s.graded_at);
+  const term = who.trim().toLowerCase();
+  const rows = (show === "todo" ? todo : show === "graded" ? graded : all).filter(
+    (s) => !term || s.student.name.toLowerCase().includes(term) || s.student.email.toLowerCase().includes(term),
+  );
+  const paged = usePaged(rows, { resetKey: `${show}|${term}` });
   if (isLoading) return <Skeleton className="h-72 rounded-xl" />;
   if (isError || !data) return <p className="rounded-xl border p-6 text-sm text-destructive">{getApiErrorMessage(error, "Could not load the submissions")}</p>;
   const a = data.assignment;
@@ -300,10 +306,11 @@ function Submissions({ assignmentId }: { assignmentId: string }) {
           </Link>
         </p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {(
           [
             ["todo", `To grade (${todo.length})`],
+            ["graded", `Graded (${graded.length})`],
             ["all", `All submissions (${data.data.length})`],
           ] as const
         ).map(([k, label]) => (
@@ -316,10 +323,14 @@ function Submissions({ assignmentId }: { assignmentId: string }) {
             {label}
           </button>
         ))}
+        <div className="relative ml-auto w-full sm:w-72">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={who} onChange={(e) => setWho(e.target.value)} placeholder="Search a student (name or e-mail)" className="pl-9" aria-label="Search a student" />
+        </div>
       </div>
       {!rows.length ? (
         <p className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-          {show === "todo" ? "Nothing to grade — well done." : "No student has submitted this assignment yet."}
+          {term ? "No student matches that search." : show === "todo" ? "Nothing to grade — well done." : show === "graded" ? "Nothing graded yet." : "No student has submitted this assignment yet."}
         </p>
       ) : (
         <>

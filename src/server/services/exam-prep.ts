@@ -91,6 +91,8 @@ function cardView(e: NonNullable<ExamRow>, extra: { questions: number; owned?: b
     question_types: extra.types ?? {},
     owned: extra.owned ?? false,
     instructor_name: extra.instructor ?? null,
+    // A68: the name links to the instructor's profile
+    instructor_id: e.instructorId,
     updated_at: e.updatedAt.toISOString(),
   };
 }

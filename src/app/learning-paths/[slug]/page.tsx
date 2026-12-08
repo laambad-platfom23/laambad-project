@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -261,7 +262,13 @@ function Stop({ c, i, total, isNext, href }: { c: LearningPathCourse; i: number;
             </span>
             <span className="mt-0.5 block font-bold leading-snug text-foreground group-hover:text-brand">{c.title}</span>
             <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-              {[c.lesson_count ? `${c.lesson_count} lessons` : null, hours, c.instructor_name].filter(Boolean).join(" · ")}
+              {[c.lesson_count ? `${c.lesson_count} lessons` : null, hours].filter(Boolean).join(" · ")}
+              {c.instructor_name ? (
+                <>
+                  {c.lesson_count || hours ? " · " : ""}
+                  <InstructorName id={c.instructor_id} name={c.instructor_name} nested />
+                </>
+              ) : null}
             </span>
             {c.enrolled && !c.finished && c.lessons_total ? (
               <span className="mt-1.5 flex items-center gap-2">

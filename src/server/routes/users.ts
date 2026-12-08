@@ -81,6 +81,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
 
   // ── Phase 2 (batch 6): the instructor's students and quiz attempts (admins: every course) ──
+  // A68: one student's lessons, quizzes, assignments and activity in one of my courses
+  if (v1.startsWith("staff/students/") && v1.split("/").length === 3 && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await instructor.staffStudentDetail(user, v1.split("/")[2]));
+  }
   if (v1 === "staff/students" && method === "GET") {
     const user = await requireAuth(req);
     const { page, pageSize } = pageParams(url);

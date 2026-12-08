@@ -120,7 +120,8 @@ export async function publicTestimonials(limit = 9): Promise<PublicTestimonial[]
       id: r.id,
       rating: Number(r.rating),
       comment,
-      name: (r.user.name ?? "").trim().split(/\s+/).slice(0, 2).join(" ") || "Laambad learner",
+      // A68: the learner's whole name (it was cut to 2 words)
+      name: decodeHtmlEntities((r.user.name ?? "").trim().replace(/\s+/g, " ")) || "Laambad learner",
       avatar_url: userPhotoUrl(r.user.id, r.user.avatarUrl),
       course: decodeHtmlEntities(r.course.title),
       category: r.course.category?.name ?? null,

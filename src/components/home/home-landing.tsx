@@ -7,7 +7,6 @@ import { LbHero } from "./lb-hero";
 import { LbImpact } from "./lb-impact";
 import { LbCategories } from "./lb-categories";
 import { LbFeatured } from "./lb-featured";
-import { LbLearningPaths } from "./lb-learning-paths";
 import { LbInstructors } from "./lb-instructors";
 import { LbAbout, LbWhy } from "./lb-about";
 import { LbTestimonials } from "./lb-testimonials";
@@ -23,14 +22,13 @@ export function HomeLanding({ fontClassName }: { fontClassName?: string }) {
     <div className={cn("lb-home min-h-screen overflow-x-clip", fontClassName)}>
       <LbHeader />
       <main>
-        <LbHero />
-        {/* A18: running discount campaigns (slide under the hero + a pop-up once per visitor) */}
+        {/* A18/A68: running discount campaigns — straight under the menu, then the hero (+ a pop-up once per visitor) */}
         <CampaignSlider />
         <CampaignPopup />
+        <LbHero />
         <LbImpact />
         <LbCategories />
         <LbFeatured />
-        <LbLearningPaths />
         <LbInstructors />
         <LbAbout />
         <LbWhy />

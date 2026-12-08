@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -68,7 +69,11 @@ function ExamCard({ e }: { e: ExamPrepCard }) {
       <ExamCover url={e.cover_url} title={e.title} />
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h2 className="line-clamp-2 font-bold leading-snug group-hover:text-brand">{e.title}</h2>
-        {e.instructor_name ? <p className="text-xs text-muted-foreground">by {e.instructor_name}</p> : null}
+        {e.instructor_name ? (
+          <p className="text-xs text-muted-foreground">
+            by <InstructorName id={e.instructor_id} name={e.instructor_name} nested />
+          </p>
+        ) : null}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <ListChecks className="h-3.5 w-3.5" /> {e.question_count} questions

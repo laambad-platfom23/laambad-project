@@ -4,8 +4,8 @@ import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { cancelUnsentCode, consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
 import { deliverCode } from "@/server/message-delivery";
-import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, whatsappSignupOn } from "@/server/services/whatsapp";
-import { sendEmail, verifyEmailMail } from "@/server/email";
+import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, skipWhatsappCheck, whatsappSignupOn } from "@/server/services/whatsapp";
+import { confirmCodeMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
@@ -496,6 +496,54 @@ export async function verifyEmail(userId: string, code: string) {
   }
   await markEmailVerified(userId);
   return { ok: true, email_verified: true };
+}
+
+// ───────────────────────── A68: confirm another way when the WhatsApp code does not arrive ─────────────────────────
+
+const LATER_CODE_MINUTES = 10;
+
+/** POST me/whatsapp/skip/email-code — a 6-digit code to the account e-mail (to go on without the WhatsApp code). */
+export async function sendWhatsappLaterCode(userId: string, ip?: string) {
+  const u = await prisma.user.findFirst({ where: { id: userId, deletedAt: null, isActive: true }, select: { name: true, email: true } });
+  if (!u?.email) throw Err.invalidInput("this account has no e-mail address");
+  const issued = await issueEmailCode(userId, "whatsapp_later", LATER_CODE_MINUTES, ip);
+  if (!issued.ok) {
+    const wait = issued.retryAfterSeconds >= 120 ? `${Math.ceil(issued.retryAfterSeconds / 60)} minutes` : `${issued.retryAfterSeconds} seconds`;
+    throw new ApiError(429, "too_many_codes", `Please wait ${wait} before requesting a new code.`);
+  }
+  const sent = await sendEmail(confirmCodeMail({ to: u.email, name: u.name ?? "", code: issued.code, minutes: LATER_CODE_MINUTES }));
+  if (!sent.ok) {
+    await cancelUnsentCode(issued.id);
+    throw new ApiError(502, "email_failed", "We could not send the e-mail. Try again in a minute.");
+  }
+  const [name, domain] = u.email.split("@");
+  return { ok: true, minutes: LATER_CODE_MINUTES, email: `${name.slice(0, 2)}***@${domain}` };
+}
+
+/**
+ * POST me/whatsapp/skip {method:"email", code} | {method:"password", password} — the person proved it is them,
+ * so the WhatsApp check waits 24 hours (needsWhatsapp). The WhatsApp number is NOT marked as confirmed.
+ */
+export async function confirmWhatsappLater(userId: string, input: { method?: unknown; code?: unknown; password?: unknown }) {
+  if (input.method === "email") {
+    if (!(await consumeCode(userId, "whatsapp_later", String(input.code ?? "")))) {
+      throw new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
+    }
+  } else if (input.method === "password") {
+    const password = String(input.password ?? "");
+    const user = await prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, isActive: true },
+      select: { password: true, passwordScheme: true, legacyPasswordHash: true },
+    });
+    if (!user) throw Err.notFound("user not found");
+    const legacy = isLegacyScheme(user.passwordScheme) && !!user.legacyPasswordHash;
+    const ok = !!password && (legacy ? verifyLegacy(password, user.passwordScheme, user.legacyPasswordHash) : await bcrypt.compare(password, user.password));
+    if (!ok) throw new ApiError(400, "wrong_password", "The password is not correct. Signed up with Google? Use the e-mail code instead.");
+  } else {
+    throw Err.invalidInput("method must be email or password");
+  }
+  await skipWhatsappCheck(userId);
+  return { ok: true };
 }
 
 /** Students must have a verified e-mail before buying or learning. Staff are exempt. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleDollarSign, Handshake, Loader2, Pause, Play, Search, Settings2 } from "lucide-react";
+import { Check, CircleDollarSign, Handshake, Loader2, Pause, Play, Search, Settings2, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader, Panel, StatTile } from "@/components/dashboard/page-header";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,8 @@ export default function AffiliatesAdminPage() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  // A68: affiliate requests ("pending") wait for an admin
+  const [aStatus, setAStatus] = useState("");
   const [cStatus, setCStatus] = useState("pending");
   const [cPage, setCPage] = useState(1);
   // A38: the affiliate opened in the detail window
@@ -43,8 +45,8 @@ export default function AffiliatesAdminPage() {
     return () => clearTimeout(t);
   }, [text]);
   const list = useQuery({
-    queryKey: ["admin-affiliates", q, page],
-    queryFn: () => growthApi.adminAffiliates({ q: q || undefined, page }).then((r) => r.data),
+    queryKey: ["admin-affiliates", q, page, aStatus],
+    queryFn: () => growthApi.adminAffiliates({ q: q || undefined, page, status: aStatus || undefined }).then((r) => r.data),
     enabled: admin,
     placeholderData: keepPreviousData,
   });
@@ -65,6 +67,7 @@ export default function AffiliatesAdminPage() {
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["admin-affiliates"] });
     void qc.invalidateQueries({ queryKey: ["admin-commissions"] });
+    void qc.invalidateQueries({ queryKey: ["admin-affiliate-requests"] });
   };
   const saveSettings = useMutation({
     mutationFn: () => growthApi.saveAffiliateSettings({ rate: Number(rate), days: Number(days) }),
@@ -135,9 +138,35 @@ export default function AffiliatesAdminPage() {
         </form>
       </Panel>
       <Panel title="Affiliates" icon={Handshake}>
-        <div className="relative mb-3 max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, e-mail or code" className="h-10 pl-9" />
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Search name, e-mail or code" className="h-10 pl-9" />
+          </div>
+          <div className="flex flex-wrap gap-1 rounded-xl border p-1">
+            {[
+              ["", "All"],
+              ["pending", `Requests${list.data?.pending_requests ? ` (${list.data.pending_requests})` : ""}`],
+              ["active", "Active"],
+              ["paused", "Paused"],
+              ["rejected", "Rejected"],
+            ].map(([s, label]) => (
+              <button
+                key={s || "all"}
+                type="button"
+                onClick={() => {
+                  setAStatus(s);
+                  setPage(1);
+                }}
+                className={cn(
+                  "rounded-lg px-2.5 py-1 text-xs font-semibold",
+                  aStatus === s ? "bg-brand-navy text-white" : s === "pending" && list.data?.pending_requests ? "text-warning hover:bg-muted" : "text-muted-foreground hover:bg-muted",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         {list.isLoading ? (
           <Skeleton className="h-40 rounded-xl" />
@@ -161,11 +190,21 @@ export default function AffiliatesAdminPage() {
                 </thead>
                 <tbody>
                   {list.data.data.map((a) => (
-                    <tr key={a.id} className={cn("border-b last:border-0", a.status !== "active" && "opacity-60")}>
+                    <tr key={a.id} className={cn("border-b last:border-0", (a.status === "paused" || a.status === "rejected") && "opacity-60")}>
                       <td className="py-2.5 pr-3">
                         <button type="button" onClick={() => setDetail(a.id)} className="text-left font-medium hover:text-brand-orange hover:underline">
                           {a.name}
                         </button>
+                        {a.status !== "active" ? (
+                          <span
+                            className={cn(
+                              "ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize",
+                              a.status === "pending" ? "bg-amber-100 text-amber-800" : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {a.status === "pending" ? "Request" : a.status}
+                          </span>
+                        ) : null}
                         <p className="text-xs text-muted-foreground">{a.email}</p>
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-xs">{a.code}</td>
@@ -180,7 +219,19 @@ export default function AffiliatesAdminPage() {
                           {a.rate == null ? `default (${list.data.settings.rate}%)` : `${a.rate}%`}
                         </button>
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="whitespace-nowrap py-2.5 text-right">
+                        {a.status === "pending" || a.status === "rejected" ? (
+                          <span className="inline-flex gap-1.5">
+                            <Button size="sm" className="h-8 gap-1" disabled={upd.isPending} onClick={() => upd.mutate({ id: a.id, status: "active" })}>
+                              <Check className="h-3.5 w-3.5" /> Accept
+                            </Button>
+                            {a.status === "pending" ? (
+                              <Button size="sm" variant="outline" className="h-8 gap-1" disabled={upd.isPending} onClick={() => upd.mutate({ id: a.id, status: "rejected" })}>
+                                <X className="h-3.5 w-3.5" /> Reject
+                              </Button>
+                            ) : null}
+                          </span>
+                        ) : (
                         <Button
                           size="sm"
                           variant="ghost"
@@ -189,6 +240,7 @@ export default function AffiliatesAdminPage() {
                         >
                           {a.status === "active" ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                         </Button>
+                        )}
                       </td>
                     </tr>
                   ))}

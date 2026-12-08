@@ -33,7 +33,7 @@ async function load(where: { id?: string; slug?: string }) {
               deletedAt: true,
               legacyThumbnailId: true,
               coverUrl: true,
-              instructor: { select: { name: true } },
+              instructor: { select: { id: true, name: true } },
               pricing: { where: { isActive: true, deletedAt: null }, take: 1 },
             },
           },
@@ -103,6 +103,7 @@ function view(b: BundleRow, extra?: { owned?: boolean; pending?: boolean; owned_
         slug: bc.course.slug,
         status: bc.course.status,
         instructor_name: bc.course.instructor?.name ?? null,
+        instructor_id: bc.course.instructor?.id ?? null,
         cover_url: courseCoverUrl(bc.course),
         price: p ? (p.isFree ? 0 : toMinor(p.discountPrice ?? p.price)) : 0,
       };

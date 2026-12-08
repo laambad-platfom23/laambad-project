@@ -21,7 +21,7 @@ import { isAdminUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
-const SCOPE_LABEL: Record<CouponScope, string> = { all: "Courses & books", courses: "Courses", books: "Books" };
+const SCOPE_LABEL: Record<CouponScope, string> = { all: "Courses & e-books", courses: "Courses", books: "E-Books" };
 
 const usd = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 

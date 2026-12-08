@@ -100,6 +100,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     return json(await affiliates.processWithdrawal(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
   }
+  // A68: affiliate requests waiting for an admin (sidebar badge)
+  if (v1 === "admin/affiliates/pending-count" && method === "GET") {
+    const user = await requireAuth(req);
+    return json(await affiliates.pendingCount(user));
+  }
   if (v1.match(/^admin\/affiliates\/[^/]+$/) && method === "GET") {
     const user = await requireAuth(req);
     return json(await affiliates.adminDetail(user, v1.split("/")[2]));
@@ -115,7 +120,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1 === "admin/affiliates" && method === "GET") {
     const user = await requireAuth(req);
     const { page } = pageParams(url);
-    return json(await affiliates.adminList(user, { q: url.searchParams.get("q"), page }));
+    return json(await affiliates.adminList(user, { q: url.searchParams.get("q"), page, status: url.searchParams.get("status") }));
   }
   if (v1.match(/^admin\/affiliates\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);

@@ -84,17 +84,20 @@ export function LbTestimonials() {
                 <Quote className="h-9 w-9 shrink-0 fill-lb-orange/30 text-transparent" aria-hidden />
               </div>
               <blockquote className="m-0 mt-4 line-clamp-5 flex-1 text-base leading-7 text-lb-ink">{t.comment}</blockquote>
-              <figcaption className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-lb-muted pt-5">
-                <Face name={t.name} src={t.avatar_url} className="h-10 w-10 bg-lb-muted text-sm text-lb-ink" />
+              {/* A68: the whole name wraps instead of being cut on phones; the course is shown under it */}
+              <figcaption className="mt-5 flex items-start gap-3 border-t border-lb-muted pt-5">
+                <Face name={t.name} src={t.avatar_url} className="h-10 w-10 shrink-0 bg-lb-muted text-sm text-lb-ink" />
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[15px] font-semibold text-lb-ink">{t.name}</b>
-                  <span className="block truncate text-[13px] text-lb-soft">Laambad Learner</span>
-                </span>
-                {t.category ? (
-                  <span className="ml-[52px] max-w-full truncate rounded-full bg-lb-tint px-2.5 py-1 text-xs font-semibold text-lb-accent sm:ml-0 sm:max-w-[45%] sm:shrink-0" title={t.course}>
-                    {t.category}
+                  <b className="block break-words text-[15px] font-semibold leading-5 text-lb-ink">{t.name}</b>
+                  <span className="mt-0.5 line-clamp-2 block text-[13px] leading-[18px] text-lb-soft" title={t.course}>
+                    {t.course || "Laambad Learner"}
                   </span>
-                ) : null}
+                  {t.category ? (
+                    <span className="mt-2 inline-block max-w-full truncate rounded-full bg-lb-tint px-2.5 py-1 text-xs font-semibold text-lb-accent">
+                      {t.category}
+                    </span>
+                  ) : null}
+                </span>
               </figcaption>
             </figure>
           ))}

@@ -45,7 +45,6 @@ async function claim(userId: string, kind: string, ref: string) {
   }
 }
 
-const firstName = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ───────────────────────── 1. instructor 3-month rule ─────────────────────────
@@ -252,7 +251,7 @@ export async function runInstructorWeekly(opts: { dryRun?: boolean } = {}) {
       link: r.ungraded ? "/dashboard/assignments" : r.unanswered ? "/dashboard/questions" : "/dashboard",
       email: {
         subject: `Laambad this week: ${parts[0]}`,
-        lines: [`Hi ${firstName(r.name)}, here is your week:`, ...parts.map((p) => `• ${p}`), "Students learn faster when they get grades and answers quickly — thank you!"],
+        lines: [`Here is your week:`, ...parts.map((p) => `• ${p}`), "Students learn faster when they get grades and answers quickly — thank you!"],
         cta: "Open my dashboard",
       },
     });
@@ -319,7 +318,7 @@ export async function runStudentDigests(opts: { dryRun?: boolean; period?: "week
     const when = period === "week" ? "this week" : "last month";
     const lines = [
       active
-        ? `Well done, ${firstName(p.name)}! You studied on ${plural(s.active_days, "day")} ${when} and finished ${plural(s.lessons, "lesson")}. 🎉`
+        ? `Well done! You studied on ${plural(s.active_days, "day")} ${when} and finished ${plural(s.lessons, "lesson")}. 🎉`
         : s.lessons || s.active_days
           ? `${when[0].toUpperCase()}${when.slice(1)} you finished ${plural(s.lessons, "lesson")} on ${plural(s.active_days, "day")}.`
           : `You did not study ${when}. A few minutes a day keeps you moving.`,

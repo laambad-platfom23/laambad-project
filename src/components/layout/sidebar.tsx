@@ -12,7 +12,6 @@ import {
   Tags,
   GraduationCap,
   ClipboardList,
-  Bell,
   Settings,
   ChevronLeft,
   ChevronDown,
@@ -21,7 +20,6 @@ import {
   Award,
   CreditCard,
   MessageSquare,
-  Library,
   Image as ImageIcon,
   ShoppingBag,
   Route,
@@ -51,7 +49,6 @@ import {
   Undo2,
   BellRing,
   Cloud,
-  Heart,
   Handshake,
   MessageCircleQuestion,
   Building2,
@@ -73,6 +70,8 @@ import { isAdminUser, isStaffUser, type AuthLikeUser } from "@/lib/auth-routing"
 
 type IconT = React.ComponentType<{ className?: string; strokeWidth?: number }>;
 
+type NavTab = { label: string; href: string; icon: IconT };
+
 type NavItem = {
   label: string;
   href: string;
@@ -80,81 +79,94 @@ type NavItem = {
   /** When set, item is shown only if the predicate returns true. */
   visible?: (user: AuthLikeUser) => boolean;
   children?: { label: string; href: string; icon: IconT }[];
+  /**
+   * A68: one menu row for several pages — the pages open with horizontal tabs on top (instead of a long list).
+   * The first tab is the item's own page.
+   */
+  tabs?: NavTab[];
   /** Live counter shown next to the label. */
-  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps" | "openQuestions";
+  badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps" | "openQuestions" | "pendingAffiliates";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
   needs?: "diplomas" | "books" | "paths";
 };
 
-/** A60 (Figma "Dash · Sidebar Group"): the menu in titled groups that open and close. */
-type NavGroup = { id: string; label: string; items: NavItem[] };
+/**
+ * A60 (Figma "Dash · Sidebar Group"): the menu in titled groups that open and close.
+ * A68: a group is a parent row (icon + name); its pages sit indented under it in a smaller font.
+ * `flat` = the rows stand on their own (Dashboard / Overview at the top).
+ */
+type NavGroup = { id: string; label: string; icon: IconT; items: NavItem[]; flat?: boolean };
 
 const admin = (u: AuthLikeUser) => isAdminUser(u);
 const notAdmin = (u: AuthLikeUser) => !isAdminUser(u);
 
-/** Learners: My Learning first — no institute-wide admin stats or staff tools. */
+/** A68: streak history and the leaderboard are one menu row with two tabs (students and staff). */
+const STREAK_TABS: NavTab[] = [
+  { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
+  { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+];
+
+/**
+ * Learners (A68, the team's list): My Learning · Engagement · Assessments · Accounts.
+ * Removed from the menu: Notifications (bell in the header), My learning paths, Browse catalog (website),
+ * Wishlist. Settings stays in the account menu (avatar, top right).
+ */
 const studentNavGroups: NavGroup[] = [
   {
+    id: "home",
+    label: "Home",
+    icon: LayoutDashboard,
+    flat: true,
+    items: [{ label: "Dashboard", href: "/dashboard/my-learning", icon: LayoutDashboard }],
+  },
+  {
     id: "learning",
-    label: "Learning",
+    label: "My Learning",
+    icon: GraduationCap,
     items: [
-      { label: "My Learning", href: "/dashboard/my-learning", icon: GraduationCap },
       { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
-      // Phase 2: only the student's own paths / diplomas (all of them are on the website)
-      { label: "My learning paths", href: "/dashboard/learning-paths", icon: Route, needs: "paths" },
-      { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
+      { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
+      { label: "My resources", href: "/dashboard/resources", icon: FolderOpen },
+      { label: "My certificates", href: "/dashboard/certificates", icon: Award },
+      // kept: live classes and bought diplomas (diplomas only when the student has one)
       { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
-      { label: "E-Books", href: "/dashboard/books", icon: BookMarked, needs: "books" },
-      { label: "Browse catalog", href: "/courses", icon: Library },
-      { label: "Wishlist", href: "/dashboard/wishlist", icon: Heart },
+      { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
     ],
   },
   {
-    id: "overview",
-    label: "Overview",
+    id: "engagement",
+    label: "Engagement",
+    icon: Flame,
     items: [
       // A44: the lessons planned for today / this week / month / year over all my courses
       { label: "My schedule", href: "/dashboard/schedule", icon: CalendarDays },
-      // A17: streak history + leaderboard
-      { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
-      { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+      // A17: streak history + leaderboard (A68: one row, two tabs)
+      { label: "Streak & leaderboard", href: "/dashboard/streak", icon: Trophy, tabs: STREAK_TABS },
       { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
+      { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
+      { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
     ],
   },
   {
     id: "assessments",
     label: "Assessments",
+    icon: ClipboardCheck,
     items: [
       { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
-      // A20: practice exams (bought like a course / a book)
-      { label: "Exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
       { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+      // A20: practice exams (bought like a course / a book)
+      { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
     ],
-  },
-  {
-    id: "community",
-    label: "Community",
-    items: [
-      { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
-      { label: "Resources", href: "/dashboard/resources", icon: FolderOpen },
-      { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
-    ],
-  },
-  {
-    id: "achievements",
-    label: "Achievements",
-    items: [{ label: "Certificates", href: "/dashboard/certificates", icon: Award }],
   },
   {
     id: "account",
-    label: "Account",
+    label: "Accounts",
+    icon: Wallet,
     items: [
-      { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
       // A20: refund to balance + the balance itself
       { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
       { label: "Affiliate program", href: "/dashboard/affiliate", icon: Handshake },
-      { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
-      { label: "Settings", href: "/dashboard/settings", icon: Settings },
+      { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
     ],
   },
 ];
@@ -162,23 +174,24 @@ const studentNavGroups: NavGroup[] = [
 /**
  * Staff nav — filtered by role/permissions.
  * Admin-only: Users, institute Enrollments (cancel/approve). Instructors share courses/content tools.
+ * A68: same look as the students' menu; related pages share one row with tabs.
  */
 const staffNavGroups: NavGroup[] = [
   {
-    id: "overview",
-    label: "Overview",
+    id: "home",
+    label: "Home",
+    icon: LayoutDashboard,
+    flat: true,
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       // A21: reports & business analytics (filters + CSV)
       { label: "Reports", href: "/dashboard/reports", icon: ChartNoAxesCombined, visible: admin },
-      // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
-      { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: notAdmin },
-      { label: "Notifications", href: "/dashboard/notifications", icon: Bell },
     ],
   },
   {
     id: "content",
-    label: "Content",
+    label: "Teaching",
+    icon: BookOpen,
     items: [
       { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
       { label: "Course reviews", href: "/dashboard/course-reviews", icon: ClipboardCheck, visible: admin, badge: "pendingReviews" },
@@ -187,22 +200,22 @@ const staffNavGroups: NavGroup[] = [
       { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: admin },
       { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: admin, badge: "pendingBooks" },
       // Phase 2: instructors add books like courses (an admin reviews them)
-      { label: "My books", href: "/dashboard/books/manage", icon: BookMarked, visible: notAdmin },
+      { label: "My e-books", href: "/dashboard/books/manage", icon: BookMarked, visible: notAdmin },
+      // A20: practice exams (instructors build them, an admin reviews and publishes)
+      { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
       { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: admin },
       { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: admin },
-      { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon, visible: admin },
-      { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: admin },
     ],
   },
   {
     id: "students",
     label: "Students",
+    icon: Users,
     items: [
       { label: "Enrollments", href: "/dashboard/enrollments", icon: GraduationCap, visible: admin },
-      // Phase 2: an instructor sees only their own students
+      // Phase 2: an instructor sees only their own students (A68: with a progress detail per student)
       { label: "My students", href: "/dashboard/students", icon: Users, visible: notAdmin },
-      { label: "Streak report", href: "/dashboard/streak", icon: BarChart3 },
-      { label: "Leaderboard", href: "/dashboard/leaderboard", icon: Trophy },
+      { label: "Streak & leaderboard", href: "/dashboard/streak", icon: Trophy, tabs: STREAK_TABS },
       // A38: streak badge levels and their gifts
       { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: admin },
       { label: "Users", href: "/dashboard/users", icon: Users, visible: admin },
@@ -213,30 +226,39 @@ const staffNavGroups: NavGroup[] = [
   {
     id: "assessments",
     label: "Assessments",
+    icon: ClipboardCheck,
     items: [
       { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
       { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
-      // A20: practice exams (instructors build them, an admin reviews and publishes)
-      { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
     ],
   },
   {
     id: "engagement",
     label: "Engagement",
+    icon: MessagesSquare,
     items: [
       { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion, badge: "openQuestions" },
-      { label: "Group discussion", href: "/dashboard/discussions", icon: MessagesSquare },
+      { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
       { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
       { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: notAdmin },
       { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: admin },
-      // A21: system management
-      { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox, visible: admin },
-      { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing, visible: admin },
+      // A21: system management (A68: one row, two tabs)
+      {
+        label: "Notifications",
+        href: "/dashboard/notification-center",
+        icon: Inbox,
+        visible: admin,
+        tabs: [
+          { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox },
+          { label: "Notification settings", href: "/dashboard/notification-settings", icon: BellRing },
+        ],
+      },
     ],
   },
   {
     id: "earnings",
     label: "Earnings",
+    icon: TrendingUp,
     items: [
       { label: "Orders & payments", href: "/dashboard/orders", icon: ShoppingBag, visible: admin, badge: "pendingOrders" },
       { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: admin },
@@ -246,16 +268,29 @@ const staffNavGroups: NavGroup[] = [
       { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: admin },
       { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: admin, badge: "pendingWithdrawals" },
       { label: "My earnings", href: "/dashboard/earnings", icon: Wallet, visible: notAdmin },
-      { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: admin },
+      // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
+      { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: notAdmin },
+      { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: admin, badge: "pendingAffiliates" },
     ],
   },
   {
     id: "system",
     label: "System",
+    icon: Settings,
     items: [
-      { label: "Security & audit", href: "/dashboard/security", icon: ShieldCheck, visible: admin },
-      { label: "Backups", href: "/dashboard/backups", icon: DatabaseBackup, visible: admin },
-      { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud, visible: admin },
+      { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon, visible: admin },
+      { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: admin },
+      {
+        label: "Security & backups",
+        href: "/dashboard/security",
+        icon: ShieldCheck,
+        visible: admin,
+        tabs: [
+          { label: "Security & audit", href: "/dashboard/security", icon: ShieldCheck },
+          { label: "Backups", href: "/dashboard/backups", icon: DatabaseBackup },
+          { label: "Storage (AWS)", href: "/dashboard/storage", icon: Cloud },
+        ],
+      },
       { label: "Settings", href: "/dashboard/settings", icon: Settings },
     ],
   },
@@ -273,6 +308,10 @@ export function dashboardNavFor(user: AuthLikeUser | null | undefined) {
   const out: { label: string; href: string; icon: React.ComponentType<{ className?: string }> }[] = [];
   for (const g of groupsFor(user)) {
     for (const it of g.items) {
+      if (it.tabs) {
+        for (const t of it.tabs) out.push({ label: t.label, href: t.href, icon: t.icon });
+        continue;
+      }
       out.push({ label: it.label, href: it.href, icon: it.icon });
       for (const ch of it.children ?? []) out.push({ label: `${it.label} · ${ch.label}`, href: ch.href, icon: ch.icon });
     }
@@ -285,11 +324,23 @@ export function dashboardPageFor(user: AuthLikeUser | null | undefined, pathname
   let best: { label: string; group: string; len: number } | null = null;
   for (const g of groupsFor(user)) {
     for (const it of g.items) {
-      const hit = it.href === "/dashboard" ? pathname === "/dashboard" : pathname === it.href || pathname.startsWith(`${it.href}/`);
-      if (hit && (!best || it.href.length > best.len)) best = { label: it.label, group: g.label, len: it.href.length };
+      for (const t of it.tabs ?? [{ label: it.label, href: it.href }]) {
+        const hit = t.href === "/dashboard" ? pathname === "/dashboard" : pathname === t.href || pathname.startsWith(`${t.href}/`);
+        if (hit && (!best || t.href.length > best.len)) best = { label: t.label, group: g.flat ? "" : g.label, len: t.href.length };
+      }
     }
   }
   return best;
+}
+
+/** A68: the tabs to show on top of this page (when its menu row groups several pages), else null. */
+export function dashboardTabsFor(user: AuthLikeUser | null | undefined, pathname: string): NavTab[] | null {
+  for (const g of groupsFor(user)) {
+    for (const it of g.items) {
+      if (it.tabs?.some((t) => pathname === t.href || pathname.startsWith(`${t.href}/`))) return it.tabs;
+    }
+  }
+  return null;
 }
 
 /** Exact index vs nested paths (e.g. /dashboard/research vs /dashboard/research/categories). */
@@ -300,6 +351,7 @@ function pathMatchesChild(pathname: string, childHref: string): boolean {
 }
 
 function itemActive(item: NavItem, pathname: string) {
+  if (item.tabs) return item.tabs.some((t) => pathname === t.href || pathname.startsWith(`${t.href}/`));
   if (item.children) return item.children.some((ch) => pathMatchesChild(pathname, ch.href)) || pathname.startsWith(`${item.href}/`);
   return item.href === "/dashboard" ? pathname === "/dashboard" : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
@@ -414,6 +466,13 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
     enabled: showOrders,
     refetchInterval: 300_000,
   });
+  // A68: affiliate requests waiting for an admin
+  const { data: pendingAffiliates } = useQuery({
+    queryKey: ["admin-affiliate-requests"],
+    queryFn: () => apiClient.get<{ total: number }>("/api/v1/admin/affiliates/pending-count").then((r) => r.data.total),
+    enabled: showOrders,
+    refetchInterval: 300_000,
+  });
   // students: hide "My diplomas" / "Books" / "My learning paths" until they have one
   const { data: myNav } = useQuery({
     queryKey: ["student-nav", user?.id ?? ""],
@@ -458,7 +517,9 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
                   ? pendingWithdrawals
                   : b === "pendingApplications"
                     ? pendingApplications
-                    : 0;
+                    : b === "pendingAffiliates"
+                      ? pendingAffiliates
+                      : 0;
     return v || 0;
   };
 
@@ -524,7 +585,12 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const itemIdle = "text-lb-soft hover:bg-lb-muted hover:text-lb-ink";
   const itemOn = "bg-lb-tint font-semibold text-lb-ink before:absolute before:left-0 before:top-2 before:h-[calc(100%-16px)] before:w-[3px] before:rounded-full before:bg-lb-orange";
 
-  const renderItem = (item: NavItem) => {
+  // A68: a page under a group: smaller font, indented on the group's line
+  const subBase =
+    "group/item relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60";
+  const subOn = "bg-lb-tint font-semibold text-lb-ink before:absolute before:-left-[11px] before:top-1.5 before:h-[calc(100%-12px)] before:w-[3px] before:rounded-full before:bg-lb-orange";
+
+  const renderItem = (item: NavItem, sub = false) => {
     const active = itemActive(item, pathname);
     const count = badgeValue(item.badge);
 
@@ -575,10 +641,17 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
         href={item.href}
         title={collapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
-        className={cn(itemBase, collapsed && "mx-auto h-11 w-11 justify-center px-0 before:hidden", active ? itemOn : itemIdle)}
+        className={cn(
+          sub && !collapsed ? subBase : itemBase,
+          collapsed && "mx-auto h-11 w-11 justify-center px-0 before:hidden",
+          active ? (sub && !collapsed ? subOn : itemOn) : itemIdle,
+        )}
       >
         <span className="relative shrink-0">
-          <item.icon className={cn("h-[18px] w-[18px]", active ? "text-lb-orange" : "text-lb-soft group-hover/item:text-lb-ink")} strokeWidth={1.9} />
+          <item.icon
+            className={cn(sub && !collapsed ? "h-4 w-4" : "h-[18px] w-[18px]", active ? "text-lb-orange" : "text-lb-soft group-hover/item:text-lb-ink")}
+            strokeWidth={1.9}
+          />
           {collapsed && count ? <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-lb-orange ring-2 ring-lb-card" /> : null}
         </span>
         {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
@@ -645,24 +718,40 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
 
         <nav className="lb-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2">
           {groups.map((g, gi) => {
+            if (g.flat) {
+              return (
+                <div key={g.id} className={cn("space-y-0.5", gi > 0 && "mt-1.5")}>
+                  {g.items.map((it) => renderItem(it))}
+                </div>
+              );
+            }
             const open = collapsed || isGroupOpen(g, gi);
             const groupCount = g.items.reduce((s, it) => s + badgeValue(it.badge), 0);
+            const here = g.items.some((it) => itemActive(it, pathname));
             return (
-              <div key={g.id} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-lb-line pt-2" : "mt-1.5"))}>
+              <div key={g.id} className={cn(gi > 0 && (collapsed ? "mt-2 border-t border-lb-line pt-2" : "mt-1"))}>
                 {!collapsed ? (
                   <button
                     type="button"
                     onClick={() => toggleGroup(g, gi)}
                     aria-expanded={open}
-                    className="flex h-9 w-full items-center gap-2 rounded-lg px-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-lb-soft/90 transition-colors hover:text-lb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60"
+                    className={cn(
+                      "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors hover:bg-lb-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60",
+                      here ? "text-lb-ink" : "text-lb-ink/80 hover:text-lb-ink",
+                    )}
                   >
+                    <g.icon className={cn("h-[18px] w-[18px] shrink-0", here ? "text-lb-orange" : "text-lb-soft")} strokeWidth={1.9} aria-hidden />
                     <span className="flex-1 text-left">{g.label}</span>
                     {!open && groupCount ? <span className="h-2 w-2 rounded-full bg-lb-orange" aria-label={`${groupCount} waiting`} /> : null}
-                    <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", open ? "rotate-0" : "-rotate-90")} aria-hidden />
+                    <ChevronDown className={cn("h-4 w-4 text-lb-soft transition-transform duration-200", open ? "rotate-0" : "-rotate-90")} aria-hidden />
                   </button>
                 ) : null}
                 <div className={cn("grid transition-[grid-template-rows] duration-300 ease-out", open ? "grid-rows-[1fr]" : "grid-rows-[0fr]")}>
-                  <div className="space-y-0.5 overflow-hidden">{g.items.map(renderItem)}</div>
+                  <div className="overflow-hidden">
+                    <div className={cn("space-y-0.5", !collapsed && "mb-1 ml-[21px] mt-0.5 border-l border-lb-line pl-2.5")}>
+                      {g.items.map((it) => renderItem(it, true))}
+                    </div>
+                  </div>
                 </div>
               </div>
             );

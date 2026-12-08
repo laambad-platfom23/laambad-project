@@ -2,7 +2,7 @@
 
 /**
  * A45 — the public leaderboard: the top 20 learners of the week / month / all time with their best streak badge,
- * and the badge levels explained. First name + initial only (same as the home page).
+ * and the badge levels explained. Full names (A68).
  */
 import { useState } from "react";
 import Link from "next/link";

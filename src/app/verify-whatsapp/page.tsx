@@ -2,13 +2,14 @@
 
 /**
  * A50 / A56 — every student and instructor without a confirmed WhatsApp number confirms one with a 6-digit code
- * at sign-in, before going on (required: no e-mail way around it). Then the e-mail step, then `next`.
+ * at sign-in, before going on. A68: when the code is late, "Confirm another way" (e-mail code / password)
+ * lets them go on for 24 hours. Then the e-mail step, then `next`.
  */
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BadgeCheck, CheckCircle2, Loader2, MessageCircle } from "lucide-react";
+import { BadgeCheck, CheckCircle2, KeyRound, Loader2, Mail, MessageCircle } from "lucide-react";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { CodeInput } from "@/components/auth/code-input";
 import { Button } from "@/components/ui/button";
@@ -19,10 +20,116 @@ import { useAuth } from "@/hooks/use-auth";
 import { useAuthStore } from "@/store/auth-store";
 import { authApi } from "@/services/api/auth";
 import { whatsappApi } from "@/services/api/student-features";
-import { getApiErrorMessage } from "@/lib/utils";
+import { cn, getApiErrorMessage } from "@/lib/utils";
 import { defaultDashboardPathForUser } from "@/lib/auth-routing";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { afterWhatsappPath } from "@/lib/post-login-path";
+
+/**
+ * A68: the WhatsApp code is late or the day's limit is reached — prove it is you with a code sent to your e-mail or
+ * with your password, and go on (the WhatsApp check comes back at a sign-in after 24 hours).
+ */
+function OtherWay({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [way, setWay] = useState<"email" | "password">("email");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const sendMail = async () => {
+    setBusy(true);
+    try {
+      const { data } = await whatsappApi.skipEmailCode();
+      setSentTo(data.email);
+      setCode("");
+      toast.success(`We sent a code to ${data.email}`);
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Could not send the e-mail."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await whatsappApi.skip(way === "email" ? { method: "email", code } : { method: "password", password });
+      toast.success("Thank you — you can go on.");
+      onDone();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, "Could not confirm."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <button type="button" className="mt-5 text-[13px] font-semibold text-brand hover:underline" onClick={() => setOpen(true)}>
+        No WhatsApp code? Confirm another way
+      </button>
+    );
+  }
+  const tab = (id: "email" | "password", label: string, Icon: typeof Mail) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={way === id}
+      onClick={() => setWay(id)}
+      className={cn(
+        "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-[13px] font-semibold transition-colors",
+        way === id ? "bg-white text-foreground shadow-sm dark:bg-white/15" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Icon className="h-3.5 w-3.5" /> {label}
+    </button>
+  );
+  return (
+    <div className="mt-5 rounded-2xl border bg-muted/40 p-4 text-left">
+      <p className="text-sm font-semibold text-foreground">Confirm another way</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">
+        For when the WhatsApp code is late. You can go on for today; we ask for WhatsApp again at a later sign-in.
+      </p>
+      <div className="mt-3 flex gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Confirm with">
+        {tab("email", "E-mail code", Mail)}
+        {tab("password", "Password", KeyRound)}
+      </div>
+      <form onSubmit={confirm} className="mt-3 space-y-3">
+        {way === "email" ? (
+          sentTo ? (
+            <>
+              <p className="text-xs text-muted-foreground">Enter the 6-digit code we sent to <strong className="text-foreground">{sentTo}</strong>.</p>
+              <CodeInput value={code} onChange={setCode} disabled={busy} autoFocus />
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" className="text-[13px] text-muted-foreground hover:text-foreground" disabled={busy} onClick={() => void sendMail()}>
+                  Send again
+                </button>
+                <Button type="submit" size="sm" disabled={busy || code.length !== 6} className="rounded-full bg-brand px-5 font-bold text-white hover:bg-brand-hover">
+                  {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null} Confirm
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button type="button" variant="outline" className="h-10 w-full rounded-full" disabled={busy} onClick={() => void sendMail()}>
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mail className="mr-2 h-4 w-4" />} Send a code to my e-mail
+            </Button>
+          )
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="wa-later-pw">Your Laambad password</Label>
+              <Input id="wa-later-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />
+            </div>
+            <Button type="submit" disabled={busy || !password} className="h-10 w-full rounded-full bg-brand font-bold text-white hover:bg-brand-hover">
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Confirm
+            </Button>
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
 
 function VerifyWhatsappInner() {
   const router = useRouter();
@@ -192,6 +299,12 @@ function VerifyWhatsappInner() {
                 </div>
               </>
             )}
+            <OtherWay
+              onDone={() => {
+                if (user) setUser({ ...user, whatsapp_required: false });
+                void goOn();
+              }}
+            />
             <div className="mt-6 border-t pt-4 text-[13px]">
               <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => logout()}>
                 Use another account

@@ -14,6 +14,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, formatDate, getInitials, timeAgo } from "@/lib/utils";
 import { PageTitle } from "@/components/dashboard/page-header";
+import { StudentDetailSheet } from "@/components/dashboard/student-detail-sheet";
 
 /** Phase 2: an instructor sees ONLY the students of their own courses (admins: every course). */
 export default function StudentsPage() {
@@ -24,6 +25,8 @@ export default function StudentsPage() {
   const [text, setText] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  // A68: the student opened in the detail panel (lessons, quizzes, assignments, activity)
+  const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(text.trim());
@@ -46,7 +49,7 @@ export default function StudentsPage() {
       <div>
         <PageTitle icon={Users}>{admin ? "Students" : "My students"}</PageTitle>
         <p className="mt-1 text-muted-foreground">
-          {admin ? "Everyone enrolled in a course, with their progress." : "The students enrolled in your courses, with their progress."}
+          {admin ? "Everyone enrolled in a course, with their progress." : "The students enrolled in your courses, with their progress."} Open a student to see their lessons, quizzes, assignments and activity.
           {data ? ` ${data.students.toLocaleString()} ${data.students === 1 ? "student" : "students"} in ${admin ? "all courses" : "your courses"}.` : ""}
         </p>
       </div>
@@ -100,18 +103,19 @@ export default function StudentsPage() {
             </div>
             <ul className="divide-y">
               {data.data.map((r) => (
-                <StudentLine key={r.enrollment_id} r={r} />
+                <StudentLine key={r.enrollment_id} r={r} onOpen={() => setOpen(r.enrollment_id)} />
               ))}
             </ul>
           </div>
           <PaginationBar page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} noun="enrollments" />
         </div>
       )}
+      <StudentDetailSheet enrollmentId={open} onClose={() => setOpen(null)} />
     </div>
   );
 }
 
-function StudentLine({ r }: { r: StudentRow }) {
+function StudentLine({ r, onOpen }: { r: StudentRow; onOpen: () => void }) {
   const done = r.status === "completed" || (r.total_lessons > 0 && r.completed_lessons >= r.total_lessons);
   return (
     <li className="grid gap-3 px-4 py-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_7rem_7rem] lg:items-center lg:gap-4">
@@ -121,8 +125,13 @@ function StudentLine({ r }: { r: StudentRow }) {
           <AvatarFallback className="text-xs">{getInitials(r.student.name || "?")}</AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{r.student.name}</p>
+          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-sm font-semibold hover:text-brand-orange hover:underline">
+            {r.student.name}
+          </button>
           <p className="truncate text-xs text-muted-foreground">{r.student.email}</p>
+          <button type="button" onClick={onOpen} className="mt-0.5 text-[11px] font-semibold text-brand hover:underline">
+            View details
+          </button>
         </div>
       </div>
       <div className="min-w-0 text-sm">

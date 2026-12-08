@@ -108,9 +108,10 @@ export function WhatsappVerifiedBadge({ verified }: { verified?: boolean }) {
 }
 
 const CHANNELS: { value: "email" | "whatsapp" | "both"; label: string }[] = [
+  // A68: "Both" is the default and listed first
+  { value: "both", label: "Both (e-mail + WhatsApp)" },
   { value: "email", label: "E-mail" },
   { value: "whatsapp", label: "WhatsApp" },
-  { value: "both", label: "Both" },
 ];
 
 /** A48: sign-in and password-reset codes on WhatsApp — only after the number is proved with a code. */

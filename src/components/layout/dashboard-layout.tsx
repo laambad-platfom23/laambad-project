@@ -2,7 +2,8 @@
 
 import { Suspense, useState, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Sidebar } from "./sidebar";
+import { Sidebar, dashboardTabsFor } from "./sidebar";
+import { SectionTabs } from "@/components/dashboard/section-tabs";
 import { Navbar } from "./navbar";
 import { AdminLoginForm } from "@/components/auth/admin-login-form";
 import { useAuthStore } from "@/store/auth-store";
@@ -25,6 +26,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => setMobileNavOpen(false), [pathname]);
 
   const isStaffLoginRoute = pathname === "/dashboard";
+  const sectionTabs = dashboardTabsFor(user, pathname);
 
   // A60: the Laambad Theme tokens also reach dialogs / menus / sheets that render outside this tree (portals)
   useEffect(() => {
@@ -127,7 +129,11 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
         />
         {/* A44: browser notifications + WhatsApp reminders for students and instructors (on until turned off) */}
         {user && !isAdminUser(user) ? <StayUpdated /> : null}
-        <main className="mx-auto min-h-[calc(100dvh-4rem)] w-full max-w-[1440px] p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)] lg:p-7">{children}</main>
+        <main className="mx-auto min-h-[calc(100dvh-4rem)] w-full max-w-[1440px] p-4 sm:p-6 lg:min-h-[calc(100dvh-76px)] lg:p-7">
+          {/* A68: pages that share one menu row get tabs on top */}
+          {sectionTabs ? <SectionTabs tabs={sectionTabs} /> : null}
+          {children}
+        </main>
       </div>
     </div>
   );

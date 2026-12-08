@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -443,7 +444,7 @@ export function CoursesCatalogView() {
 
                     <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
                       <InstructorFace name={instructorLine} src={course.instructor_avatar_url} />
-                      <span className="truncate">{instructorLine}</span>
+                      <InstructorName id={course.instructor_name ? course.instructor_id : null} name={instructorLine} nested className="truncate" />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">

@@ -28,11 +28,10 @@ export type Period = "week" | "month" | "all";
 const isStaff = (u: AuthUser) => u.role === "admin" || u.role === "instructor";
 const ACCESS_SQL = Prisma.sql`lower(e.status) IN ('active','completed') AND lower(e.payment_status) IN ('paid','not_required','free')`;
 
-/** "Amina Hassan Ali" → "Amina H." (students see classmates by first name + initial) */
+// A68: the team asked that learners see each other's FULL name on the leaderboards (it was "Amina H."),
+// so this now only tidies the spaces.
 export function shortName(name: string | null | undefined) {
-  const parts = String(name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "Learner";
-  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
+  return String(name ?? "").trim().replace(/\s+/g, " ") || "Learner";
 }
 
 function periodStart(period: Period, today: string) {
@@ -447,7 +446,7 @@ export async function staffStreaks(user: AuthUser, opts: { course?: string | nul
 
 /**
  * GET public/top-streaks — the students with the longest CURRENT streak (alive today or yesterday), for the
- * home page. Public, so only a first name + initial and the profile photo are shown (no e-mail, no id).
+ * home page. Public: the name and the profile photo are shown (no e-mail, no id).
  */
 export async function publicTopStreaks(limit = 5) {
   const n = Math.min(10, Math.max(1, Math.floor(limit) || 5));
@@ -496,7 +495,7 @@ export async function publicTopStreaks(limit = 5) {
 // ───────────────────────── A45: public leaderboard + badge levels ─────────────────────────
 
 /**
- * GET public/leaderboard?period=week|month|all — the top learners for everyone to see: first name + initial,
+ * GET public/leaderboard?period=week|month|all — the top learners for everyone to see: full name,
  * photo, points, streak and best badge (no e-mail, no id). Cached 5 minutes.
  */
 export async function publicLeaderboard(periodIn: string | null) {

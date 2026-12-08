@@ -115,6 +115,7 @@ export type LearningPathCourse = {
   level: string | null;
   status: string;
   instructor_name: string | null;
+  instructor_id?: string | null;
   cover_url: string | null;
   sort_order: number;
   /** size of the course: lessons and video minutes */
@@ -353,8 +354,10 @@ export const whatsappApi = {
   get: () => apiClient.get<WhatsappSettings>("/api/v1/me/whatsapp"),
   set: (consent: boolean, phone?: string) =>
     apiClient.put<WhatsappSettings>("/api/v1/me/whatsapp", { consent, whatsapp_phone: phone }),
-  /** A50: "I don't have WhatsApp — verify by e-mail instead" */
-  skip: () => apiClient.post<{ ok: boolean }>("/api/v1/me/whatsapp/skip", {}),
+  /** A68: no WhatsApp code? Prove it is you with an e-mail code or the password → go on for 24 hours */
+  skipEmailCode: () => apiClient.post<{ ok: boolean; minutes: number; email: string }>("/api/v1/me/whatsapp/skip/email-code", {}),
+  skip: (b: { method: "email"; code: string } | { method: "password"; password: string }) =>
+    apiClient.post<{ ok: boolean }>("/api/v1/me/whatsapp/skip", b),
   sendVerifyCode: () => apiClient.post<{ ok: boolean; minutes: number; whatsapp_phone: string }>("/api/v1/me/whatsapp/verify/send", {}),
   verify: (code: string) => apiClient.post<WhatsappSettings>("/api/v1/me/whatsapp/verify", { code }),
   setCodeChannel: (channel: "email" | "whatsapp" | "both") =>

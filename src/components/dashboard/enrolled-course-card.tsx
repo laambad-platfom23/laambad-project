@@ -1,5 +1,6 @@
 "use client";
 
+import { InstructorName } from "@/components/courses/instructor-name";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -171,7 +172,7 @@ export function EnrolledCourseCard({
         {course.instructor_name ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <InstructorAvatar name={course.instructor_name} src={course.instructor_avatar_url} />
-            <span className="min-w-0 truncate font-medium text-foreground/80">{course.instructor_name}</span>
+            <InstructorName id={course.instructor_id} name={course.instructor_name} nested className="min-w-0 truncate font-medium text-foreground/80" />
           </div>
         ) : null}
 

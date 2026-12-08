@@ -109,7 +109,7 @@ function BooksInner() {
               tab === t ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {t === "store" ? "All books" : "My books"}
+            {t === "store" ? "All e-books" : "My e-books"}
           </button>
         ))}
       </div>

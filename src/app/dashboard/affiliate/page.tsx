@@ -46,7 +46,7 @@ export default function AffiliatePage() {
   const join = useMutation({
     mutationFn: () => growthApi.joinAffiliate(),
     onSuccess: () => {
-      toast.success("Welcome to the affiliate program!");
+      toast.success("Request sent — an admin will review it soon");
       void qc.invalidateQueries({ queryKey: ["my-affiliate"] });
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not join")),
@@ -105,8 +105,29 @@ export default function AffiliatePage() {
             ))}
           </ol>
           <CreateButton className="mt-8" icon={Handshake} onClick={() => join.mutate()} disabled={join.isPending}>
-            {join.isPending ? "Joining…" : "Join the affiliate program"}
+            {join.isPending ? "Sending…" : "Request to join"}
           </CreateButton>
+        </div>
+      </div>
+    );
+  }
+
+  // A68: a request waits for an admin; until then there is no link to share
+  if (a.status === "pending" || a.status === "rejected") {
+    const waiting = a.status === "pending";
+    return (
+      <div className="space-y-6">
+        <PageHeader icon={Handshake} title="Affiliate program" description="Share Laambad and earn a commission on what your friends buy." />
+        <div className="flex flex-col items-start gap-3 rounded-3xl border bg-card p-6 shadow-sm sm:p-8">
+          <span className={cn("rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide", waiting ? "bg-warning-soft text-warning" : "bg-destructive/10 text-destructive")}>
+            {waiting ? "Pending" : "Not accepted"}
+          </span>
+          <h2 className="text-2xl font-extrabold tracking-tight">{waiting ? "Your request is waiting for approval" : "Your request was not accepted"}</h2>
+          <p className="max-w-xl text-sm text-muted-foreground">
+            {waiting
+              ? "Thank you! An admin reviews every affiliate request. You will get a notification as soon as it is accepted — then your personal link and balance appear here."
+              : "An admin did not accept this request. Contact us on WhatsApp if you have questions."}
+          </p>
         </div>
       </div>
     );
@@ -260,7 +281,7 @@ export default function AffiliatePage() {
           <select value={filter.kind ?? ""} onChange={(e) => setF({ kind: e.target.value || undefined })} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Kind">
             <option value="">Courses and books</option>
             <option value="course">Courses</option>
-            <option value="book">Books</option>
+            <option value="book">E-Books</option>
           </select>
           <label className="text-xs text-muted-foreground">
             From
