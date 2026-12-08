@@ -80,7 +80,7 @@ export const SITE_URL_ONLY_KEYS = new Set<SiteImageKey>(["about_video"]);
 
 export const SITE_IMAGE_DEFAULTS: Record<SiteImageKey, string> = {
   logo_image: "/images/laambad-logo.png",
-  hero_image: "/images/sodemy-hero.png",
+  hero_image: "",
   about_image: "/images/about-laambad.png",
   about_video: "",
   about_leadership_image: "/images/team/abdinur-walanwal.png",

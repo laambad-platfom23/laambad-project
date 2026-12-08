@@ -17,7 +17,7 @@ export function extractUploadedFileUuidFromUrl(url: string): string | null {
     /\/uploads\/.+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[^/.?#]+/i,
   );
   if (uploads?.[1]) return uploads[1];
-  // MinIO / S3: .../sodemy-bucket/2026/04/{uuid}.png
+  // MinIO / S3: .../<bucket>/2026/04/{uuid}.png
   const s3path = t.match(
     /\/(\d{4})\/(\d{2})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[^/.?#]+/i,
   );

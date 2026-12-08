@@ -112,7 +112,7 @@ export function settingValue(
 ): string {
   const v = settings?.[key]?.trim();
   const raw = v || fallback;
-  // CMS may still store old Sodemy copy — normalize visible brand to Laambad.
+  // CMS text saved under the platform's earlier name is shown as "Laambad".
   return raw.replace(/\bSODEMY\b/gi, "Laambad").replace(/\bSodemy\b/g, "Laambad");
 }
 

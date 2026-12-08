@@ -1,118 +1,101 @@
-# Sodemy Frontend
+# Laambad — E-Learning Platform
 
-A modern, production-ready frontend for the **Sodemy** learning platform built with Next.js, TypeScript, TailwindCSS, and ShadCN UI components.
+Laambad (<https://laambad.online>) is an online learning platform for Somali learners: video courses,
+diplomas, e-books with an in-app reader, exam preparation, live classes, certificates and payments with
+local mobile money.
 
-## Tech Stack
+This repository holds the whole web application, the pages **and** the API, as one Next.js project
+deployed on Vercel with a PostgreSQL database on Neon.
 
-- **Framework:** Next.js 14 (App Router)
-- **Language:** TypeScript
-- **Styling:** TailwindCSS + CSS Variables (dark/light mode)
-- **UI Components:** ShadCN-style (Radix UI + CVA + Tailwind)
-- **State Management:** Zustand (auth), React Query (server state)
-- **HTTP Client:** Axios (with JWT interceptors & auto refresh)
-- **Charts:** Recharts
-- **Notifications:** Sonner
-- **Icons:** Lucide React
+## Tech stack
 
-## Getting Started
+| Area | Tools |
+|---|---|
+| Framework | Next.js 15 (App Router), React 19, TypeScript |
+| Database | PostgreSQL (Neon) through Prisma 6 |
+| Styling | Tailwind CSS 3, Radix UI / shadcn-style components, next-themes (light / dark) |
+| Data on the page | TanStack React Query 5, Zustand 5 (signed-in user, cart) |
+| Validation | zod |
+| Auth | JWT access + refresh tokens (`jose`), e-mail / WhatsApp codes, Google sign-in, passkeys |
+| Files | Vercel Blob (or S3-compatible storage) |
+| Video | VdoCipher (protected playback) |
+| Payments | WaafiPay (EVC Plus, Zaad, Sahal, …) and manual payments |
+| E-mail / WhatsApp | Resend, Twilio |
+| E-books | pdf.js reader (read in the app, never downloaded) |
+| AI (optional) | Claude or an OpenAI-compatible model for "Ask AI" and question writing; OpenRouter / Azure for the reading voice |
 
-### Prerequisites
+## Getting started
 
-- Node.js 18+
-- npm or yarn
-- Backend API running at `http://localhost:8080`
-
-### Installation
-
-```bash
-cd sodemy-frontend
-npm install
-```
-
-### Environment Variables
-
-Create `.env.local` (already included):
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8080
-NEXT_PUBLIC_APP_NAME=Sodemy
-```
-
-### Development
+Requirements: **Node.js 20 or newer** (22 recommended) and a PostgreSQL database for development
+(a Neon development branch is the easiest). Never point a development machine at the production database.
 
 ```bash
-npm run dev
+git clone <this repository>
+cd Laambad-frontend
+npm ci                      # also runs "prisma generate"
+cp .env.local.example .env.local
+# fill in DATABASE_URL (development database), JWT_SECRET and JWT_REFRESH_SECRET
+npm run dev                 # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Every other service (e-mail, WhatsApp, payments, video, AI, storage) is optional in development: when its
+keys are empty, that feature is switched off or falls back (for example, sign-in codes are only e-mailed).
+The full list of settings, with a comment for each, is in [`.env.example`](.env.example).
 
-### Build
+### Scripts
 
-```bash
-npm run build
-npm start
-```
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build (`prisma generate` + `next build`) |
+| `npm start` | Runs the production build |
+| `npm run lint` | ESLint |
+| `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Applies one SQL change from `prisma/app-sql/` to the pinned app database (it checks the target first; `--dry-run` changes nothing) |
 
-## Project Structure
+## Project structure
 
 ```
 src/
-├── app/                    # Next.js App Router pages
-│   ├── page.tsx            # Landing page
-│   ├── layout.tsx          # Root layout (providers, theme, toaster)
-│   ├── login/              # Login page
-│   ├── register/           # Register page
-│   └── dashboard/          # Protected dashboard pages
-│       ├── page.tsx        # Dashboard overview with charts
-│       ├── layout.tsx      # Dashboard layout (sidebar + navbar)
-│       ├── users/          # User management
-│       ├── courses/        # Course management
-│       ├── enrollments/    # Enrollment tracking
-│       ├── assignments/    # Assignment management
-│       ├── research/       # Research papers
-│       ├── notifications/  # Notifications
-│       ├── files/          # File upload/management
-│       └── settings/       # Account settings
-├── components/
-│   ├── ui/                 # Reusable UI primitives (ShadCN-style)
-│   ├── layout/             # Sidebar, Navbar, DashboardLayout
-│   └── providers/          # React Query, Theme providers
-├── hooks/                  # Custom React hooks (useAuth)
-├── lib/                    # Utilities (cn, formatDate, etc.)
-├── services/api/           # API layer (Axios client + all service files)
-├── store/                  # Zustand auth store
-└── types/                  # TypeScript type definitions
+├── app/                 Pages, one folder per URL (dashboard/ = signed-in area, api/ = the API entry)
+├── components/          UI: ui/ (shared building blocks) and one folder per area (home, courses, books …)
+├── hooks/               React hooks
+├── lib/                 Helpers shared by browser and server (formatting, auth tokens, brand texts)
+├── server/              The API: router.ts → routes/<area>.ts → services/<area>.ts (business logic + database)
+├── services/api/        Browser-side API calls, one file per area
+├── store/               Client state (signed-in user, cart)
+└── types/               Shared TypeScript types
+prisma/
+├── schema.prisma        Database schema
+└── app-sql/             Database changes, applied in order (A13, A14 …)
+scripts/                 One-off and maintenance scripts
+docs/                    ARCHITECTURE.md (where things live), BACKUPS.md (backup and recovery)
 ```
 
-## Features
+More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- **Landing Page** — Modern hero, features, stats, CTA sections
-- **Auth** — JWT login/register with auto token refresh
-- **Dashboard** — Analytics cards, area/bar charts (Recharts)
-- **Users** — Paginated list with search and avatars
-- **Courses** — Grid view, create dialog, pagination
-- **Enrollments** — Progress tracking with visual bars
-- **Assignments** — List view with due dates and scoring
-- **Research** — Paper management with status badges
-- **Notifications** — Read/unread with mark-all-read
-- **Files** — Drag-and-drop style upload interface
-- **Settings** — Profile editing, notification toggles, danger zone
-- **Dark Mode** — Full theme support via next-themes
-- **Collapsible Sidebar** — Responsive navigation
+## Deployment
 
-## Design System
+- **Vercel** builds and deploys every push to the deployment branch; settings come from Vercel's
+  Environment Variables (names in [`.env.example`](.env.example)).
+- Scheduled jobs (reminders, digests) are declared in [`vercel.json`](vercel.json) and protected by `CRON_SECRET`.
+- Database changes in `prisma/app-sql/` are applied to the database **before** the code that needs them is deployed.
+- Nightly encrypted database backups with a restore test: see [`docs/BACKUPS.md`](docs/BACKUPS.md).
 
-| Token     | Value     |
-|-----------|-----------|
-| Primary   | `#14383a` |
-| Secondary | `#64d88c` |
-| Style     | Minimalist, rounded, soft shadows, glassmorphism |
+## Security
 
-## API Integration
+- **No secrets are stored in this repository.** API keys, database passwords and signing secrets live only in
+  Vercel's Environment Variables; `.env*` files are ignored by git (only the `*.example` files, with empty
+  values, are committed).
+- Passwords are hashed; sessions use short-lived access tokens with rotating refresh tokens.
+- Every API request is checked on the server for sign-in, role and ownership (`src/server/routes/*`);
+  incoming data is checked before it is saved (zod schemas for the main forms).
+- Paid content is never exposed as a public file: e-books are streamed to the in-app reader only, and videos
+  play through VdoCipher with signed, short-lived links.
+- Admin actions and sign-ins are written to audit / login logs (Dashboard → Reports).
 
-All API calls go through `src/services/api/client.ts` which:
+To report a security problem, please e-mail **Laambad99@gmail.com** instead of opening a public issue.
 
-1. Attaches JWT `Authorization` header automatically
-2. Intercepts 401 responses and attempts token refresh
-3. Redirects to `/login` on auth failure
-4. Supports all backend endpoints (auth, users, courses, enrollments, assignments, research, notifications, files)
+## License
+
+© Laambad. All rights reserved. This code is proprietary; it may not be copied, used or distributed without
+written permission.

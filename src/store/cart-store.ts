@@ -57,6 +57,19 @@ function upgradeLines(raw: unknown): CartLine[] {
   return out;
 }
 
+/** carts saved in the browser under the platform's earlier key move to the new one once */
+const CART_KEY = "laambad-cart";
+const EARLIER_CART_KEY = "sodemy-cart";
+if (typeof window !== "undefined") {
+  try {
+    const old = window.localStorage.getItem(EARLIER_CART_KEY);
+    if (old && !window.localStorage.getItem(CART_KEY)) window.localStorage.setItem(CART_KEY, old);
+    if (old) window.localStorage.removeItem(EARLIER_CART_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
@@ -72,7 +85,7 @@ export const useCartStore = create<CartState>()(
       clear: () => set({ items: [] }),
     }),
     {
-      name: "sodemy-cart",
+      name: CART_KEY,
       version: 1,
       partialize: (s) => ({ items: s.items }),
       migrate: (persisted) => ({ items: upgradeLines((persisted as { items?: unknown } | null)?.items) }),
