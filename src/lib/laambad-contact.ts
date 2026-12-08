@@ -84,9 +84,9 @@ export const SITE_IMAGE_DEFAULTS: Record<SiteImageKey, string> = {
   about_image: "/images/about-laambad.png",
   about_video: "",
   about_leadership_image: "/images/team/abdinur-walanwal.png",
-  hero_slide_1: "/images/home/hero-learner-1.webp",
-  hero_slide_2: "/images/home/hero-learner-2.webp",
-  hero_slide_3: "/images/home/hero-learner-3.webp",
+  hero_slide_1: "/images/home/hero-slide-1.webp",
+  hero_slide_2: "/images/home/hero-slide-2.webp",
+  hero_slide_3: "/images/home/hero-slide-3.webp",
   hero_slide_4: "",
   hero_slide_5: "",
   team_founder_image: "/images/team/abdinur-walanwal.png",
@@ -169,7 +169,7 @@ export const SITE_CMS_SECTIONS: {
     id: "hero",
     title: "Home header pictures",
     description:
-      "The pictures that fill the home page header and change one after another. Use wide photos (16:9, at least 1600 px wide) with the learner on the RIGHT half — the text sits on the left. Leave a slot empty to skip it.",
+      "The pictures that slide in the home page header, next to the text. Use wide photos (about 16:10, at least 1400 px wide) of Somali learners. Leave a slot empty to skip it.",
     keys: ["hero_slide_1", "hero_slide_2", "hero_slide_3", "hero_slide_4", "hero_slide_5"],
   },
   {
