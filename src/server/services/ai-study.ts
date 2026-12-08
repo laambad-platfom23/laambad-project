@@ -12,11 +12,41 @@ import { plain } from "@/lib/plain-text";
 import { aiJson, aiProvider, aiText, compatModels } from "@/server/ai/provider";
 import { pagesForPrompt, pdfPageTexts } from "@/server/ai/pdf-text";
 import * as books from "./books";
+import { synthesize, ttsConfigured, voiceNames, type TtsGender, type TtsLang } from "@/server/ai/tts";
 
 /** status for the UI: is AI on, and which service */
 export function status() {
   const provider = aiProvider();
-  return { available: !!provider, provider, vision: provider === "openai-compatible" ? !!compatModels().vision : provider === "anthropic" };
+  return {
+    available: !!provider,
+    provider,
+    vision: provider === "openai-compatible" ? !!compatModels().vision : provider === "anthropic",
+    // A73: the AI voice for "Listen" (Azure Speech: Somali, English, Arabic)
+    tts: ttsConfigured(),
+    tts_voices: ttsConfigured() ? voiceNames() : null,
+  };
+}
+
+// A73: pieces of a book read aloud per reader per hour (each piece is a sentence or two; ~a page = 8–15 pieces)
+const spoken = new Map<string, number[]>();
+
+/** POST v1/books/:id/tts {text, gender?, rate?, lang?} — one piece of the page the reader is on, as MP3 */
+export async function readAloud(user: AuthUser, bookId: string, input: { text?: unknown; gender?: unknown; rate?: unknown; lang?: unknown }) {
+  assertUuid(bookId, "book not found");
+  const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
+  if (!b || !b.fileUrl) throw Err.notFound("book not found");
+  if (!(await books.hasAccess(user, b))) throw Err.forbidden();
+  const text = String(input.text ?? "").trim();
+  if (!text) throw new ApiError(422, "empty", "Nothing to read.");
+  if (text.length > 700) throw new ApiError(422, "too_long", "Send one sentence or two at a time.");
+  const t = Date.now();
+  const list = (spoken.get(user.user_id) ?? []).filter((x) => t - x < 3_600_000);
+  if (list.length >= 900) throw new ApiError(429, "too_many_requests", "You have listened a lot this hour — the AI voice is back soon (the device voice still works).");
+  list.push(t);
+  spoken.set(user.user_id, list);
+  const gender: TtsGender = input.gender === "male" ? "male" : "female";
+  const lang = (["so", "en", "ar"] as const).includes(input.lang as TtsLang) ? (input.lang as TtsLang) : undefined;
+  return synthesize({ text, gender, rate: Number(input.rate) || 1, lang });
 }
 
 // a learner's AI questions per hour (free models have limits, and every answer costs)

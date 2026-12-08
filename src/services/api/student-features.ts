@@ -238,6 +238,15 @@ export type UploadTicket =
   | { mode: "server"; max_bytes: number }
   | { mode: "blob"; pathname: string; token: string; max_bytes: number };
 
+/** A40 / A73: is AI on — and the AI voice for Listen (voice names per gender and language) */
+export type AiStatus = {
+  available: boolean;
+  provider: string | null;
+  vision: boolean;
+  tts?: boolean;
+  tts_voices?: Record<"female" | "male", { so: string; en: string; ar: string }> | null;
+};
+
 export const booksApi = {
   list: () => personalGet<Book[]>("/api/v1/books", "/api/books"),
   get: (slug: string) => personalGet<Book>(`/api/v1/books/${encodeURIComponent(slug)}`, `/api/books/${encodeURIComponent(slug)}`),
@@ -249,7 +258,10 @@ export const booksApi = {
   /** A40: "Ask AI" — explain the page / answer a question about it (image = the page picture, for scanned pages) */
   askAi: (id: string, data: { page: number; question?: string; image?: string }) =>
     apiClient.post<{ answer: string; page: number; read_as: "text" | "image" }>(`/api/v1/books/${id}/ai`, data, { timeout: 180_000 }),
-  aiStatus: () => apiClient.get<{ available: boolean; provider: string | null; vision: boolean }>("/api/v1/ai/status"),
+  aiStatus: () => apiClient.get<AiStatus>("/api/v1/ai/status"),
+  /** A73: one piece of text read by the AI voice (Azure Speech), as MP3 */
+  tts: (id: string, data: { text: string; gender: "female" | "male"; rate: number; lang?: "so" | "en" | "ar" }) =>
+    apiClient.post<Blob>(`/api/v1/books/${id}/tts`, data, { responseType: "blob", timeout: 45_000 }),
   saveProgress: (id: string, data: { last_page?: number; page_count?: number; bookmarks?: number[] }) =>
     apiClient.put<BookProgress>(`/api/v1/books/${id}/progress`, data),
   reviews: (id: string, page = 1) => apiClient.get<BookReviewList>(`/api/books/${id}/reviews`, { params: { page } }),

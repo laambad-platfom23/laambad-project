@@ -38,7 +38,8 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { booksApi } from "@/services/api/student-features";
+import { booksApi, type AiStatus } from "@/services/api/student-features";
+import { detectLang, type TtsLang } from "@/lib/tts-lang";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
 type ReaderBook = { id: string; title: string; slug: string; page_count?: number | null };
@@ -206,10 +207,15 @@ export function BookReader({
   const [visible, setVisible] = useState<Set<number>>(new Set([1, 2]));
   // A40: the "Ask AI" button shows only when the server has an AI service switched on
   const [aiOn, setAiOn] = useState(false);
+  // A73: the AI voice for Listen (Somali / English / Arabic), when the server has it
+  const [ttsVoices, setTtsVoices] = useState<AiStatus["tts_voices"]>(null);
   useEffect(() => {
     booksApi
       .aiStatus()
-      .then((r) => setAiOn(!!r.data?.available))
+      .then((r) => {
+        setAiOn(!!r.data?.available);
+        setTtsVoices(r.data?.tts ? (r.data.tts_voices ?? null) : null);
+      })
       .catch(() => setAiOn(false));
   }, []);
   const saved = useRef({ page: 0, at: 0 });
@@ -617,6 +623,8 @@ export function BookReader({
           page={page}
           numPages={numPages}
           texts={texts.current}
+          bookId={book.id}
+          aiVoices={ttsVoices}
           onPage={(n) => jumpTo(n)}
           onClose={() => setPanel(null)}
         />
@@ -1035,15 +1043,40 @@ function SearchPanel({
 }
 
 /**
- * Listen: the device's voice reads the book aloud, sentence by sentence, page after page.
+ * Listen: the book is read aloud, sentence by sentence, page after page.
+ * A73 — two voices: the AI voice (Azure Speech neural voices: Somali Ubax / Muuse, English Ava / Andrew, Arabic)
+ * when the server has it, else the device's own voice (English). The AI voice gets each sentence as MP3 and the
+ * next one is fetched while the current one plays, so there is no gap.
  * Our own position (page + sentence) drives it — pause / resume, speed and voice changes and skipping work
  * the same on every phone (the browser's own pause / resume is unreliable, and on Android it stops the voice).
  */
+type Engine = "ai" | "device";
+type Gender = "female" | "male";
+const LANG_NAME: Record<TtsLang, string> = { so: "Somali", en: "English", ar: "Arabic" };
+
+function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const v = localStorage.getItem(key) as T | null;
+    return v && allowed.includes(v) ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode */
+  }
+}
+
 function ListenBar({
   pdf,
   page,
   numPages,
   texts,
+  bookId,
+  aiVoices,
   onPage,
   onClose,
 }: {
@@ -1051,10 +1084,16 @@ function ListenBar({
   page: number;
   numPages: number;
   texts: Map<number, string>;
+  bookId: string;
+  aiVoices: AiStatus["tts_voices"];
   onPage: (n: number) => void;
   onClose: () => void;
 }) {
-  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const deviceOk = typeof window !== "undefined" && "speechSynthesis" in window;
+  const aiOk = !!aiVoices;
+  const [engine, setEngine] = useState<Engine>(() => readStored("laambad-tts-engine", ["ai", "device"] as const, "ai"));
+  const useAi = aiOk && engine === "ai";
+  const [gender, setGender] = useState<Gender>(() => readStored("laambad-tts-gender", ["female", "male"] as const, "female"));
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voice, setVoice] = useState<string>(() => {
     try {
@@ -1065,27 +1104,30 @@ function ListenBar({
   });
   const [rate, setRate] = useState<number>(() => {
     try {
-      // A41: a little slower than normal by default — clear and easy to follow
-      // A42: slow and clear by default (0.75×)
-      return Number(localStorage.getItem("laambad-tts-rate")) || 0.75;
+      // A42: the device voice is slow and clear by default (0.75×); A73: the AI voice is natural at 0.9×
+      return Number(localStorage.getItem(aiOk && engine === "ai" ? "laambad-tts-ai-rate" : "laambad-tts-rate")) || (aiOk && engine === "ai" ? 0.9 : 0.75);
     } catch {
       return 0.75;
     }
   });
-  const [state, setState] = useState<"idle" | "playing" | "paused">("idle");
-  const [pos, setPos] = useState<{ page: number; index: number; total: number; text: string } | null>(null);
+  const [state, setState] = useState<"idle" | "playing" | "paused" | "loading">("idle");
+  const [pos, setPos] = useState<{ page: number; index: number; total: number; text: string; lang: TtsLang } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** a new number stops the reading loop that is running */
   const run = useRef(0);
   /** where the voice is: page + sentence */
   const cursor = useRef({ page, index: 0 });
-  const settings = useRef({ rate, voice });
-  settings.current = { rate, voice };
+  const settings = useRef({ rate, voice, gender, useAi });
+  settings.current = { rate, voice, gender, useAi };
   const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
   voicesRef.current = voices;
   const pageRef = useRef(page);
   pageRef.current = page;
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
+  /** stops the AI voice's audio that is playing (resolves its sentence as "interrupted") */
+  const stopAudio = useRef<(() => void) | null>(null);
+  /** AI voice: sentence MP3s already fetched (object URLs), so the next one starts at once */
+  const audioCache = useRef(new Map<string, Promise<string>>());
 
   const releaseWake = () => {
     void wake.current?.release().catch(() => undefined);
@@ -1101,35 +1143,41 @@ function ListenBar({
       wake.current = null;
     }
   };
+  const silence = () => {
+    if (deviceOk) window.speechSynthesis.cancel();
+    stopAudio.current?.();
+    stopAudio.current = null;
+  };
 
   useEffect(() => {
-    if (!supported) return;
-    const load = () => setVoices(window.speechSynthesis.getVoices());
+    const cache = audioCache.current;
+    const load = () => deviceOk && setVoices(window.speechSynthesis.getVoices());
     load();
-    window.speechSynthesis.addEventListener?.("voiceschanged", load);
+    if (deviceOk) window.speechSynthesis.addEventListener?.("voiceschanged", load);
     return () => {
-      window.speechSynthesis.removeEventListener?.("voiceschanged", load);
+      if (deviceOk) window.speechSynthesis.removeEventListener?.("voiceschanged", load);
       run.current++;
-      window.speechSynthesis.cancel();
+      silence();
       releaseWake();
+      cache.forEach((p) => void p.then((u) => URL.revokeObjectURL(u)).catch(() => undefined));
+      cache.clear();
     };
-  }, [supported]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, [deviceOk]);
 
-  // A41: the most natural English voices first (then the rest by language)
-  // A42: American and British English voices only
+  // A41/A42: the most natural American / British device voices first
   const sortedVoices = useMemo(
     () => voices.filter((v) => accentOf(v)).sort((a, b) => voiceScore(b) - voiceScore(a) || a.name.localeCompare(b.name)),
     [voices]
   );
-  // the voice that will read: the reader's choice (American / British), else the best American one
   const chosen = sortedVoices.find((v) => v.voiceURI === voice);
   const current = chosen ?? bestVoice(voices);
 
-  /** one sentence; true = finished, false = interrupted (pause / stop / skip) */
-  const speak = (text: string) =>
+  /** device voice: one sentence; true = finished, false = interrupted */
+  const speakDevice = (text: string) =>
     new Promise<boolean>((resolve) => {
+      if (!deviceOk) return resolve(false);
       const u = new SpeechSynthesisUtterance(text);
-      // the voice the reader chose, else the most natural American English voice of the device
       const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice && accentOf(x)) ?? bestVoice(voicesRef.current);
       if (v) {
         u.voice = v;
@@ -1142,8 +1190,52 @@ function ListenBar({
       window.speechSynthesis.speak(u);
     });
 
+  /** AI voice: the MP3 of one sentence (fetched once, kept for a while) */
+  const fetchAudio = (text: string, lang: TtsLang) => {
+    const { gender: g, rate: r } = settings.current;
+    const key = `${g}|${r}|${lang}|${text}`;
+    let p = audioCache.current.get(key);
+    if (!p) {
+      p = booksApi.tts(bookId, { text, gender: g, rate: r, lang }).then((res) => URL.createObjectURL(res.data));
+      p.catch(() => audioCache.current.delete(key));
+      audioCache.current.set(key, p);
+      // keep the last ~40 sentences
+      if (audioCache.current.size > 40) {
+        const first = audioCache.current.keys().next().value as string;
+        const old = audioCache.current.get(first);
+        audioCache.current.delete(first);
+        void old?.then((u) => URL.revokeObjectURL(u)).catch(() => undefined);
+      }
+    }
+    return p;
+  };
+
+  /** AI voice: one sentence; true = finished, false = interrupted; throws when the voice service fails */
+  const speakAi = async (text: string, lang: TtsLang, my: number) => {
+    const url = await fetchAudio(text, lang);
+    if (run.current !== my) return false;
+    return new Promise<boolean>((resolve) => {
+      const a = new Audio(url);
+      let settled = false;
+      const end = (v: boolean) => {
+        if (settled) return;
+        settled = true;
+        stopAudio.current = null;
+        resolve(v);
+      };
+      stopAudio.current = () => {
+        a.pause();
+        end(false);
+      };
+      a.onended = () => end(true);
+      a.onerror = () => end(true);
+      void a.play().catch(() => end(false));
+    });
+  };
+
   const loop = async (my: number) => {
     let empty = 0;
+    let warned = false;
     while (run.current === my && pdf) {
       const n = cursor.current.page;
       if (n > numPages) {
@@ -1153,7 +1245,8 @@ function ListenBar({
         return;
       }
       if (n !== pageRef.current) onPage(n);
-      const parts = chunks(await pageText(pdf, n, texts).catch(() => ""));
+      const raw = await pageText(pdf, n, texts).catch(() => "");
+      const parts = chunks(raw);
       if (run.current !== my) return;
       if (!parts.length) {
         // scanned pages are pictures: nothing to read
@@ -1168,15 +1261,47 @@ function ListenBar({
         continue;
       }
       empty = 0;
+      // one language for the whole page, so the voice does not change in the middle of it
+      const lang = detectLang(raw);
       while (run.current === my && cursor.current.page === n && cursor.current.index < parts.length) {
         const i = Math.max(0, cursor.current.index);
-        setPos({ page: n, index: i, total: parts.length, text: parts[i] });
-        const done = await speak(parts[i]);
+        setPos({ page: n, index: i, total: parts.length, text: parts[i], lang });
+        let done: boolean;
+        if (settings.current.useAi) {
+          // fetch the next sentence while this one plays
+          if (parts[i + 1]) void fetchAudio(parts[i + 1], lang).catch(() => undefined);
+          try {
+            setState("loading");
+            const p = speakAi(parts[i], lang, my);
+            // "loading" only until the sound starts
+            void fetchAudio(parts[i], lang).then(() => run.current === my && setState("playing"), () => undefined);
+            done = await p;
+          } catch {
+            if (run.current !== my) return;
+            setState("playing");
+            if (!warned) {
+              warned = true;
+              setNotice(lang === "en" ? "The AI voice is not answering — the device voice reads for now." : "The AI voice is not answering — try again in a moment.");
+            }
+            if (lang !== "en") {
+              setState("paused");
+              releaseWake();
+              return;
+            }
+            done = await speakDevice(parts[i]);
+          }
+        } else {
+          if (lang === "so" && !warned) {
+            warned = true;
+            setNotice(aiOk ? "This page is in Somali — choose the AI voice to hear it in Somali." : "This page is in Somali; the device voice reads English only.");
+          }
+          done = await speakDevice(parts[i]);
+        }
         if (run.current !== my) return;
         if (done) {
           cursor.current = { page: n, index: i + 1 };
-          // a short breath between sentences, like a person reading
-          await new Promise((r) => setTimeout(r, 220));
+          // a short breath between sentences, like a person reading (the AI voice has its own pause)
+          if (!settings.current.useAi) await new Promise((r) => setTimeout(r, 220));
           if (run.current !== my) return;
         }
       }
@@ -1187,27 +1312,27 @@ function ListenBar({
 
   const start = () => {
     const my = ++run.current;
-    window.speechSynthesis.cancel();
+    silence();
     setNotice(null);
     setState("playing");
     void keepAwake();
     void loop(my);
   };
   const play = () => {
-    if (!supported || !pdf) return;
+    if (!pdf || (!deviceOk && !useAi)) return;
     // from the page on the screen, or (paused) from the same sentence
     if (state === "idle" || (cursor.current.page !== pageRef.current && state !== "paused")) cursor.current = { page: pageRef.current, index: 0 };
     start();
   };
   const pause = () => {
     run.current++;
-    window.speechSynthesis.cancel();
+    silence();
     setState("paused");
     releaseWake();
   };
   const halt = () => {
     run.current++;
-    window.speechSynthesis.cancel();
+    silence();
     setState("idle");
     setPos(null);
     releaseWake();
@@ -1216,33 +1341,53 @@ function ListenBar({
   const skip = (d: 1 | -1) => {
     const c = cursor.current;
     cursor.current = c.index + d < 0 ? { page: Math.max(1, c.page - 1), index: 0 } : { page: c.page, index: c.index + d };
-    if (state === "playing") start();
+    if (state === "playing" || state === "loading") start();
   };
-  // a new speed or voice applies at once (the sentence starts again)
+  const restartIfPlaying = () => {
+    if (state === "playing" || state === "loading") start();
+  };
+  // a new speed / voice applies at once (the sentence starts again)
   const changeRate = (r: number) => {
     setRate(r);
     settings.current = { ...settings.current, rate: r };
-    try {
-      localStorage.setItem("laambad-tts-rate", String(r));
-    } catch {
-      /* private mode */
-    }
-    if (state === "playing") start();
+    store(useAi ? "laambad-tts-ai-rate" : "laambad-tts-rate", String(r));
+    restartIfPlaying();
   };
   const changeVoice = (v: string) => {
     setVoice(v);
     settings.current = { ...settings.current, voice: v };
+    store("laambad-tts-voice", v);
+    restartIfPlaying();
+  };
+  const changeGender = (g: Gender) => {
+    setGender(g);
+    settings.current = { ...settings.current, gender: g };
+    store("laambad-tts-gender", g);
+    restartIfPlaying();
+  };
+  const changeEngine = (e: Engine) => {
+    setEngine(e);
+    store("laambad-tts-engine", e);
+    const ai = aiOk && e === "ai";
+    let r = ai ? 0.9 : 0.75;
     try {
-      localStorage.setItem("laambad-tts-voice", v);
+      r = Number(localStorage.getItem(ai ? "laambad-tts-ai-rate" : "laambad-tts-rate")) || r;
     } catch {
       /* private mode */
     }
-    if (state === "playing") start();
+    setRate(r);
+    settings.current = { ...settings.current, useAi: ai, rate: r };
+    restartIfPlaying();
   };
+
+  const aiName = (g: Gender) => (aiVoices ? `${aiVoices[g].so} / ${aiVoices[g].en}` : "");
+  const intro = useAi
+    ? `The AI voice reads from page ${page} — Somali (${aiVoices![gender].so}), English (${aiVoices![gender].en}) or Arabic, as the page is written.`
+    : `A natural voice reads the book aloud from page ${page}${current ? ` (${voiceLabel(current)}, ${accentOf(current) === "gb" ? "British" : "American"})` : ""}.`;
 
   return (
     <div className="border-t bg-background px-3 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] sm:px-5">
-      {!supported ? (
+      {!deviceOk && !aiOk ? (
         <div className="flex items-center gap-3">
           <p className="flex-1 text-sm text-muted-foreground">This browser cannot read aloud. Try Chrome or the phone&apos;s main browser.</p>
           <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -1253,18 +1398,12 @@ function ListenBar({
         <div className="space-y-2">
           {/* what is being read */}
           <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
-            <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
-            <p className="line-clamp-2 min-w-0 flex-1 text-foreground/90">
-              {notice ??
-                (pos
-                  ? pos.text
-                  : state === "idle"
-                    ? `A natural voice reads the book aloud from page ${page}${current ? ` (${voiceLabel(current)}, ${accentOf(current) === "gb" ? "British" : "American"})` : ""}.`
-                    : "…")}
-            </p>
+            {useAi ? <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> : <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-brand" />}
+            <p className="line-clamp-2 min-w-0 flex-1 text-foreground/90">{notice ?? (pos ? pos.text : state === "idle" ? intro : "…")}</p>
             {pos ? (
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+              <span className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
                 p. {pos.page} · {pos.index + 1}/{pos.total}
+                {useAi ? <span className="block">{LANG_NAME[pos.lang]}</span> : null}
               </span>
             ) : null}
           </div>
@@ -1272,9 +1411,9 @@ function ListenBar({
             <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => skip(-1)} disabled={!pdf || state === "idle"} aria-label="Previous sentence" title="Previous sentence">
               <SkipBack className="h-4 w-4" />
             </Button>
-            {state === "playing" ? (
+            {state === "playing" || state === "loading" ? (
               <Button className="h-11 w-11 rounded-full" size="icon" onClick={pause} aria-label="Pause">
-                <Pause className="h-5 w-5" />
+                {state === "loading" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Pause className="h-5 w-5" />}
               </Button>
             ) : (
               <Button className="h-11 rounded-full px-5" onClick={play} disabled={!pdf}>
@@ -1288,29 +1427,42 @@ function ListenBar({
               <Square className="h-4 w-4" />
             </Button>
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              {aiOk ? (
+                <select value={useAi ? "ai" : "device"} onChange={(e) => changeEngine(e.target.value as Engine)} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Voice type">
+                  <option value="ai">AI voice (Somali · English)</option>
+                  {deviceOk ? <option value="device">Device voice (English)</option> : null}
+                </select>
+              ) : null}
               <select value={rate} onChange={(e) => changeRate(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Speed">
-                {[0.75, 0.9, 1, 1.25, 1.5, 1.75].map((r) => (
+                {[0.75, 0.9, 1, 1.25, 1.5].map((r) => (
                   <option key={r} value={r}>
                     {r}×
                   </option>
                 ))}
               </select>
-              <select value={chosen ? voice : ""} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
-                <option value="">Best American voice (auto)</option>
-                {(["us", "gb"] as const).map((a) => {
-                  const list = sortedVoices.filter((v) => accentOf(v) === a);
-                  return list.length ? (
-                    <optgroup key={a} label={a === "us" ? "American English" : "British English"}>
-                      {list.map((v) => (
-                        <option key={v.voiceURI} value={v.voiceURI}>
-                          {voiceScore(v) >= 80 ? "★ " : ""}
-                          {voiceLabel(v)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ) : null;
-                })}
-              </select>
+              {useAi ? (
+                <select value={gender} onChange={(e) => changeGender(e.target.value as Gender)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                  <option value="female">♀ {aiName("female")}</option>
+                  <option value="male">♂ {aiName("male")}</option>
+                </select>
+              ) : (
+                <select value={chosen ? voice : ""} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                  <option value="">Best American voice (auto)</option>
+                  {(["us", "gb"] as const).map((a) => {
+                    const list = sortedVoices.filter((v) => accentOf(v) === a);
+                    return list.length ? (
+                      <optgroup key={a} label={a === "us" ? "American English" : "British English"}>
+                        {list.map((v) => (
+                          <option key={v.voiceURI} value={v.voiceURI}>
+                            {voiceScore(v) >= 80 ? "★ " : ""}
+                            {voiceLabel(v)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null;
+                  })}
+                </select>
+              )}
               <Button variant="ghost" size="icon" onClick={() => (halt(), onClose())} aria-label="Close">
                 <X className="h-4 w-4" />
               </Button>

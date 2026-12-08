@@ -71,6 +71,15 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ page?: unknown; question?: unknown; image?: unknown }>(req);
     return json(await aiStudy.askBook(user, v1.split("/")[1], body ?? {}));
   }
+  // ── A73: "Listen" with the AI voice — one piece of text as MP3 (Somali / English / Arabic) ──
+  if (v1.match(/^books\/[^/]+\/tts$/) && method === "POST") {
+    const user = await requireAuth(req);
+    const body = await readJson<{ text?: unknown; gender?: unknown; rate?: unknown; lang?: unknown }>(req);
+    const out = await aiStudy.readAloud(user, v1.split("/")[1], body ?? {});
+    return new Response(out.audio, {
+      headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, no-store", "X-Tts-Lang": out.lang, "X-Tts-Voice": out.voice },
+    });
+  }
   // ── A2: books ──
   if (v1 === "my-books" && method === "GET") {
     const user = await requireAuth(req);
