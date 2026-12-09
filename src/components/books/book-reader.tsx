@@ -27,6 +27,7 @@ import {
   Play,
   Plus,
   Search,
+  Settings2,
   Send,
   SkipBack,
   Sparkles,
@@ -94,7 +95,6 @@ async function pageText(pdf: PDFDocumentProxy, n: number, cache: Map<number, str
   return text;
 }
 
-/** Speech engines cut long texts: read a page in sentence-sized pieces. */
 /**
  * A41 — how natural a device voice sounds, for reading aloud in clear American English. Neural voices
  * ("… Online (Natural)" in Edge, "Google US English" in Chrome, Enhanced / Premium / Siri on Apple) first;
@@ -136,42 +136,160 @@ function bestVoice(voices: SpeechSynthesisVoice[]) {
   return best;
 }
 
-function chunks(raw: string) {
-  const text = raw
+/** A76: where a piece of text sits on its page, as fractions of the page (0–1), for the highlight and taps. */
+type SpeechRect = { x: number; y: number; w: number; h: number };
+type SpeechSentence = { text: string; start: number; end: number; rects: SpeechRect[] };
+type PageSpeech = { raw: string; sentences: SpeechSentence[]; items: { start: number; end: number; rect: SpeechRect }[] };
+
+const speechCache = new WeakMap<PDFDocumentProxy, Map<number, Promise<PageSpeech>>>();
+
+/** what the voice says: words broken at a line end joined, links and bullets left out */
+function cleanForSpeech(s: string) {
+  return s
     .replace(/(\w)-\s*\n\s*(\w)/g, "$1$2") // a word broken at the end of a line: "ener-\ngy"
     .replace(/https?:\/\/\S+/g, " ")
     .replace(/[•▪●◦■□►]/g, " ")
-    .replace(/[ \t]+/g, " ");
-  const parts = text.replace(/\n+/g, " ").match(/[^.!?؟]+[.!?؟]*\s*/g) ?? [text];
-  // a sentence longer than ~180 characters is cut at its commas, then at spaces
-  const short: string[] = [];
-  for (const part of parts) {
-    if (part.length <= 180) {
-      short.push(part);
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** sentence-sized pieces of a text, as [start, end) offsets: sentences, a long one cut at commas, short ones joined */
+function sentenceRanges(raw: string): [number, number][] {
+  const flat = raw.replace(/\n/g, " ");
+  const parts: [number, number][] = [];
+  const re = /[^.!?؟]+[.!?؟]*\s*/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(flat))) {
+    if (!m[0]) {
+      re.lastIndex++;
       continue;
     }
-    let rest = part;
-    while (rest.length > 180) {
-      const head = rest.slice(0, 180);
+    let s = m.index;
+    const e = m.index + m[0].length;
+    // a sentence longer than ~180 characters is cut at its commas, then at spaces
+    while (e - s > 180) {
+      const head = flat.slice(s, s + 180);
       const cut = Math.max(head.lastIndexOf(", "), head.lastIndexOf("، "), head.lastIndexOf("; "));
       const at = cut > 60 ? cut + 1 : head.lastIndexOf(" ") > 60 ? head.lastIndexOf(" ") : 180;
-      short.push(rest.slice(0, at));
-      rest = rest.slice(at);
+      parts.push([s, s + at]);
+      s += at;
     }
-    if (rest.trim()) short.push(rest);
+    if (flat.slice(s, e).trim()) parts.push([s, e]);
   }
-  const out: string[] = [];
-  let cur = "";
-  for (const p of short) {
-    if ((cur + p).length > 200 && cur) {
-      out.push(cur.trim());
-      cur = "";
-    }
-    cur += p;
+  // a very short piece (a heading, "Fig. 2.") joins the next one, so the voice flows
+  const out: [number, number][] = [];
+  for (const p of parts) {
+    const last = out[out.length - 1];
+    if (last && p[1] - last[0] <= 200 && last[1] - last[0] < 20) last[1] = p[1];
+    else out.push([p[0], p[1]]);
   }
-  if (cur.trim()) out.push(cur.trim());
-  return out.filter(Boolean);
+  return out;
 }
+
+/** the page's text in reading pieces, each with the places of its words on the page */
+function pageSpeech(pdf: PDFDocumentProxy, n: number): Promise<PageSpeech> {
+  let byPage = speechCache.get(pdf);
+  if (!byPage) speechCache.set(pdf, (byPage = new Map()));
+  const hit = byPage.get(n);
+  if (hit) return hit;
+  const job = (async () => {
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    const content = await page.getTextContent();
+    let raw = "";
+    const items: PageSpeech["items"] = [];
+    for (const it of content.items as { str?: string; hasEOL?: boolean; transform?: number[]; width?: number; height?: number }[]) {
+      if (typeof it.str !== "string") continue;
+      const start = raw.length;
+      raw += it.str;
+      const end = raw.length;
+      raw += it.hasEOL ? "\n" : " ";
+      if (!it.str.trim() || !it.transform) continue;
+      const t = it.transform;
+      const size = Math.hypot(t[2], t[3]) || it.height || 10;
+      const [ax, ay] = vp.convertToViewportPoint(t[4], t[5]);
+      const [bx] = vp.convertToViewportPoint(t[4] + (it.width ?? 0), t[5]);
+      items.push({
+        start,
+        end,
+        rect: { x: Math.min(ax, bx) / vp.width, y: (ay - size * 0.92) / vp.height, w: Math.max(Math.abs(bx - ax), size * 0.5) / vp.width, h: (size * 1.18) / vp.height },
+      });
+    }
+    const sentences: SpeechSentence[] = [];
+    for (const [start, end] of sentenceRanges(raw)) {
+      const text = cleanForSpeech(raw.slice(start, end));
+      if (!text) continue;
+      // a line only partly in this sentence: only that part (by its letters) is highlighted
+      const rects = items
+        .filter((i) => i.end > start && i.start < end)
+        .map((i) => {
+          const len = Math.max(1, i.end - i.start);
+          const from = (Math.max(start, i.start) - i.start) / len;
+          const to = (Math.min(end, i.end) - i.start) / len;
+          return { ...i.rect, x: i.rect.x + i.rect.w * from, w: i.rect.w * Math.max(0.02, to - from) };
+        });
+      sentences.push({ text, start, end, rects });
+    }
+    return { raw, sentences, items };
+  })();
+  byPage.set(n, job);
+  job.catch(() => byPage!.delete(n));
+  return job;
+}
+
+/** the piece of the page under a tap (x, y = fractions of the page); the nearest line when the tap is between lines */
+function sentenceAt(speech: PageSpeech, x: number, y: number) {
+  if (!speech.sentences.length) return 0;
+  let best: { start: number; d: number } | null = null;
+  for (const it of speech.items) {
+    const r = it.rect;
+    const dx = x < r.x ? r.x - x : x > r.x + r.w ? x - (r.x + r.w) : 0;
+    const dy = y < r.y ? r.y - y : y > r.y + r.h ? y - (r.y + r.h) : 0;
+    const d = dy * 4 + dx; // the line counts more than the side
+    if (!best || d < best.d) best = { start: it.start, d };
+  }
+  if (!best) return 0;
+  const i = speech.sentences.findIndex((s) => best!.start >= s.start && best!.start < s.end);
+  if (i >= 0) return i;
+  const after = speech.sentences.findIndex((s) => s.start >= best!.start);
+  return after >= 0 ? after : speech.sentences.length - 1;
+}
+
+/**
+ * Phones (iPhone above all) only let sound start from a tap. One audio element is "opened" with a silent
+ * sound during the tap and then used for every sentence; the device voice gets an empty word the same way.
+ */
+let sharedPlayer: HTMLAudioElement | null = null;
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+function speechPlayer() {
+  if (!sharedPlayer) sharedPlayer = new Audio();
+  return sharedPlayer;
+}
+function unlockSpeech() {
+  if (typeof window === "undefined") return;
+  try {
+    const a = speechPlayer();
+    if (a.paused) {
+      a.src = SILENT_WAV;
+      void a.play().catch(() => undefined);
+    }
+  } catch {
+    /* no audio */
+  }
+  try {
+    if ("speechSynthesis" in window && !window.speechSynthesis.speaking) {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    }
+  } catch {
+    /* no device voice */
+  }
+}
+
+/** what the reader asks of the Listen bar */
+type ListenControl = { startAt: (page: number, x?: number, y?: number) => void };
+type Speaking = { page: number; rects: SpeechRect[] } | null;
 
 export function BookReader({
   book,
@@ -203,6 +321,10 @@ export function BookReader({
   const [error, setError] = useState<{ code: number; message: string } | null>(null);
   const [bookmarks, setBookmarks] = useState<number[]>([]);
   const [panel, setPanel] = useState<Panel>(startListening ? "listen" : null);
+  // A76: Listen starts at once; the sentence being read is highlighted and followed; a tap on a line reads from there
+  const [listenAuto, setListenAuto] = useState(!!startListening);
+  const [speaking, setSpeaking] = useState<Speaking>(null);
+  const listenCtl = useRef<ListenControl | null>(null);
   const [outline, setOutline] = useState<OutlineRow[] | null>(null);
   const [visible, setVisible] = useState<Set<number>>(new Set([1, 2]));
   // A40: the "Ask AI" button shows only when the server has an AI service switched on
@@ -361,6 +483,20 @@ export function BookReader({
     },
     [slot]
   );
+
+  // A76: the page scrolls with the voice — the sentence being read stays in view, on to the next page
+  useEffect(() => {
+    const el = scroller.current;
+    if (!speaking || !el) return;
+    const pad = 12; // the top padding of the page list (py-3)
+    const first = speaking.rects[0];
+    const last = speaking.rects[speaking.rects.length - 1];
+    const top = pad + (speaking.page - 1) * slot + (first ? first.y * pageH : 0);
+    const bottom = first && last ? pad + (speaking.page - 1) * slot + (last.y + last.h) * pageH : top + 48;
+    const viewTop = el.scrollTop;
+    const viewBottom = viewTop + el.clientHeight;
+    if (top < viewTop + 24 || bottom > viewBottom - 48) el.scrollTo({ top: Math.max(0, top - el.clientHeight * 0.3), behavior: "smooth" });
+  }, [speaking, slot, pageH]);
 
   // the saved page once the book is open; the same page stays in view when the size changes
   const lastSlot = useRef(0);
@@ -544,7 +680,13 @@ export function BookReader({
         <Button
           variant="outline"
           className={cn("ml-1 h-10 gap-1.5 rounded-full px-3 sm:px-4", panel === "listen" && "border-brand text-brand")}
-          onClick={() => setPanel(panel === "listen" ? null : "listen")}
+          onClick={() => {
+            if (panel === "listen") return setPanel(null);
+            // the tap opens the sound on phones, then reading starts from the page on the screen
+            unlockSpeech();
+            setListenAuto(true);
+            setPanel("listen");
+          }}
         >
           <Headphones className="h-4 w-4" /> <span className="hidden sm:inline">Listen</span>
         </Button>
@@ -563,7 +705,21 @@ export function BookReader({
           ) : (
             <div className="mx-auto flex flex-col items-center" style={{ width: Math.max(pageW, 1), gap: GAP }}>
               {Array.from({ length: numPages }, (_, i) => i + 1).map((n) => (
-                <div key={n} className="relative bg-white shadow-md" style={{ width: pageW, height: pageH }} data-page={n}>
+                <div
+                  key={n}
+                  className={cn("relative bg-white shadow-md", panel === "listen" && "cursor-pointer")}
+                  style={{ width: pageW, height: pageH }}
+                  data-page={n}
+                  onClick={
+                    panel === "listen"
+                      ? (e) => {
+                          const b = e.currentTarget.getBoundingClientRect();
+                          unlockSpeech();
+                          listenCtl.current?.startAt(n, (e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height);
+                        }
+                      : undefined
+                  }
+                >
                   {/* under the canvas: shows until the page is drawn (a drawn page is opaque) */}
                   <span className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">Page {n}</span>
                   {visible.has(n) || Math.abs(n - page) <= 6 ? (
@@ -576,6 +732,16 @@ export function BookReader({
                       draggable={false}
                     />
                   ) : null}
+                  {speaking?.page === n
+                    ? speaking.rects.map((r, i) => (
+                        <span
+                          key={i}
+                          className="pointer-events-none absolute rounded-[3px] bg-amber-300/45 mix-blend-multiply"
+                          style={{ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` }}
+                          aria-hidden
+                        />
+                      ))
+                    : null}
                   {bookmarks.includes(n) ? <BookmarkCheck className="absolute right-2 top-0 h-6 w-6 fill-brand text-brand" aria-label="Bookmarked" /> : null}
                 </div>
               ))}
@@ -622,11 +788,15 @@ export function BookReader({
           pdf={pdfRef.current}
           page={page}
           numPages={numPages}
-          texts={texts.current}
           bookId={book.id}
           aiVoices={ttsVoices}
-          onPage={(n) => jumpTo(n)}
-          onClose={() => setPanel(null)}
+          autoStart={listenAuto}
+          control={listenCtl}
+          onSpeaking={setSpeaking}
+          onClose={() => {
+            setListenAuto(false);
+            setPanel(null);
+          }}
         />
       ) : null}
     </div>
@@ -1044,9 +1214,12 @@ function SearchPanel({
 
 /**
  * Listen: the book is read aloud, sentence by sentence, page after page.
- * A73 — two voices: the AI voice (Azure Speech neural voices: Somali Ubax / Muuse, English Ava / Andrew, Arabic)
- * when the server has it, else the device's own voice (English). The AI voice gets each sentence as MP3 and the
- * next one is fetched while the current one plays, so there is no gap.
+ * A73/A74 — two voices: the AI voice (OpenRouter or Azure: Somali and English) when the server has it, else the
+ * device's own voice (English). The AI voice gets each sentence as audio; the next one is fetched while the
+ * current one plays, so there is no gap.
+ * A76 — it starts as soon as the reader presses Listen; a tap on a line of the page reads from that line; the
+ * sentence being read is highlighted and the page scrolls with it, on to the next page. The choices (voice,
+ * speed) are behind the ⚙ button, so the bar stays small.
  * Our own position (page + sentence) drives it — pause / resume, speed and voice changes and skipping work
  * the same on every phone (the browser's own pause / resume is unreliable, and on Android it stops the voice).
  */
@@ -1074,19 +1247,24 @@ function ListenBar({
   pdf,
   page,
   numPages,
-  texts,
   bookId,
   aiVoices,
-  onPage,
+  autoStart,
+  control,
+  onSpeaking,
   onClose,
 }: {
   pdf: PDFDocumentProxy | null;
   page: number;
   numPages: number;
-  texts: Map<number, string>;
   bookId: string;
   aiVoices: AiStatus["tts_voices"];
-  onPage: (n: number) => void;
+  /** start reading at once (the reader pressed Listen) */
+  autoStart: boolean;
+  /** the reader's handle: a tap on the page starts reading there */
+  control: React.MutableRefObject<ListenControl | null>;
+  /** the sentence being read (for the highlight and the scrolling), null = nothing */
+  onSpeaking: (s: Speaking) => void;
   onClose: () => void;
 }) {
   const deviceOk = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -1113,6 +1291,7 @@ function ListenBar({
   const [state, setState] = useState<"idle" | "playing" | "paused" | "loading">("idle");
   const [pos, setPos] = useState<{ page: number; index: number; total: number; text: string; lang: TtsLang } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [showSettings, setShowSettings] = useState(false);
   /** a new number stops the reading loop that is running */
   const run = useRef(0);
   /** where the voice is: page + sentence */
@@ -1126,8 +1305,10 @@ function ListenBar({
   const wake = useRef<{ release: () => Promise<void> } | null>(null);
   /** stops the AI voice's audio that is playing (resolves its sentence as "interrupted") */
   const stopAudio = useRef<(() => void) | null>(null);
-  /** AI voice: sentence MP3s already fetched (object URLs), so the next one starts at once */
+  /** AI voice: sentence audio already fetched (object URLs), so the next one starts at once */
   const audioCache = useRef(new Map<string, Promise<{ url: string; clientRate: boolean }>>());
+  const speakingRef = useRef(onSpeaking);
+  speakingRef.current = onSpeaking;
 
   const releaseWake = () => {
     void wake.current?.release().catch(() => undefined);
@@ -1159,6 +1340,7 @@ function ListenBar({
       run.current++;
       silence();
       releaseWake();
+      speakingRef.current(null);
       cache.forEach((p) => void p.then((a) => URL.revokeObjectURL(a.url)).catch(() => undefined));
       cache.clear();
     };
@@ -1190,7 +1372,7 @@ function ListenBar({
       window.speechSynthesis.speak(u);
     });
 
-  /** AI voice: the MP3 of one sentence (fetched once, kept for a while) */
+  /** AI voice: the audio of one sentence (fetched once, kept for a while) */
   const fetchAudio = (text: string, lang: TtsLang) => {
     const { gender: g, rate: r } = settings.current;
     const key = `${g}|${r}|${lang}|${text}`;
@@ -1219,13 +1401,14 @@ function ListenBar({
     const got = await fetchAudio(text, lang);
     if (run.current !== my) return false;
     return new Promise<boolean>((resolve) => {
-      const a = new Audio(got.url);
-      if (got.clientRate) a.playbackRate = settings.current.rate;
+      const a = speechPlayer();
       let settled = false;
       const end = (v: boolean) => {
         if (settled) return;
         settled = true;
         stopAudio.current = null;
+        a.onended = null;
+        a.onerror = null;
         resolve(v);
       };
       stopAudio.current = () => {
@@ -1234,7 +1417,20 @@ function ListenBar({
       };
       a.onended = () => end(true);
       a.onerror = () => end(true);
-      void a.play().catch(() => end(false));
+      a.src = got.url;
+      a.playbackRate = got.clientRate ? settings.current.rate : 1;
+      void a.play().then(
+        () => run.current === my && setState("playing"),
+        () => {
+          // the phone did not allow sound without a tap: stop here and wait for ▶ (same sentence)
+          if (run.current !== my) return;
+          run.current++;
+          releaseWake();
+          setState("paused");
+          setNotice("Tap ▶ to start the voice.");
+          end(false);
+        }
+      );
     });
   };
 
@@ -1246,19 +1442,21 @@ function ListenBar({
       if (n > numPages) {
         setState("idle");
         setPos(null);
+        speakingRef.current(null);
         releaseWake();
         return;
       }
-      if (n !== pageRef.current) onPage(n);
-      const raw = await pageText(pdf, n, texts).catch(() => "");
-      const parts = chunks(raw);
+      const speech = await pageSpeech(pdf, n).catch(() => null);
+      const parts = speech?.sentences ?? [];
       if (run.current !== my) return;
       if (!parts.length) {
         // scanned pages are pictures: nothing to read
+        speakingRef.current({ page: n, rects: [] });
         if (++empty >= 3) {
           setNotice("These pages are pictures (scanned), so there is no text to read aloud.");
           setState("idle");
           setPos(null);
+          speakingRef.current(null);
           releaseWake();
           return;
         }
@@ -1267,23 +1465,21 @@ function ListenBar({
       }
       empty = 0;
       // one language for the whole page, so the voice does not change in the middle of it
-      const lang = detectLang(raw);
+      const lang = detectLang(speech!.raw);
       while (run.current === my && cursor.current.page === n && cursor.current.index < parts.length) {
         const i = Math.max(0, cursor.current.index);
-        setPos({ page: n, index: i, total: parts.length, text: parts[i], lang });
+        const part = parts[i];
+        setPos({ page: n, index: i, total: parts.length, text: part.text, lang });
+        speakingRef.current({ page: n, rects: part.rects });
         let done: boolean;
         if (settings.current.useAi) {
-          // fetch the next sentence while this one plays
-          if (parts[i + 1]) void fetchAudio(parts[i + 1], lang).catch(() => undefined);
+          // fetch the next sentence (or the next page's first) while this one plays
+          if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang).catch(() => undefined);
           try {
-            setState("loading");
-            const p = speakAi(parts[i], lang, my);
-            // "loading" only until the sound starts
-            void fetchAudio(parts[i], lang).then(() => run.current === my && setState("playing"), () => undefined);
-            done = await p;
+            setState((s) => (s === "playing" ? s : "loading"));
+            done = await speakAi(part.text, lang, my);
           } catch {
             if (run.current !== my) return;
-            setState("playing");
             if (!warned) {
               warned = true;
               setNotice(lang === "en" ? "The AI voice is not answering — the device voice reads for now." : "The AI voice is not answering — try again in a moment.");
@@ -1293,14 +1489,15 @@ function ListenBar({
               releaseWake();
               return;
             }
-            done = await speakDevice(parts[i]);
+            setState("playing");
+            done = await speakDevice(part.text);
           }
         } else {
           if (lang === "so" && !warned) {
             warned = true;
-            setNotice(aiOk ? "This page is in Somali — choose the AI voice to hear it in Somali." : "This page is in Somali; the device voice reads English only.");
+            setNotice(aiOk ? "This page is in Somali — choose the AI voice (⚙) to hear it in Somali." : "This page is in Somali; the device voice reads English only.");
           }
-          done = await speakDevice(parts[i]);
+          done = await speakDevice(part.text);
         }
         if (run.current !== my) return;
         if (done) {
@@ -1319,12 +1516,13 @@ function ListenBar({
     const my = ++run.current;
     silence();
     setNotice(null);
-    setState("playing");
+    setState(settings.current.useAi ? "loading" : "playing");
     void keepAwake();
     void loop(my);
   };
   const play = () => {
     if (!pdf || (!deviceOk && !useAi)) return;
+    unlockSpeech();
     // from the page on the screen, or (paused) from the same sentence
     if (state === "idle" || (cursor.current.page !== pageRef.current && state !== "paused")) cursor.current = { page: pageRef.current, index: 0 };
     start();
@@ -1340,14 +1538,52 @@ function ListenBar({
     silence();
     setState("idle");
     setPos(null);
+    speakingRef.current(null);
     releaseWake();
   };
   /** one sentence back / forward (back from the first sentence = the start of the page before) */
   const skip = (d: 1 | -1) => {
+    unlockSpeech();
     const c = cursor.current;
     cursor.current = c.index + d < 0 ? { page: Math.max(1, c.page - 1), index: 0 } : { page: c.page, index: c.index + d };
     if (state === "playing" || state === "loading") start();
   };
+
+  // the reader's handle: a tap on a line of a page reads from that line
+  const startRef = useRef(start);
+  startRef.current = start;
+  useEffect(() => {
+    control.current = {
+      startAt: (n, x, y) => {
+        if (!pdf) return;
+        const my = ++run.current; // stops what is playing while the line is found
+        silence();
+        void pageSpeech(pdf, n)
+          .then((sp) => (x == null || y == null ? 0 : sentenceAt(sp, x, y)))
+          .catch(() => 0)
+          .then((index) => {
+            if (run.current !== my) return;
+            cursor.current = { page: n, index };
+            startRef.current();
+          });
+      },
+    };
+    return () => {
+      control.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the handle reads the latest values through refs
+  }, [pdf, control]);
+
+  // A76: pressing Listen starts reading at once (from the page on the screen)
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (!autoStart || autoStarted.current || !pdf || !numPages) return;
+    autoStarted.current = true;
+    cursor.current = { page: pageRef.current, index: 0 };
+    start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the book is open
+  }, [autoStart, pdf, numPages]);
+
   const restartIfPlaying = () => {
     if (state === "playing" || state === "loading") start();
   };
@@ -1386,12 +1622,19 @@ function ListenBar({
   };
 
   const aiName = (g: Gender) => (aiVoices ? (aiVoices[g].so === aiVoices[g].en ? aiVoices[g].so : `${aiVoices[g].so} / ${aiVoices[g].en}`) : "");
-  const intro = useAi
-    ? `The AI voice reads from page ${page} — ${aiName(gender)}, in Somali, English or Arabic, as the page is written.`
-    : `A natural voice reads the book aloud from page ${page}${current ? ` (${voiceLabel(current)}, ${accentOf(current) === "gb" ? "British" : "American"})` : ""}.`;
+  const busy = state === "playing" || state === "loading";
+  const status =
+    notice ??
+    (pos
+      ? pos.text
+      : state === "idle"
+        ? "Press ▶ or tap a line on the page — reading starts there."
+        : state === "loading"
+          ? "Getting the voice ready…"
+          : "…");
 
   return (
-    <div className="border-t bg-background px-3 py-3 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] sm:px-5">
+    <div className="border-t bg-background px-3 py-2.5 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] sm:px-5">
       {!deviceOk && !aiOk ? (
         <div className="flex items-center gap-3">
           <p className="flex-1 text-sm text-muted-foreground">This browser cannot read aloud. Try Chrome or the phone&apos;s main browser.</p>
@@ -1401,37 +1644,52 @@ function ListenBar({
         </div>
       ) : (
         <div className="space-y-2">
-          {/* what is being read */}
-          <div className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm">
-            {useAi ? <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-brand" /> : <Headphones className="mt-0.5 h-4 w-4 shrink-0 text-brand" />}
-            <p className="line-clamp-2 min-w-0 flex-1 text-foreground/90">{notice ?? (pos ? pos.text : state === "idle" ? intro : "…")}</p>
-            {pos ? (
-              <span className="shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">
-                p. {pos.page} · {pos.index + 1}/{pos.total}
-                {useAi ? <span className="block">{LANG_NAME[pos.lang]}</span> : null}
-              </span>
-            ) : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => skip(-1)} disabled={!pdf || state === "idle"} aria-label="Previous sentence" title="Previous sentence">
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" onClick={() => skip(-1)} disabled={!pdf || state === "idle"} aria-label="Previous sentence" title="Previous sentence">
               <SkipBack className="h-4 w-4" />
             </Button>
-            {state === "playing" || state === "loading" ? (
-              <Button className="h-11 w-11 rounded-full" size="icon" onClick={pause} aria-label="Pause">
+            {busy ? (
+              <Button className="h-11 w-11 shrink-0 rounded-full" size="icon" onClick={pause} aria-label="Pause">
                 {state === "loading" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Pause className="h-5 w-5" />}
               </Button>
             ) : (
-              <Button className="h-11 rounded-full px-5" onClick={play} disabled={!pdf}>
-                <Play className="h-5 w-5" /> {state === "paused" ? "Resume" : `Listen from page ${page}`}
+              <Button className="h-11 w-11 shrink-0 rounded-full" size="icon" onClick={play} disabled={!pdf} aria-label={state === "paused" ? "Resume" : "Read aloud"}>
+                <Play className="h-5 w-5" />
               </Button>
             )}
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={() => skip(1)} disabled={!pdf || state === "idle"} aria-label="Next sentence" title="Next sentence">
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" onClick={() => skip(1)} disabled={!pdf || state === "idle"} aria-label="Next sentence" title="Next sentence">
               <SkipForward className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="icon" className="h-10 w-10 rounded-full" onClick={halt} disabled={state === "idle"} aria-label="Stop" title="Stop">
-              <Square className="h-4 w-4" />
+
+            {/* what is being read */}
+            <div className="min-w-0 flex-1 px-1">
+              <p className="line-clamp-2 text-[13px] leading-5 text-foreground/90">{status}</p>
+              {pos ? (
+                <p className="text-[11px] tabular-nums text-muted-foreground">
+                  Page {pos.page} · {pos.index + 1}/{pos.total}
+                  {useAi ? ` · ${LANG_NAME[pos.lang]}` : ""}
+                </p>
+              ) : null}
+            </div>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn("h-9 w-9 shrink-0 rounded-full", showSettings && "bg-muted")}
+              onClick={() => setShowSettings((v) => !v)}
+              aria-label="Voice and speed"
+              title="Voice and speed"
+              aria-expanded={showSettings}
+            >
+              <Settings2 className="h-4 w-4" />
             </Button>
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full" onClick={() => (halt(), onClose())} aria-label="Close" title="Close">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {showSettings ? (
+            <div className="flex flex-wrap items-center gap-2 border-t pt-2">
               {aiOk ? (
                 <select value={useAi ? "ai" : "device"} onChange={(e) => changeEngine(e.target.value as Engine)} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Voice type">
                   <option value="ai">AI voice (Somali · English)</option>
@@ -1446,13 +1704,13 @@ function ListenBar({
                 ))}
               </select>
               {useAi ? (
-                <select value={gender} onChange={(e) => changeGender(e.target.value as Gender)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                <select value={gender} onChange={(e) => changeGender(e.target.value as Gender)} className="h-9 max-w-[220px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
                   <option value="female">♀ {aiName("female")}</option>
                   <option value="male">♂ {aiName("male")}</option>
                 </select>
               ) : (
-                <select value={chosen ? voice : ""} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[200px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
-                  <option value="">Best American voice (auto)</option>
+                <select value={chosen ? voice : ""} onChange={(e) => changeVoice(e.target.value)} className="h-9 max-w-[220px] rounded-md border bg-background px-2 text-sm" aria-label="Voice">
+                  <option value="">{current ? `Auto — ${voiceLabel(current)}` : "Best American voice (auto)"}</option>
                   {(["us", "gb"] as const).map((a) => {
                     const list = sortedVoices.filter((v) => accentOf(v) === a);
                     return list.length ? (
@@ -1468,11 +1726,11 @@ function ListenBar({
                   })}
                 </select>
               )}
-              <Button variant="ghost" size="icon" onClick={() => (halt(), onClose())} aria-label="Close">
-                <X className="h-4 w-4" />
+              <Button variant="outline" size="sm" className="h-9" onClick={halt} disabled={state === "idle"}>
+                <Square className="h-3.5 w-3.5" /> Stop
               </Button>
             </div>
-          </div>
+          ) : null}
         </div>
       )}
     </div>
