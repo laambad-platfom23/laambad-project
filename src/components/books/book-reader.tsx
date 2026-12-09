@@ -1292,6 +1292,20 @@ function ListenBar({
   /** when the AI voice last failed (0 = never) */
   const aiDownAt = useRef(0);
   const [showSettings, setShowSettings] = useState(false);
+  /** A78: the book's language — found once from its first pages (or chosen in ⚙), then every page is read in it */
+  const langKey = `laambad-tts-lang-${bookId}`;
+  const [langChoice, setLangChoice] = useState<"auto" | TtsLang>(() => {
+    try {
+      const v = localStorage.getItem(`laambad-tts-lang-${bookId}`);
+      return v === "so" || v === "en" || v === "ar" ? v : "auto";
+    } catch {
+      return "auto";
+    }
+  });
+  const [bookLang, setBookLang] = useState<TtsLang | null>(null);
+  const bookLangRef = useRef<Promise<TtsLang> | null>(null);
+  const langChoiceRef = useRef(langChoice);
+  langChoiceRef.current = langChoice;
   /** a new number stops the reading loop that is running */
   const run = useRef(0);
   /** where the voice is: page + sentence */
@@ -1441,6 +1455,32 @@ function ListenBar({
     });
   };
 
+  /** the language of the whole book: the text of its first pages (up to ~15 pages / 8000 letters), looked at once */
+  const findBookLang = () => {
+    if (!pdf) return Promise.resolve<TtsLang>("en");
+    if (!bookLangRef.current) {
+      bookLangRef.current = (async () => {
+        let text = "";
+        const last = Math.min(numPages || pdf.numPages, 15);
+        for (let n = 1; n <= last && text.length < 8000; n++) {
+          const sp = await pageSpeech(pdf, n).catch(() => null);
+          if (sp?.raw) text += " " + sp.raw;
+        }
+        const l = text.trim() ? detectLang(text) : "en";
+        setBookLang(l);
+        return l;
+      })();
+    }
+    return bookLangRef.current;
+  };
+  /** the language a page is read in: the book's language (a page in Arabic letters stays Arabic) */
+  const langFor = async (raw: string): Promise<TtsLang> => {
+    const choice = langChoiceRef.current;
+    const book = choice === "auto" ? await findBookLang() : choice;
+    if (book !== "ar" && detectLang(raw) === "ar") return "ar";
+    return book;
+  };
+
   const loop = async (my: number) => {
     let empty = 0;
     let warned = false;
@@ -1472,8 +1512,9 @@ function ListenBar({
         continue;
       }
       empty = 0;
-      // one language for the whole page, so the voice does not change in the middle of it
-      const lang = detectLang(speech!.raw);
+      // A78: one language for the whole book (found once), so the voice does not change from page to page
+      const lang = await langFor(speech!.raw);
+      if (run.current !== my) return;
       while (run.current === my && cursor.current.page === n && cursor.current.index < parts.length) {
         const i = Math.max(0, cursor.current.index);
         const part = parts[i];
@@ -1616,6 +1657,12 @@ function ListenBar({
     store("laambad-tts-gender", g);
     restartIfPlaying();
   };
+  const changeLang = (l: "auto" | TtsLang) => {
+    setLangChoice(l);
+    langChoiceRef.current = l;
+    store(langKey, l);
+    restartIfPlaying();
+  };
   const changeEngine = (e: Engine) => {
     setEngine(e);
     store("laambad-tts-engine", e);
@@ -1677,7 +1724,7 @@ function ListenBar({
               {pos ? (
                 <p className="text-[11px] tabular-nums text-muted-foreground">
                   Page {pos.page} · {pos.index + 1}/{pos.total}
-                  {useAi ? ` · ${LANG_NAME[pos.lang]}` : ""}
+                  {` · ${LANG_NAME[pos.lang]}`}
                 </p>
               ) : null}
             </div>
@@ -1706,6 +1753,12 @@ function ListenBar({
                   {deviceOk ? <option value="device">Device voice (English)</option> : null}
                 </select>
               ) : null}
+              <select value={langChoice} onChange={(e) => changeLang(e.target.value as "auto" | TtsLang)} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Book language">
+                <option value="auto">Language: auto{bookLang ? ` (${LANG_NAME[bookLang]})` : ""}</option>
+                <option value="so">Somali</option>
+                <option value="en">English</option>
+                <option value="ar">Arabic</option>
+              </select>
               <select value={rate} onChange={(e) => changeRate(Number(e.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm" aria-label="Speed">
                 {[0.75, 0.9, 1, 1.25, 1.5].map((r) => (
                   <option key={r} value={r}>
