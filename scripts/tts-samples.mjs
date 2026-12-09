@@ -42,7 +42,8 @@ if (process.argv[2] === "--check") {
   const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "HTTP-Referer": "https://laambad.online", "X-Title": "Laambad" },
-    body: JSON.stringify({ model, input: "Waa tijaabo.", voice: "sarah", response_format: "mp3" }),
+    // optional 3rd argument: the text to read (e.g. a long sentence, like the reader sends)
+    body: JSON.stringify({ model, input: process.argv[4] || "Waa tijaabo.", voice: "sarah", response_format: "mp3" }),
   }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
   console.log(res.ok ? `${model}: OK (audio received)` : `${model}: ${res.status} ${(await res.text()).slice(0, 220)}`);
   const credits = await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${key}` } }).then((r) => r.json()).catch(() => null);
