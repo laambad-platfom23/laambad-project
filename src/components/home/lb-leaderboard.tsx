@@ -145,14 +145,15 @@ export function LbLeaderboard() {
         ) : (
           <>
             <ol className="m-0 mt-12 grid list-none gap-5 p-0 sm:grid-cols-3 sm:items-end">
-              {podium.map((r) => (
-                <Podium key={`${r.rank}-${r.name}`} r={r} className={r.rank === 1 ? "sm:order-2" : r.rank === 2 ? "sm:order-1" : "sm:order-3"} />
+              {podium.map((r, i) => (
+                <Podium key={`${i}-${r.rank}-${r.name}`} r={r} className={r.rank === 1 ? "sm:order-2" : r.rank === 2 ? "sm:order-1" : "sm:order-3"} />
               ))}
             </ol>
             {rest.length ? (
               <ol start={4} className="m-0 mx-auto mt-6 max-w-[760px] list-none divide-y divide-lb-line overflow-hidden rounded-[20px] border border-lb-line bg-lb-card p-0 shadow-lb-landing">
-                {rest.map((r) => (
-                  <Line key={`${r.rank}-${r.name}`} r={r} />
+                {rest.map((r, i) => (
+                  // two learners can share a name and a rank (a tie): the place in the list keeps keys unique
+                  <Line key={`${i}-${r.rank}-${r.name}`} r={r} />
                 ))}
               </ol>
             ) : null}

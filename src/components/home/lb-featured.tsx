@@ -9,11 +9,14 @@ import { courseCoverRawUrl, publicCourseCoverImageUrlFromRaw } from "@/lib/cours
 import { useAuthenticatedImageSrc } from "@/hooks/use-authenticated-image-src";
 import { categoryIcon } from "@/lib/category-display";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DiscountBadge } from "@/components/courses/discount-badge";
 import { cn } from "@/lib/utils";
 import { Container, Eyebrow, Face, LbButton, SectionTitle } from "./lb-ui";
 import { useHomeCourses, useHomeStats } from "./home-data";
 
 const MAX = 12;
+/** A79: 6 courses at a time (3 × 2 on a computer, 2 × 3 on a tablet, 6 one under the other on a phone) */
+const PER_PAGE = 6;
 
 /** $29 / $12.50 (USD); other currencies keep their code */
 function money(minor: number, currency: string) {
@@ -88,6 +91,7 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
             </span>
           ) : null}
         </div>
+        <DiscountBadge course={course} className="absolute bottom-3 left-3" />
       </div>
 
       <div className="flex flex-1 flex-col gap-3 px-1">
@@ -147,17 +151,23 @@ export function LbFeatured() {
     () => [...(data?.data ?? [])].sort((a, b) => (b.enrollment_count ?? 0) - (a.enrollment_count ?? 0)).slice(0, MAX),
     [data],
   );
+  const groups = useMemo(() => {
+    const out: Course[][] = [];
+    for (let i = 0; i < courses.length; i += PER_PAGE) out.push(courses.slice(i, i + PER_PAGE));
+    return out;
+  }, [courses]);
   const track = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
 
   const measure = useCallback(() => {
     const el = track.current;
-    if (!el) return;
-    const n = Math.max(1, Math.ceil((el.scrollWidth - 4) / el.clientWidth));
+    // A79: not laid out yet (width 0) → nothing to measure (n would be Infinity and break the dots)
+    if (!el || el.clientWidth < 1) return;
+    const n = Math.min(Math.max(1, groups.length), Math.max(1, Math.ceil((el.scrollWidth - 4) / el.clientWidth)));
     setPages(n);
     setPage(Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth)));
-  }, []);
+  }, [groups.length]);
 
   useEffect(() => {
     measure();
@@ -213,8 +223,8 @@ export function LbFeatured() {
 
         {isLoading ? (
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className={cn("rounded-[20px] border border-lb-line bg-lb-card p-3", i > 0 && "hidden sm:block", i > 1 && "sm:hidden lg:block")}>
+            {Array.from({ length: PER_PAGE }).map((_, i) => (
+              <div key={i} className={cn("rounded-[20px] border border-lb-line bg-lb-card p-3", i > 1 && "hidden sm:block")}>
                 <Skeleton className="aspect-[304/184] w-full rounded-[14px]" />
                 <div className="space-y-3 p-2 pt-4">
                   <Skeleton className="h-3 w-1/2" />
@@ -232,16 +242,18 @@ export function LbFeatured() {
           <div
             ref={track}
             onScroll={measure}
-            className="lb-no-scrollbar mt-10 flex flex-col gap-5 pt-1 sm:-mx-6 sm:snap-x sm:snap-mandatory sm:flex-row sm:overflow-x-auto sm:scroll-px-6 sm:px-6 sm:pb-6 lg:mx-0 lg:scroll-px-0 lg:px-0"
+            className="lb-no-scrollbar mt-9 flex sm:snap-x sm:snap-mandatory sm:overflow-x-auto"
             aria-label="Featured courses"
           >
-            {/* A68: phones = one under the other (first 4), no sideways scroll; tablets and up = the carousel */}
-            {courses.map((c, n) => (
-              <div
-                key={c.id}
-                className={cn("w-full shrink-0 snap-start sm:w-[calc((100%-20px)/2)] lg:w-[calc((100%-40px)/3)]", n >= 4 && "hidden sm:block")}
-              >
-                <CourseCard course={c} trending={n < 3 && (c.enrollment_count ?? 0) > 0} />
+            {/* A79: pages of 6 courses, the most enrolled first; phones = the first 6 one under the other */}
+            {groups.map((g, gi) => (
+              <div key={gi} className={cn("w-full shrink-0 snap-start", gi > 0 && "hidden sm:block")}>
+                <div className="grid grid-cols-1 gap-5 px-0.5 pb-6 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+                  {g.map((c, k) => {
+                    const n = gi * PER_PAGE + k;
+                    return <CourseCard key={c.id} course={c} trending={n < 3 && (c.enrollment_count ?? 0) > 0} />;
+                  })}
+                </div>
               </div>
             ))}
           </div>

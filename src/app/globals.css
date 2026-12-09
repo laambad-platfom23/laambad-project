@@ -648,3 +648,13 @@ h3,
   border-radius: 20px;
   box-shadow: var(--lb-shadow-card);
 }
+
+/* A79: on phones every typing field is 16px — iPhone zooms the page into a smaller field while typing,
+   which shifts the whole page sideways and leaves empty space */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

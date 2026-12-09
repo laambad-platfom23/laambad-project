@@ -14,7 +14,7 @@ const SORTS = [
 ] as const;
 
 /** Search + sort over the instructors, then the cards (the same card as on the home page). */
-export function InstructorsDirectory({ instructors }: { instructors: PublicInstructor[] }) {
+export function InstructorsDirectory({ instructors, learners }: { instructors: PublicInstructor[]; learners: number }) {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<(typeof SORTS)[number]["id"]>("courses");
 
@@ -26,8 +26,6 @@ export function InstructorsDirectory({ instructors }: { instructors: PublicInstr
     else list.sort((a, b) => b.course_count - a.course_count || a.name.localeCompare(b.name));
     return list;
   }, [instructors, q, sort]);
-
-  const students = instructors.reduce((n, i) => n + i.student_count, 0);
 
   return (
     <>
@@ -43,7 +41,9 @@ export function InstructorsDirectory({ instructors }: { instructors: PublicInstr
           </p>
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-semibold text-lb-ink">
             <span className="rounded-full border border-lb-line bg-lb-card px-4 py-2">{instructors.length} instructors</span>
-            <span className="rounded-full border border-lb-line bg-lb-card px-4 py-2">{students.toLocaleString("en-US")} enrollments</span>
+            {learners > 0 ? (
+              <span className="rounded-full border border-lb-line bg-lb-card px-4 py-2">{learners.toLocaleString("en-US")}+ learners</span>
+            ) : null}
           </div>
         </Container>
       </section>

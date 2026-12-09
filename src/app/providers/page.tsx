@@ -18,33 +18,33 @@ export default async function ProvidersPage() {
   return (
     <div className="flex min-h-screen flex-col bg-white dark:bg-background">
       <MarketingSiteHeader showPromo={false} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6 lg:py-14">
+      <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 sm:px-6 sm:py-10 lg:py-14">
         <p className="text-sm font-semibold uppercase tracking-wider text-brand">Partners</p>
-        <h1 className="mt-1 flex items-center gap-2 text-3xl font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">
-          <Building2 className="h-8 w-8 text-brand" /> Training providers
+        <h1 className="mt-1 flex items-center gap-2 text-[28px] font-extrabold tracking-tight text-brand-navy dark:text-white sm:text-4xl">
+          <Building2 className="h-7 w-7 shrink-0 text-brand sm:h-8 sm:w-8" /> Training providers
         </h1>
         <p className="mt-2 max-w-2xl text-muted-foreground">Institutions and training centres that offer their courses on Laambad.</p>
         {!data.length ? (
           <p className="mt-10 rounded-xl border border-dashed p-10 text-center text-muted-foreground">Our training providers will be listed here soon.</p>
         ) : (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {data.map((p) => (
               <Link
                 key={p.id}
                 href={`/providers/${encodeURIComponent(p.slug)}`}
-                className="group flex flex-col rounded-2xl border bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md"
+                className="group flex min-w-0 flex-col rounded-2xl border bg-card p-4 shadow-sm transition sm:p-5 hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md"
               >
                 <div className="flex items-center gap-4">
                   {p.logo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.logo_url} alt={p.name} className="h-16 w-16 rounded-xl border bg-white object-contain p-1" />
+                    <img src={p.logo_url} alt={p.name} className="h-14 w-14 shrink-0 rounded-xl border bg-white object-contain p-1 sm:h-16 sm:w-16" />
                   ) : (
-                    <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-brand-navy text-white">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-white sm:h-16 sm:w-16">
                       <Building2 className="h-7 w-7" />
                     </span>
                   )}
                   <div className="min-w-0">
-                    <h2 className="truncate font-bold group-hover:text-brand">{p.name}</h2>
+                    <h2 className="line-clamp-2 break-words font-bold leading-snug group-hover:text-brand">{p.name}</h2>
                     <p className="text-sm text-muted-foreground">
                       {p.course_count} {p.course_count === 1 ? "course" : "courses"}
                     </p>

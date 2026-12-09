@@ -11,6 +11,8 @@ function isKnownKey(key: string) {
     "about_leadership_image",
   ];
   if (base.includes(key)) return true;
+  // A79: the home header pictures (Site CMS → "Home header pictures") — they could not be saved before
+  if (/^hero_slide_[1-5]$/.test(key)) return true;
   if (key.startsWith("team_")) {
     return (
       key.endsWith("_image") ||
@@ -32,6 +34,7 @@ function isImageUploadKey(key: string) {
   ) {
     return true;
   }
+  if (/^hero_slide_[1-5]$/.test(key)) return true;
   if (key.startsWith("team_") && key.endsWith("_image")) return true;
   if (key.startsWith("partner_") && key.endsWith("_image")) return true;
   // A18: campaign slide / pop-up image (kept on the campaign, not as a site setting)

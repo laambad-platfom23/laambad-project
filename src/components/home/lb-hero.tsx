@@ -80,6 +80,8 @@ function HeroCarousel({ className }: { className?: string }) {
             fill
             priority={n === 0}
             sizes="(max-width: 1024px) 100vw, 640px"
+            // A79: a picture link from any website shows as it is (next/image only resizes pictures from known hosts)
+            unoptimized={/^https?:\/\//.test(s.src)}
             className={cn("object-cover transition-transform duration-[6000ms] ease-out", n === i && !paused ? "scale-[1.04]" : "scale-100")}
           />
         </div>

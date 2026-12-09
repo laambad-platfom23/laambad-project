@@ -256,9 +256,10 @@ export function OrdersTable({
 
 function Row({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
-    <div className="flex justify-between gap-4">
+    <div className="flex items-start justify-between gap-4">
       <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className={cn("min-w-0 truncate text-right font-medium", mono && "font-mono text-[12.5px]")}>{value}</dd>
+      {/* A79: long titles / e-mails wrap instead of being cut off */}
+      <dd className={cn("min-w-0 break-words text-right font-medium [overflow-wrap:anywhere]", mono && "font-mono text-[12.5px]")}>{value}</dd>
     </div>
   );
 }
@@ -457,10 +458,11 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
 
   return (
     <Dialog open={!!o} onOpenChange={(v) => !v && !busy && onClose()}>
-      <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
+      {/* A79: room at the sides on a phone; wider with two columns (details | actions) on a computer */}
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-[880px] gap-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
         {o ? (
           <>
-            <DialogHeader>
+            <DialogHeader className="pr-8 text-left">
               <DialogTitle className="flex items-center gap-2">
                 Order <span className="font-mono text-base text-muted-foreground">#{o.id.slice(0, 8)}</span>
               </DialogTitle>
@@ -471,7 +473,8 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
                 </div>
               </DialogDescription>
             </DialogHeader>
-            <dl className="space-y-1.5 rounded-xl bg-muted/50 p-3.5 text-[13.5px]">
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
+            <dl className="space-y-2 rounded-xl bg-muted/50 p-3.5 text-[13.5px] md:sticky md:top-0">
               <Row label="Student" value={o.student_name || "—"} />
               {o.student_email ? <Row label="E-mail" value={o.student_email} /> : null}
               <Row label={o.kind === "book" ? "Book" : "Course"} value={o.item_title} />
@@ -494,21 +497,22 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
               {o.note ? <Row label="Note" value={o.note} /> : null}
             </dl>
 
+            <div className="min-w-0 space-y-3">
             {pending ? (
               <div className="space-y-3">
                 {!o.transaction_id ? (
                   <Input placeholder="Transaction ID / bank reference (optional)" maxLength={64} value={reference} onChange={(e) => setReference(e.target.value)} />
                 ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button className="flex-1 bg-success text-white hover:bg-success/90" disabled={busy} onClick={() => approve.mutate()}>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button className="h-11 bg-success text-white hover:bg-success/90" disabled={busy} onClick={() => approve.mutate()}>
                     {approve.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Approve
                   </Button>
                   {confirmReject ? (
-                    <Button variant="destructive" disabled={busy} onClick={() => reject.mutate()}>
+                    <Button variant="destructive" className="h-11" disabled={busy} onClick={() => reject.mutate()}>
                       {reject.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />} Yes, reject
                     </Button>
                   ) : (
-                    <Button variant="outline" className="text-destructive" disabled={busy} onClick={() => setConfirmReject(true)}>
+                    <Button variant="outline" className="h-11 text-destructive" disabled={busy} onClick={() => setConfirmReject(true)}>
                       <XCircle className="h-4 w-4" /> Reject
                     </Button>
                   )}
@@ -527,7 +531,7 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
                     A 100% coupon opens the {what} now. A smaller one lowers what the student still has to pay.
                   </p>
                   <div className="flex gap-2">
-                    <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon code" className="h-9" maxLength={60} />
+                    <Input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Coupon code" className="h-9 min-w-0 flex-1" maxLength={60} />
                     <Button type="submit" variant="secondary" className="h-9" disabled={!code.trim() || busy}>
                       {coupon.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Apply"}
                     </Button>
@@ -548,11 +552,13 @@ function OrderDialog({ order: o, onClose }: { order: Order | null; onClose: () =
                 href={`https://wa.me/${wa}?text=${waText}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#25D366] px-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe57]"
+                className="flex h-10 w-full items-center justify-center gap-1.5 rounded-md bg-[#25D366] px-3.5 text-sm font-semibold text-white transition hover:bg-[#1ebe57]"
               >
                 <Phone className="h-4 w-4" /> WhatsApp the student
               </a>
             ) : null}
+            </div>
+            </div>
           </>
         ) : null}
       </DialogContent>

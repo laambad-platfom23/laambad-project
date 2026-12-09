@@ -114,10 +114,10 @@ export function SmartSearch({
                 <button
                   type="button"
                   aria-label="Browse categories"
-                  className="flex h-12 w-auto shrink-0 items-center gap-1.5 border-r border-lb-line bg-lb-muted px-3 text-left text-[13px] font-semibold text-lb-ink transition hover:bg-lb-tint"
+                  className="flex h-12 w-auto shrink-0 items-center gap-1.5 border-r border-lb-line bg-lb-muted px-2.5 text-left sm:px-3 text-[13px] font-semibold text-lb-ink transition hover:bg-lb-tint"
                 >
                   <LayoutGrid className="h-4 w-4 shrink-0 text-lb-orange" aria-hidden />
-                  <span className="whitespace-nowrap">Categories</span>
+                  <span className="hidden whitespace-nowrap sm:inline">Categories</span>
                   <ChevronDown className="h-3.5 w-3.5 shrink-0 text-lb-soft" aria-hidden />
                 </button>
               </DropdownMenuTrigger>
@@ -190,7 +190,7 @@ export function SmartSearch({
                 aria-expanded={open}
                 aria-controls="search-suggestions"
                 className={cn(
-                  "h-12 w-full rounded-none border-0 bg-transparent pl-10 pr-4 text-[15px] text-lb-ink shadow-none placeholder:text-lb-soft focus-visible:ring-0 focus-visible:ring-offset-0 sm:text-[15px]",
+                  "h-12 w-full min-w-0 appearance-none rounded-none border-0 bg-transparent pl-10 pr-3 text-base text-lb-ink shadow-none placeholder:text-lb-soft focus-visible:ring-0 focus-visible:ring-offset-0 sm:pr-4 sm:text-[15px] [&::-webkit-search-cancel-button]:hidden",
                   compact && "h-11",
                   inputClassName
                 )}
@@ -220,11 +220,11 @@ export function SmartSearch({
               aria-expanded={open}
               aria-controls="search-suggestions"
               className={cn(
-                "w-full rounded-full border pl-10 transition-all placeholder:text-muted-foreground/70",
+                "w-full rounded-full border pl-10 text-base transition-all placeholder:text-muted-foreground/70 sm:text-[15px]",
                 variant === "header"
                   ? headerTone === "nav"
-                    ? "h-11 border-gray-300 bg-white pr-24 text-[15px] text-gray-900 shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-brand-orange/30"
-                    : "h-11 border-gray-300 bg-white pr-24 text-[15px] shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
+                    ? "h-11 border-gray-300 bg-white pr-24 text-gray-900 shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/20 dark:border-white/20 dark:bg-[#0A1830] dark:text-white dark:placeholder:text-white/45 dark:focus-visible:border-white/30 dark:focus-visible:bg-[#C44D00] dark:focus-visible:ring-brand-orange/30"
+                    : "h-11 border-gray-300 bg-white pr-24 shadow-sm focus-visible:border-brand-orange/50 focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand-orange/25 dark:border-gray-600 dark:bg-gray-900 dark:focus:bg-gray-900"
                   : "h-10 border-gray-200/80 bg-gray-50/90 pr-4 shadow-inner dark:border-gray-700/80 dark:bg-gray-900/90 dark:focus:bg-gray-900",
                 compact && "h-10",
                 inputClassName

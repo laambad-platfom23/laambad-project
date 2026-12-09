@@ -34,8 +34,9 @@ export function LbTestimonials() {
 
   const measure = useCallback(() => {
     const el = track.current;
-    if (!el) return;
-    const n = Math.max(1, Math.ceil((el.scrollWidth - 4) / el.clientWidth));
+    // A79: not laid out yet (width 0) → n would be Infinity and the dots would crash the page
+    if (!el || el.clientWidth < 1) return;
+    const n = Math.min(50, Math.max(1, Math.ceil((el.scrollWidth - 4) / el.clientWidth)));
     setPages(n);
     setPage(Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth)));
   }, []);

@@ -124,12 +124,27 @@ const studentNavGroups: NavGroup[] = [
     label: "My Learning",
     icon: GraduationCap,
     items: [
-      { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
-      { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
-      { label: "My resources", href: "/dashboard/resources", icon: FolderOpen },
+      // A79: related pages are one menu row with horizontal tabs on top of the page (like admin Reports)
+      {
+        label: "Courses & live classes",
+        href: "/dashboard/my-courses",
+        icon: BookOpen,
+        tabs: [
+          { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
+          { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
+        ],
+      },
+      {
+        label: "E-books & resources",
+        href: "/dashboard/books",
+        icon: BookMarked,
+        tabs: [
+          { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
+          { label: "My resources", href: "/dashboard/resources", icon: FolderOpen },
+        ],
+      },
       { label: "My certificates", href: "/dashboard/certificates", icon: Award },
-      // kept: live classes and bought diplomas (diplomas only when the student has one)
-      { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
+      // bought diplomas (only when the student has one)
       { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
     ],
   },
@@ -142,8 +157,15 @@ const studentNavGroups: NavGroup[] = [
       { label: "My schedule", href: "/dashboard/schedule", icon: CalendarDays },
       // A17: streak history + leaderboard (A68: one row, two tabs)
       { label: "Streak & leaderboard", href: "/dashboard/streak", icon: Trophy, tabs: STREAK_TABS },
-      { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
-      { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
+      {
+        label: "News & discussions",
+        href: "/dashboard/announcements",
+        icon: Megaphone,
+        tabs: [
+          { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone },
+          { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
+        ],
+      },
       { label: "My notebook", href: "/dashboard/notes", icon: NotebookPen },
     ],
   },
@@ -152,10 +174,17 @@ const studentNavGroups: NavGroup[] = [
     label: "Assessments",
     icon: ClipboardCheck,
     items: [
-      { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
-      { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
-      // A20: practice exams (bought like a course / a book)
-      { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
+      {
+        label: "Quizzes & exams",
+        href: "/dashboard/quizzes",
+        icon: BrainCircuit,
+        tabs: [
+          { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
+          { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+          // A20: practice exams (bought like a course / a book)
+          { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
+        ],
+      },
     ],
   },
   {
@@ -164,9 +193,16 @@ const studentNavGroups: NavGroup[] = [
     icon: Wallet,
     items: [
       // A20: refund to balance + the balance itself
-      { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
+      {
+        label: "Payments & balance",
+        href: "/dashboard/payments",
+        icon: CreditCard,
+        tabs: [
+          { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
+          { label: "Balance & refunds", href: "/dashboard/wallet", icon: Wallet },
+        ],
+      },
       { label: "Affiliate program", href: "/dashboard/affiliate", icon: Handshake },
-      { label: "Payments", href: "/dashboard/payments", icon: CreditCard },
     ],
   },
 ];
@@ -228,8 +264,15 @@ const staffNavGroups: NavGroup[] = [
     label: "Assessments",
     icon: ClipboardCheck,
     items: [
-      { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
-      { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
+      {
+        label: "Assignments & quizzes",
+        href: "/dashboard/assignments",
+        icon: ClipboardList,
+        tabs: [
+          { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
+          { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
+        ],
+      },
     ],
   },
   {
@@ -237,9 +280,17 @@ const staffNavGroups: NavGroup[] = [
     label: "Engagement",
     icon: MessagesSquare,
     items: [
-      { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion, badge: "openQuestions" },
-      { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
-      { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
+      {
+        label: "Q&A & reviews",
+        href: "/dashboard/questions",
+        icon: MessageCircleQuestion,
+        badge: "openQuestions",
+        tabs: [
+          { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion },
+          { label: "Reviews", href: "/dashboard/reviews", icon: MessageSquare },
+          { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
+        ],
+      },
       { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: notAdmin },
       { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: admin },
       // A21: system management (A68: one row, two tabs)
@@ -267,9 +318,17 @@ const staffNavGroups: NavGroup[] = [
       { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: admin },
       { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: admin },
       { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: admin, badge: "pendingWithdrawals" },
-      { label: "My earnings", href: "/dashboard/earnings", icon: Wallet, visible: notAdmin },
-      // A25: an instructor's own course analytics (the Courses + Learning reports on their courses)
-      { label: "Course analytics", href: "/dashboard/reports", icon: PieChart, visible: notAdmin },
+      // A25: an instructor's own course analytics (the Courses + Learning reports on their courses) — A79: one row, two tabs
+      {
+        label: "Earnings & analytics",
+        href: "/dashboard/earnings",
+        icon: Wallet,
+        visible: notAdmin,
+        tabs: [
+          { label: "My earnings", href: "/dashboard/earnings", icon: Wallet },
+          { label: "Course analytics", href: "/dashboard/reports", icon: PieChart },
+        ],
+      },
       { label: "Affiliates", href: "/dashboard/affiliates", icon: Handshake, visible: admin, badge: "pendingAffiliates" },
     ],
   },

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { DiscountBadge } from "@/components/courses/discount-badge";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ChevronRight, Play, Users } from "lucide-react";
@@ -89,6 +90,8 @@ export function FeaturedCourseCardHeader({
   useEffect(() => setBroken(false), [course.id, src, publicFetchFailed]);
 
   const categoryName = course.category?.name;
+  // A79: the % off on every course picture
+  const off = <DiscountBadge course={course} className="absolute bottom-2.5 left-2.5 z-[1]" />;
   const solid = (
     <div
       className={cn(coverShell, SOLID_HEADER_FALLBACKS[index % SOLID_HEADER_FALLBACKS.length])}
@@ -103,6 +106,7 @@ export function FeaturedCourseCardHeader({
           {categoryName}
         </span>
       ) : null}
+      {off}
     </div>
   );
 
@@ -141,6 +145,7 @@ export function FeaturedCourseCardHeader({
           {categoryName}
         </span>
       ) : null}
+      {off}
     </div>
   );
 }

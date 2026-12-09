@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MarketingSiteHeader } from "@/components/landing/marketing-site-header";
 import { LbFooter } from "@/components/home/lb-footer";
-import { publicInstructors } from "@/server/services/public-stats";
+import { publicInstructors, publicStats } from "@/server/services/public-stats";
 import type { PublicInstructor } from "@/components/home/lb-instructors";
 import { InstructorsDirectory } from "./instructors-directory";
 
@@ -26,12 +26,13 @@ async function loadAll(): Promise<PublicInstructor[]> {
 
 /** A68: "Meet our instructors" — its own page (the home page links here with "All instructors"). */
 export default async function InstructorsPage() {
-  const instructors = await loadAll();
+  // A79: the learners count is the same as on the home page (each learner once, not once per instructor)
+  const [instructors, learners] = await Promise.all([loadAll(), publicStats().then((s) => s.students).catch(() => 0)]);
   return (
     <div className="flex min-h-screen flex-col bg-lb-page">
       <MarketingSiteHeader />
       <main className="flex-1">
-        <InstructorsDirectory instructors={instructors} />
+        <InstructorsDirectory instructors={instructors} learners={learners} />
       </main>
       <LbFooter />
     </div>

@@ -54,7 +54,6 @@ export function OnSaleSection() {
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
           {courses.map((course, index) => {
-            const pct = percentOff(course);
             return (
               <Reveal key={course.id} delay={index * 60}>
                 <Link
@@ -67,9 +66,6 @@ export function OnSaleSection() {
                 >
                   <div className="relative overflow-hidden">
                     <FeaturedCourseCardHeader course={course} index={index} />
-                    {pct > 0 ? (
-                      <span className="absolute right-3 top-3 rounded-full bg-brand-orange px-2.5 py-1 text-xs font-extrabold text-white shadow">-{pct}%</span>
-                    ) : null}
                   </div>
                   <div className="flex flex-1 flex-col border-t border-brand-navy/10 p-4 dark:border-white/15 sm:p-5">
                     <h3 className="line-clamp-2 min-h-[2.5rem] text-[15px] font-bold leading-snug text-[#0f172a] dark:text-white">{course.title}</h3>
