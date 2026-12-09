@@ -56,7 +56,6 @@ function ReadInner() {
   return (
     <BookReader
       book={book}
-      watermark={[user.name, user.email].filter(Boolean).join(" · ")}
       startListening={search.get("listen") === "1"}
       startPage={Number(search.get("page")) || undefined}
       onClose={() => router.push(`/books/${encodeURIComponent(book.slug)}`)}

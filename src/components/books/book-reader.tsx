@@ -4,8 +4,8 @@
  * A12 (Phase 2 test): the in-app book reader — read only, never downloaded.
  *
  * pdf.js (legacy build, for older Android phones) draws each page on a <canvas>; the PDF is fetched in
- * parts (HTTP Range) with the sign-in token, only for the pages being read. Every page carries a faint
- * watermark with the reader's name. There is no download / print / right-click; text is not selectable.
+ * parts (HTTP Range) with the sign-in token, only for the pages being read (A77: no name watermark on the
+ * pages any more). There is no download / print / right-click; text is not selectable.
  * Toolbar (like the reference): back · title + % read · search · bookmark · contents · text size · Listen
  * (the device voice reads the page aloud, then goes on to the next page). Progress and bookmarks are
  * saved per reader.
@@ -59,24 +59,6 @@ function loadPdfjs() {
     });
   }
   return pdfjsPromise;
-}
-
-/** "Name · e-mail" repeated faintly across the page (screenshots carry it too). */
-function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: number, text: string) {
-  if (!text) return;
-  ctx.save();
-  ctx.globalAlpha = 0.07;
-  ctx.fillStyle = "#0B1F3A";
-  const size = Math.max(14, Math.round(w / 34));
-  ctx.font = `600 ${size}px system-ui, sans-serif`;
-  ctx.translate(w / 2, h / 2);
-  ctx.rotate(-Math.PI / 7);
-  const stepX = ctx.measureText(text).width + size * 4;
-  const stepY = size * 7;
-  for (let y = -h; y < h; y += stepY) {
-    for (let x = -w - ((y / stepY) % 2 ? stepX / 2 : 0); x < w; x += stepX) ctx.fillText(text, x, y);
-  }
-  ctx.restore();
 }
 
 /** Page text for search and for reading aloud. */
@@ -287,20 +269,29 @@ function unlockSpeech() {
   }
 }
 
+/** the server's error code of a failed voice request (the answer is a Blob, as the request asked for audio) */
+async function ttsErrorCode(e: unknown): Promise<string> {
+  const data = (e as { response?: { data?: unknown } })?.response?.data;
+  try {
+    const text = data instanceof Blob ? await data.text() : typeof data === "string" ? data : JSON.stringify(data ?? {});
+    const j = JSON.parse(text) as { error?: { code?: string }; code?: string };
+    return String(j?.error?.code ?? j?.code ?? "");
+  } catch {
+    return "";
+  }
+}
+
 /** what the reader asks of the Listen bar */
 type ListenControl = { startAt: (page: number, x?: number, y?: number) => void };
 type Speaking = { page: number; rects: SpeechRect[] } | null;
 
 export function BookReader({
   book,
-  watermark,
   onClose,
   startListening,
   startPage,
 }: {
   book: ReaderBook;
-  /** e.g. "Amina Ali · amina@example.com" */
-  watermark: string;
   onClose: () => void;
   /** opened with "Listen": show the listen controls first */
   startListening?: boolean;
@@ -538,7 +529,6 @@ export function BookReader({
           const task = p.render({ canvasContext: ctx, viewport: vp });
           tasks.current.set(n, task);
           await task.promise;
-          drawWatermark(ctx, canvas.width, canvas.height, watermark);
         } catch (e) {
           if ((e as Error)?.name !== "RenderingCancelledException") drawn.current.delete(n);
         }
@@ -553,7 +543,7 @@ export function BookReader({
         canvas.height = 1;
       }
     }
-  }, [visible, pageW, numPages, watermark, page]);
+  }, [visible, pageW, numPages, page]);
 
   // ── save where the reader is ──
   const save = useCallback(
@@ -875,7 +865,7 @@ function PanelHead({ title, onClose, children }: { title: string; onClose: () =>
 
 /**
  * A page as a JPEG for the AI (a scanned page has no text: a vision model reads the picture). Drawn fresh from
- * the PDF, without the reader's name watermark, so no personal details go to the AI service.
+ * the PDF, so no personal details go to the AI service.
  */
 async function pageImage(pdf: PDFDocumentProxy | null, n: number): Promise<string | null> {
   if (!pdf) return null;
@@ -1291,6 +1281,16 @@ function ListenBar({
   const [state, setState] = useState<"idle" | "playing" | "paused" | "loading">("idle");
   const [pos, setPos] = useState<{ page: number; index: number; total: number; text: string; lang: TtsLang } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** a message for a few seconds, then the sentence being read shows again */
+  const noticeTimer = useRef(0);
+  const flash = (msg: string) => {
+    setNotice(msg);
+    window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 6000);
+  };
+  useEffect(() => () => window.clearTimeout(noticeTimer.current), []);
+  /** when the AI voice last failed (0 = never) */
+  const aiDownAt = useRef(0);
   const [showSettings, setShowSettings] = useState(false);
   /** a new number stops the reading loop that is running */
   const run = useRef(0);
@@ -1355,12 +1355,19 @@ function ListenBar({
   const chosen = sortedVoices.find((v) => v.voiceURI === voice);
   const current = chosen ?? bestVoice(voices);
 
-  /** device voice: one sentence; true = finished, false = interrupted */
-  const speakDevice = (text: string) =>
+  /** device voice: one sentence; true = finished, false = interrupted. A Somali / Arabic page uses the device's
+   *  own Somali / Arabic voice when it has one (Microsoft Edge has Ubax and Muuse), else the English voice. */
+  const speakDevice = (text: string, lang: TtsLang = "en") =>
     new Promise<boolean>((resolve) => {
       if (!deviceOk) return resolve(false);
       const u = new SpeechSynthesisUtterance(text);
-      const v = voicesRef.current.find((x) => x.voiceURI === settings.current.voice && accentOf(x)) ?? bestVoice(voicesRef.current);
+      const native =
+        lang === "en"
+          ? null
+          : voicesRef.current
+              .filter((x) => x.lang.toLowerCase().startsWith(lang))
+              .sort((a, b) => Number(/natural|online/i.test(b.name)) - Number(/natural|online/i.test(a.name)))[0] ?? null;
+      const v = native ?? voicesRef.current.find((x) => x.voiceURI === settings.current.voice && accentOf(x)) ?? bestVoice(voicesRef.current);
       if (v) {
         u.voice = v;
         u.lang = v.lang;
@@ -1452,7 +1459,8 @@ function ListenBar({
       if (!parts.length) {
         // scanned pages are pictures: nothing to read
         speakingRef.current({ page: n, rects: [] });
-        if (++empty >= 3) {
+        // A77: a picture page (cover, photo) is skipped; only a long run of them (a scanned book) stops the voice
+        if (++empty >= 8) {
           setNotice("These pages are pictures (scanned), so there is no text to read aloud.");
           setState("idle");
           setPos(null);
@@ -1472,38 +1480,40 @@ function ListenBar({
         setPos({ page: n, index: i, total: parts.length, text: part.text, lang });
         speakingRef.current({ page: n, rects: part.rects });
         let done: boolean;
-        if (settings.current.useAi) {
-          // fetch the next sentence (or the next page's first) while this one plays
+        // A77: after the AI voice fails, the device voice reads for 2 minutes before the AI voice is tried again —
+        // the reading never stops in the middle of the book
+        const aiReady = settings.current.useAi && Date.now() - aiDownAt.current > 120_000;
+        if (aiReady) {
+          // fetch the next sentence while this one plays
           if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang).catch(() => undefined);
           try {
             setState((s) => (s === "playing" ? s : "loading"));
             done = await speakAi(part.text, lang, my);
-          } catch {
+          } catch (e) {
             if (run.current !== my) return;
-            if (!warned) {
-              warned = true;
-              setNotice(lang === "en" ? "The AI voice is not answering — the device voice reads for now." : "The AI voice is not answering — try again in a moment.");
-            }
-            if (lang !== "en") {
-              setState("paused");
-              releaseWake();
-              return;
-            }
+            aiDownAt.current = Date.now();
+            const why = await ttsErrorCode(e);
+            flash(
+              why === "tts_credits"
+                ? "The AI voice is paused (no credits) — the device voice goes on reading."
+                : "The AI voice is not answering — the device voice goes on reading."
+            );
             setState("playing");
-            done = await speakDevice(part.text);
+            done = await speakDevice(part.text, lang);
           }
         } else {
-          if (lang === "so" && !warned) {
+          if (lang === "so" && !warned && !settings.current.useAi) {
             warned = true;
-            setNotice(aiOk ? "This page is in Somali — choose the AI voice (⚙) to hear it in Somali." : "This page is in Somali; the device voice reads English only.");
+            flash(aiOk ? "This page is in Somali — choose the AI voice (⚙) to hear it in Somali." : "Somali is read best in Microsoft Edge (Somali voice).");
           }
-          done = await speakDevice(part.text);
+          setState("playing");
+          done = await speakDevice(part.text, lang);
         }
         if (run.current !== my) return;
         if (done) {
           cursor.current = { page: n, index: i + 1 };
           // a short breath between sentences, like a person reading (the AI voice has its own pause)
-          if (!settings.current.useAi) await new Promise((r) => setTimeout(r, 220));
+          if (!aiReady) await new Promise((r) => setTimeout(r, 220));
           if (run.current !== my) return;
         }
       }

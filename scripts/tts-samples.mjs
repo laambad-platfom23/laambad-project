@@ -36,6 +36,20 @@ if (!key) {
   process.exit(1);
 }
 
+// --check: one short request to the default model, to see whether the key and the credits work
+if (process.argv[2] === "--check") {
+  const model = process.argv[3] || "elevenlabs/eleven-v4";
+  const res = await fetch("https://openrouter.ai/api/v1/audio/speech", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "HTTP-Referer": "https://laambad.online", "X-Title": "Laambad" },
+    body: JSON.stringify({ model, input: "Waa tijaabo.", voice: "sarah", response_format: "mp3" }),
+  }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }));
+  console.log(res.ok ? `${model}: OK (audio received)` : `${model}: ${res.status} ${(await res.text()).slice(0, 220)}`);
+  const credits = await fetch("https://openrouter.ai/api/v1/credits", { headers: { Authorization: `Bearer ${key}` } }).then((r) => r.json()).catch(() => null);
+  if (credits?.data) console.log(`credits: bought ${credits.data.total_credits}, used ${credits.data.total_usage}`);
+  process.exit(0);
+}
+
 const out = path.resolve(process.argv[2] || path.join(os.tmpdir(), "laambad-tts-samples"));
 fs.mkdirSync(out, { recursive: true });
 
