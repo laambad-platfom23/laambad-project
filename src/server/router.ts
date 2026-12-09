@@ -23,6 +23,7 @@ import * as usersRoutes from "@/server/routes/users";
 import * as paymentsRoutes from "@/server/routes/payments";
 import * as assessmentsRoutes from "@/server/routes/assessments";
 import * as reportsRoutes from "@/server/routes/reports";
+import * as mentorshipRoutes from "@/server/routes/mentorship";
 
 /**
  * Every /api/* request comes here (src/app/api/[...path]/route.ts). The routes live in src/server/routes/,
@@ -52,6 +53,8 @@ const ROUTES: RouteHandler[] = [
   paymentsRoutes.handle,
   assessmentsRoutes.handle,
   reportsRoutes.handle,
+  // A80: only /api/v1/mentorship/* and /api/v1/admin/mentorship*
+  mentorshipRoutes.handle,
 ];
 
 /**

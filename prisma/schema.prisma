@@ -91,6 +91,8 @@ model User {
   bookProgress BookProgress[]
   bookReviews  BookReview[]
   examPreps    ExamPrep[] @relation("ExamPrepInstructor")
+  /// A80
+  mentorshipRegistrations MentorshipRegistration[]
 
   @@map("users")
 }
@@ -261,6 +263,8 @@ model Course {
   @@index([instructorId, status])
   @@index([legacyProductId])
   books Book[]
+  /// A80: the mentorship program that owns this hidden course
+  mentorship MentorshipProgram?
 
   @@map("courses")
 }
@@ -1928,4 +1932,56 @@ model BookReadingLog {
   @@id([userId, bookId, day])
   @@index([day])
   @@map("book_reading_log")
+}
+
+/// A80: a mentorship class — its page is reached only by its link; it owns a hidden ("private") course
+model MentorshipProgram {
+  id          String    @id @db.Uuid
+  createdAt   DateTime? @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime? @map("updated_at") @db.Timestamptz()
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+  courseId    String    @unique @map("course_id") @db.Uuid
+  slug        String    @unique @db.VarChar(220)
+  title       String    @db.VarChar(255)
+  tagline     String?   @db.VarChar(320)
+  description String?   @db.Text
+  /// what the program covers, one point per line
+  covers      String?   @db.Text
+  duration    String?   @db.VarChar(160)
+  /// how it is delivered
+  delivery    String?   @db.Text
+  schedule    String?   @db.VarChar(255)
+  startsOn    DateTime? @map("starts_on") @db.Date
+  seats       Int?
+  coverUrl    String?   @map("cover_url") @db.VarChar(1024)
+  /// review | auto
+  approval    String    @default("review") @db.VarChar(16)
+  isOpen      Boolean   @default(true) @map("is_open")
+  createdBy   String?   @map("created_by") @db.Uuid
+
+  course        Course                   @relation(fields: [courseId], references: [id])
+  registrations MentorshipRegistration[]
+
+  @@map("mentorship_programs")
+}
+
+/// A80: a learner's registration for a mentorship class (pending | accepted | declined)
+model MentorshipRegistration {
+  id         String    @id @db.Uuid
+  createdAt  DateTime? @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime? @map("updated_at") @db.Timestamptz()
+  programId  String    @map("program_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  phone      String?   @db.VarChar(40)
+  motivation String?   @db.Text
+  status     String    @default("pending") @db.VarChar(16)
+  reviewedBy String?   @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz()
+
+  program MentorshipProgram @relation(fields: [programId], references: [id])
+  user    User              @relation(fields: [userId], references: [id])
+
+  @@unique([programId, userId])
+  @@index([programId, status], map: "mentorship_registrations_program_status")
+  @@map("mentorship_registrations")
 }

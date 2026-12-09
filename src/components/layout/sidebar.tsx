@@ -30,6 +30,7 @@ import {
   Video,
   Medal,
   Layers,
+  Sparkles,
   FolderOpen,
   NotebookPen,
   Megaphone,
@@ -240,6 +241,8 @@ const staffNavGroups: NavGroup[] = [
       // A20: practice exams (instructors build them, an admin reviews and publishes)
       { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
       { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: admin },
+      // A80: programs shared by link only, each with a hidden class
+      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: admin },
       { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: admin },
     ],
   },
