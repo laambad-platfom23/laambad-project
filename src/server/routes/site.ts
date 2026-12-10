@@ -14,6 +14,7 @@ import * as leaderboard from "@/server/services/leaderboard";
 import * as campaigns from "@/server/services/campaigns";
 import * as badges from "@/server/services/badges";
 import * as reviews from "@/server/services/reviews";
+import * as hero from "@/server/services/hero";
 import { type RouteContext, readJson, ipLimit } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -32,6 +33,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (path === "public/badges" && method === "GET") {
     return publicJson(await badges.publicLevels(), 300);
+  }
+  // A81: the home header slides (pictures, offers, open registrations, top learners) — CDN 1 min
+  if (path === "public/hero" && method === "GET") {
+    return publicJson(await hero.publicHero(), 60);
   }
   if (path === "public/stats" && method === "GET") {
     return publicJson(await publicStats.publicStats(), 600);

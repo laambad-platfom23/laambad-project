@@ -17,8 +17,11 @@ export function SiteImageUploadButton({
   onUrl,
   disabled,
   className,
+  persist = true,
 }: {
   settingKey: string;
+  /** A81: false = only upload and hand back the link (the page saves it inside something else) */
+  persist?: boolean;
   label?: string;
   onUrl: (url: string) => void;
   disabled?: boolean;
@@ -38,11 +41,13 @@ export function SiteImageUploadButton({
     setPending(true);
     try {
       const { url } = await siteSettingsApi.uploadImage(settingKey, f);
-      await siteSettingsApi.upsert({ [settingKey]: url });
-      await queryClient.invalidateQueries({ queryKey: ["admin-site-settings"] });
-      await queryClient.invalidateQueries({ queryKey: ["public-site-settings"] });
+      if (persist) {
+        await siteSettingsApi.upsert({ [settingKey]: url });
+        await queryClient.invalidateQueries({ queryKey: ["admin-site-settings"] });
+        await queryClient.invalidateQueries({ queryKey: ["public-site-settings"] });
+      }
       onUrl(url);
-      toast.success("Image uploaded and saved");
+      toast.success(persist ? "Image uploaded and saved" : "Picture uploaded — click Save changes");
     } catch (err) {
       toast.error(getApiErrorMessage(err, "Upload failed"));
     } finally {

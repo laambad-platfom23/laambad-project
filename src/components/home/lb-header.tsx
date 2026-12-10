@@ -12,12 +12,11 @@ import { MobileSiteMenu } from "@/components/landing/mobile-site-menu";
 import { ShoppingCartSheet } from "@/components/cart/shopping-cart-sheet";
 import { cn } from "@/lib/utils";
 
+/** A81: Courses and Instructors left the menu (the Categories search finds courses) */
 const NAV = [
-  { href: "/courses", label: "Courses" },
   { href: "/books", label: "E-Books" },
   { href: "/exam-prep", label: "Exam prep" },
   { href: "/diplomas", label: "Diplomas" },
-  { href: "/instructors", label: "Instructors" },
 ];
 
 /** 42px round icon button with a 1px ink outline (cart, theme). */

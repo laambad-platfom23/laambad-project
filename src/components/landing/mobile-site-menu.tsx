@@ -23,7 +23,6 @@ import {
   ShoppingCart,
   Sun,
   Trophy,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -41,7 +40,6 @@ type Item = { href: string; label: string; icon: React.ComponentType<{ className
 /** The website's main pages */
 const EXPLORE: Item[] = [
   { href: "/", label: "Home", icon: Home },
-  { href: "/courses", label: "Courses", icon: BookOpen },
   { href: "/diplomas", label: "Diplomas", icon: Layers },
   { href: "/learning-paths", label: "Learning paths", icon: Route },
   { href: "/books", label: "E-Books", icon: BookMarked },
@@ -49,7 +47,6 @@ const EXPLORE: Item[] = [
 ];
 
 const MORE: Item[] = [
-  { href: "/instructors", label: "Instructors", icon: Users },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/faq", label: "Help center", icon: HelpCircle },
 ];

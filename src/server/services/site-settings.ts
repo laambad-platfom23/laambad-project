@@ -1,6 +1,7 @@
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { savePublicUpload } from "@/lib/local-storage";
+import { cleanConfig, clearHeroCache, HERO_SLIDES_KEY } from "@/server/services/hero";
 
 function isKnownKey(key: string) {
   const base = [
@@ -13,6 +14,8 @@ function isKnownKey(key: string) {
   if (base.includes(key)) return true;
   // A79: the home header pictures (Site CMS → "Home header pictures") — they could not be saved before
   if (/^hero_slide_[1-5]$/.test(key)) return true;
+  // A81: the header slides (JSON, Site CMS → "Home header")
+  if (key === HERO_SLIDES_KEY) return true;
   if (key.startsWith("team_")) {
     return (
       key.endsWith("_image") ||
@@ -39,6 +42,8 @@ function isImageUploadKey(key: string) {
   if (key.startsWith("partner_") && key.endsWith("_image")) return true;
   // A18: campaign slide / pop-up image (kept on the campaign, not as a site setting)
   if (key === "campaign_image") return true;
+  // A81: a picture for one header slide (kept inside the slides list, not as a setting of its own)
+  if (key === "hero_slide_image") return true;
   return false;
 }
 
@@ -82,8 +87,9 @@ export async function getMap() {
 
 export async function upsertImages(payload: Record<string, string>) {
   const t = now();
-  for (const [key, value] of Object.entries(payload)) {
+  for (let [key, value] of Object.entries(payload)) {
     if (!isKnownKey(key)) throw Err.invalidInput(`unknown setting key: ${key}`);
+    if (key === HERO_SLIDES_KEY) value = cleanConfig(String(value ?? ""));
     const existing = await prisma.siteSetting.findUnique({ where: { key } });
     if (existing) {
       await prisma.siteSetting.update({
@@ -96,6 +102,7 @@ export async function upsertImages(payload: Record<string, string>) {
       });
     }
   }
+  clearHeroCache();
   return getMap();
 }
 
@@ -109,7 +116,7 @@ export async function uploadSiteImage(
     throw Err.invalidInput("key does not accept image upload");
   }
   const saved = await savePublicUpload("website", filename, data, contentType);
-  if (settingKey !== "campaign_image") await upsertImages({ [settingKey]: saved.url });
+  if (settingKey !== "campaign_image" && settingKey !== "hero_slide_image") await upsertImages({ [settingKey]: saved.url });
   return saved.url;
 }
 

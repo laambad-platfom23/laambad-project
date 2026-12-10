@@ -13,7 +13,8 @@ import {
   GraduationCap,
   ClipboardList,
   Settings,
-  ChevronLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   ChevronDown,
   LogOut,
   BrainCircuit,
@@ -126,24 +127,21 @@ const studentNavGroups: NavGroup[] = [
     icon: GraduationCap,
     items: [
       // A79: related pages are one menu row with horizontal tabs on top of the page (like admin Reports)
+      // A81: resources and quizzes sit with the courses; e-books and exam prep are rows of their own
       {
-        label: "Courses & live classes",
+        label: "My courses",
         href: "/dashboard/my-courses",
         icon: BookOpen,
         tabs: [
           { label: "My courses", href: "/dashboard/my-courses", icon: BookOpen },
           { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
-        ],
-      },
-      {
-        label: "E-books & resources",
-        href: "/dashboard/books",
-        icon: BookMarked,
-        tabs: [
-          { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
           { label: "My resources", href: "/dashboard/resources", icon: FolderOpen },
+          { label: "My quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
         ],
       },
+      { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
+      // A20: practice exams (bought like a course / a book)
+      { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
       { label: "My certificates", href: "/dashboard/certificates", icon: Award },
       // bought diplomas (only when the student has one)
       { label: "My diplomas", href: "/dashboard/bundles", icon: Layers, needs: "diplomas" },
@@ -174,19 +172,7 @@ const studentNavGroups: NavGroup[] = [
     id: "assessments",
     label: "Assessments",
     icon: ClipboardCheck,
-    items: [
-      {
-        label: "Quizzes & exams",
-        href: "/dashboard/quizzes",
-        icon: BrainCircuit,
-        tabs: [
-          { label: "Quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
-          { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
-          // A20: practice exams (bought like a course / a book)
-          { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
-        ],
-      },
-    ],
+    items: [{ label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList }],
   },
   {
     id: "account",
@@ -763,9 +749,10 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
             onClick={onToggleCollapsed}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="hidden h-9 w-9 items-center justify-center rounded-[10px] border border-lb-line text-lb-soft transition-colors hover:border-lb-orange/60 hover:text-lb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 lg:flex"
+            className="hidden h-9 w-9 items-center justify-center rounded-[10px] text-lb-soft transition-colors hover:bg-lb-muted hover:text-lb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 lg:flex"
           >
-            <ChevronLeft className={cn("h-[18px] w-[18px] transition-transform duration-300", collapsed && "rotate-180")} />
+            {/* A81: the panel icon (same in every dashboard) */}
+            {collapsed ? <PanelLeftOpen className="h-5 w-5" strokeWidth={1.8} /> : <PanelLeftClose className="h-5 w-5" strokeWidth={1.8} />}
           </button>
         </div>
 

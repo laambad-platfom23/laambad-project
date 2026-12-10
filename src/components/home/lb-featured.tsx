@@ -76,22 +76,23 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
       <div className="relative aspect-[304/184] overflow-hidden rounded-[14px] bg-lb-muted">
         <Cover course={course} />
         <div className="absolute inset-0 bg-lb-navy/0 transition-colors group-hover:bg-lb-navy/[0.12]" aria-hidden />
+        {/* A81: trending + category on the left, the % off in the top-right corner */}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
-          {trending ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-lb-navy px-2.5 py-[5px] text-xs font-semibold leading-none text-white">
-              <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
-              Trending
-            </span>
-          ) : (
-            <span />
-          )}
-          {course.category?.name ? (
-            <span className="max-w-[60%] truncate rounded-full bg-white/[0.92] px-2.5 py-[5px] text-xs font-semibold leading-none text-lb-navy">
-              {course.category.name}
-            </span>
-          ) : null}
+          <span className="flex min-w-0 flex-wrap items-start gap-1.5">
+            {trending ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-lb-navy px-2.5 py-[5px] text-xs font-semibold leading-none text-white">
+                <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
+                Trending
+              </span>
+            ) : null}
+            {course.category?.name ? (
+              <span className="max-w-full truncate rounded-full bg-white/[0.92] px-2.5 py-[5px] text-xs font-semibold leading-none text-lb-navy">
+                {course.category.name}
+              </span>
+            ) : null}
+          </span>
+          <DiscountBadge course={course} className="shrink-0" />
         </div>
-        <DiscountBadge course={course} className="absolute bottom-3 left-3" />
       </div>
 
       <div className="flex flex-1 flex-col gap-3 px-1">

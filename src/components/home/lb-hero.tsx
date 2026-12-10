@@ -1,33 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BookOpen, LayoutGrid, Users } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
-import { useSiteSettings, resolveSiteImage } from "@/hooks/use-site-settings";
-import type { SiteImageKey } from "@/lib/laambad-contact";
 import { cn } from "@/lib/utils";
 import { LbButton } from "./lb-ui";
 import { useHomeStats } from "./home-data";
+import { HeroSlideView } from "./lb-hero-slides";
+import { heroApi, type HeroSlide } from "@/services/api/hero";
 
-/** A68: the header pictures are set by the admin in Dashboard → Site CMS → "Home header pictures" (up to 5). */
-const SLIDE_KEYS: SiteImageKey[] = ["hero_slide_1", "hero_slide_2", "hero_slide_3", "hero_slide_4", "hero_slide_5"];
-const AUTOPLAY_MS = 5500;
+const AUTOPLAY_MS = 6500;
 
+/** A81: the slides come ready from the server (pictures, offers, open registrations, top learners). */
 function useHeroSlides() {
-  const { data: settings } = useSiteSettings();
-  return useMemo(
-    () =>
-      SLIDE_KEYS.map((k) => resolveSiteImage(settings, k))
-        .filter(Boolean)
-        .map((src, n) => ({ src, alt: `Laambad learners — picture ${n + 1}` })),
-    [settings],
-  );
+  const { data } = useQuery({ queryKey: ["public-hero"], queryFn: heroApi.get, staleTime: 60_000 });
+  return data;
 }
 
-/** Picture carousel: fills its column, dots, autoplay, swipe on touch screens. */
+/** The header carousel: fills its column, dots, autoplay, swipe on touch screens. */
 function HeroCarousel({ className }: { className?: string }) {
-  const slides = useHeroSlides();
+  const slides: HeroSlide[] = useHeroSlides() ?? [];
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchX = useRef<number | null>(null);
@@ -67,33 +60,24 @@ function HeroCarousel({ className }: { className?: string }) {
     >
       {slides.map((s, n) => (
         <div
-          key={s.src + n}
-          className={cn("absolute inset-0 transition-opacity duration-700 ease-out", n === i ? "opacity-100" : "opacity-0")}
+          key={s.id + n}
+          className={cn("absolute inset-0 transition-opacity duration-700 ease-out", n === i ? "z-[1] opacity-100" : "pointer-events-none opacity-0")}
           aria-hidden={n !== i}
           role="group"
           aria-roledescription="slide"
           aria-label={`${n + 1} of ${count}`}
         >
-          <Image
-            src={s.src}
-            alt={s.alt}
-            fill
-            priority={n === 0}
-            sizes="(max-width: 1024px) 100vw, 640px"
-            // A79: a picture link from any website shows as it is (next/image only resizes pictures from known hosts)
-            unoptimized={/^https?:\/\//.test(s.src)}
-            className={cn("object-cover transition-transform duration-[6000ms] ease-out", n === i && !paused ? "scale-[1.04]" : "scale-100")}
-          />
+          <HeroSlideView slide={s} first={n === 0} active={n === i} moving={n === i && !paused} />
         </div>
       ))}
       {count > 1 ? (
-        <div className="absolute inset-x-0 bottom-0 flex h-11 items-center justify-center gap-1 bg-[rgba(11,31,58,0.28)]">
+        <div className="absolute inset-x-0 bottom-0 z-[2] flex h-11 items-center justify-center gap-1 bg-[rgba(11,31,58,0.28)]">
           {slides.map((s, n) => (
             <button
-              key={s.src + n}
+              key={s.id + n}
               type="button"
               onClick={() => go(n)}
-              aria-label={`Show picture ${n + 1}`}
+              aria-label={`Show slide ${n + 1}`}
               aria-current={n === i}
               className="flex h-11 w-[21px] items-center justify-center"
             >
@@ -162,7 +146,7 @@ export function LbHero() {
           ) : null}
         </div>
 
-        <HeroCarousel className="aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[min(640px,calc(100svh-150px))] lg:min-h-[420px]" />
+        <HeroCarousel className="aspect-[4/3] min-h-[360px] sm:aspect-[16/10] sm:min-h-[400px] lg:aspect-auto lg:h-[min(640px,calc(100svh-150px))] lg:min-h-[420px]" />
       </div>
     </section>
   );

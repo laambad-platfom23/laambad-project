@@ -90,8 +90,8 @@ export function FeaturedCourseCardHeader({
   useEffect(() => setBroken(false), [course.id, src, publicFetchFailed]);
 
   const categoryName = course.category?.name;
-  // A79: the % off on every course picture
-  const off = <DiscountBadge course={course} className="absolute bottom-2.5 left-2.5 z-[1]" />;
+  // A79: the % off on every course picture — A81: in the top-right corner (the category stays top-left)
+  const off = <DiscountBadge course={course} className="absolute right-2 top-2 z-[1]" />;
   const solid = (
     <div
       className={cn(coverShell, SOLID_HEADER_FALLBACKS[index % SOLID_HEADER_FALLBACKS.length])}
