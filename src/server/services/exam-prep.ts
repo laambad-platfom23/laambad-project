@@ -14,7 +14,7 @@ import { recordLearningActivity } from "./learning";
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { fromMinor, toMinor } from "@/server/money";
 import { toSlug } from "@/server/serialize";
@@ -31,9 +31,9 @@ type ExamRow = Awaited<ReturnType<typeof prisma.examPrep.findFirst>> & {};
 type QuestionRow = Awaited<ReturnType<typeof prisma.examPrepQuestion.findFirst>> & {};
 
 const isStaffOf = (user: AuthUser | null, e: { instructorId: string }) =>
-  !!user && (user.role === "admin" || (user.role === "instructor" && e.instructorId === user.user_id));
+  !!user && (can(user, "catalog") || (user.role === "instructor" && e.instructorId === user.user_id));
 const requireStaff = (user: AuthUser) => {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
 };
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -541,7 +541,7 @@ async function examForStaff(user: AuthUser, id: string) {
 export async function staffList(user: AuthUser) {
   requireStaff(user);
   const rows = await prisma.examPrep.findMany({
-    where: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) },
+    where: { deletedAt: null, ...(can(user, "catalog") ? {} : { instructorId: user.user_id }) },
     orderBy: { updatedAt: "desc" },
     include: { instructor: { select: { name: true } } },
   });
@@ -564,7 +564,7 @@ export async function staffList(user: AuthUser) {
 
 /** pending review count (admin sidebar badge) */
 export async function pendingCount(user: AuthUser) {
-  if (user.role !== "admin") return { total: 0 };
+  if (!can(user, "catalog")) return { total: 0 };
   return { total: await prisma.examPrep.count({ where: { deletedAt: null, status: "pending" } }) };
 }
 
@@ -628,7 +628,7 @@ export async function staffGet(user: AuthUser, id: string) {
 /** POST staff/exam-preps */
 export async function create(user: AuthUser, input: Record<string, unknown>) {
   requireStaff(user);
-  const data = cleanExam(input, user.role === "admin");
+  const data = cleanExam(input, can(user, "catalog"));
   const t = now();
   const row = await prisma.examPrep.create({
     data: { id: newId(), ...data, slug: await uniqueSlug(data.title), instructorId: user.user_id, status: "draft", createdAt: t, updatedAt: t },
@@ -639,7 +639,7 @@ export async function create(user: AuthUser, input: Record<string, unknown>) {
 /** PATCH staff/exam-preps/:id */
 export async function update(user: AuthUser, id: string, input: Record<string, unknown>) {
   const e = await examForStaff(user, id);
-  const data = cleanExam({ ...staffInputOf(e), ...input }, user.role === "admin");
+  const data = cleanExam({ ...staffInputOf(e), ...input }, can(user, "catalog"));
   // A22: the reference book — an admin may pick any book; an instructor their own or a published one
   let bookId = e.bookId;
   if (input.book_id !== undefined) {
@@ -648,7 +648,7 @@ export async function update(user: AuthUser, id: string, input: Record<string, u
       assertUuid(bookId, "book not found");
       const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { createdBy: true, status: true } });
       if (!b) throw Err.notFound("book not found");
-      if (user.role !== "admin" && b.createdBy !== user.user_id && b.status !== "published") throw Err.forbidden();
+      if (!can(user, "catalog") && b.createdBy !== user.user_id && b.status !== "published") throw Err.forbidden();
     }
   }
   await prisma.examPrep.update({
@@ -690,7 +690,7 @@ export async function setStatus(user: AuthUser, id: string, input: { action?: un
   const t = now();
   if (action === "submit") {
     if (!count) throw Err.invalidInput("add at least one question first");
-    const status = user.role === "admin" ? "published" : "pending";
+    const status = can(user, "catalog") ? "published" : "pending";
     await prisma.examPrep.update({ where: { id }, data: { status, reviewNote: null, updatedAt: t } });
     return { ok: true, status };
   }
@@ -698,7 +698,7 @@ export async function setStatus(user: AuthUser, id: string, input: { action?: un
     await prisma.examPrep.update({ where: { id }, data: { status: "draft", updatedAt: t } });
     return { ok: true, status: "draft" };
   }
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   if (action === "publish") {
     if (!count) throw Err.invalidInput("add at least one question first");
     await prisma.examPrep.update({ where: { id }, data: { status: "published", reviewNote: null, updatedAt: t } });
@@ -804,7 +804,7 @@ export async function deleteQuestion(user: AuthUser, id: string) {
 
 /** GET staff/exam-prep-payments — WaafiPay payments without a clear answer (admin marks them paid / failed) */
 export async function pendingPayments(user: AuthUser) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const rows = await prisma.examPrepPurchase.findMany({ where: { status: "pending" }, orderBy: { createdAt: "desc" }, take: 100, include: { exam: { select: { title: true } } } });
   const users = rows.length ? await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.userId) } }, select: { id: true, name: true, email: true } }) : [];
   const u = new Map(users.map((x) => [x.id, x]));
@@ -824,7 +824,7 @@ export async function pendingPayments(user: AuthUser) {
 
 /** POST staff/exam-prep-payments/:id {action: paid | failed} */
 export async function settlePayment(user: AuthUser, id: string, input: { action?: unknown }) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "payment not found");
   const action = String(input.action ?? "");
   if (action !== "paid" && action !== "failed") throw Err.invalidInput("action must be paid or failed");

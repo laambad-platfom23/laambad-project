@@ -6,6 +6,8 @@
  * is missing or stale in the client — fixes admin being sent to the learner shell.
  */
 
+import { roleCan, isTeamRole, type Cap } from "@/lib/roles";
+
 export type AuthLikeUser = {
   role?: string | null;
   role_slug?: string | null;
@@ -27,6 +29,17 @@ export function isAdminUser(user: AuthLikeUser): boolean {
   return hasPermission(user, "users.write");
 }
 
+/** A82: may this user use a capability (admin: everything) — see lib/roles.ts */
+export function userCan(user: AuthLikeUser, cap: Cap): boolean {
+  if (isAdminUser(user)) return true;
+  return roleCan(roleSlugOf(user), cap);
+}
+
+/** A82: editor / staff */
+export function isTeamUser(user: AuthLikeUser): boolean {
+  return isTeamRole(roleSlugOf(user));
+}
+
 export function isInstructorUser(user: AuthLikeUser): boolean {
   return roleSlugOf(user) === "instructor";
 }
@@ -36,7 +49,8 @@ export function isStaffRole(
   permissions?: string[] | null
 ): boolean {
   const r = (role ?? "").trim().toLowerCase();
-  if (r === "admin" || r === "instructor") return true;
+  // A82: editor / staff are team accounts — they use the staff dashboard
+  if (r === "admin" || r === "instructor" || r === "editor" || r === "staff") return true;
   if (permissions?.includes("users.write")) return true;
   return false;
 }

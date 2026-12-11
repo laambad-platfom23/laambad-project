@@ -6,7 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { fanOut } from "@/server/channels";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { hasCourseAccess, isCancelledStatus } from "@/server/enrollment-status";
 import { userPhotoUrl } from "@/server/legacy-uploads";
@@ -69,14 +69,14 @@ function clean(input: { title?: unknown; body?: unknown }, partial = false) {
 
 /** The announcements of a course, newest first (students with access and the course staff). */
 export async function listForCourse(user: AuthUser, courseId: string) {
-  const ctx = await courseContext(user, courseId, "member");
+  const ctx = await courseContext(user, courseId, "member", "engage");
   const rows = await load({ where: { courseId: ctx.id, deletedAt: null }, take: 200 });
   return { data: rows.map(view), can_post: ctx.staff };
 }
 
 /** Staff: post an announcement; every student with access gets an in-app notification. */
 export async function create(user: AuthUser, courseId: string, input: { title?: unknown; body?: unknown }) {
-  const ctx = await courseContext(user, courseId, "staff");
+  const ctx = await courseContext(user, courseId, "staff", "engage");
   const data = clean(input) as { title: string; body: string };
   const t = now();
   const id = newId();
@@ -121,7 +121,7 @@ async function staffAnnouncement(user: AuthUser, id: string) {
   assertUuid(id, "announcement not found");
   const a = await prisma.courseAnnouncement.findFirst({ where: { id, deletedAt: null } });
   if (!a) throw Err.notFound("announcement not found");
-  await courseContext(user, a.courseId, "staff");
+  await courseContext(user, a.courseId, "staff", "engage");
   return a;
 }
 
@@ -139,9 +139,9 @@ export async function remove(user: AuthUser, id: string) {
 
 /** Dashboard: staff see the announcements of the courses they teach (admins: all); students the ones of their courses. */
 export async function forDashboard(user: AuthUser) {
-  if (user.role === "admin" || user.role === "instructor") {
+  if (user.role === "admin" || user.role === "instructor" || can(user, "engage")) {
     const rows = await load({
-      where: { deletedAt: null, course: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) } },
+      where: { deletedAt: null, course: { deletedAt: null, ...(user.role === "admin" || can(user, "engage") ? {} : { instructorId: user.user_id }) } },
       take: 300,
     });
     return { data: rows.map(view), staff: true };

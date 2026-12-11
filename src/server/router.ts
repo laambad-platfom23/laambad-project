@@ -72,7 +72,8 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
     if (!AUDIT_SKIP.test(rel)) {
       try {
         const user = await optionalAuth(req).catch(() => null);
-        if (user && (user.role === "admin" || user.role === "instructor")) {
+        // A82: every staff role is audited (admin, instructor, editor, staff)
+        if (user && ["admin", "instructor", "editor", "staff"].includes(user.role)) {
           const meta = clientMeta(req);
           await prisma.auditLog.create({
             data: {

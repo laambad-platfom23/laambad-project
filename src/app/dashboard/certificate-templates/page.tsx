@@ -14,7 +14,7 @@ import { DEFAULT_CERTIFICATE_DESIGN, type CertificateDesign } from "@/lib/certif
 import { certTemplateApi, type CertTemplate } from "@/services/api/course-features";
 import { uploadsApi } from "@/services/api/uploads";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import type { Certificate } from "@/types";
 import { toast } from "sonner";
@@ -54,7 +54,7 @@ export default function CertificateTemplatesPage() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<CertTemplate | "new" | "default" | null>(null);
   // A56: the Laambad default can be edited (courses without their own template use it)
-  const def = useQuery({ queryKey: ["cert-default"], queryFn: () => certTemplateApi.getDefault().then((r) => r.data), enabled: isAdminUser(user) });
+  const def = useQuery({ queryKey: ["cert-default"], queryFn: () => certTemplateApi.getDefault().then((r) => r.data), enabled: userCan(user, "catalog") });
   const resetDefault = useMutation({
     mutationFn: () => certTemplateApi.resetDefault(),
     onSuccess: () => {
@@ -63,7 +63,7 @@ export default function CertificateTemplatesPage() {
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not reset")),
   });
-  const list = useQuery({ queryKey: ["cert-templates"], queryFn: () => certTemplateApi.list().then((r) => r.data), enabled: isAdminUser(user) });
+  const list = useQuery({ queryKey: ["cert-templates"], queryFn: () => certTemplateApi.list().then((r) => r.data), enabled: userCan(user, "catalog") });
   const remove = useMutation({
     mutationFn: (id: string) => certTemplateApi.remove(id),
     onSuccess: () => {
@@ -74,7 +74,7 @@ export default function CertificateTemplatesPage() {
   });
 
   const paged = usePaged(list.data);
-  if (!isAdminUser(user)) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
+  if (!userCan(user, "catalog")) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
   if (editing) {
     return (
       <TemplateEditor

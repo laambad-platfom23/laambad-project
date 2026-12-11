@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, ExternalLink, Handshake, ImageIcon, Info, LayoutTemplate, Loader2, PanelsTopLeft, RotateCcw, Save, Users } from "lucide-react";
 import { toast } from "sonner";
-import { useAdminOnlyPage } from "@/hooks/use-admin-only";
+import { useCapPage } from "@/hooks/use-cap-page";
+import { isAdminUser } from "@/lib/auth-routing";
 import { siteSettingsApi } from "@/services/api/site-settings";
 import { SITE_IMAGE_DEFAULTS, SITE_SETTING_KEYS, type SiteImageKey } from "@/lib/laambad-contact";
 import { LAAMBAD_PARTNERS, LAAMBAD_TEAM } from "@/lib/laambad-team";
@@ -181,7 +182,9 @@ function PartnersEditor({ draft, setDraft }: { draft: Draft; setDraft: SetDraft 
 }
 
 export default function SiteCmsPage() {
-  const { ready } = useAdminOnlyPage();
+  const { ready, user } = useCapPage("site"); // A82: admin, editor
+  // the tracking IDs stay with the admin
+  const tabs = TABS.filter((t) => t.id !== "tracking" || isAdminUser(user));
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<TabId>("header");
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -258,7 +261,7 @@ export default function SiteCmsPage() {
       {/* horizontal tabs (like Reports) */}
       <nav aria-label="Site CMS sections" className="lb-no-scrollbar -mx-1 overflow-x-auto px-1">
         <div className="inline-flex min-w-max gap-1 rounded-2xl border border-lb-line bg-lb-card p-1 shadow-sm" role="tablist">
-          {TABS.map((t) => {
+          {tabs.map((t) => {
             const on = t.id === tab;
             return (
               <button

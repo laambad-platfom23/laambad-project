@@ -33,7 +33,7 @@ import type { User } from "@/types";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { PageTitle } from "@/components/dashboard/page-header";
 
-type RoleSlug = "admin" | "instructor" | "student";
+type RoleSlug = "admin" | "instructor" | "editor" | "staff" | "student";
 
 const USER_COLS = "lg:grid-cols-[minmax(0,1fr)_150px_200px_110px_84px]";
 
@@ -190,6 +190,9 @@ const ROLE_META: Record<RoleSlug, { label: string; cls: string }> = {
     label: "Instructor",
     cls: "border-brand-navy/25 bg-brand-navy/10 text-brand-navy dark:border-white/20 dark:bg-white/10 dark:text-white",
   },
+  // A82: team accounts without access to money
+  editor: { label: "Editor", cls: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" },
+  staff: { label: "Staff", cls: "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300" },
   student: { label: "Student", cls: "border-border bg-muted text-muted-foreground" },
 };
 
@@ -198,6 +201,8 @@ function displayRole(u: User): RoleSlug {
   const r = (u.role_slug ?? u.role ?? "user").toLowerCase();
   if (r === "admin") return "admin";
   if (r === "instructor") return "instructor";
+  if (r === "editor") return "editor";
+  if (r === "staff") return "staff";
   return "student";
 }
 
@@ -290,6 +295,8 @@ export default function UsersPage() {
             { value: "all", label: "All" },
             { value: "admin", label: "Admins" },
             { value: "instructor", label: "Instructors" },
+            { value: "editor", label: "Editors" },
+            { value: "staff", label: "Staff" },
             { value: "student", label: "Students" },
           ].map((t) => (
             <button
@@ -403,6 +410,8 @@ export default function UsersPage() {
                         <SelectContent>
                           <SelectItem value="student">Student</SelectItem>
                           <SelectItem value="instructor">Instructor</SelectItem>
+                          <SelectItem value="editor">Editor (no money)</SelectItem>
+                          <SelectItem value="staff">Staff (no money)</SelectItem>
                           <SelectItem value="admin">Admin</SelectItem>
                         </SelectContent>
                       </Select>

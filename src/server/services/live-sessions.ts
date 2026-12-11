@@ -6,7 +6,7 @@
 import { prisma, newId, now } from "@/lib/db";
 import { fanOut } from "@/server/channels";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
@@ -21,7 +21,7 @@ async function courseOf(courseId: string) {
   if (!c) throw Err.notFound("course not found");
   return c;
 }
-const isStaff = (user: AuthUser, c: { instructorId: string }) => user.role === "admin" || c.instructorId === user.user_id;
+const isStaff = (user: AuthUser, c: { instructorId: string }) => isContentAdmin(user) || c.instructorId === user.user_id;
 
 async function requireMember(user: AuthUser, c: { id: string; instructorId: string }) {
   if (isStaff(user, c)) return true;
@@ -75,7 +75,7 @@ export async function listForCourse(user: AuthUser, courseId: string) {
 export async function myUpcoming(user: AuthUser) {
   const since = new Date(Date.now() - 3 * 3_600_000);
   let courseIds: string[];
-  if (user.role === "admin") courseIds = [];
+  if (isContentAdmin(user)) courseIds = [];
   else if (user.role === "instructor")
     courseIds = (await prisma.course.findMany({ where: { instructorId: user.user_id, deletedAt: null }, select: { id: true } })).map((c) => c.id);
   else {
@@ -86,7 +86,7 @@ export async function myUpcoming(user: AuthUser) {
     courseIds = [...new Set(rows.filter((r) => hasCourseAccess(r)).map((r) => r.courseId))];
   }
   const rows = await prisma.liveSession.findMany({
-    where: { status: "scheduled", startsAt: { gte: since }, ...(user.role === "admin" ? {} : { courseId: { in: courseIds } }) },
+    where: { status: "scheduled", startsAt: { gte: since }, ...(isContentAdmin(user) ? {} : { courseId: { in: courseIds } }) },
     orderBy: { startsAt: "asc" },
     take: 50,
     include: { course: { select: { title: true, slug: true, instructorId: true } } },
@@ -274,13 +274,13 @@ export async function report(user: AuthUser, id: string) {
 
 /** GET staff/live-report?course= — every past session of my courses with its attendance (admins: all). */
 export async function staffReport(user: AuthUser, opts: { course?: string | null }) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
   const courseFilter = opts.course && /^[0-9a-f-]{36}$/i.test(opts.course) ? opts.course : null;
   const sessions = await prisma.liveSession.findMany({
     where: {
       status: { not: "cancelled" },
       startsAt: { lte: new Date() },
-      course: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) },
+      course: { deletedAt: null, ...(isContentAdmin(user) ? {} : { instructorId: user.user_id }) },
       ...(courseFilter ? { courseId: courseFilter } : {}),
     },
     orderBy: { startsAt: "desc" },
@@ -388,7 +388,7 @@ export async function googleStatus(user: AuthUser) {
   return { configured: google.isGoogleConfigured(), connected: !!g, email: g?.googleEmail ?? null, connected_at: g?.connectedAt.toISOString() ?? null };
 }
 export function googleConnectUrl(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
   return { url: google.authUrl(user.user_id) };
 }
 export async function googleCallback(code: string, state: string) {

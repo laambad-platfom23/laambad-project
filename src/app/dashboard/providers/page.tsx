@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { growthApi, type Provider } from "@/services/api/growth";
 import { uploadsApi } from "@/services/api/uploads";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 
 const EMPTY = { name: "", logo_url: "", website: "", description: "", is_active: true };
@@ -24,7 +24,7 @@ const EMPTY = { name: "", logo_url: "", website: "", description: "", is_active:
 /** A25 — training providers: institutions offering courses (chosen per course in Course settings). */
 export default function ProvidersAdminPage() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "catalog");
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["staff-providers"], queryFn: () => growthApi.staffProviders().then((r) => r.data.data), enabled: admin });
   const [edit, setEdit] = useState<Provider | null>(null);

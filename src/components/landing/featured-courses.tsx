@@ -58,7 +58,7 @@ export function CatalogPrice({ course, className }: { course: Course; className?
     <span className={cn("inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5", className)}>
       <span>{effective <= 0 ? "Free" : money(effective, cur)}</span>
       <span className="text-xs font-semibold text-muted-foreground line-through">{money(p.price, cur)}</span>
-      {pct > 0 ? <span className="rounded bg-brand-orange px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">-{pct}%</span> : null}
+      {pct > 0 ? <DiscountBadge course={course} className="self-center px-2 py-1 text-[11px] shadow-none ring-0" /> : null}
     </span>
   );
 }
@@ -90,8 +90,8 @@ export function FeaturedCourseCardHeader({
   useEffect(() => setBroken(false), [course.id, src, publicFetchFailed]);
 
   const categoryName = course.category?.name;
-  // A79: the % off on every course picture — A81: in the top-right corner (the category stays top-left)
-  const off = <DiscountBadge course={course} className="absolute right-2 top-2 z-[1]" />;
+  // A82: the % off moved to the price line (CatalogPrice), not on the picture
+  const off = null;
   const solid = (
     <div
       className={cn(coverShell, SOLID_HEADER_FALLBACKS[index % SOLID_HEADER_FALLBACKS.length])}

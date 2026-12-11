@@ -4,7 +4,7 @@
  */
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, noContent, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr, optionalAuth } from "@/lib/auth/request";
 import * as notifications from "@/server/services/notifications";
 import * as systemAdmin from "@/server/services/system-admin";
 import { checkUnsubscribeToken } from "@/server/notify";
@@ -90,7 +90,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "admin/notifications/broadcast" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "engage");
     const r = await notificationRules.broadcast(user.user_id, (await readJson<Record<string, unknown>>(req)) ?? {});
     if ("error" in r) throw Err.invalidInput(r.error);
     return json(r);

@@ -14,7 +14,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
 import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
 import { slugify } from "./learning-paths";
@@ -49,7 +49,7 @@ function priceMinor(b: Pick<BookRow, "id" | "isFree" | "price">) {
 
 /** Has this user paid for / may read this book? */
 export async function hasAccess(user: AuthUser, b: BookRow) {
-  if (user.role === "admin") return true;
+  if (can(user, "catalog")) return true;
   if (b.createdBy && b.createdBy === user.user_id && !b.deletedAt) return true; // A14: the instructor's own book
   if (b.deletedAt) return false;
   // A22: the reference book of an exam prep the user has (it may be a book that is not sold on its own)
@@ -152,7 +152,7 @@ async function ownership(userId: string, bookIds: string[]) {
 
 /** Public list (published) — with owned flags when signed in; admins see every book. */
 export async function listBooks(user: AuthUser | null) {
-  const admin = user?.role === "admin";
+  const admin = can(user, "catalog");
   const rows = await prisma.book.findMany({
     where: { deletedAt: null, ...(admin ? {} : { status: "published" }) },
     orderBy: { createdAt: "desc" },
@@ -173,7 +173,7 @@ export async function listBooks(user: AuthUser | null) {
 
 export async function getBook(user: AuthUser | null, slugOrId: string) {
   const b = await prisma.book.findFirst({ where: { deletedAt: null, ...(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId }) } });
-  const admin = user?.role === "admin";
+  const admin = can(user, "catalog");
   const owner = !!b && !!user && b.createdBy === user.user_id;
   const viaExam = !!b && !!user && !admin && !owner ? await examGrantsBook(user, b.id) : false;
   if (!b || (!admin && !owner && !viaExam && b.status !== "published")) throw Err.notFound("book not found");
@@ -267,11 +267,11 @@ async function assertCourse(courseId: unknown, user?: AuthUser) {
   const c = await prisma.course.findFirst({ where: { id: String(courseId), deletedAt: null }, select: { id: true, instructorId: true } });
   if (!c) throw Err.invalidInput("the related course was not found");
   // an instructor links a book only to one of their own courses
-  if (user && user.role !== "admin" && c.instructorId !== user.user_id) throw Err.invalidInput("choose one of your own courses");
+  if (user && !can(user, "catalog") && c.instructorId !== user.user_id) throw Err.invalidInput("choose one of your own courses");
 }
 
 function requireBookStaff(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
 }
 
 /** A14: admins manage every book; an instructor only the books they added. */
@@ -279,14 +279,14 @@ async function bookForStaff(user: AuthUser, id: string) {
   requireBookStaff(user);
   assertUuid(id, "book not found");
   const b = await prisma.book.findFirst({ where: { id, deletedAt: null } });
-  if (!b || (user.role !== "admin" && b.createdBy !== user.user_id)) throw Err.notFound("book not found");
+  if (!b || (!can(user, "catalog") && b.createdBy !== user.user_id)) throw Err.notFound("book not found");
   return b;
 }
 
 /** A14: the books of the "Books" management page — admins: every book (with its author account); instructors: theirs. */
 export async function staffBooks(user: AuthUser) {
   requireBookStaff(user);
-  const admin = user.role === "admin";
+  const admin = can(user, "catalog");
   const rows = await prisma.book.findMany({
     where: { deletedAt: null, ...(admin ? {} : { createdBy: user.user_id }) },
     orderBy: [{ updatedAt: "desc" }],
@@ -339,7 +339,7 @@ export async function submitBook(user: AuthUser, id: string) {
 
 /** A14: the admin approves (publishes) or sends the book back with what to change. The instructor is told. */
 export async function reviewBook(user: AuthUser, id: string, input: { approve?: boolean; note?: string | null }) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const b = await bookForStaff(user, id);
   if (b.status !== "pending") throw Err.invalidInput("this book is not waiting for review");
   const note = String(input.note ?? "").trim().slice(0, 2000);
@@ -367,7 +367,7 @@ export async function reviewBook(user: AuthUser, id: string, input: { approve?: 
 
 export async function createBook(user: AuthUser, input: BookInput) {
   requireBookStaff(user);
-  if (user.role !== "admin") input = { ...input, status: undefined }; // an instructor's book starts as a draft
+  if (!can(user, "catalog")) input = { ...input, status: undefined }; // an instructor's book starts as a draft
   return createBookInner(user, input);
 }
 
@@ -395,7 +395,7 @@ async function createBookInner(user: AuthUser, input: BookInput) {
 export async function updateBook(user: AuthUser, id: string, input: BookInput) {
   const b = await bookForStaff(user, id);
   // instructors publish only through the review; they may take a book back to draft
-  if (user.role !== "admin" && input.status !== undefined && input.status !== "draft") {
+  if (!can(user, "catalog") && input.status !== undefined && input.status !== "draft") {
     throw Err.invalidInput("send the book for review — an admin publishes it");
   }
   const data = cleanBook(input);
@@ -414,7 +414,7 @@ export async function updateBook(user: AuthUser, id: string, input: BookInput) {
 
 export async function deleteBook(user: AuthUser, id: string) {
   const b = await bookForStaff(user, id);
-  if (user.role !== "admin" && b.status === "published") throw Err.invalidInput("a published book can only be removed by an admin");
+  if (!can(user, "catalog") && b.status === "published") throw Err.invalidInput("a published book can only be removed by an admin");
   await prisma.book.update({ where: { id }, data: { deletedAt: now(), status: "draft", updatedAt: now() } });
   return { ok: true };
 }

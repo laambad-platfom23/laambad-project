@@ -4,7 +4,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 
 const COLOR_KEYS = ["background", "ribbon", "frame", "accent", "name_color", "text_color"] as const;
@@ -56,7 +56,7 @@ function view(t: { id: string; name: string; design: unknown; isDefault: boolean
 }
 
 export async function list(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
   const rows = await prisma.certificateTemplate.findMany({
     // A56: the edited default design is shown in its own card, not in this list
     where: { deletedAt: null, isDefault: false },
@@ -67,7 +67,7 @@ export async function list(user: AuthUser) {
 }
 
 export async function create(user: AuthUser, input: { name?: string; design?: unknown }) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const name = String(input.name ?? "").trim().slice(0, 120);
   if (!name) throw Err.invalidInput("name is required");
   const t = now();
@@ -78,7 +78,7 @@ export async function create(user: AuthUser, input: { name?: string; design?: un
 }
 
 export async function update(user: AuthUser, id: string, input: { name?: string; design?: unknown }) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "template not found");
   const row = await prisma.certificateTemplate.findFirst({ where: { id, deletedAt: null } });
   if (!row) throw Err.notFound("template not found");
@@ -93,7 +93,7 @@ export async function update(user: AuthUser, id: string, input: { name?: string;
 
 /** Soft delete; courses using it fall back to the default design. */
 export async function remove(user: AuthUser, id: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "template not found");
   const row = await prisma.certificateTemplate.findFirst({ where: { id, deletedAt: null } });
   if (!row) throw Err.notFound("template not found");
@@ -130,14 +130,14 @@ export async function defaultDesign(): Promise<unknown | null> {
 
 /** GET certificate-templates/default */
 export async function getDefault(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
   const row = await prisma.certificateTemplate.findFirst({ where: { isDefault: true, deletedAt: null }, orderBy: { updatedAt: "desc" } });
   return { edited: !!row, design: (row?.design ?? {}) as Record<string, unknown>, updated_at: row?.updatedAt.toISOString() ?? null };
 }
 
 /** PUT certificate-templates/default {design} — saves the admin's version of the default */
 export async function saveDefault(user: AuthUser, input: { design?: unknown }) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const design = cleanDesign(input.design ?? {});
   const t = now();
   const row = await prisma.certificateTemplate.findFirst({ where: { isDefault: true, deletedAt: null }, orderBy: { updatedAt: "desc" } });
@@ -152,7 +152,7 @@ export async function saveDefault(user: AuthUser, input: { design?: unknown }) {
 
 /** DELETE certificate-templates/default — back to the built-in design */
 export async function resetDefault(user: AuthUser) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const t = now();
   await prisma.certificateTemplate.updateMany({ where: { isDefault: true, deletedAt: null }, data: { deletedAt: t, updatedAt: t } });
   defaultCache = null;

@@ -10,7 +10,7 @@ import { AnnouncementCard, AnnouncementForm } from "@/components/learning/announ
 import { announcementsApi } from "@/services/api/course-extras";
 import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
+import { isStaffUser, userCan } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { usePaged } from "@/hooks/use-paged";
@@ -20,7 +20,7 @@ import { PageTitle } from "@/components/dashboard/page-header";
 export default function AnnouncementsPage() {
   const user = useAuthStore((s) => s.user);
   const staff = !!user && isStaffUser(user);
-  const admin = !!user && isAdminUser(user);
+  const admin = !!user && userCan(user, "engage");
   const [courseId, setCourseId] = useState("");
 
   const { data, isLoading } = useQuery({

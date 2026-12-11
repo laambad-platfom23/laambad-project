@@ -5,7 +5,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
 import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -149,7 +149,7 @@ async function ownership(userId: string, b: BundleRow) {
 }
 
 export async function listBundles(user: AuthUser | null) {
-  const admin = user?.role === "admin";
+  const admin = can(user, "catalog");
   const ids = await prisma.bundle.findMany({
     where: { deletedAt: null, ...(admin ? {} : { status: "published" }) },
     orderBy: { createdAt: "desc" },
@@ -166,7 +166,7 @@ export async function listBundles(user: AuthUser | null) {
 
 export async function getBundle(user: AuthUser | null, slugOrId: string) {
   const b = await load(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId });
-  if (!b || (b.status !== "published" && user?.role !== "admin")) throw Err.notFound("bundle not found");
+  if (!b || (b.status !== "published" && !can(user, "catalog"))) throw Err.notFound("bundle not found");
   // A45: sections, lessons, hours and reviews for the landing page
   const stats = await bundleStats(b.courses.filter((c) => c.course && !c.course.deletedAt).map((c) => c.courseId));
   return user ? view(b, { ...(await ownership(user.user_id, b)), stats }) : view(b, { stats });
@@ -213,7 +213,7 @@ async function validCourses(ids: unknown) {
 }
 
 export async function saveBundle(user: AuthUser, id: string | null, input: BundleInput) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const existing = id ? await prisma.bundle.findFirst({ where: { id: assertUuid(id, "bundle not found"), deletedAt: null } }) : null;
   if (id && !existing) throw Err.notFound("bundle not found");
   const data: Record<string, unknown> = {};
@@ -271,7 +271,7 @@ export async function saveBundle(user: AuthUser, id: string | null, input: Bundl
 }
 
 export async function deleteBundle(user: AuthUser, id: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "bundle not found");
   const b = await prisma.bundle.findFirst({ where: { id, deletedAt: null } });
   if (!b) throw Err.notFound("bundle not found");
@@ -406,7 +406,7 @@ export async function requestManual(user: AuthUser, bundleId: string, input: { s
 }
 
 export async function adminOrders(user: AuthUser, status?: string | null) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const rows = await prisma.bundleOrder.findMany({
     where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
@@ -426,7 +426,7 @@ export async function adminOrders(user: AuthUser, status?: string | null) {
 }
 
 export async function adminDecide(user: AuthUser, id: string, approve: boolean, text?: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "order not found");
   const o = await prisma.bundleOrder.findFirst({ where: { id } });
   if (!o) throw Err.notFound("order not found");

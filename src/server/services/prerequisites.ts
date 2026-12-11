@@ -6,7 +6,7 @@
  */
 import { prisma, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 
@@ -34,7 +34,7 @@ export async function missingFor(userId: string, courseId: string) {
 
 /** Throws 409 prerequisites_missing (with the course names) unless the student finished them. */
 export async function assertMet(user: AuthUser, courseId: string) {
-  if (user.role === "admin") return;
+  if (isContentAdmin(user)) return;
   const missing = await missingFor(user.user_id, courseId);
   if (missing.length) {
     const err = new ApiError(
@@ -52,7 +52,7 @@ export async function setFor(user: AuthUser, courseId: string, ids: unknown) {
   assertUuid(courseId, "course not found");
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null }, select: { id: true, instructorId: true } });
   if (!course) throw Err.notFound("course not found");
-  if (user.role !== "admin" && course.instructorId !== user.user_id) throw Err.forbidden();
+  if (!isContentAdmin(user) && course.instructorId !== user.user_id) throw Err.forbidden();
   if (!Array.isArray(ids)) throw Err.invalidInput("course_ids must be a list");
   const list = [...new Set(ids.map(String))].slice(0, 20);
   if (list.some((id) => !isUuid(id))) throw Err.invalidInput("unknown course");

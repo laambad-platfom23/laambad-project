@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, pricedJson, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
@@ -79,17 +79,17 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A2: learning paths (admin) ──
   if (v1 === "learning-paths" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     return json(await learningPaths.createPath(user, await readJson(req)), 201);
   }
   if (v1.match(/^learning-paths\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     return json(await learningPaths.updatePath(user, v1.split("/")[1], await readJson(req)));
   }
   if (v1.match(/^learning-paths\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     return json(await learningPaths.deletePath(v1.split("/")[1]));
   }
   if (v1.match(/^(books|bundles|learning-paths)\/[^/]+$/) && method === "GET") {

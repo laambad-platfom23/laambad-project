@@ -11,7 +11,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 
 type Active = { id: string; percentOff: number; discountType: string; discountAmount: Prisma.Decimal | null; appliesTo: string; courseIds: string[]; startsAt: Date; endsAt: Date };
@@ -183,7 +183,7 @@ function view(c: Row) {
 }
 
 const requireAdmin = (u: AuthUser) => {
-  if (u.role !== "admin") throw Err.forbidden();
+  if (!can(u, "discounts")) throw Err.forbidden(); // A82: admin, editor, staff
 };
 
 export async function list(user: AuthUser) {

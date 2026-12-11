@@ -9,7 +9,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { ser } from "@/server/serialize";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { plain } from "@/lib/plain-text";
 import { normalizeOptions } from "./quiz-taking";
@@ -52,7 +52,7 @@ function mapQuiz(q: {
 }
 
 function canManage(user: AuthUser, instructorId: string) {
-  return user.role === "admin" || instructorId === user.user_id;
+  return isContentAdmin(user) || instructorId === user.user_id;
 }
 
 export async function listByCourse(courseId: string) {
@@ -536,7 +536,7 @@ export async function deleteQuestion(user: AuthUser, questionId: string) {
  * Returned in the editor's shape without ids (they become new questions when the quiz is saved).
  */
 export async function questionBank(user: AuthUser, opts: { q?: string | null; type?: string | null; course?: string | null; page: number }) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
   const size = 20;
   const page = Math.max(1, opts.page || 1);
   const q = String(opts.q ?? "").trim().slice(0, 100);
@@ -544,7 +544,7 @@ export async function questionBank(user: AuthUser, opts: { q?: string | null; ty
     deletedAt: null,
     quiz: {
       deletedAt: null,
-      course: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }), ...(opts.course && /^[0-9a-f-]{36}$/i.test(opts.course) ? { id: opts.course } : {}) },
+      course: { deletedAt: null, ...(isContentAdmin(user) ? {} : { instructorId: user.user_id }), ...(opts.course && /^[0-9a-f-]{36}$/i.test(opts.course) ? { id: opts.course } : {}) },
     },
     ...(q ? { text: { contains: q, mode: "insensitive" as const } } : {}),
     ...(opts.type && (TYPES as readonly string[]).includes(opts.type) ? { type: opts.type } : { type: { in: [...TYPES] } }),

@@ -5,7 +5,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { requireAdminOr, type AuthUser } from "@/lib/auth/request";
 
 const requireAdmin = (u: AuthUser) => {
   if (u.role !== "admin") throw Err.forbidden();
@@ -183,7 +183,7 @@ export async function endSession(user: AuthUser, id: string) {
 
 /** GET admin/notification-center — e-mails sent, in-app notifications, WhatsApp contacts */
 export async function notificationCenter(user: AuthUser, q: URLSearchParams) {
-  requireAdmin(user);
+  requireAdminOr(user, "engage"); // A82: staff / editors send messages and see what went out
   const { page, take, skip } = pageOf(q.get("page"));
   const since30 = new Date(Date.now() - 30 * 86_400_000);
   const term = (q.get("q") ?? "").trim().slice(0, 100);

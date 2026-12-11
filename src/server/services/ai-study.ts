@@ -6,7 +6,7 @@
  */
 import { prisma } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { plain } from "@/lib/plain-text";
 import { aiJson, aiProvider, aiText, compatModels } from "@/server/ai/provider";
@@ -163,12 +163,12 @@ export async function quizQuestions(
   user: AuthUser,
   input: { course_id?: unknown; source?: unknown; lesson_id?: unknown; book_id?: unknown; page_from?: unknown; page_to?: unknown; text?: unknown; count?: unknown; types?: unknown }
 ) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
   const courseId = String(input.course_id ?? "");
   assertUuid(courseId, "course not found");
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null }, select: { title: true, instructorId: true } });
   if (!course) throw Err.notFound("course not found");
-  if (user.role !== "admin" && course.instructorId !== user.user_id) throw Err.forbidden();
+  if (!isContentAdmin(user) && course.instructorId !== user.user_id) throw Err.forbidden();
   limit(user.user_id, 60);
   const count = Math.min(15, Math.max(1, Math.round(Number(input.count) || 5)));
   const types = (Array.isArray(input.types) ? input.types.map(String) : []).filter((t): t is QuizType => (QUIZ_TYPES as readonly string[]).includes(t));

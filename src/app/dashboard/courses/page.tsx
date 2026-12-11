@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Loader2, Search, BookOpen } from "lucide-react";
 import { useStaffOnlyPage } from "@/hooks/use-staff-only";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { isAdminUser, userCan } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { coursesApi, type CourseStatusValue } from "@/services/api/courses";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,11 @@ const STATUS_DONE: Record<string, string> = {
 export default function CoursesPage() {
   const { ready } = useStaffOnlyPage();
   const user = useAuthStore((s) => s.user);
-  const isAdmin = isAdminUser(user);
+  // A82: admin / editor manage every course; staff see every course but only open / close it
+  const isAdmin = userCan(user, "courses.edit");
+  const statusAll = userCan(user, "courses.status");
+  const seesAll = userCan(user, "courses.all");
+  const canCreate = isAdmin || (user?.role ?? "").toLowerCase() === "instructor";
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -59,7 +63,7 @@ export default function CoursesPage() {
   }, [search]);
 
   // Admins manage every course; instructors only their own (as in Tutor LMS).
-  const mine = !isAdmin;
+  const mine = !seesAll;
   const { data, isLoading, isError, error, isFetching } = useQuery({
     queryKey: ["courses", "manage", { page, pageSize, q, status, mine }],
     queryFn: () => coursesApi.list(page, pageSize, mine, { q, status }).then((r) => r.data),
@@ -104,22 +108,24 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <PageTitle icon={BookOpen}>{isAdmin ? "Courses" : "My courses"}</PageTitle>
+          <PageTitle icon={BookOpen}>{seesAll ? "Courses" : "My courses"}</PageTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            {isAdmin
+            {seesAll && !isAdmin
+              ? "Every course on the platform. Open or close a course from the status pill."
+              : isAdmin
               ? "Every course on the platform. Change the status from the pill; open a course to edit it in the Course Builder."
               : "Your courses. Open one to edit it step by step in the Course Builder, then submit it for review."}
           </p>
         </div>
-        <CreateButton
+        {canCreate ? <CreateButton
           size="lg"
           className="shrink-0 gap-2 bg-brand font-semibold text-brand-foreground hover:bg-brand-hover"
           onClick={() => setWizardOpen(true)}
-        >New course</CreateButton>
+        >New course</CreateButton> : null}
       </div>
 
       {/* A45: lesson minutes of every course, read from VdoCipher */}
-      {isAdmin ? <LessonMinutesTool /> : null}
+      {isAdminUser(user) ? <LessonMinutesTool /> : null}
 
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex max-w-full gap-1 self-start overflow-x-auto rounded-xl border border-border bg-card p-1">
@@ -143,7 +149,7 @@ export default function CoursesPage() {
         <div className="relative w-full xl:max-w-sm">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder={isAdmin ? "Search by course or instructor…" : "Search your courses…"}
+            placeholder={seesAll ? "Search by course or instructor…" : "Search your courses…"}
             className="h-10 rounded-xl pl-10"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -178,6 +184,7 @@ export default function CoursesPage() {
         <CourseManageList
           courses={courses}
           isAdmin={isAdmin}
+          statusAll={statusAll}
           currentUserId={user?.id}
           busyId={statusMut.isPending ? statusMut.variables?.course.id : null}
           onStatus={(course, s) => {

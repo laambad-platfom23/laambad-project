@@ -17,7 +17,7 @@ import { financeApi, type Campaign, type PopupStyle, type PublicCampaign, type S
 import { CampaignPopupBody, CampaignSlide } from "@/components/landing/campaign-banners";
 import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { offBadge, offText } from "@/lib/campaign-label";
@@ -94,7 +94,7 @@ const fmt = (iso: string) =>
 /** A18: global discount campaigns — scheduled % off, plus the homepage slide and pop-up. */
 export default function CampaignsPage() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "discounts");
   const qc = useQueryClient();
   const [editing, setEditing] = useState<Partial<Campaign> | null>(null);
   const { data, isLoading } = useQuery({

@@ -15,7 +15,7 @@ export const usersApi = {
   get: (id: string) => apiClient.get<User>(`/api/users/${id}`),
 
   /** Admin: change a user's role (admin | instructor | student). */
-  updateRole: (id: string, role: "admin" | "instructor" | "student") =>
+  updateRole: (id: string, role: "admin" | "instructor" | "editor" | "staff" | "student") =>
     apiClient.patch<User>(`/api/users/${id}/role`, { role }),
 
   /** Admin: activate or deactivate a user (deactivated users cannot sign in). */

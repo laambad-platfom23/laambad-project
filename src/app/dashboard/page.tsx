@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
 import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
+import { isTeamRole, ROLE_LABELS } from "@/lib/roles";
 import { dashboardApi } from "@/services/api/dashboard";
 import Link from "next/link";
 import {
@@ -78,6 +79,9 @@ export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
   const staff = !!(user && isStaffUser(user));
   const admin = !!(user && isAdminUser(user));
+  // A82: editor / staff get the institute view without the money buttons
+  const team = !!user && isTeamRole(user.role);
+  const institute = admin || team;
   const first = user?.name?.trim().split(/\s+/)[0] ?? "";
 
   const { data, isLoading, isError, error } = useQuery({
@@ -183,7 +187,7 @@ export default function DashboardPage() {
       ? `${formatCount(data.counts.learners)} enrollments on ${formatCount(data.counts.programmes)} published course${data.counts.programmes === 1 ? "" : "s"}${data.counts.to_grade ? ` · ${formatCount(data.counts.to_grade)} submission${data.counts.to_grade === 1 ? "" : "s"} to grade` : ""}.`
       : `${formatCount(data.counts.students ?? 0)} students · ${formatCount(data.counts.learners)} studying a course now · ${formatCount(data.counts.programmes)} published courses.`;
 
-  const weeklyNames = !admin ? (["Assignment submissions", "Quiz attempts"] as const) : (["Assignment submissions", "Research reviews"] as const);
+  const weeklyNames = !institute ? (["Assignment submissions", "Quiz attempts"] as const) : (["Assignment submissions", "Research reviews"] as const);
   const weeklyTotals = activityChart.reduce(
     (s, d) => ({ a: s.a + (d.submissions ?? 0), b: s.b + ((instructorScope ? d.quiz_attempts : d.reviews) ?? 0) }),
     { a: 0, b: 0 },
@@ -192,11 +196,20 @@ export default function DashboardPage() {
   return (
     <DashStack>
       <DashBanner
-        eyebrow={admin ? "Admin console" : "Instructor studio"}
+        eyebrow={admin ? "Admin console" : team ? `${ROLE_LABELS[(user?.role ?? "").toLowerCase()] ?? "Team"} console` : "Instructor studio"}
         title={`Welcome back${first ? `, ${first}` : ""}!`}
         summary={summary}
         actions={
-          admin ? (
+          team ? (
+            <>
+              <DashButton href="/dashboard/courses">
+                <BookOpen className="h-4 w-4" /> Courses
+              </DashButton>
+              <DashButton href="/dashboard/campaigns" tone="glass">
+                Discounts
+              </DashButton>
+            </>
+          ) : admin ? (
             <>
               <DashButton href="/dashboard/reports">
                 <ChartNoAxesCombined className="h-4 w-4" /> Reports
@@ -333,13 +346,13 @@ export default function DashboardPage() {
             </div>
           </DashCard>
         ) : (
-          <WeeklyCard data={activityChart} names={weeklyNames} totals={weeklyTotals} loading={isLoading} instructor={!admin} />
+          <WeeklyCard data={activityChart} names={weeklyNames} totals={weeklyTotals} loading={isLoading} instructor={!institute} />
         )}
       </div>
 
       {/* courses + live sessions */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-6">
-        {!admin ? (
+        {!institute ? (
           <DashCard title="My top courses" icon={BookOpen} action={<CardLink href="/dashboard/reports?tab=courses">Course analytics</CardLink>}>
             {data?.top_courses?.length ? (
               <div className="-mx-1 overflow-x-auto">

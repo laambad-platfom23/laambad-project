@@ -4,7 +4,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { toSlug } from "@/server/serialize";
 import { mapCourseList } from "./courses";
@@ -58,7 +58,7 @@ export async function publicBySlug(slug: string) {
 
 /** staff: every provider (for the course settings select and the admin page) */
 export async function staffList(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
   const rows = await prisma.trainingProvider.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
   const n = await counts(rows.map((r) => r.id));
   return { data: rows.map((r) => view(r, n.get(r.id) ?? 0)) };
@@ -97,7 +97,7 @@ async function freeSlug(name: string, exceptId?: string) {
 }
 
 export async function create(user: AuthUser, input: Record<string, unknown>) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   const d = clean(input, false);
   const t = now();
   const row = await prisma.trainingProvider.create({
@@ -107,7 +107,7 @@ export async function create(user: AuthUser, input: Record<string, unknown>) {
 }
 
 export async function update(user: AuthUser, id: string, input: Record<string, unknown>) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "training provider not found");
   const cur = await prisma.trainingProvider.findFirst({ where: { id, deletedAt: null } });
   if (!cur) throw Err.notFound("training provider not found");
@@ -120,7 +120,7 @@ export async function update(user: AuthUser, id: string, input: Record<string, u
 }
 
 export async function remove(user: AuthUser, id: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "catalog")) throw Err.forbidden();
   assertUuid(id, "training provider not found");
   const t = now();
   await prisma.trainingProvider.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: t, updatedAt: t } });

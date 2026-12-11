@@ -17,7 +17,7 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 import { couponsApi, type Coupon, type CouponInput, type CouponScope } from "@/services/api/orders";
 import { coursesApi } from "@/services/api/courses";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
@@ -82,7 +82,7 @@ export default function CouponsPage() {
     queryKey: ["admin-coupons", q, status, page],
     queryFn: () => couponsApi.list({ q, status, page }).then((r) => r.data),
     placeholderData: keepPreviousData,
-    enabled: !!user && isAdminUser(user),
+    enabled: !!user && userCan(user, "discounts"),
   });
   const remove = useMutation({
     mutationFn: (c: Coupon) => couponsApi.remove(c.id),
@@ -93,7 +93,7 @@ export default function CouponsPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not delete the coupon")),
   });
 
-  if (user && !isAdminUser(user)) return <p className="p-6 text-muted-foreground">Only administrators can manage coupons.</p>;
+  if (user && !userCan(user, "discounts")) return <p className="p-6 text-muted-foreground">Only administrators can manage coupons.</p>;
   const data = list.data;
 
   return (

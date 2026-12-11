@@ -68,7 +68,8 @@ import apiClient from "@/services/api/client";
 import { Logo } from "@/components/ui/logo";
 import { useAuthStore } from "@/store/auth-store";
 import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
-import { isAdminUser, isStaffUser, type AuthLikeUser } from "@/lib/auth-routing";
+import { isAdminUser, isInstructorUser, isStaffUser, isTeamUser, userCan, type AuthLikeUser } from "@/lib/auth-routing";
+import { ROLE_LABELS, type Cap } from "@/lib/roles";
 
 type IconT = React.ComponentType<{ className?: string; strokeWidth?: number }>;
 
@@ -100,7 +101,14 @@ type NavItem = {
 type NavGroup = { id: string; label: string; icon: IconT; items: NavItem[]; flat?: boolean };
 
 const admin = (u: AuthLikeUser) => isAdminUser(u);
-const notAdmin = (u: AuthLikeUser) => !isAdminUser(u);
+/** A82: instructor-only rows (their own students, e-books, earnings) — not admin, not editor / staff */
+const notAdmin = (u: AuthLikeUser) => isInstructorUser(u);
+/** A82: admin, or a team role (editor / staff) with this capability */
+const cap = (c: Cap) => (u: AuthLikeUser) => userCan(u, c);
+/** instructors, or a team role with this capability (admin included) */
+const teachOr = (c: Cap) => (u: AuthLikeUser) => isInstructorUser(u) || userCan(u, c);
+/** admin / instructor / editor (not staff, who only opens and closes courses) */
+const teaching = (u: AuthLikeUser) => isAdminUser(u) || isInstructorUser(u) || userCan(u, "courses.edit");
 
 /** A68: streak history and the leaderboard are one menu row with two tabs (students and staff). */
 const STREAK_TABS: NavTab[] = [
@@ -217,19 +225,19 @@ const staffNavGroups: NavGroup[] = [
     icon: BookOpen,
     items: [
       { label: "Courses", href: "/dashboard/courses", icon: BookOpen },
-      { label: "Course reviews", href: "/dashboard/course-reviews", icon: ClipboardCheck, visible: admin, badge: "pendingReviews" },
-      { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video },
-      { label: "Course categories", href: "/dashboard/course-categories", icon: Tags, visible: admin },
-      { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: admin },
-      { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: admin, badge: "pendingBooks" },
+      { label: "Course reviews", href: "/dashboard/course-reviews", icon: ClipboardCheck, visible: cap("courses.status"), badge: "pendingReviews" },
+      { label: "Live sessions", href: "/dashboard/live-sessions", icon: Video, visible: teachOr("live") },
+      { label: "Course categories", href: "/dashboard/course-categories", icon: Tags, visible: cap("catalog") },
+      { label: "Learning paths", href: "/dashboard/learning-paths", icon: Route, visible: cap("catalog") },
+      { label: "E-Books", href: "/dashboard/books/manage", icon: BookMarked, visible: cap("catalog"), badge: "pendingBooks" },
       // Phase 2: instructors add books like courses (an admin reviews them)
       { label: "My e-books", href: "/dashboard/books/manage", icon: BookMarked, visible: notAdmin },
       // A20: practice exams (instructors build them, an admin reviews and publishes)
-      { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, badge: "pendingExamPreps" },
-      { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: admin },
+      { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, visible: teachOr("catalog"), badge: "pendingExamPreps" },
+      { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: cap("catalog") },
       // A80: programs shared by link only, each with a hidden class
-      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: admin },
-      { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: admin },
+      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: cap("catalog") },
+      { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: cap("catalog") },
     ],
   },
   {
@@ -245,7 +253,7 @@ const staffNavGroups: NavGroup[] = [
       { label: "Badges & gifts", href: "/dashboard/badges", icon: Award, visible: admin },
       { label: "Users", href: "/dashboard/users", icon: Users, visible: admin },
       { label: "Instructor applications", href: "/dashboard/instructor-applications", icon: GraduationCap, visible: admin, badge: "pendingApplications" },
-      { label: "Training providers", href: "/dashboard/providers", icon: Building2, visible: admin },
+      { label: "Training providers", href: "/dashboard/providers", icon: Building2, visible: cap("catalog") },
     ],
   },
   {
@@ -257,6 +265,7 @@ const staffNavGroups: NavGroup[] = [
         label: "Assignments & quizzes",
         href: "/dashboard/assignments",
         icon: ClipboardList,
+        visible: teaching,
         tabs: [
           { label: "Assignments", href: "/dashboard/assignments", icon: ClipboardList },
           { label: "Quiz attempts", href: "/dashboard/quiz-attempts", icon: BrainCircuit },
@@ -273,6 +282,7 @@ const staffNavGroups: NavGroup[] = [
         label: "Q&A & reviews",
         href: "/dashboard/questions",
         icon: MessageCircleQuestion,
+        visible: (u) => isAdminUser(u) || isInstructorUser(u),
         badge: "openQuestions",
         tabs: [
           { label: "Q&A", href: "/dashboard/questions", icon: MessageCircleQuestion },
@@ -280,7 +290,9 @@ const staffNavGroups: NavGroup[] = [
           { label: "Group discussions", href: "/dashboard/discussions", icon: MessagesSquare },
         ],
       },
-      { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: notAdmin },
+      { label: "Announcements", href: "/dashboard/announcements", icon: Megaphone, visible: (u) => !isAdminUser(u) && (isInstructorUser(u) || userCan(u, "engage")) },
+      // A82: editor / staff send messages from the notification center (its rules stay with the admin)
+      { label: "Notification center", href: "/dashboard/notification-center", icon: Inbox, visible: (u) => !isAdminUser(u) && userCan(u, "engage") },
       { label: "WhatsApp", href: "/dashboard/whatsapp", icon: MessageCircle, visible: admin },
       // A21: system management (A68: one row, two tabs)
       {
@@ -302,9 +314,9 @@ const staffNavGroups: NavGroup[] = [
     items: [
       { label: "Orders & payments", href: "/dashboard/orders", icon: ShoppingBag, visible: admin, badge: "pendingOrders" },
       { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: admin },
-      { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: admin },
-      // A18: discounts, commission and payouts
-      { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: admin },
+      { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: cap("discounts") },
+      // A18: discounts, commission and payouts (A82: editor / staff make discounts too)
+      { label: "Campaigns", href: "/dashboard/campaigns", icon: BadgePercent, visible: cap("discounts") },
       { label: "Earnings & commission", href: "/dashboard/earnings", icon: TrendingUp, visible: admin },
       { label: "Withdrawals", href: "/dashboard/withdrawals", icon: Banknote, visible: admin, badge: "pendingWithdrawals" },
       // A25: an instructor's own course analytics (the Courses + Learning reports on their courses) — A79: one row, two tabs
@@ -326,8 +338,8 @@ const staffNavGroups: NavGroup[] = [
     label: "System",
     icon: Settings,
     items: [
-      { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon, visible: admin },
-      { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: admin },
+      { label: "Site CMS", href: "/dashboard/site", icon: ImageIcon, visible: cap("site") },
+      { label: "FAQ", href: "/dashboard/faqs", icon: HelpCircle, visible: cap("site") },
       {
         label: "Security & backups",
         href: "/dashboard/security",
@@ -497,14 +509,14 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const { data: pendingReviews } = useQuery({
     queryKey: ["course-reviews-count"],
     queryFn: () => reviewApi.count().then((r) => r.data.total),
-    enabled: showOrders,
+    enabled: userCan(user, "courses.status"),
     refetchInterval: 120_000,
   });
   // A14: books instructors sent for review
   const { data: pendingBooks } = useQuery({
     queryKey: ["admin-pending-books"],
     queryFn: () => booksApi.pendingCount().then((r) => r.data.total),
-    enabled: showOrders,
+    enabled: userCan(user, "catalog"),
     refetchInterval: 120_000,
   });
   // A19: "Become an instructor" applications waiting for an admin
@@ -539,7 +551,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   const { data: pendingExamPreps } = useQuery({
     queryKey: ["admin-pending-exam-preps"],
     queryFn: () => apiClient.get<{ total: number }>("/api/v1/staff/exam-preps/pending-count").then((r) => r.data.total),
-    enabled: showOrders,
+    enabled: userCan(user, "catalog"),
     refetchInterval: 300_000,
   });
   // A25: lesson questions waiting for an answer (instructor: own courses; admin: all)
@@ -760,7 +772,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
           <div className="px-5 pb-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-lb-tint px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-lb-accent">
               <span className="h-1.5 w-1.5 rounded-full bg-lb-orange" aria-hidden />
-              {isAdminUser(user) ? "Admin console" : "Instructor studio"}
+              {isAdminUser(user) ? "Admin console" : isTeamUser(user) ? `${ROLE_LABELS[(user?.role ?? "").toLowerCase()] ?? "Team"} console` : "Instructor studio"}
             </span>
           </div>
         ) : null}

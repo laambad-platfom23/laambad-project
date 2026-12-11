@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { coursesApi } from "@/services/api/courses";
 import { bundleApi, money, type Bundle } from "@/services/api/course-features";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -29,7 +29,7 @@ import { AssetUploadButton } from "@/components/dashboard/asset-upload-button";
  */
 export default function BundlesPage() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "catalog");
   const qc = useQueryClient();
   const [tab, setTab] = useState<"store" | "orders">("store");
   const [editing, setEditing] = useState<Bundle | "new" | null>(null);

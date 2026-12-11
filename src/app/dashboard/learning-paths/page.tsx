@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { coursesApi } from "@/services/api/courses";
 import { learningPathsApi, type LearningPath, type LearningPathInput } from "@/services/api/student-features";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -26,7 +26,7 @@ import { CreateButton, PageTitle } from "@/components/dashboard/page-header";
 /** A2: learning paths — students follow them; admins create / order / publish them. */
 export default function LearningPathsPage() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "catalog");
   const qc = useQueryClient();
   const [editing, setEditing] = useState<LearningPath | "new" | null>(null);
 

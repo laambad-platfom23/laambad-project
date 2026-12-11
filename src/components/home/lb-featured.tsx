@@ -76,7 +76,7 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
       <div className="relative aspect-[304/184] overflow-hidden rounded-[14px] bg-lb-muted">
         <Cover course={course} />
         <div className="absolute inset-0 bg-lb-navy/0 transition-colors group-hover:bg-lb-navy/[0.12]" aria-hidden />
-        {/* A81: trending + category on the left, the % off in the top-right corner */}
+        {/* trending + category (A82: the % off sits on the price line) */}
         <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
           <span className="flex min-w-0 flex-wrap items-start gap-1.5">
             {trending ? (
@@ -91,7 +91,6 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
               </span>
             ) : null}
           </span>
-          <DiscountBadge course={course} className="shrink-0" />
         </div>
       </div>
 
@@ -130,9 +129,11 @@ function CourseCard({ course, trending }: { course: Course; trending: boolean })
         <div className="mt-auto h-px bg-lb-muted" aria-hidden />
 
         <div className="flex items-center justify-between gap-3">
-          <span className="flex min-w-0 items-baseline gap-2">
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
             <b className="text-[22px] font-bold leading-none text-lb-ink tabular-nums">{!p ? "—" : free ? "Free" : money(effective, cur)}</b>
             {discounted ? <s className="text-sm font-medium text-lb-soft tabular-nums">{money(p!.price, cur)}</s> : null}
+            {/* A82: the % off next to the price, in the badge colour */}
+            <DiscountBadge course={course} className="self-center px-2 py-1 text-[11px] shadow-none ring-0" />
           </span>
           <span className="relative z-[1] inline-flex shrink-0 items-center gap-2 rounded-[10px] bg-lb-inverse py-2.5 pl-4 pr-3.5 text-sm font-semibold text-white transition-colors duration-300 group-hover:bg-lb-orange group-hover:text-lb-navy">
             Enroll now

@@ -43,3 +43,34 @@ export function clientMeta(req: NextRequest) {
   const userAgent = req.headers.get("user-agent") || "";
   return { ip, userAgent };
 }
+
+// ── A82: team roles (editor / staff) — see lib/roles.ts ──
+import { roleCan, type Cap } from "@/lib/roles";
+
+export function can(user: AuthUser | null | undefined, cap: Cap): boolean {
+  return !!user && roleCan(user.role, cap);
+}
+
+export function requireCap(user: AuthUser, cap: Cap) {
+  if (!roleCan(user.role, cap)) throw Err.forbidden();
+}
+
+/** A82: admin or an editor — manages every course and its content (lessons, quizzes, files, live classes) */
+export function isContentAdmin(user: AuthUser | null | undefined): boolean {
+  return !!user && (user.role === "admin" || roleCan(user.role, "courses.edit"));
+}
+
+/** A82: admin, or a team role with this capability */
+export function requireAdminOr(user: AuthUser, cap: Cap) {
+  if (user.role !== "admin" && !roleCan(user.role, cap)) throw Err.forbidden();
+}
+
+/** A82: admin, an instructor, or a team role with this capability */
+export function requireTeacherOr(user: AuthUser, cap: Cap) {
+  if (user.role !== "admin" && user.role !== "instructor" && !roleCan(user.role, cap)) throw Err.forbidden();
+}
+
+/** A82: admin, or a team role with one of these capabilities */
+export function requireAnyCap(user: AuthUser, ...caps: Cap[]) {
+  if (user.role !== "admin" && !caps.some((c) => roleCan(user.role, c))) throw Err.forbidden();
+}

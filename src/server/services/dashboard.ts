@@ -1,3 +1,4 @@
+import { isTeamRole } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 import { instructorStats } from "@/server/services/instructor";
 import { courseCoverUrl } from "@/server/services/courses";
@@ -130,6 +131,7 @@ export async function instituteStats(user: AuthUser) {
   const allowed =
     user.role === "admin" ||
     user.role === "instructor" ||
+    isTeamRole(user.role) || // A82: editor / staff see the institute numbers (no money in them)
     user.perms.includes("users.write");
   if (!allowed) throw Err.forbidden();
   // Phase 2: an instructor sees only their own courses and students, never the institute's numbers

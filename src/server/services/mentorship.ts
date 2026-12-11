@@ -9,7 +9,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { isUuid } from "@/lib/uuid";
 import { toSlug } from "@/server/serialize";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -35,7 +35,7 @@ export type ProgramInput = {
 };
 
 const admin = (u: AuthUser) => {
-  if (u.role !== "admin") throw Err.forbidden();
+  if (!can(u, "catalog")) throw Err.forbidden();
 };
 
 function text(v: unknown, max: number, what: string): string | null {

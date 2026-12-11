@@ -4,7 +4,7 @@
  */
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, pricedJson, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr, requireTeacherOr, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
@@ -113,48 +113,48 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // A14: instructors add and edit their own books (the service checks who owns the book); admins review them
   if (v1 === "admin/books" && method === "GET") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.staffBooks(user));
   }
   if (v1 === "admin/books/pending-count" && method === "GET") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     return json(await books.pendingBookCount());
   }
   if (v1 === "admin/books" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.createBook(user, await readJson(req)), 201);
   }
   if (v1.match(/^admin\/books\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.updateBook(user, v1.split("/")[2], await readJson(req)));
   }
   if (v1.match(/^admin\/books\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.deleteBook(user, v1.split("/")[2]));
   }
   if (v1.match(/^admin\/books\/[^/]+\/submit$/) && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.submitBook(user, v1.split("/")[2]));
   }
   if (v1.match(/^admin\/books\/[^/]+\/review$/) && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     const body = await readJson<{ approve?: boolean; note?: string }>(req);
     return json(await books.reviewBook(user, v1.split("/")[2], body ?? {}));
   }
   if (v1.match(/^admin\/books\/[^/]+\/upload-ticket$/) && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     return json(await books.uploadTicket(user, v1.split("/")[2]));
   }
   if (v1.match(/^admin\/books\/[^/]+\/file$/) && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     const id = v1.split("/")[2];
     if ((req.headers.get("content-type") || "").includes("multipart/form-data")) {
       const form = await req.formData();

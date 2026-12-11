@@ -4,7 +4,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { courseCoverUrl } from "./courses";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { hasCourseAccess } from "@/server/enrollment-status";
@@ -154,7 +154,7 @@ function pathView(
 
 /** Published paths (students); every path (admin). */
 export async function listPaths(user: AuthUser | null) {
-  const admin = user?.role === "admin";
+  const admin = can(user, "catalog");
   const rows = await prisma.learningPath.findMany({
     where: { deletedAt: null, ...(admin ? {} : { status: "published" }) },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
@@ -195,7 +195,7 @@ function withProgress(
 
 export async function getPath(user: AuthUser | null, slugOrId: string) {
   const p = await loadPath(isUuid(slugOrId) ? { id: slugOrId } : { slug: slugOrId });
-  const admin = user?.role === "admin";
+  const admin = can(user, "catalog");
   if (!p || (!admin && p.status !== "published")) throw Err.notFound("learning path not found");
   const covers = await coverMap(p.courses.map((c) => c.courseId));
   const v = pathView(p, { admin, covers });

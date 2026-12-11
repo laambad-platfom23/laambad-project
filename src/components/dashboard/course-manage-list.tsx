@@ -39,7 +39,8 @@ const STATUS_META: Record<string, { label: string; cls: string; dot: string }> =
 const statusKey = (s?: string) => (s === "pending_review" ? "pending" : s && STATUS_META[s] ? s : "draft");
 
 /** Desktop columns: course | category | price | author | date | actions */
-const COLS = "xl:grid-cols-[minmax(300px,1fr)_120px_64px_minmax(140px,170px)_96px_auto]";
+// A82: narrower minimums so the actions column fits a 1366 px screen with the menu open (it was cut off)
+const COLS = "xl:grid-cols-[minmax(220px,1fr)_110px_64px_minmax(120px,160px)_88px_auto] xl:gap-x-4";
 
 function priceText(c: Course): string {
   const p = c.active_pricing;
@@ -98,9 +99,12 @@ export function CourseManageList({
   onStatus,
   onPricing,
   onDelete,
+  statusAll = false,
 }: {
   courses: Course[];
   isAdmin: boolean;
+  /** A82: may open / close every course (admin, editor, staff) — staff get only the status pill */
+  statusAll?: boolean;
   currentUserId?: string;
   busyId?: string | null;
   onStatus: (course: Course, status: CourseStatusValue) => void;
@@ -129,7 +133,8 @@ export function CourseManageList({
           const sk = statusKey(c.status);
           const meta = STATUS_META[sk];
           const canEdit = isAdmin || c.instructor_id === currentUserId;
-          const options: CourseStatusValue[] = isAdmin
+          const canStatus = canEdit || statusAll;
+          const options: CourseStatusValue[] = isAdmin || statusAll
             ? ["published", "pending", "draft", "private", "suspended"]
             : ["pending", "draft", "suspended"];
           const date = c.updated_at || c.created_at;
@@ -184,7 +189,7 @@ export function CourseManageList({
 
               {/* status + view + more */}
               <div className="ml-auto flex items-center gap-2 xl:ml-0 xl:justify-end">
-                {canEdit ? (
+                {canStatus ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
@@ -216,7 +221,7 @@ export function CourseManageList({
                           className={cn(o === "suspended" && "text-destructive focus:text-destructive")}
                         >
                           <span className={cn("mr-2 h-2 w-2 rounded-full", STATUS_META[o].dot)} />
-                          {o === "pending" && !isAdmin ? "Submit for review" : o === "published" ? "Published" : STATUS_META[o].label}
+                          {o === "pending" && !(isAdmin || statusAll) ? "Submit for review" : o === "published" ? "Published" : STATUS_META[o].label}
                         </DropdownMenuItem>
                       ))}
                     </DropdownMenuContent>

@@ -7,7 +7,7 @@
  */
 import { prisma } from "@/lib/db";
 import { ApiError } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { isVdoCipherConfigured } from "@/server/vdocipher";
 import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
@@ -16,7 +16,7 @@ export type LessonAccess = { staff: boolean; access: boolean; sequential: boolea
 
 /** Which lessons this user may open in a course. */
 export async function lessonAccess(user: AuthUser, course: { id: string; instructorId: string; sequentialLessons: boolean }): Promise<LessonAccess> {
-  const staff = user.role === "admin" || course.instructorId === user.user_id;
+  const staff = isContentAdmin(user) || course.instructorId === user.user_id;
   if (staff) return { staff, access: true, sequential: course.sequentialLessons, locked: new Set() };
   const e = await findBestEnrollment(user.user_id, course.id);
   const access = !!e && hasCourseAccess(e);

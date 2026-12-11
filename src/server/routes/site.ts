@@ -5,7 +5,7 @@
 import { Err } from "@/lib/api/errors";
 import { NextResponse } from "next/server";
 import { json, publicJson, pricedJson, wrapped } from "@/lib/api/response";
-import { requireAuth, requireRole, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr, requireAnyCap, optionalAuth, can } from "@/lib/auth/request";
 import * as siteSettings from "@/server/services/site-settings";
 import * as traffic from "@/server/services/traffic";
 import * as faqs from "@/server/services/faqs";
@@ -74,13 +74,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "admin/site-settings" && method === "GET") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "site"); // A82: admin, editor
     const data = await siteSettings.getMap();
     return json({ data, keys: Object.keys(data) });
   }
   if (v1 === "admin/site-settings" && method === "PUT") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "site");
     const body = await readJson<{ settings?: Record<string, string> }>(req);
     const settings =
       body.settings && typeof body.settings === "object"
@@ -91,10 +91,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "admin/site-images/upload" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAnyCap(user, "site", "discounts");
     const form = await req.formData();
     const file = form.get("file");
     const key = String(form.get("key") || form.get("setting_key") || "");
+    // A82: website pictures = Site CMS (admin, editor); a campaign picture = whoever makes discounts (also staff)
+    if (!(can(user, "site") || (key === "campaign_image" && can(user, "discounts")))) throw Err.forbidden();
     if (!(file instanceof File) || !key) throw Err.invalidInput("file and key required");
     const buf = Buffer.from(await file.arrayBuffer());
     const url = await siteSettings.uploadSiteImage(

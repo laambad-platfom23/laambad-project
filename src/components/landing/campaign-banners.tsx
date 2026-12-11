@@ -159,7 +159,7 @@ export function CampaignSlide({ c, count = 1, index = 0, go }: { c: PublicCampai
           <span className="rounded-full bg-black/15 px-2.5 py-0.5">
             <Countdown iso={c.ends_at} tone="dark" compact />
           </span>
-          <Link href={c.cta_link} className="inline-flex items-center gap-1 rounded-full bg-brand-navy px-3.5 py-1 text-xs font-bold transition hover:bg-[#13325c]" {...ext}>
+          <Link href={c.cta_link} className="inline-flex items-center gap-1 rounded-full bg-brand-navy px-3.5 py-1 text-xs font-bold text-white transition hover:bg-[#13325c] hover:text-white" {...ext}>
             {c.cta_label} <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           {nav ? <span className="ml-1">{dots(true)}</span> : null}

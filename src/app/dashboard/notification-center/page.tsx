@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PaginationBar } from "@/components/ui/pagination-bar";
 import { fmtWhen, systemApi } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { PageTitle } from "@/components/dashboard/page-header";
 
 /** A21 (admin): one place for every message the platform sends — e-mail, in-app (bell) and WhatsApp. */
@@ -24,9 +24,9 @@ export default function NotificationCenterPage() {
     queryKey: ["notification-center", page, q, failed],
     queryFn: () => systemApi.notificationCenter({ page, q, failed: failed ? 1 : undefined }).then((x) => x.data),
     placeholderData: keepPreviousData,
-    enabled: isAdminUser(user),
+    enabled: userCan(user, "engage"),
   });
-  if (!isAdminUser(user)) return <p className="text-sm text-muted-foreground">Admins only.</p>;
+  if (!userCan(user, "engage")) return <p className="text-sm text-muted-foreground">Admins only.</p>;
   const d = r.data;
   return (
     <div className="space-y-5">

@@ -10,7 +10,8 @@
  */
 import { prisma } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, isContentAdmin, type AuthUser } from "@/lib/auth/request";
+import type { Cap } from "@/lib/roles";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { assertUuid, isUuid } from "@/lib/uuid";
 
@@ -25,14 +26,15 @@ export type CourseCtx = {
 };
 
 /** The course + the caller's role in it. `member`: staff or a student with access; `staff`: staff only. */
-export async function courseContext(user: AuthUser, courseId: string, need: "member" | "staff"): Promise<CourseCtx> {
+export async function courseContext(user: AuthUser, courseId: string, need: "member" | "staff", cap?: Cap): Promise<CourseCtx> {
   assertUuid(courseId, "course not found");
   const c = await prisma.course.findFirst({
     where: { id: courseId, deletedAt: null },
     select: { id: true, slug: true, title: true, instructorId: true, sequentialLessons: true },
   });
   if (!c) throw Err.notFound("course not found");
-  const staff = user.role === "admin" || c.instructorId === user.user_id;
+  // A82: a team role with `cap` (e.g. staff + "engage" for announcements) counts as the course's staff here
+  const staff = isContentAdmin(user) || c.instructorId === user.user_id || (!!cap && can(user, cap));
   if (!staff) {
     if (need === "staff") throw Err.forbidden();
     const e = await findBestEnrollment(user.user_id, c.id);

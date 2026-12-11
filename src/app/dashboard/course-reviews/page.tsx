@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { reviewApi, money, type ReviewItem } from "@/services/api/course-features";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -28,7 +28,7 @@ export default function CourseReviewsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["course-reviews"],
     queryFn: () => reviewApi.queue().then((r) => r.data),
-    enabled: isAdminUser(user),
+    enabled: userCan(user, "courses.status"),
   });
   const decide = useMutation({
     mutationFn: () => (deciding!.approve ? reviewApi.approve(deciding!.item.id, note || undefined) : reviewApi.reject(deciding!.item.id, note)),
@@ -43,7 +43,7 @@ export default function CourseReviewsPage() {
   });
 
   const paged = usePaged(data);
-  if (!isAdminUser(user)) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
+  if (!userCan(user, "courses.status")) return <p className="py-16 text-center text-muted-foreground">Admins only.</p>;
 
   return (
     <div className="space-y-6">

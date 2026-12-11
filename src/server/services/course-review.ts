@@ -5,7 +5,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { channelOn } from "@/server/notification-rules";
@@ -44,7 +44,7 @@ export async function onSubmitted(courseId: string) {
 
 /** Admin queue: courses waiting for review, oldest first. */
 export async function queue(user: AuthUser) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "courses.status")) throw Err.forbidden();
   const rows = await prisma.course.findMany({
     where: { deletedAt: null, status: { in: REVIEW_STATUSES } },
     orderBy: [{ submittedAt: "asc" }, { updatedAt: "asc" }],
@@ -81,7 +81,7 @@ export async function pendingCount() {
 }
 
 async function decide(user: AuthUser, courseId: string, approve: boolean, note?: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "courses.status")) throw Err.forbidden();
   assertUuid(courseId, "course not found");
   const course = await prisma.course.findFirst({
     where: { id: courseId, deletedAt: null },

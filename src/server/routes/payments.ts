@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, paginated, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as courses from "@/server/services/courses";
 import * as payments from "@/server/services/payments";
@@ -82,23 +82,23 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A11: coupons (courses and books) ──
   if (v1 === "admin/coupons" && method === "GET") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "discounts");
     const { page } = pageParams(url);
     return json(await coupons.adminList({ q: url.searchParams.get("q"), status: url.searchParams.get("status"), page: Math.max(1, page), pageSize: 12 }));
   }
   if (v1 === "admin/coupons" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "discounts");
     return json(await coupons.adminCreate(await readJson(req)), 201);
   }
   if (v1.match(/^admin\/coupons\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "discounts");
     return json(await coupons.adminUpdate(v1.split("/")[2], await readJson(req)));
   }
   if (v1.match(/^admin\/coupons\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "discounts");
     return json(await coupons.adminDelete(v1.split("/")[2]));
   }
   if (v1.match(/^courses\/[^/]+\/coupon-preview$/) && method === "POST") {

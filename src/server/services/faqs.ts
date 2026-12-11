@@ -1,7 +1,7 @@
 /** A21 — FAQ: an admin writes questions and answers (by category); everyone reads them on /faq. */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 
 type Row = Awaited<ReturnType<typeof prisma.faq.findMany>>[number];
@@ -22,7 +22,7 @@ export async function publicList() {
 }
 
 const requireAdmin = (u: AuthUser) => {
-  if (u.role !== "admin") throw Err.forbidden();
+  if (!can(u, "site")) throw Err.forbidden(); // A82: admin, editor
 };
 
 /** GET admin/faqs */

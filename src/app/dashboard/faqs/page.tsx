@@ -15,7 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { systemApi, type Faq } from "@/services/api/system";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { getApiErrorMessage } from "@/lib/utils";
 import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 
@@ -23,7 +23,7 @@ import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
 export default function AdminFaqsPage() {
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["admin-faqs"], queryFn: () => systemApi.faqs().then((r) => r.data.data), enabled: isAdminUser(user) });
+  const q = useQuery({ queryKey: ["admin-faqs"], queryFn: () => systemApi.faqs().then((r) => r.data.data), enabled: userCan(user, "site") });
   const [edit, setEdit] = useState<Partial<Faq> | null>(null);
   const save = useMutation({
     mutationFn: () => (edit?.id ? systemApi.updateFaq(edit.id, edit) : systemApi.createFaq(edit ?? {})),
@@ -38,7 +38,7 @@ export default function AdminFaqsPage() {
     mutationFn: (id: string) => systemApi.deleteFaq(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin-faqs"] }),
   });
-  if (!isAdminUser(user)) return <p className="text-sm text-muted-foreground">Admins only.</p>;
+  if (!userCan(user, "site")) return <p className="text-sm text-muted-foreground">Admins only.</p>;
   const groups = new Map<string, Faq[]>();
   for (const f of q.data ?? []) groups.set(f.category, [...(groups.get(f.category) ?? []), f]);
   const cats = [...groups.keys()];

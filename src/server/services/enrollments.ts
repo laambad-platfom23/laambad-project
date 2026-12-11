@@ -6,7 +6,7 @@ import { vdoVideoIdFromEmbed } from "@/lib/vdocipher-embed";
 import { isUuid } from "@/lib/uuid";
 import { ser } from "@/server/serialize";
 import { mapCourseList } from "./courses";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import * as coupons from "./coupons";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { fromMinor, toMinor } from "@/server/money";
@@ -196,7 +196,7 @@ export async function updateLessonProgress(
 
   const enrollment = await findBestEnrollment(user.user_id, lesson.section.courseId);
   if (!enrollment || !ACCESS_STATUSES.includes(enrollment.status.toLowerCase())) throw Err.forbidden();
-  if (!hasCourseAccess(enrollment) && user.role !== "admin" && user.role !== "instructor") {
+  if (!hasCourseAccess(enrollment) && !isContentAdmin(user) && user.role !== "instructor") {
     throw Err.forbidden();
   }
 

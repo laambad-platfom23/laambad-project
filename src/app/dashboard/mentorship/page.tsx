@@ -32,7 +32,7 @@ import { CourseCoverField } from "@/components/dashboard/course-cover-field";
 import { CreateButton, PageHeader } from "@/components/dashboard/page-header";
 import { Face } from "@/components/home/lb-ui";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { usersApi } from "@/services/api/users";
 import {
@@ -344,7 +344,7 @@ function Registrations({ program, onClose }: { program: MentorshipProgram | null
 export default function AdminMentorshipPage() {
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: isAdminUser(user) });
+  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: userCan(user, "catalog") });
   const [form, setForm] = useState<{ open: boolean; program: MentorshipProgram | null }>({ open: false, program: null });
   const [regs, setRegs] = useState<MentorshipProgram | null>(null);
   const del = useMutation({
@@ -356,7 +356,7 @@ export default function AdminMentorshipPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not remove")),
   });
 
-  if (!isAdminUser(user)) return <p className="text-sm text-muted-foreground">Admins only.</p>;
+  if (!userCan(user, "catalog")) return <p className="text-sm text-muted-foreground">Admins only.</p>;
 
   return (
     <div className="space-y-5">

@@ -9,7 +9,7 @@ import type { CoursePricing, Prisma } from "@prisma/client";
 import { fromMinor, toMinor, toMinorOrNull } from "@/server/money";
 import { Err } from "@/lib/api/errors";
 import { ser, toSlug } from "@/server/serialize";
-import type { AuthUser } from "@/lib/auth/request";
+import { can, type AuthUser } from "@/lib/auth/request";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import legacyThumbnails from "@/server/data/legacy-course-thumbnails.json";
 import { storedPrice, withLegacyPrice } from "@/server/legacy-prices";
@@ -661,8 +661,12 @@ export async function getBySlugAuth(slug: string, viewer?: AuthUser) {
 }
 
 function canManage(user: AuthUser, instructorId: string) {
-  return user.role === "admin" || user.user_id === instructorId;
+  // A82: an editor manages every course like an admin
+  return user.role === "admin" || can(user, "courses.edit") || user.user_id === instructorId;
 }
+
+/** A82: open / close (publish / unpublish) any course — admin, editor, staff */
+const canSetStatus = (user: AuthUser, instructorId: string) => canManage(user, instructorId) || can(user, "courses.status");
 
 const COURSE_LEVELS = ["all_levels", "beginner", "intermediate", "expert"];
 
@@ -678,7 +682,7 @@ export async function create(
     cover_url?: string | null;
   }
 ) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (user.role !== "admin" && user.role !== "instructor" && !can(user, "courses.edit")) throw Err.forbidden();
   const title = String(input.title ?? "").trim();
   if (!title) throw Err.invalidInput("title required");
   if (title.length > 255) throw Err.invalidInput("the title is too long (max 255 characters)");
@@ -857,22 +861,22 @@ export async function setStatus(user: AuthUser, courseId: string, status: string
   if (!COURSE_STATUSES.includes(status as (typeof COURSE_STATUSES)[number])) throw Err.invalidInput("invalid status");
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
-  if (!canManage(user, course.instructorId)) throw Err.forbidden();
-  if (user.role !== "admin" && !["draft", "pending", "suspended"].includes(status)) throw Err.forbidden();
+  if (!canSetStatus(user, course.instructorId)) throw Err.forbidden();
+  if (!can(user, "courses.status") && !["draft", "pending", "suspended"].includes(status)) throw Err.forbidden();
   if (status === "published" || status === "pending") {
     const lessons = await prisma.lesson.count({ where: { deletedAt: null, section: { courseId, deletedAt: null } } });
     if (lessons < 1) throw Err.invalidInput("add at least one lesson before publishing");
   }
   await prisma.course.update({ where: { id: courseId }, data: { status, updatedAt: now() } });
   // A5: an instructor submitted the course for review → remember when + tell the admins
-  if (status === "pending" && user.role !== "admin" && course.status !== "pending") await review.onSubmitted(courseId);
+  if (status === "pending" && !can(user, "courses.status") && course.status !== "pending") await review.onSubmitted(courseId);
   return getById(courseId);
 }
 
 export async function publish(user: AuthUser, courseId: string) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
-  if (!canManage(user, course.instructorId)) throw Err.forbidden();
+  if (!canSetStatus(user, course.instructorId)) throw Err.forbidden();
   if (course.status === "published") return getById(courseId);
   if (course.status === "archived") throw Err.invalidInput("archived course cannot be published");
 
@@ -884,7 +888,7 @@ export async function publish(user: AuthUser, courseId: string) {
   if (sections < 1 || lessons < 1 || !pricing) {
     throw Err.invalidInput("course needs sections, lessons, and active pricing");
   }
-  const status = user.role === "admin" ? "published" : "pending_review";
+  const status = can(user, "courses.status") ? "published" : "pending_review";
   await prisma.course.update({
     where: { id: courseId },
     data: { status, updatedAt: now() },
@@ -896,7 +900,7 @@ export async function publish(user: AuthUser, courseId: string) {
 export async function unpublish(user: AuthUser, courseId: string) {
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
-  if (!canManage(user, course.instructorId)) throw Err.forbidden();
+  if (!canSetStatus(user, course.instructorId)) throw Err.forbidden();
   await prisma.course.update({
     where: { id: courseId },
     data: { status: "draft", updatedAt: now() },
@@ -905,7 +909,7 @@ export async function unpublish(user: AuthUser, courseId: string) {
 }
 
 export async function approve(user: AuthUser, courseId: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "courses.status")) throw Err.forbidden();
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
   await prisma.course.update({
@@ -916,7 +920,7 @@ export async function approve(user: AuthUser, courseId: string) {
 }
 
 export async function reject(user: AuthUser, courseId: string) {
-  if (user.role !== "admin") throw Err.forbidden();
+  if (!can(user, "courses.status")) throw Err.forbidden();
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null } });
   if (!course) throw Err.notFound("course not found");
   await prisma.course.update({
@@ -932,8 +936,8 @@ export async function remove(user: AuthUser, courseId: string) {
   if (!canManage(user, course.instructorId)) throw Err.forbidden();
   // A44: a course is deleted only after it was suspended (hidden first, then removed for good)
   if (course.status !== "suspended") throw Err.invalidInput("suspend the course first, then delete it");
-  // an instructor cannot remove a course that students are enrolled in (the admin decides those)
-  if (user.role !== "admin") {
+  // an instructor cannot remove a course that students are enrolled in (the admin / an editor decides those)
+  if (user.role !== "admin" && !can(user, "courses.edit")) {
     const learners = await prisma.enrollment.count({ where: { courseId, deletedAt: null } });
     if (learners > 0) throw Err.forbidden();
   }
@@ -1210,7 +1214,7 @@ function lessonVideoId(l: { provider: string | null | undefined; url: string | n
 
 /** A36: the lesson editor asks for a video's length as soon as the VdoCipher code is pasted. */
 export async function videoLength(user: AuthUser, source: string) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (user.role !== "admin" && user.role !== "instructor" && !can(user, "courses.edit")) throw Err.forbidden();
   const s = String(source ?? "").trim();
   const videoId = /^[0-9a-f]{32}$/i.test(s) ? s.toLowerCase() : vdoVideoIdFromEmbed(s);
   if (!videoId) return { duration_seconds: null, title: null };
@@ -1265,7 +1269,7 @@ export async function refreshAllVideoDurations(user: AuthUser, cursor?: string |
     const c = await prisma.course.findFirst({ where: { id: oneCourse, deletedAt: null }, select: { instructorId: true } });
     if (!c) throw Err.notFound("course not found");
     if (!canManage(user, c.instructorId)) throw Err.forbidden();
-  } else if (user.role !== "admin") throw Err.forbidden();
+  } else if (user.role !== "admin" && !can(user, "courses.edit")) throw Err.forbidden();
   const base = {
     deletedAt: null,
     OR: [{ vdocipherVideoId: { not: null } }, { videoProvider: "vdocipher", videoUrl: { not: null } }],

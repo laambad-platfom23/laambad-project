@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ExamCover } from "@/components/exam-prep/exam-cover";
 import { examPrepApi, examPrice } from "@/services/api/exam-prep";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser } from "@/lib/auth-routing";
+import { userCan } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import { STATUS_LOOK } from "@/components/exam-prep/status";
 import { PageTitle, CreateButton } from "@/components/dashboard/page-header";
@@ -20,7 +20,7 @@ import { NewExamPrepDialog } from "@/components/exam-prep/new-exam-prep-dialog";
 /** A20 (staff): exam preps — instructors build theirs and send them for review; admins publish. */
 export default function StaffExamPrepsPage() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "catalog");
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["staff-exam-preps"], queryFn: () => examPrepApi.staffList().then((r) => r.data) });
   const [open, setOpen] = useState(false);

@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, publicJson, pricedJson, noContent, paginated } from "@/lib/api/response";
-import { requireAuth, requireRole, requirePerm } from "@/lib/auth/request";
+import { requireAuth, requireRole, requirePerm, requireAdminOr, requireTeacherOr } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as courses from "@/server/services/courses";
 import * as enrollments from "@/server/services/enrollments";
@@ -55,19 +55,19 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "course-categories" && method === "POST") {
     const user = await requireAuth(req);
-    requireRole(user, "admin", "instructor");
+    requireTeacherOr(user, "catalog");
     const body = await readJson<{ name: string; slug?: string; sort_order?: number }>(req);
     return json(await courseCategories.createCourseCategory(body), 201);
   }
   if (v1.match(/^course-categories\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     const body = await readJson<{ name?: string; slug?: string; sort_order?: number }>(req);
     return json(await courseCategories.updateCourseCategory(v1.split("/")[1], body));
   }
   if (v1.match(/^course-categories\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "catalog");
     await courseCategories.deleteCourseCategory(v1.split("/")[1]);
     return noContent();
   }

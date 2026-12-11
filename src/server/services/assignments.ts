@@ -15,7 +15,7 @@
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { ser } from "@/server/serialize";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { plain } from "@/lib/plain-text";
 import { htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
@@ -246,7 +246,7 @@ function isVisible(a: Awaited<ReturnType<typeof loadAssignment>>) {
 /** One assignment: staff get the full record, a student the student view + their submission. */
 export async function getAssignment(user: AuthUser, id: string) {
   const a = await loadAssignment(id);
-  const staff = user.role === "admin" || a.course.instructorId === user.user_id;
+  const staff = isContentAdmin(user) || a.course.instructorId === user.user_id;
   if (!staff) {
     const e = await findBestEnrollment(user.user_id, a.courseId);
     if (!e || !hasCourseAccess(e) || !isVisible(a)) throw Err.notFound("assignment not found");
@@ -485,7 +485,7 @@ function briefFiles(raw: unknown, courseId: string, current: FileRef[]): string 
 
 async function staffAssignment(user: AuthUser, id: string) {
   const a = await loadAssignment(id);
-  if (user.role !== "admin" && a.course.instructorId !== user.user_id) throw Err.forbidden();
+  if (!isContentAdmin(user) && a.course.instructorId !== user.user_id) throw Err.forbidden();
   return a;
 }
 
@@ -552,11 +552,11 @@ export async function deleteAssignment(user: AuthUser, id: string) {
 
 /** Staff → Assignments: every assignment of the courses I teach (admins: all), with counts to grade. */
 export async function staffAssignments(user: AuthUser) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
   const rows = await prisma.assignment.findMany({
     where: {
       deletedAt: null,
-      course: { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) },
+      course: { deletedAt: null, ...(isContentAdmin(user) ? {} : { instructorId: user.user_id }) },
     },
     include: {
       course: { select: { id: true, title: true, slug: true } },
@@ -626,7 +626,7 @@ export async function gradeSubmission(user: AuthUser, submissionId: string, inpu
     include: { assignment: { include: { course: true } } },
   });
   if (!s || s.assignment.deletedAt) throw Err.notFound("submission not found");
-  if (user.role !== "admin" && s.assignment.course.instructorId !== user.user_id) throw Err.forbidden();
+  if (!isContentAdmin(user) && s.assignment.course.instructorId !== user.user_id) throw Err.forbidden();
   const max = Number(s.assignment.maxPoints);
   const grade = Number(input.grade);
   if (input.grade === undefined || input.grade === null || input.grade === "" || !Number.isFinite(grade) || grade < 0 || grade > max) {

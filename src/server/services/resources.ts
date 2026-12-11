@@ -12,7 +12,7 @@
 import legacy from "@/server/data/legacy-resources.json";
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { downloadLink } from "@/server/s3";
 import { courseContext, outline, type CourseCtx, type Outline } from "./curriculum";
@@ -275,8 +275,8 @@ export async function deleteResource(user: AuthUser, id: string) {
  * added in the Course Builder (a lesson or the whole course), so each file always has a place.
  */
 export async function staffFiles(user: AuthUser, opts: { course?: string | null; q?: string | null; page?: number }) {
-  if (user.role !== "admin" && user.role !== "instructor") throw Err.forbidden();
-  const courseScope = { deletedAt: null, ...(user.role === "admin" ? {} : { instructorId: user.user_id }) };
+  if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
+  const courseScope = { deletedAt: null, ...(isContentAdmin(user) ? {} : { instructorId: user.user_id }) };
   const courses = await prisma.course.findMany({ where: courseScope, select: { id: true, title: true, slug: true }, orderBy: { title: "asc" }, take: 500 });
   const courseIds = new Set(courses.map((c) => c.id));
   const courseId = opts.course && courseIds.has(opts.course) ? opts.course : null;

@@ -4,7 +4,7 @@
  */
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, noContent, wrapped, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole } from "@/lib/auth/request";
+import { requireAuth, requireRole, requireAdminOr } from "@/lib/auth/request";
 import * as lessonQuestions from "@/server/services/lesson-questions";
 import * as quizzes from "@/server/services/quizzes";
 import * as announcements from "@/server/services/announcements";
@@ -32,7 +32,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "admin/course-reviews/count" && method === "GET") {
     const user = await requireAuth(req);
-    requireRole(user, "admin");
+    requireAdminOr(user, "courses.status");
     return json(await courseReview.pendingCount());
   }
   if (v1.match(/^courses\/[^/]+\/reviews$/) && method === "GET") {

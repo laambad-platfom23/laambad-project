@@ -20,7 +20,8 @@ import {
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ShoppingCartSheet } from "@/components/cart/shopping-cart-sheet";
 import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
-import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
+import { isAdminUser, isInstructorUser, isStaffUser, isTeamUser, userCan } from "@/lib/auth-routing";
+import { ROLE_LABELS } from "@/lib/roles";
 import { cn, getInitials } from "@/lib/utils";
 import type { User } from "@/types";
 
@@ -37,6 +38,8 @@ const iconBtn =
 function roleLabel(user: User | null) {
   if (!user) return "";
   if (isAdminUser(user)) return "Admin";
+  // A82: editor / staff
+  if (isTeamUser(user)) return ROLE_LABELS[(user.role ?? "").toLowerCase()] ?? "Team";
   if (isStaffUser(user)) return "Instructor";
   return "Student";
 }
@@ -78,7 +81,7 @@ export function Navbar({ user, onLogout, onOpenMenu }: NavbarProps) {
       <DashboardSearch className="lg:max-w-[280px]" />
 
       <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-2.5">
-        {staff ? (
+        {staff && (isInstructorUser(user) || userCan(user, "courses.edit")) ? (
           <Link
             href="/dashboard/courses"
             className="hidden h-[40px] items-center gap-2 rounded-xl bg-lb-orange px-4 text-sm font-semibold text-lb-navy shadow-lb-orange transition hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lb-orange/60 xl:inline-flex"

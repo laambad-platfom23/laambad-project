@@ -12,7 +12,7 @@ export async function listUsers(page = 1, pageSize = 20, opts: { q?: string; rol
   const roleSlug = opts.role === "student" ? "user" : opts.role;
   const where = {
     deletedAt: null,
-    ...(roleSlug && ["admin", "instructor", "user"].includes(roleSlug) ? { role: { slug: roleSlug } } : {}),
+    ...(roleSlug && ["admin", "instructor", "editor", "staff", "user"].includes(roleSlug) ? { role: { slug: roleSlug } } : {}),
     ...(q
       ? {
           OR: [
@@ -76,7 +76,10 @@ export async function getUser(id: string) {
   };
 }
 
-export async function updateUserRole(id: string, roleSlug: string) {
+export async function updateUserRole(id: string, roleSlugIn: string) {
+  // the page says "student" for the stored slug "user"; A82: editor and staff are team roles
+  const roleSlug = String(roleSlugIn ?? "").trim().toLowerCase() === "student" ? "user" : String(roleSlugIn ?? "").trim().toLowerCase();
+  if (!["admin", "instructor", "editor", "staff", "user"].includes(roleSlug)) throw Err.invalidInput("unknown role");
   const role = await prisma.role.findFirst({ where: { slug: roleSlug, deletedAt: null } });
   if (!role) throw Err.notFound("role not found");
   await prisma.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });

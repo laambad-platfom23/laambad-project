@@ -18,7 +18,7 @@ import { uploadsApi } from "@/services/api/uploads";
 import { coursesApi } from "@/services/api/courses";
 import { shrinkImage } from "@/components/dashboard/asset-upload-button";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser, isStaffUser } from "@/lib/auth-routing";
+import { isStaffUser, userCan } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -47,7 +47,7 @@ function StatusBadge({ status }: { status: string }) {
  */
 function ManageBooksInner() {
   const user = useAuthStore((s) => s.user);
-  const admin = isAdminUser(user);
+  const admin = userCan(user, "catalog");
   const staff = !!user && isStaffUser(user);
   const qc = useQueryClient();
   const params = useSearchParams();
