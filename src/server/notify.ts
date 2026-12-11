@@ -62,7 +62,9 @@ export type NotifyEvent = {
     | "assessment_due"
     // A68
     | "affiliate_approved"
-    | "affiliate_rejected";
+    | "affiliate_rejected"
+    // A83
+    | "mentorship";
   ref: string;
   title: string;
   body: string;

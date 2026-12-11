@@ -35,6 +35,11 @@ export const authApi = {
   requestLoginCode: (email: string) => apiClient.post<{ ok: boolean; message: string; minutes: number }>("/api/auth/login-code", { email }),
   loginWithCode: (email: string, code: string) => apiClient.post<TokenResponse>("/api/auth/login-code/verify", { email, code }),
 
+  /** A83: the mentorship pop-up starts from a WhatsApp number */
+  phoneCode: (phone: string) =>
+    apiClient.post<{ status: "new" | "code_sent" | "sign_in"; whatsapp_phone?: string; whatsapp_check?: boolean; minutes?: number }>("/api/auth/phone-code", { phone }),
+  loginWithPhoneCode: (phone: string, code: string) => apiClient.post<TokenResponse>("/api/auth/phone-code/verify", { phone, code }),
+
   /** Signed-in user: e-mail a verification code. */
   sendVerificationCode: () =>
     apiClient.post<{ ok: boolean; already_verified: boolean }>("/api/v1/me/verify-email/send", {}),

@@ -174,6 +174,9 @@ export const liveApi = {
   create: (courseId: string, data: { title: string; description?: string; starts_at: string; duration_min: number; meet_url?: string; repeat_weeks?: number }) =>
     apiClient.post<LiveSession>(`/api/v1/courses/${courseId}/live-sessions`, data, { timeout: 60_000 }),
   cancel: (id: string) => apiClient.delete(`/api/v1/live-sessions/${id}`),
+  /** A83: reschedule / rename (students are told when the time changes) */
+  update: (id: string, data: { title?: string; starts_at?: string; duration_min?: number; meet_url?: string | null }) =>
+    apiClient.patch<LiveSession>(`/api/v1/live-sessions/${id}`, data, { timeout: 60_000 }),
   /** A19: records attendance (students) / the real start (staff), answers the Meet link */
   join: (id: string) => apiClient.post<{ meet_url: string | null }>(`/api/v1/live-sessions/${id}/join`),
   end: (id: string) => apiClient.post<LiveSession>(`/api/v1/live-sessions/${id}/end`),

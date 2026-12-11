@@ -43,6 +43,17 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ email?: string; code?: string }>(req);
     return json(await auth.loginWithCode({ email: body?.email ?? "", code: body?.code ?? "", ip: meta.ip, userAgent: meta.userAgent }));
   }
+  // A83: the mentorship pop-up starts from a WhatsApp number (new account / code to the proved number / e-mail sign-in)
+  if (path === "auth/phone-code" && method === "POST") {
+    ipLimit(`phone-code:${meta.ip}`, 15, 3_600_000);
+    const body = await readJson<{ phone?: string }>(req);
+    return json(await auth.requestPhoneCode({ phone: String(body?.phone ?? "").slice(0, 40), ip: meta.ip }));
+  }
+  if (path === "auth/phone-code/verify" && method === "POST") {
+    ipLimit(`phone-code-v:${meta.ip}`, 40, 3_600_000);
+    const body = await readJson<{ phone?: string; code?: string }>(req);
+    return json(await auth.loginWithPhoneCode({ phone: String(body?.phone ?? "").slice(0, 40), code: String(body?.code ?? ""), ip: meta.ip, userAgent: meta.userAgent }));
+  }
   // password reset by e-mail code (public; same answer whether or not the account exists)
   if (path === "auth/forgot-password" && method === "POST") {
     ipLimit(`forgot:${meta.ip}`, 10, 3_600_000);

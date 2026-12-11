@@ -265,6 +265,8 @@ model Course {
   books Book[]
   /// A80: the mentorship program that owns this hidden course
   mentorship MentorshipProgram?
+  /// A83: the mentorship classes that use this course in their learning path
+  mentorshipClasses MentorshipProgramCourse[]
 
   @@map("courses")
 }
@@ -1958,9 +1960,14 @@ model MentorshipProgram {
   approval    String    @default("review") @db.VarChar(16)
   isOpen      Boolean   @default(true) @map("is_open")
   createdBy   String?   @map("created_by") @db.Uuid
+  /// A83: program length in months, end date, reminder settings
+  months      Int?
+  endsOn      DateTime? @map("ends_on") @db.Date
+  reminders   Json?
 
-  course        Course                   @relation(fields: [courseId], references: [id])
+  course        Course                    @relation(fields: [courseId], references: [id])
   registrations MentorshipRegistration[]
+  courses       MentorshipProgramCourse[]
 
   @@map("mentorship_programs")
 }
@@ -1977,11 +1984,58 @@ model MentorshipRegistration {
   status     String    @default("pending") @db.VarChar(16)
   reviewedBy String?   @map("reviewed_by") @db.Uuid
   reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz()
+  /// A83
+  accessUntil   DateTime? @map("access_until") @db.Date
+  phoneVerified Boolean   @default(false) @map("phone_verified")
+  source        String?   @db.VarChar(16)
 
-  program MentorshipProgram @relation(fields: [programId], references: [id])
-  user    User              @relation(fields: [userId], references: [id])
+  program MentorshipProgram  @relation(fields: [programId], references: [id])
+  user    User               @relation(fields: [userId], references: [id])
+  unlocks MentorshipUnlock[]
 
   @@unique([programId, userId])
   @@index([programId, status], map: "mentorship_registrations_program_status")
   @@map("mentorship_registrations")
+}
+
+/// A83: the learning path of a mentorship class — existing courses, each opening in a month of the program
+model MentorshipProgramCourse {
+  programId String    @map("program_id") @db.Uuid
+  courseId  String    @map("course_id") @db.Uuid
+  position  Int       @default(0)
+  month     Int?
+  unlockOn  DateTime? @map("unlock_on") @db.Date
+  included  Boolean   @default(false)
+
+  program MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  course  Course            @relation(fields: [courseId], references: [id])
+
+  @@id([programId, courseId])
+  @@index([courseId], map: "mentorship_program_courses_course")
+  @@map("mentorship_program_courses")
+}
+
+/// A83: a course opened for one learner by the team (early, or without payment)
+model MentorshipUnlock {
+  registrationId String    @map("registration_id") @db.Uuid
+  courseId       String    @map("course_id") @db.Uuid
+  unlockedBy     String?   @map("unlocked_by") @db.Uuid
+  createdAt      DateTime? @map("created_at") @db.Timestamptz()
+
+  registration MentorshipRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@id([registrationId, courseId])
+  @@map("mentorship_unlocks")
+}
+
+/// A83: automated class reminders already sent
+model MentorshipReminderLog {
+  programId String   @map("program_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  kind      String   @db.VarChar(24)
+  ref       String   @db.VarChar(120)
+  sentAt    DateTime @default(now()) @map("sent_at") @db.Timestamptz()
+
+  @@id([programId, userId, kind, ref])
+  @@map("mentorship_reminder_log")
 }

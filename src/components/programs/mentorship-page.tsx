@@ -4,16 +4,19 @@
  * A80 — a mentorship program's page (reached only by its link): the program, what it covers, how it is
  * delivered, the dates, and a "Register" pop-up. A registered learner sees their status; an accepted one
  * opens the class (the program's hidden course) from here.
+ * A83: the learning path month by month, the monthly price, and the new pop-up (components/programs/mentorship-register).
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   CalendarDays,
   CheckCircle2,
   Clock,
+  CreditCard,
+  GraduationCap,
   Hourglass,
   Link2,
   ListChecks,
@@ -24,13 +27,9 @@ import {
   Users,
   Video,
 } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+import { MentorshipRegisterDialog } from "@/components/programs/mentorship-register";
 import { Container, Eyebrow, Face } from "@/components/home/lb-ui";
 import { useAuthStore } from "@/store/auth-store";
 import { mentorshipApi, type MentorshipPublic } from "@/services/api/mentorship";
@@ -62,13 +61,23 @@ function Action({ p, onRegister, className }: { p: MentorshipPublic; onRegister:
   if (p.mine?.can_open || p.mine?.status === "accepted") {
     return (
       <Button asChild className={cn(base, "bg-success text-white hover:bg-success/90", className)}>
-        <Link href={`/learn/${encodeURIComponent(p.course_slug)}`}>
-          <CheckCircle2 className="h-5 w-5" /> You&apos;re in — open the class
+        <Link href={`/dashboard/my-mentorship/${encodeURIComponent(p.slug)}`}>
+          <CheckCircle2 className="h-5 w-5" /> You&apos;re in — open my class
         </Link>
       </Button>
     );
   }
   if (p.mine?.status === "pending") {
+    // A83: paying month 1 adds the learner at once
+    if (p.first_payment) {
+      return (
+        <Button asChild className={cn(base, "bg-lb-orange text-lb-navy hover:bg-lb-orange/90", className)}>
+          <Link href={`/courses/${encodeURIComponent(p.first_payment.slug)}`}>
+            <CreditCard className="h-5 w-5" /> Registered — pay month 1 to join now
+          </Link>
+        </Button>
+      );
+    }
     return (
       <Button disabled className={cn(base, "bg-lb-muted text-lb-ink opacity-100", className)}>
         <Hourglass className="h-5 w-5 text-lb-orange" /> Registered — waiting for approval
@@ -97,114 +106,10 @@ function Action({ p, onRegister, className }: { p: MentorshipPublic; onRegister:
   );
 }
 
-function RegisterDialog({ p, open, onOpenChange }: { p: MentorshipPublic; open: boolean; onOpenChange: (v: boolean) => void }) {
-  const user = useAuthStore((s) => s.user);
-  const pathname = usePathname();
-  const qc = useQueryClient();
-  const [phone, setPhone] = useState("");
-  const [motivation, setMotivation] = useState("");
-  const [done, setDone] = useState<null | "pending" | "accepted">(null);
-  useEffect(() => {
-    if (open) {
-      setPhone(user?.phone ?? "");
-      setDone(null);
-    }
-  }, [open, user?.phone]);
-
-  const send = useMutation({
-    mutationFn: () => mentorshipApi.register(p.slug, { phone: phone.trim() || undefined, motivation: motivation.trim() || undefined }),
-    onSuccess: async (r) => {
-      setDone(r.status === "accepted" ? "accepted" : "pending");
-      await qc.invalidateQueries({ queryKey: ["mentorship", p.slug] });
-    },
-    onError: (e) => toast.error(getApiErrorMessage(e, "Could not register. Please try again.")),
-  });
-  const next = encodeURIComponent(`${pathname}?register=1`);
-
-  return (
-    <Dialog open={open} onOpenChange={(v) => !send.isPending && onOpenChange(v)}>
-      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-[480px] overflow-y-auto p-5 sm:p-6">
-        <DialogHeader className="pr-6 text-left">
-          <DialogTitle className="text-xl font-extrabold text-lb-ink">Register for the program</DialogTitle>
-          <DialogDescription className="text-[14px] leading-6 text-lb-soft">{p.title}</DialogDescription>
-        </DialogHeader>
-
-        {done ? (
-          <div className="space-y-4 text-center">
-            <span className={cn("mx-auto flex h-14 w-14 items-center justify-center rounded-full", done === "accepted" ? "bg-success/15 text-success" : "bg-lb-orange/15 text-lb-orange")}>
-              {done === "accepted" ? <CheckCircle2 className="h-7 w-7" /> : <Hourglass className="h-7 w-7" />}
-            </span>
-            <div>
-              <p className="m-0 text-lg font-bold text-lb-ink">{done === "accepted" ? "You're in!" : "Registration received"}</p>
-              <p className="m-0 mt-1 text-[14px] leading-6 text-lb-soft">
-                {done === "accepted"
-                  ? "The class is open in your dashboard. Live sessions appear there with their join link."
-                  : "Our team reviews it and lets you know by WhatsApp / e-mail. Once accepted, the class opens in your dashboard."}
-              </p>
-            </div>
-            {done === "accepted" ? (
-              <Button asChild className="h-11 w-full rounded-xl bg-success text-white hover:bg-success/90">
-                <Link href={`/learn/${encodeURIComponent(p.course_slug)}`}>Open the class</Link>
-              </Button>
-            ) : (
-              <Button variant="outline" className="h-11 w-full rounded-xl" onClick={() => onOpenChange(false)}>
-                Close
-              </Button>
-            )}
-          </div>
-        ) : !user ? (
-          <div className="space-y-4">
-            <p className="m-0 rounded-xl bg-lb-muted p-3.5 text-[14px] leading-6 text-lb-ink">
-              Sign in to your Laambad account (or create one — it is free) to register. You come back here after signing in.
-            </p>
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <Button asChild className="h-11 rounded-xl bg-lb-navy text-white hover:bg-lb-navy/90">
-                <Link href={`/login?next=${next}`}>Sign in</Link>
-              </Button>
-              <Button asChild variant="outline" className="h-11 rounded-xl">
-                <Link href={`/register?next=${next}`}>Create an account</Link>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!send.isPending) send.mutate();
-            }}
-          >
-            <div className="flex items-center gap-3 rounded-xl bg-lb-muted p-3">
-              <Face name={user.name || "L"} src={user.avatar_url} className="h-10 w-10 text-xs" />
-              <div className="min-w-0">
-                <p className="m-0 truncate text-[14px] font-semibold text-lb-ink">{user.name}</p>
-                <p className="m-0 truncate text-[12.5px] text-lb-soft">{user.email}</p>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="m-phone">WhatsApp / phone number</Label>
-              <Input id="m-phone" inputMode="tel" autoComplete="tel" placeholder="+252 61 …" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="m-why">Why do you want to join? (optional)</Label>
-              <Textarea id="m-why" rows={4} maxLength={2000} value={motivation} onChange={(e) => setMotivation(e.target.value)} placeholder="Your goals, your experience, what you hope to learn…" />
-            </div>
-            <p className="m-0 text-[12.5px] leading-5 text-lb-soft">
-              {p.approval === "auto" ? "The class opens in your dashboard as soon as you register." : "Our team reviews each registration before the class opens."}
-            </p>
-            <Button type="submit" disabled={send.isPending} className="h-12 w-full rounded-xl bg-lb-orange text-[15px] font-semibold text-lb-navy hover:bg-lb-orange/90">
-              {send.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Send my registration
-            </Button>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function MentorshipPage({ slug }: { slug: string }) {
   const user = useAuthStore((s) => s.user);
   const search = useSearchParams();
+
   const [open, setOpen] = useState(false);
   const { data: p, isLoading, isError, error } = useQuery({
     queryKey: ["mentorship", slug, user?.id ?? ""],
@@ -214,7 +119,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
 
   // back from "Sign in" with ?register=1 → the pop-up opens again
   useEffect(() => {
-    if (search.get("register") === "1" && user && p && !p.mine && p.is_open) setOpen(true);
+    if (search.get("register") === "1" && p && !p.mine && p.is_open) setOpen(true);
   }, [search, user, p]);
 
   if (isLoading) {
@@ -239,9 +144,11 @@ export function MentorshipPage({ slug }: { slug: string }) {
   }
 
   const starts = longDate(p.starts_on);
+  const ends = longDate(p.ends_on);
   const facts = [
-    p.duration ? { icon: Clock, label: "Duration", value: p.duration } : null,
+    p.duration ? { icon: Clock, label: "Duration", value: p.duration } : p.months ? { icon: Clock, label: "Duration", value: `${p.months} months` } : null,
     starts ? { icon: CalendarDays, label: "Starts", value: starts } : null,
+    ends ? { icon: CalendarDays, label: "Ends", value: ends } : null,
     p.schedule ? { icon: Video, label: "Schedule", value: p.schedule } : null,
     p.seats != null ? { icon: Users, label: "Seats", value: p.seats_left === 0 ? "Full" : `${p.seats_left} of ${p.seats} left` } : null,
   ].filter(Boolean) as { icon: typeof Clock; label: string; value: string }[];
@@ -309,6 +216,32 @@ export function MentorshipPage({ slug }: { slug: string }) {
               </ul>
             </section>
           ) : null}
+          {p.path.length ? (
+            <section className="rounded-2xl border border-lb-line bg-lb-card p-5 sm:p-7">
+              <h2 className="m-0 flex items-center gap-2 text-xl font-bold text-lb-ink">
+                <GraduationCap className="h-5 w-5 text-lb-orange" /> Learning path
+              </h2>
+              <ol className="m-0 mt-4 list-none space-y-2.5 p-0">
+                {p.path.map((c, i) => (
+                  <li key={c.slug} className="flex min-w-0 items-center gap-3 rounded-xl border border-lb-line p-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-lb-muted text-[13px] font-extrabold text-lb-ink">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-lb-soft">
+                        {c.month ? `Month ${String(c.month).padStart(2, "0")}` : `Step ${i + 1}`}
+                        {c.unlock_on ? ` · opens ${longDate(c.unlock_on)}` : ""}
+                      </p>
+                      <p className="m-0 truncate text-[15px] font-semibold text-lb-ink">{c.title}</p>
+                    </div>
+                    <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", c.is_paid ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-success/15 text-success")}>
+                      {c.is_paid ? "Monthly payment" : "Included"}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
           {p.delivery ? (
             <section className="rounded-2xl border border-lb-line bg-lb-card p-5 sm:p-7">
               <h2 className="m-0 flex items-center gap-2 text-xl font-bold text-lb-ink">
@@ -326,7 +259,11 @@ export function MentorshipPage({ slug }: { slug: string }) {
               <Fact key={f.label} {...f} />
             ))}
             {p.next_live ? <Fact icon={Video} label="Next live class" value={longDate(p.next_live.starts_at) ?? ""} /> : null}
-            <Fact icon={Sparkles} label="Price" value="Free — by registration" />
+            <Fact
+              icon={Sparkles}
+              label="Price"
+              value={p.paid_monthly ? "Month by month — pay each course as it opens (courses you own are counted)" : "Free — by registration"}
+            />
           </div>
           <div className="mt-6">
             <Action p={p} onRegister={() => setOpen(true)} className="sm:w-full" />
@@ -337,7 +274,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
         </aside>
       </Container>
 
-      <RegisterDialog p={p} open={open} onOpenChange={setOpen} />
+      <MentorshipRegisterDialog p={p} open={open} onOpenChange={setOpen} />
     </>
   );
 }

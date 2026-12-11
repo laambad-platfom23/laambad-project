@@ -6,6 +6,8 @@
  *    reads its reports like any course, but it never shows in the catalog.
  *  - Registration: approval "review" → an admin accepts / declines each one; "auto" → the class opens at once.
  *    Accepting = a free enrollment in the hidden course (the usual "enrolled" message is sent).
+ * A83 — the class runs a sequence of existing courses month by month (services/mentorship-class.ts); instructors
+ *    create and run their own classes; a pending learner who pays the first course is added at once.
  */
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
@@ -16,6 +18,8 @@ import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status"
 import { notifyEnrolled } from "@/server/notify";
 import { userPhotoUrl } from "@/server/legacy-uploads";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { normalizeWhatsappNumber } from "@/server/services/whatsapp";
+import { publicExtras } from "@/server/services/mentorship-class";
 
 export type ProgramInput = {
   title?: string;
@@ -32,11 +36,25 @@ export type ProgramInput = {
   approval?: "review" | "auto";
   is_open?: boolean;
   mentor_id?: string | null;
+  /** A83 */
+  months?: number | string | null;
+  ends_on?: string | null;
 };
 
-const admin = (u: AuthUser) => {
-  if (!can(u, "catalog")) throw Err.forbidden();
-};
+/** A83: the whole team (catalog) runs every class; an instructor runs the classes they mentor */
+export function canRunClass(u: AuthUser, p: { course: { instructorId: string } }) {
+  return can(u, "catalog") || (u.role === "instructor" && p.course.instructorId === u.user_id);
+}
+const canCreate = (u: AuthUser) => can(u, "catalog") || u.role === "instructor";
+
+/** A83: a program the user may run (404 when missing, 403 when it is not theirs) */
+export async function managedProgram(u: AuthUser, id: string) {
+  if (!isUuid(id)) throw Err.notFound("program not found");
+  const p = await loadProgram({ id });
+  if (!p) throw Err.notFound("program not found");
+  if (!canRunClass(u, p)) throw Err.forbidden();
+  return p;
+}
 
 function text(v: unknown, max: number, what: string): string | null {
   const s = String(v ?? "").trim();
@@ -81,7 +99,8 @@ async function uniqueSlug(base: string, table: "course" | "program", exceptId?: 
 }
 
 async function mentorFor(user: AuthUser, mentorId: string | null | undefined) {
-  if (!mentorId) return user.user_id;
+  // an instructor always mentors their own class
+  if (!mentorId || !can(user, "catalog")) return user.user_id;
   if (!isUuid(mentorId)) throw Err.invalidInput("choose a mentor from the list");
   const m = await prisma.user.findFirst({
     where: { id: mentorId, deletedAt: null, role: { slug: { in: ["admin", "instructor"] } } },
@@ -104,7 +123,16 @@ function fields(input: ProgramInput) {
     coverUrl: cover(input.cover_url),
     approval: input.approval === "auto" ? "auto" : "review",
     isOpen: input.is_open === undefined ? true : !!input.is_open,
+    months: months(input.months),
+    endsOn: day(input.ends_on),
   };
+}
+
+function months(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n < 1 || n > 60) throw Err.invalidInput("the length must be 1–60 months");
+  return n;
 }
 
 type ProgramRow = NonNullable<Awaited<ReturnType<typeof loadProgram>>>;
@@ -163,6 +191,8 @@ function serialize(p: ProgramRow, c: { pending: number; accepted: number; declin
     cover_url: p.coverUrl,
     approval: p.approval as "review" | "auto",
     is_open: p.isOpen,
+    months: p.months,
+    ends_on: p.endsOn ? p.endsOn.toISOString().slice(0, 10) : null,
     created_at: p.createdAt,
     course: { id: p.course.id, slug: p.course.slug, title: p.course.title, status: p.course.status },
     mentor: {
@@ -178,9 +208,9 @@ function serialize(p: ProgramRow, c: { pending: number; accepted: number; declin
 // ── admin ──
 
 export async function adminList(user: AuthUser) {
-  admin(user);
+  if (!canCreate(user)) throw Err.forbidden();
   const rows = await prisma.mentorshipProgram.findMany({
-    where: { deletedAt: null },
+    where: { deletedAt: null, ...(can(user, "catalog") ? {} : { course: { instructorId: user.user_id } }) },
     orderBy: { createdAt: "desc" },
     include: {
       course: {
@@ -194,7 +224,7 @@ export async function adminList(user: AuthUser) {
 
 /** a new program + its hidden course (status "private", the mentor is the course's instructor) */
 export async function create(user: AuthUser, input: ProgramInput) {
-  admin(user);
+  if (!canCreate(user)) throw Err.forbidden();
   const title = text(input.title, 255, "the program name");
   if (!title) throw Err.invalidInput("the program name is required");
   const f = fields(input);
@@ -228,13 +258,17 @@ export async function create(user: AuthUser, input: ProgramInput) {
 }
 
 export async function update(user: AuthUser, id: string, input: ProgramInput) {
-  admin(user);
-  if (!isUuid(id)) throw Err.notFound("program not found");
-  const p = await loadProgram({ id });
-  if (!p) throw Err.notFound("program not found");
+  const p = await managedProgram(user, id);
   const title = input.title === undefined ? p.title : text(input.title, 255, "the program name");
   if (!title) throw Err.invalidInput("the program name is required");
-  const f = fields({ approval: p.approval as "review" | "auto", is_open: p.isOpen, ...input });
+  const f = fields({
+    approval: p.approval as "review" | "auto",
+    is_open: p.isOpen,
+    months: p.months,
+    ends_on: p.endsOn ? p.endsOn.toISOString().slice(0, 10) : null,
+    starts_on: p.startsOn ? p.startsOn.toISOString().slice(0, 10) : null,
+    ...input,
+  });
   const slug = input.slug && toSlug(input.slug) !== p.slug ? await uniqueSlug(input.slug, "program", id) : p.slug;
   const instructorId = input.mentor_id === undefined ? p.course.instructorId : await mentorFor(user, input.mentor_id);
   const t = now();
@@ -252,17 +286,13 @@ export async function update(user: AuthUser, id: string, input: ProgramInput) {
 
 /** removes the program page (the hidden course and its learners stay; an admin can still open it) */
 export async function remove(user: AuthUser, id: string) {
-  admin(user);
-  if (!isUuid(id)) throw Err.notFound("program not found");
-  const p = await prisma.mentorshipProgram.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
-  if (!p) throw Err.notFound("program not found");
+  await managedProgram(user, id);
   await prisma.mentorshipProgram.update({ where: { id }, data: { deletedAt: now(), isOpen: false } });
   return { ok: true };
 }
 
 export async function registrations(user: AuthUser, programId: string) {
-  admin(user);
-  if (!isUuid(programId)) throw Err.notFound("program not found");
+  await managedProgram(user, programId);
   const rows = await prisma.mentorshipRegistration.findMany({
     where: { programId },
     orderBy: [{ createdAt: "desc" }],
@@ -273,6 +303,9 @@ export async function registrations(user: AuthUser, programId: string) {
       id: r.id,
       status: r.status,
       phone: r.phone || r.user.phone || null,
+      phone_verified: r.phoneVerified,
+      source: r.source ?? "page",
+      access_until: r.accessUntil ? r.accessUntil.toISOString().slice(0, 10) : null,
       motivation: r.motivation,
       created_at: r.createdAt,
       reviewed_at: r.reviewedAt,
@@ -282,7 +315,7 @@ export async function registrations(user: AuthUser, programId: string) {
 }
 
 /** a free enrollment in the program's hidden course (or the one the learner already has) */
-async function enroll(userId: string, courseId: string) {
+export async function enroll(userId: string, courseId: string) {
   const existing = await findBestEnrollment(userId, courseId);
   if (existing && hasCourseAccess(existing)) return false;
   const t = now();
@@ -301,11 +334,14 @@ async function enroll(userId: string, courseId: string) {
 }
 
 export async function decide(user: AuthUser, registrationId: string, action: string) {
-  admin(user);
   if (!isUuid(registrationId)) throw Err.notFound("registration not found");
   if (action !== "accept" && action !== "decline") throw Err.invalidInput("action must be accept or decline");
-  const r = await prisma.mentorshipRegistration.findUnique({ where: { id: registrationId }, include: { program: true } });
+  const r = await prisma.mentorshipRegistration.findUnique({
+    where: { id: registrationId },
+    include: { program: { include: { course: { select: { instructorId: true } } } } },
+  });
   if (!r || r.program.deletedAt) throw Err.notFound("registration not found");
+  if (!canRunClass(user, r.program)) throw Err.forbidden();
   const t = now();
   if (action === "accept") {
     if (r.status !== "accepted" && r.program.seats != null) {
@@ -332,6 +368,8 @@ export async function decide(user: AuthUser, registrationId: string, action: str
 export async function publicGet(viewer: AuthUser | null, slug: string) {
   const p = await loadProgram({ slug: decodeURIComponent(slug).slice(0, 220) });
   if (!p) throw Err.notFound("program not found");
+  // A83: the learning path, and the visitor's registration kept in step (a pending learner who paid is in)
+  const extras = await publicExtras(p, viewer?.user_id ?? null);
   const c = (await counts([p.id])).get(p.id)!;
   const lessons = await prisma.lesson.count({ where: { deletedAt: null, section: { courseId: p.courseId, deletedAt: null } } });
   const nextLive = await prisma.liveSession.findFirst({
@@ -369,6 +407,7 @@ export async function publicGet(viewer: AuthUser | null, slug: string) {
       next_live: nextLive ? { starts_at: nextLive.startsAt, title: nextLive.title } : null,
       course_slug: p.course.slug,
       mine,
+      ...extras,
     },
   };
 }
@@ -379,10 +418,19 @@ export async function register(user: AuthUser, slug: string, input: { phone?: st
   const phone = text(input.phone, 40, "the phone number");
   if (phone && !/^[+\d][\d\s-]{5,}$/.test(phone)) throw Err.invalidInput("the phone number is not valid");
   const motivation = text(input.motivation, 2000, "your message");
+  // A83: the number was proved with a WhatsApp code (sign-up, sign-in by phone, or the check in the pop-up)
+  const phoneVerified = await numberVerified(user.user_id, phone);
+  if (phone) {
+    // the profile keeps a phone number for the team (only when it has none)
+    await prisma.user.updateMany({ where: { id: user.user_id, OR: [{ phone: null }, { phone: "" }] }, data: { phone, updatedAt: now() } });
+  }
   const existing = await prisma.mentorshipRegistration.findUnique({ where: { programId_userId: { programId: p.id, userId: user.user_id } } });
   if (existing?.status === "accepted") return { status: "accepted", course_slug: p.course.slug };
   if (existing?.status === "pending") {
-    await prisma.mentorshipRegistration.update({ where: { id: existing.id }, data: { phone: phone ?? existing.phone, motivation: motivation ?? existing.motivation, updatedAt: now() } });
+    await prisma.mentorshipRegistration.update({
+      where: { id: existing.id },
+      data: { phone: phone ?? existing.phone, motivation: motivation ?? existing.motivation, phoneVerified: phoneVerified || existing.phoneVerified, updatedAt: now() },
+    });
     return { status: "pending", course_slug: p.course.slug };
   }
   if (existing?.status === "declined") throw new ApiError(409, "registration_declined", "Your registration for this program was not accepted. Contact Laambad for help.");
@@ -395,7 +443,19 @@ export async function register(user: AuthUser, slug: string, input: { phone?: st
   const t = now();
   try {
     await prisma.mentorshipRegistration.create({
-      data: { id: newId(), programId: p.id, userId: user.user_id, phone, motivation, status: auto ? "accepted" : "pending", reviewedAt: auto ? t : null, createdAt: t, updatedAt: t },
+      data: {
+        id: newId(),
+        programId: p.id,
+        userId: user.user_id,
+        phone,
+        motivation,
+        phoneVerified,
+        source: "page",
+        status: auto ? "accepted" : "pending",
+        reviewedAt: auto ? t : null,
+        createdAt: t,
+        updatedAt: t,
+      },
     });
   } catch {
     // two taps at once: the first one counts
@@ -403,4 +463,16 @@ export async function register(user: AuthUser, slug: string, input: { phone?: st
   }
   if (auto) await enroll(user.user_id, p.courseId);
   return { status: auto ? "accepted" : "pending", course_slug: p.course.slug };
+}
+
+/** A83: is this number the account's WhatsApp number proved with a code? (false when the A48 columns are missing) */
+async function numberVerified(userId: string, phone: string | null) {
+  const n = normalizeWhatsappNumber(phone);
+  if (!n) return false;
+  try {
+    const r = (await prisma.$queryRaw`SELECT whatsapp_verified_phone FROM users WHERE id = ${userId}::uuid`) as { whatsapp_verified_phone: string | null }[];
+    return r[0]?.whatsapp_verified_phone === n;
+  } catch {
+    return false;
+  }
 }

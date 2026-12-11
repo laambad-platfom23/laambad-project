@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import type { AuthUser } from "@/lib/auth/request";
 
 export async function myNav(user: AuthUser) {
-  const [diplomas, bookOrders, booksOpened, paths] = await Promise.all([
+  const [diplomas, bookOrders, booksOpened, paths, mentorship] = await Promise.all([
     prisma.bundleOrder.count({ where: { userId: user.user_id, status: { in: ["paid", "pending"] } } }),
     prisma.bookOrder.count({ where: { userId: user.user_id, status: { in: ["paid", "pending"] }, book: { deletedAt: null } } }),
     prisma.bookProgress.count({ where: { userId: user.user_id, book: { deletedAt: null, status: "published" } } }),
@@ -18,6 +18,8 @@ export async function myNav(user: AuthUser) {
       JOIN enrollments e ON e.course_id = pc.course_id AND e.user_id = ${user.user_id}::uuid AND e.deleted_at IS NULL
       WHERE p.deleted_at IS NULL AND p.status = 'published'
         AND lower(e.status) IN ('active','completed') AND lower(e.payment_status) IN ('paid','not_required','free')`,
+    // A83: My Learning → Mentorship (any registration that was not declined)
+    prisma.mentorshipRegistration.count({ where: { userId: user.user_id, status: { not: "declined" }, program: { deletedAt: null } } }),
   ]);
-  return { diplomas, books: bookOrders + booksOpened, paths: paths[0]?.n ?? 0 };
+  return { diplomas, books: bookOrders + booksOpened, paths: paths[0]?.n ?? 0, mentorship };
 }

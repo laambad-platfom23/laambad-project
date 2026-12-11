@@ -20,6 +20,7 @@ import * as affiliates from "@/server/services/affiliates";
 import * as storageStatus from "@/server/services/storage-status";
 import * as activity from "@/server/services/activity-digests";
 import * as coursesSvc from "@/server/services/courses";
+import { runMentorshipReminders } from "@/server/services/mentorship-class";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -50,13 +51,15 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     }
     // A49: "assessment still not submitted" on day 7 / 14 / 21 (one per student per day)
     const assessmentDue = await runAssessmentDue({ dryRun, deadline }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    // A83: mentorship classes — access rules (dates, payments) and the reminders each class turned on
+    const mentorshipReminders = await runMentorshipReminders({ dryRun, deadline: started + 240_000 }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     // A49: record new affiliate commissions every night too (they announce themselves), not only when a page opens
     const affiliateSync = dryRun ? null : await affiliates.sync().then(() => "ok").catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     // A45: new VdoCipher lessons without minutes get their real length (about 20 s of work per night)
     const lessonMinutes = dryRun
       ? null
       : await coursesSvc.fillVideoDurations({ role: "admin", user_id: "cron" } as Parameters<typeof coursesSvc.fillVideoDurations>[0]).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
-    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes, assessment_due: assessmentDue, affiliate_sync: affiliateSync });
+    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes, assessment_due: assessmentDue, affiliate_sync: affiliateSync, mentorship: mentorshipReminders });
   }
 
   // uploads

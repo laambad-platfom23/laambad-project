@@ -2,8 +2,10 @@ import bcrypt from "bcryptjs";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { cancelUnsentCode, consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified } from "@/server/email-codes";
-import { deliverCode } from "@/server/message-delivery";
+import { cancelUnsentCode, consumeCode, consumeEmailCode, emailVerifiedAt, issueEmailCode, markEmailVerified, setCodeChannel } from "@/server/email-codes";
+import { deliverCode, sendWhatsappCheckCode } from "@/server/message-delivery";
+import { twilioTemplateReady } from "@/server/twilio";
+import { maskMobile } from "@/server/waafipay";
 import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, skipWhatsappCheck, whatsappSignupOn } from "@/server/services/whatsapp";
 import { confirmCodeMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
@@ -639,4 +641,70 @@ export async function googleFinish(ticket: string, ip: string, userAgent: string
   // A25: a Google sign-up through an affiliate link (only new accounts are linked)
   await affiliateAttribute(row.userId, refCode);
   return loginVerifiedUser(row.userId, ip, userAgent, "google");
+}
+
+// ── A83: the mentorship registration pop-up — start from a WhatsApp number ──
+const PHONE_CODE_MINUTES = 10;
+
+/** accounts that use this number (digits, E.164); verified = the number was proved with a WhatsApp code */
+async function accountsForNumber(n: string) {
+  const somali = n.startsWith("252") && n.length === 12;
+  const tail = n.slice(-9);
+  try {
+    return (await prisma.$queryRaw`
+      SELECT id, (whatsapp_verified_phone IS NOT DISTINCT FROM ${n} AND whatsapp_phone IS NOT DISTINCT FROM ${n}) AS verified
+        FROM users
+       WHERE deleted_at IS NULL AND is_active
+         AND (whatsapp_phone = ${n}
+              OR (${somali} AND right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 9) = ${tail}
+                  AND length(regexp_replace(coalesce(phone, ''), '\D', '', 'g')) BETWEEN 9 AND 14)
+              OR (NOT ${somali} AND regexp_replace(coalesce(phone, ''), '\D', '', 'g') IN (${n}, ${"00" + n})))
+       LIMIT 5`) as { id: string; verified: boolean }[];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * POST auth/phone-code {phone}:
+ *  - "new": no account uses this number → the pop-up shows the full sign-up form;
+ *  - "code_sent": one account proved this number → a 6-digit code went to that WhatsApp (sign in with it);
+ *  - "sign_in": an account uses it but the number was never proved (or WhatsApp is down) → sign in with e-mail.
+ * Only the proved number of an account can sign in by WhatsApp (a recycled number never opens an old account).
+ */
+export async function requestPhoneCode(input: { phone: string; ip: string }) {
+  const n = normalizeWhatsappNumber(input.phone);
+  if (!n) throw Err.invalidInput("enter your WhatsApp number (61 xxx xxxx, or +country code and number)");
+  const rows = await accountsForNumber(n);
+  if (!rows.length) return { status: "new" as const, whatsapp_phone: `+${n}`, whatsapp_check: whatsappSignupOn() };
+  const proved = rows.filter((r) => r.verified);
+  if (proved.length !== 1 || !twilioTemplateReady("loginCode")) return { status: "sign_in" as const };
+  const userId = proved[0].id;
+  const issued = await issueEmailCode(userId, "login", PHONE_CODE_MINUTES, input.ip);
+  if (!issued.ok) throw codeLimitError(issued);
+  try {
+    await sendWhatsappCheckCode(userId, n, issued.code, issued.id);
+    await setCodeChannel(issued.id, "whatsapp");
+  } catch (e) {
+    console.error("[phone code]", (e as Error)?.message);
+    await cancelUnsentCode(issued.id);
+    return { status: "sign_in" as const };
+  }
+  return { status: "code_sent" as const, whatsapp_phone: maskMobile(n), minutes: PHONE_CODE_MINUTES };
+}
+
+/** POST auth/phone-code/verify {phone, code} — signs in the account that proved this number */
+export async function loginWithPhoneCode(input: { phone: string; code: string; ip: string; userAgent: string }) {
+  const invalid = () => new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
+  const n = normalizeWhatsappNumber(input.phone);
+  if (!n) throw invalid();
+  const proved = (await accountsForNumber(n)).filter((r) => r.verified);
+  if (proved.length !== 1) throw invalid();
+  const userId = proved[0].id;
+  const used = await consumeCode(userId, "login", input.code);
+  if (!used) {
+    await recordLogin({ userId, email: null, method: "whatsapp_code", success: false, ip: input.ip, userAgent: input.userAgent });
+    throw invalid();
+  }
+  return loginVerifiedUser(userId, input.ip, input.userAgent, "whatsapp_code");
 }

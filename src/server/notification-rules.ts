@@ -30,6 +30,7 @@ export const NOTIFICATION_KINDS: { kind: string; label: string; audience: Audien
   { kind: "affiliate_balance", label: "Affiliate balance can be withdrawn / reminder", audience: "students", email: true },
   { kind: "weekly_progress", label: "Weekly progress: plan, streak, leaderboard, quizzes (motivation)", audience: "students", email: true },
   { kind: "monthly_progress", label: "Monthly progress summary (motivation)", audience: "students", email: true },
+  { kind: "mentorship", label: "Mentorship class: live class, payment due, next course, class ending", audience: "students", email: true },
   { kind: "assessment_due", label: "Quiz / assignment still not submitted (day 7, 14, 21)", audience: "students", email: false },
   { kind: "affiliate_commission", label: "Affiliate earned a commission", audience: "students", email: false },
   { kind: "assignment_submitted", label: "A student submitted an assignment", audience: "instructors", email: true },

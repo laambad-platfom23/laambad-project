@@ -90,7 +90,7 @@ type NavItem = {
   /** Live counter shown next to the label. */
   badge?: "pendingOrders" | "pendingReviews" | "pendingBooks" | "pendingWithdrawals" | "pendingApplications" | "pendingExamPreps" | "openQuestions" | "pendingAffiliates";
   /** student tabs shown only when the student has one (a diploma / book bought, a learning path started) */
-  needs?: "diplomas" | "books" | "paths";
+  needs?: "diplomas" | "books" | "paths" | "mentorship";
 };
 
 /**
@@ -147,6 +147,8 @@ const studentNavGroups: NavGroup[] = [
           { label: "My quizzes", href: "/dashboard/quizzes", icon: BrainCircuit },
         ],
       },
+      // A83: My Learning → Mentorship (only for learners who registered for a program)
+      { label: "Mentorship", href: "/dashboard/my-mentorship", icon: Sparkles, needs: "mentorship" },
       { label: "My e-books", href: "/dashboard/books", icon: BookMarked },
       // A20: practice exams (bought like a course / a book)
       { label: "My exam prep", href: "/dashboard/exam-prep", icon: FileQuestion },
@@ -236,7 +238,8 @@ const staffNavGroups: NavGroup[] = [
       { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, visible: teachOr("catalog"), badge: "pendingExamPreps" },
       { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: cap("catalog") },
       // A80: programs shared by link only, each with a hidden class
-      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: cap("catalog") },
+      // A83: instructors run the classes they mentor
+      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: teachOr("catalog") },
       { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: cap("catalog") },
     ],
   },
@@ -536,7 +539,7 @@ export function Sidebar({ onLogout, collapsed: collapsedDesktop, onToggleCollaps
   // students: hide "My diplomas" / "Books" / "My learning paths" until they have one
   const { data: myNav } = useQuery({
     queryKey: ["student-nav", user?.id ?? ""],
-    queryFn: () => apiClient.get<{ diplomas: number; books: number; paths: number }>("/api/v1/me/nav").then((r) => r.data),
+    queryFn: () => apiClient.get<{ diplomas: number; books: number; paths: number; mentorship?: number }>("/api/v1/me/nav").then((r) => r.data),
     enabled: !!user && !isStaffUser(user),
     staleTime: 60_000,
   });
