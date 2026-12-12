@@ -77,9 +77,10 @@ export function LoginForm() {
     }
     if (isStaffUser(profile)) {
       logout();
-      const admin = (profile.role ?? profile.role_slug) === "admin";
-      toast.error(admin ? "Administrators sign in at laambad.online/admin." : "Instructors sign in at laambad.online/instructor.");
-      router.push(admin ? "/admin" : "/instructor");
+      const r = String(profile.role ?? profile.role_slug ?? "").toLowerCase();
+      const to = r === "admin" ? "/admin" : r === "editor" || r === "staff" ? "/staff" : "/instructor";
+      toast.error(r === "admin" ? "Administrators sign in at laambad.online/admin." : to === "/staff" ? "Editors and staff sign in at laambad.online/staff." : "Instructors sign in at laambad.online/instructor.");
+      router.push(to);
       return;
     }
     await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
@@ -132,9 +133,10 @@ export function LoginForm() {
       }
       if (isStaffUser(profile)) {
         logout();
-        const admin = (profile.role ?? profile.role_slug) === "admin";
-        toast.error(admin ? "Administrators sign in at laambad.online/admin." : "Instructors sign in at laambad.online/instructor.");
-        router.push(admin ? "/admin" : "/instructor");
+        const r = String(profile.role ?? profile.role_slug ?? "").toLowerCase();
+        const to = r === "admin" ? "/admin" : r === "editor" || r === "staff" ? "/staff" : "/instructor";
+        toast.error(r === "admin" ? "Administrators sign in at laambad.online/admin." : to === "/staff" ? "Editors and staff sign in at laambad.online/staff." : "Instructors sign in at laambad.online/instructor.");
+        router.push(to);
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });

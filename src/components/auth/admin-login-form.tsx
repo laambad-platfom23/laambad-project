@@ -27,7 +27,15 @@ const staffInput =
   "h-full flex-1 border-0 bg-transparent p-0 text-[15px] text-foreground shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0 focus-visible:ring-offset-0";
 
 /** Which staff role this sign-in page is for. */
-export type LoginAudience = "admin" | "instructor";
+export type LoginAudience = "admin" | "instructor" | "team";
+
+/** A82: who may finish each sign-in page — editor / staff use /staff, /editor or /admin (the server still limits what they see) */
+const ALLOWED: Record<LoginAudience, readonly string[]> = {
+  admin: ["admin", "editor", "staff"],
+  team: ["admin", "editor", "staff"],
+  instructor: ["instructor", "admin"],
+};
+const WELCOME: Record<string, string> = { admin: "Welcome, administrator", editor: "Welcome, editor", staff: "Welcome, staff" };
 
 const AUDIENCE_COPY: Record<LoginAudience, { tag: string; title: string; subtitle: string; cardTitle: string; cardDesc: string }> = {
   admin: {
@@ -43,6 +51,13 @@ const AUDIENCE_COPY: Record<LoginAudience, { tag: string; title: string; subtitl
     subtitle: "Create and manage your courses, lessons, quizzes, and students.",
     cardTitle: "Instructor credentials",
     cardDesc: "Teachers only",
+  },
+  team: {
+    tag: "Team access",
+    title: "Editor & Staff sign in",
+    subtitle: "Run courses, the catalog, discounts and messages for the Laambad team.",
+    cardTitle: "Team credentials",
+    cardDesc: "Editors and staff only",
   },
 };
 
@@ -95,19 +110,23 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
       }
 
       const role = (profile?.role ?? profile?.role_slug ?? "").toString().toLowerCase();
-      const allowed = audience === "admin" ? role === "admin" : role === "instructor" || role === "admin";
+      const allowed = ALLOWED[audience].includes(role);
       if (!allowed) {
         logout();
         toast.error(
-          audience === "admin"
-            ? "This account is not an administrator. Administrators only."
-            : "This account is not an instructor. Ask an admin for instructor access."
+          audience === "instructor"
+            ? role === "editor" || role === "staff"
+              ? "Editors and staff sign in at laambad.online/staff."
+              : "This account is not an instructor. Ask an admin for instructor access."
+            : role === "instructor"
+              ? "Instructors sign in at laambad.online/instructor."
+              : "This account is not on the Laambad team (admin, editor or staff)."
         );
         return;
       }
 
       await queryClient.invalidateQueries({ queryKey: ["dashboard-overview"] });
-      toast.success(audience === "admin" ? "Welcome, administrator" : "Welcome, instructor");
+      toast.success(WELCOME[role] ?? "Welcome, instructor");
       const next = safeNextPath(searchParams.get("next"));
       router.push(next ?? "/dashboard");
     }
@@ -130,7 +149,13 @@ export function AdminLoginForm({ audience = "admin" }: { audience?: LoginAudienc
           <h1 className="mt-5 text-[2.1rem] font-extrabold leading-[1.12] tracking-tight">{copy.title}</h1>
           <p className="mt-4 text-[15px] leading-relaxed text-white/75">{copy.subtitle}</p>
           <ul className="mt-9 space-y-4">
-            {(audience === "admin"
+            {(audience === "team"
+              ? [
+                  { icon: LineChart, t: "Courses & catalog", d: "Courses, paths, e-books, exam prep and mentorship" },
+                  { icon: Users, t: "Messages & discounts", d: "Announcements, WhatsApp, campaigns and coupons" },
+                  { icon: Shield, t: "No money access", d: "Payments and accounts stay with the administrators" },
+                ]
+              : audience === "admin"
               ? [
                   { icon: Users, t: "Learners & enrollments", d: "Students, progress, payments and certificates" },
                   { icon: LineChart, t: "Platform insight", d: "Live numbers from your Laambad data" },
