@@ -3,17 +3,13 @@ import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { requireRole, type AuthUser } from "@/lib/auth/request";
 import { savePublicUpload } from "@/lib/local-storage";
+import { readUploadedFile } from "./uploads";
 
 export async function uploadFile(user: AuthUser, file: File) {
   // E1: admin, editor or instructor only
   requireRole(user, "admin", "editor", "instructor");
-  const buf = Buffer.from(await file.arrayBuffer());
-  const saved = await savePublicUpload(
-    "files",
-    file.name,
-    buf,
-    file.type || "application/octet-stream"
-  );
+  const { buf, type } = await readUploadedFile(file);
+  const saved = await savePublicUpload("files", buf, type);
   const t = now();
   const id = newId();
   await prisma.uploadedFile.create({
@@ -23,7 +19,7 @@ export async function uploadFile(user: AuthUser, file: File) {
       storageDriver: "local",
       storageKey: saved.storageKey,
       originalName: file.name,
-      contentType: file.type || "application/octet-stream",
+      contentType: type.mime,
       size: BigInt(file.size),
       createdAt: t,
       updatedAt: t,

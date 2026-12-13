@@ -19,22 +19,23 @@ function publicBaseUrl() {
   return base;
 }
 
-/** Save a file under {localUploadDir()}/{folder}/ (public/uploads unless LOCAL_UPLOAD_DIR is set) and return a public URL. */
+/** Extensions that a browser would run as a page or script: never stored, whatever the caller says. */
+const ACTIVE_EXT = /^(html?|xhtml|svgz?|xml|js|mjs)$/;
+
+/**
+ * Save a file under {localUploadDir()}/{folder}/ (public/uploads unless LOCAL_UPLOAD_DIR is set) and return a public URL.
+ * E1: `ext` and `contentType` are the type the caller detected from the file's bytes, never the uploaded name.
+ */
 export async function savePublicUpload(
   folder: string,
-  filename: string,
   data: Buffer,
-  contentType?: string
+  type: { ext: string; mime: string }
 ): Promise<{ url: string; storageKey: string; filename: string }> {
   const safeFolder = folder.replace(/[^a-zA-Z0-9_-]/g, "") || "assets";
-  const ext = filename.includes(".")
-    ? filename.split(".").pop()!.replace(/[^a-zA-Z0-9]/g, "")
-    : contentType?.includes("png")
-      ? "png"
-      : contentType?.includes("webp")
-        ? "webp"
-        : "bin";
-  const outName = `${newId()}.${ext || "bin"}`;
+  const ext = type.ext.toLowerCase();
+  if (!/^[a-z0-9]{1,5}$/.test(ext) || ACTIVE_EXT.test(ext)) throw new Error(`refusing to store a .${ext} file`);
+  const contentType = type.mime;
+  const outName = `${newId()}.${ext}`;
   const storageKey = `uploads/${safeFolder}/${outName}`;
 
   // Vercel: the function disk is read-only, so files go to Vercel Blob (public CDN URL).

@@ -5,6 +5,7 @@ import { Err } from "@/lib/api/errors";
 import { localUploadDir, savePublicUpload } from "@/lib/local-storage";
 import { requireAdminOr, requireRole, requireTeacherOr, type AuthUser } from "@/lib/auth/request";
 import { STAFF_ROLES } from "@/lib/roles";
+import { detectFileType } from "@/lib/file-type";
 import { prisma } from "@/lib/db";
 import { assertUuid } from "@/lib/uuid";
 import { courseContext } from "./curriculum";
@@ -18,7 +19,22 @@ const FOLDER_RULES: Record<string, (user: AuthUser) => void> = {
   website: (u) => requireAdminOr(u, "site"),
   assets: (u) => requireRole(u, ...STAFF_ROLES),
 };
-const MAX = 20 * 1024 * 1024;
+/** E1: Vercel functions accept ~4.5 MB request bodies; bigger files go through the ticketed direct upload. */
+export const DIRECT_UPLOAD_MAX = 4 * 1024 * 1024;
+
+/**
+ * E1: the size cap and the type check shared by the media uploader and the generic file upload. The type is
+ * read from the file's bytes (PNG, JPEG, WebP, GIF, MP4, WebM, PDF); the declared type and name are ignored.
+ */
+export async function readUploadedFile(file: File, opts: { imagesOnly?: boolean } = {}) {
+  if (file.size > DIRECT_UPLOAD_MAX) throw Err.tooLarge("the file is too large (max 4 MB)");
+  const buf = Buffer.from(await file.arrayBuffer());
+  const type = detectFileType(buf);
+  if (!type || (opts.imagesOnly && type.kind !== "image")) {
+    throw Err.invalidInput(opts.imagesOnly ? "only PNG, JPG, WebP or GIF images" : "only PNG, JPG, WebP, GIF, MP4, WebM or PDF files");
+  }
+  return { buf, type };
+}
 
 export async function uploadMedia(
   user: AuthUser,
@@ -29,15 +45,9 @@ export async function uploadMedia(
   const rule = Object.hasOwn(FOLDER_RULES, folder) ? FOLDER_RULES[folder] : null;
   if (!rule) throw Err.invalidInput("invalid folder");
   rule(user);
-  if (file.size > MAX) throw Err.invalidInput("file too large (max 20MB)");
 
-  const type = file.type || "application/octet-stream";
-  const ok =
-    type.startsWith("image/") || type.startsWith("video/") || type === "application/pdf";
-  if (!ok) throw Err.invalidInput("unsupported file type");
-
-  const buf = Buffer.from(await file.arrayBuffer());
-  const saved = await savePublicUpload(folder, file.name, buf, type);
+  const { buf, type } = await readUploadedFile(file, { imagesOnly: folder === "avatars" });
+  const saved = await savePublicUpload(folder, buf, type);
   return { url: saved.url, filename: saved.filename, folder };
 }
 

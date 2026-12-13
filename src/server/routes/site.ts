@@ -98,13 +98,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     // A82: website pictures = Site CMS (admin, editor); a campaign picture = whoever makes discounts (also staff)
     if (!(can(user, "site") || (key === "campaign_image" && can(user, "discounts")))) throw Err.forbidden();
     if (!(file instanceof File) || !key) throw Err.invalidInput("file and key required");
-    const buf = Buffer.from(await file.arrayBuffer());
-    const url = await siteSettings.uploadSiteImage(
-      key,
-      file.name,
-      file.type || "image/jpeg",
-      buf
-    );
+    const url = await siteSettings.uploadSiteImage(key, file);
     return json({ url, key });
   }
 
