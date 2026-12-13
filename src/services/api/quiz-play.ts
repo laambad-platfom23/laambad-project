@@ -59,6 +59,8 @@ export type QuizAttemptResult = {
   percent: number;
   pass_percent: number;
   passed: boolean;
+  /** G1: submitted after the time limit (+ 60 s grace): the score is kept, but it does not pass */
+  timed_out: boolean;
   finished_at: string;
   answers_revealed: boolean;
   attempts_left: number | null;

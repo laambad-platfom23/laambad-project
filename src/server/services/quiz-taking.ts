@@ -15,6 +15,7 @@ import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { assertUuid } from "@/lib/uuid";
 import { recordLearningActivity } from "./learning";
+import { isPastTimeLimit, TIME_LIMIT_GRACE_SECS } from "./time-limits";
 import staleAnswers from "@/server/data/legacy-stale-quiz-answers.json";
 import { plain } from "@/lib/plain-text";
 import {
@@ -37,6 +38,9 @@ const STALE = new Set<number>((staleAnswers as { ids: number[] }).ids);
 import { notify } from "@/server/notify";
 
 type Opt = { key: string; text: string; correct: boolean };
+
+/** G1: what an attempt that ran out of time is closed with (never passed, so it counts for no certificate). */
+const TIMED_OUT = { attemptStatus: "attempt_timeout", result: "fail", passed: false } as const;
 
 /** Options in display order with stable keys ("0", "1", …). Accepts both stored shapes. */
 export function normalizeOptions(q: { type: string; optionsJson: unknown; correctAnswer: string | null }): Opt[] {
@@ -249,10 +253,10 @@ export async function startAttempt(user: AuthUser, quizId: string, meta?: { ip?:
     startedAt = open.startedAt;
   } else {
     if (open) {
-      // the old open attempt timed out: close it as 0 so it does not stay open forever
-      await prisma.quizAttempt.update({
-        where: { id: open.id },
-        data: { finishedAt: t, attemptStatus: "timeout", result: "fail", updatedAt: t },
+      // the old open attempt ran out of time: close it (nothing was submitted, so it scores 0)
+      await prisma.quizAttempt.updateMany({
+        where: { id: open.id, finishedAt: null },
+        data: { ...TIMED_OUT, finishedAt: t, updatedAt: t },
       });
     }
     if (maxAttempts > 0 && rows.length >= maxAttempts && !staff) {
@@ -396,12 +400,13 @@ export async function submitAttempt(
 
   const t = now();
   const limit = Number(quiz.timeLimitSecs);
-  const late = limit > 0 && t.getTime() > a.startedAt.getTime() + (limit + 60) * 1000;
+  // G1: past the limit + grace the score is kept, but the attempt never passes
+  const late = isPastTimeLimit(a.startedAt, limit, t);
   const feedback = feedbackFor(quiz, chosen, false);
   const score = feedback.reduce((s, f) => s + (f.correct ? f.points : 0), 0);
   const maxScore = quiz.questions.reduce((s, q) => s + Number(q.points), 0) || 1;
   const percent = Math.round((score / maxScore) * 10000) / 100;
-  const passed = percent >= Number(quiz.passPercent);
+  const passed = !late && percent >= Number(quiz.passPercent);
 
   const done = await prisma.quizAttempt.updateMany({
     where: { id: a.id, finishedAt: null },
@@ -491,12 +496,31 @@ export async function attemptResult(user: AuthUser, attemptId: string) {
     percent: Number(a.percent),
     pass_percent: Number(quiz.passPercent),
     passed: a.passed,
+    /** G1: submitted after the time limit (or never submitted in time): not passed, whatever the score */
+    timed_out: a.attemptStatus === TIMED_OUT.attemptStatus,
     finished_at: a.finishedAt.toISOString(),
     answers_revealed: reveal,
     attempts_left: summary.attempts_left,
     // migrated attempts (from the old site) only have the score
     feedback: detailed && a.answers.length ? await withReferences(quiz, feedbackFor(quiz, chosen, reveal)) : null,
   };
+}
+
+/**
+ * G1, daily cron: open attempts of timed quizzes that are past their limit + grace are closed as timed
+ * out, so they do not stay open forever. Quizzes without a time limit are left alone. Returns the count.
+ */
+export async function closeExpiredQuizAttempts(at: Date = now()) {
+  return prisma.$executeRaw`
+    UPDATE quiz_attempts a
+       SET finished_at = ${at}, attempt_status = ${TIMED_OUT.attemptStatus}, result = ${TIMED_OUT.result},
+           passed = false, updated_at = ${at}
+      FROM quizzes q
+     WHERE q.id = a.quiz_id
+       AND a.finished_at IS NULL
+       AND a.deleted_at IS NULL
+       AND q.time_limit_secs > 0
+       AND a.started_at + (q.time_limit_secs + ${TIME_LIMIT_GRACE_SECS}) * interval '1 second' < ${at}`;
 }
 
 /** Admin, or the instructor of the quiz's course: may see the answer key. */

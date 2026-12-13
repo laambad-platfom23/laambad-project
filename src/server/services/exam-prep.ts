@@ -11,6 +11,7 @@
  */
 import { examAiProvider } from "@/server/ai/provider";
 import { recordLearningActivity } from "./learning";
+import { isPastTimeLimit } from "./time-limits";
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
@@ -416,13 +417,24 @@ export async function submit(user: AuthUser, attemptId: string, input: { answers
     if (grade(q, v).correct) score += q.points;
   }
   const percent = max ? Math.round((score / max) * 100) : 0;
+  const t = now();
+  // G1: past the time limit + grace the score is kept, but the attempt never passes
+  const late = timedOut(a.startedAt, e?.timeLimitMinutes, t);
   await prisma.examPrepAttempt.update({
     where: { id: a.id },
-    data: { answers: kept as Prisma.InputJsonValue, score, maxScore: max, percent, passed: percent >= (e?.passPercent ?? 50), submittedAt: now() },
+    data: { answers: kept as Prisma.InputJsonValue, score, maxScore: max, percent, passed: !late && percent >= (e?.passPercent ?? 50), submittedAt: t },
   });
   // A46: practising an exam counts as a learning day (streak, badges) and gives leaderboard points
   await recordLearningActivity(user.user_id);
   return review(user, attemptId);
+}
+
+/**
+ * G1: an exam-prep attempt has no status column, so "timed out" is read from its times and the exam's
+ * current limit. (If staff change the limit later, the flag follows it; `passed` stays as it was stored.)
+ */
+function timedOut(startedAt: Date, limitMinutes: number | null | undefined, submittedAt: Date) {
+  return isPastTimeLimit(startedAt, limitMinutes ? limitMinutes * 60 : 0, submittedAt);
 }
 
 /** GET exam-prep-attempts/:id — a submitted attempt with the right answers and explanations */
@@ -431,7 +443,7 @@ export async function review(user: AuthUser, attemptId: string) {
   const a = await prisma.examPrepAttempt.findFirst({ where: { id: attemptId, userId: user.user_id } });
   if (!a) throw Err.notFound("attempt not found");
   if (!a.submittedAt) throw Err.conflict("not_submitted", "this attempt is not finished yet");
-  const e = await prisma.examPrep.findFirst({ where: { id: a.examId }, select: { title: true, slug: true, passPercent: true, bookId: true } });
+  const e = await prisma.examPrep.findFirst({ where: { id: a.examId }, select: { title: true, slug: true, passPercent: true, bookId: true, timeLimitMinutes: true } });
   const qs = await prisma.examPrepQuestion.findMany({ where: { id: { in: a.questionIds } } });
   const book = e?.bookId ? await bookRef(e.bookId) : null;
   const sectionTitles = new Map(
@@ -447,6 +459,7 @@ export async function review(user: AuthUser, attemptId: string) {
     max_score: a.maxScore,
     percent: a.percent,
     passed: a.passed,
+    timed_out: timedOut(a.startedAt, e?.timeLimitMinutes, a.submittedAt),
     pass_percent: e?.passPercent ?? 50,
     submitted_at: a.submittedAt.toISOString(),
     book: book ? { title: book.title, slug: book.slug } : null,
