@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { waafipayMode } from "@/lib/config/startup";
 
 /**
  * WaafiPay Direct API — `API_PURCHASE` with a mobile wallet (EVC Plus, Zaad, Sahal).
@@ -27,8 +28,7 @@ function config(): Config | null {
   const apiKey = process.env.WAAFIPAY_API_KEY?.trim();
   const merchantUid = process.env.WAAFIPAY_MERCHANT_UID?.trim();
   if (!apiUserId || !apiKey || !merchantUid) return null;
-  const mode = process.env.WAAFIPAY_MODE?.trim().toLowerCase() === "test" ? "test" : "live";
-  return { endpoint: ENDPOINTS[mode], apiUserId, apiKey, merchantUid };
+  return { endpoint: ENDPOINTS[waafipayMode(process.env)], apiUserId, apiKey, merchantUid };
 }
 
 export function isWaafiPayConfigured(): boolean {

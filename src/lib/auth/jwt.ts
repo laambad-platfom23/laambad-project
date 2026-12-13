@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { startupConfig } from "@/lib/config/runtime";
 
 function parseDuration(raw: string | undefined, fallbackMs: number): number {
   if (!raw) return fallbackMs;
@@ -12,9 +13,8 @@ function parseDuration(raw: string | undefined, fallbackMs: number): number {
 }
 
 function secretKey(kind: "access" | "refresh") {
-  const access = process.env.JWT_SECRET || "development-only-replace-with-openssl-rand-base64-48";
-  const refresh = process.env.JWT_REFRESH_SECRET || access;
-  return new TextEncoder().encode(kind === "access" ? access : refresh);
+  const c = startupConfig();
+  return new TextEncoder().encode(kind === "access" ? c.jwtAccessSecret : c.jwtRefreshSecret);
 }
 
 export function accessTTLMs() {
