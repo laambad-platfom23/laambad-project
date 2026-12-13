@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, pricedJson, personalJson } from "@/lib/api/response";
-import { requireAuth, requireAdminOr, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireAdminOr, requireRole, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
@@ -65,12 +65,15 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     return json(await bundles.deleteBundle(user, v1.split("/")[2]));
   }
+  // D5: bundle orders are money, so admin only (A82: "anything about money stays admin-only")
   if (v1 === "admin/bundle-orders" && method === "GET") {
     const user = await requireAuth(req);
+    requireRole(user, "admin");
     return json(await bundles.adminOrders(user, url.searchParams.get("status")));
   }
   if (v1.match(/^admin\/bundle-orders\/[^/]+\/(approve|reject)$/) && method === "POST") {
     const user = await requireAuth(req);
+    requireRole(user, "admin");
     const [, , id, action] = v1.split("/");
     const body = await readJson<{ reference?: string; reason?: string }>(req).catch(() => ({}) as { reference?: string; reason?: string });
     return json(await bundles.adminDecide(user, id, action === "approve", action === "approve" ? body?.reference : body?.reason));

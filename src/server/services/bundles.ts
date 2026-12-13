@@ -406,7 +406,8 @@ export async function requestManual(user: AuthUser, bundleId: string, input: { s
 }
 
 export async function adminOrders(user: AuthUser, status?: string | null) {
-  if (!can(user, "catalog")) throw Err.forbidden();
+  // D5: admin only, as course payments; the editor's catalog capability does not cover money
+  if (user.role !== "admin") throw Err.forbidden();
   const rows = await prisma.bundleOrder.findMany({
     where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
@@ -426,7 +427,7 @@ export async function adminOrders(user: AuthUser, status?: string | null) {
 }
 
 export async function adminDecide(user: AuthUser, id: string, approve: boolean, text?: string) {
-  if (!can(user, "catalog")) throw Err.forbidden();
+  if (user.role !== "admin") throw Err.forbidden();
   assertUuid(id, "order not found");
   const o = await prisma.bundleOrder.findFirst({ where: { id } });
   if (!o) throw Err.notFound("order not found");
