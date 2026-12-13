@@ -547,6 +547,32 @@ describe("admin approval", () => {
     expect(again.status).toBe(409);
   });
 
+  it("course: a 100% coupon put on by the admin (admin/orders/course/:id/coupon) settles the payment and opens the course", async () => {
+    const { user, course, paymentId } = await pendingCoursePayment();
+    const free = await coupon(100);
+
+    const res = await api("POST", `v1/admin/orders/course/${paymentId}/coupon`, { token: await adminToken(), body: { code: free.code } });
+    expect(await json(res)).toEqual({ ok: true, status: "paid", amount: 0 });
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    expect(row).toMatchObject({ status: "paid", couponId: free.id, transactionId: null });
+    expect(Number(row.amount)).toBe(0);
+    expect(row.paidAt).not.toBeNull();
+    expect(await couponUses(free.id)).toBe(1);
+    expect(await hasPaidEnrollment(user, course.id)).toBe(true);
+  });
+
+  it("book: a 100% coupon put on by the admin (admin/orders/book/:id/coupon) settles the order with a note", async () => {
+    const { orderId } = await pendingBookOrder();
+    const free = await coupon(100);
+
+    const res = await api("POST", `v1/admin/orders/book/${orderId}/coupon`, { token: await adminToken(), body: { code: free.code } });
+    expect(await json(res)).toEqual({ ok: true, status: "paid", amount: 0 });
+    const row = await prisma.bookOrder.findUniqueOrThrow({ where: { id: orderId } });
+    expect(row).toMatchObject({ status: "paid", couponId: free.id, note: `coupon ${free.code} by admin`, transactionId: null });
+    expect(Number(row.amount)).toBe(0);
+    expect(await couponUses(free.id)).toBe(1);
+  });
+
   it("exam prep (staff/exam-prep-payments/:id failed): the purchase fails", async () => {
     const { user, token } = await student();
     const exam = await paidExamPrep();

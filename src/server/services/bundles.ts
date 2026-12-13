@@ -282,7 +282,7 @@ export async function deleteBundle(user: AuthUser, id: string) {
 }
 
 /** Open every course of the bundle for the student (keeps access they already have). */
-export async function grant(userId: string, bundleId: string, orderId: string) {
+export async function grantBundle(userId: string, bundleId: string, orderId: string) {
   const b = await load({ id: bundleId });
   if (!b) return;
   const t = now();
@@ -336,7 +336,7 @@ export async function enrollFree(user: AuthUser, bundleId: string) {
   const row = await prisma.bundleOrder.create({
     data: { id: newId(), bundleId, userId: user.user_id, amount: 0, currency: b.currency, status: "paid", provider: "free", paidAt: t, createdAt: t, updatedAt: t },
   });
-  await grant(user.user_id, bundleId, row.id);
+  await grantBundle(user.user_id, bundleId, row.id);
   return orderView(row);
 }
 

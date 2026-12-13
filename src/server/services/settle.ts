@@ -13,7 +13,7 @@ import { prisma, now } from "@/lib/db";
 import { notifyBook } from "@/server/notify";
 import * as coupons from "./coupons";
 import { activateEnrollment } from "./payments";
-import { grant as grantBundle } from "./bundles";
+import { grantBundle } from "./bundles";
 
 export type ProductKind = "course" | "book" | "bundle" | "exam_prep";
 
