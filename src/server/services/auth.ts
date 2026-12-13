@@ -288,25 +288,39 @@ export async function refresh(refreshToken: string, ip: string, userAgent: strin
   } catch {
     throw Err.invalidToken();
   }
-  // B1: one conditional delete; only the call that removes the row may issue new tokens
-  const { count } = await prisma.session.deleteMany({ where: { jti: parsed.jti, userId: parsed.userId } });
-  // deactivation and deletion already end every session, so check the account before calling it reuse
+  const t = now();
+  // B1: one conditional update marks the row rotated; only the call that marks it may issue new tokens
+  const { count } = await prisma.session.updateMany({
+    where: { jti: parsed.jti, userId: parsed.userId, rotatedAt: null },
+    data: { rotatedAt: t, updatedAt: t },
+  });
+  // deactivation and deletion already end every session, so check the account before anything else
   const full = await findUserWithRole(parsed.userId);
   if (!full) throw Err.refreshRevoked();
   if (!full.isActive) throw Err.accountDisabled();
   if (count !== 1) {
-    // a validly signed token with no session row was already used: treat it as stolen and end every session
-    await prisma.session.deleteMany({ where: { userId: parsed.userId } });
-    console.warn(`[auth] refresh token reuse for user ${parsed.userId}: all sessions revoked`);
+    // a token that was already rotated is being used again: treat it as stolen and end every session.
+    // A token whose row is gone (sign-out, password or role change) is simply refused.
+    const rotated = await prisma.session.findFirst({
+      where: { jti: parsed.jti, userId: parsed.userId, rotatedAt: { not: null } },
+      select: { id: true },
+    });
+    if (rotated) {
+      await prisma.session.deleteMany({ where: { userId: parsed.userId } });
+      console.warn(`[auth] refresh token reuse for user ${parsed.userId}: all sessions revoked`);
+    }
     throw Err.refreshRevoked();
   }
+  // rotated rows are kept until their token expires; clear this user's expired ones
+  await prisma.session.deleteMany({ where: { userId: parsed.userId, expiresAt: { lt: t } } });
   return issueTokens(full, ip, userAgent);
 }
 
 export async function logout(refreshToken: string) {
   try {
     const parsed = await parseRefresh(refreshToken);
-    await prisma.session.delete({ where: { jti: parsed.jti } }).catch(() => undefined);
+    // a rotated row stays, so a later reuse of that token is still recognised (B1)
+    await prisma.session.deleteMany({ where: { jti: parsed.jti, rotatedAt: null } });
   } catch {
     throw Err.invalidToken();
   }

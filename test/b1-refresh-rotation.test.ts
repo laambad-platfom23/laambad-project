@@ -48,6 +48,22 @@ describe("B1: refresh tokens rotate atomically", () => {
     }
   });
 
+  it("a refresh after signing out gets 401 but does not end the user's other sessions", async () => {
+    const user = await createUser();
+    const signedOut = await tokensFor(user);
+    const otherDevice = await tokensFor(user);
+    expect((await api("POST", "auth/logout", { body: { refresh_token: signedOut.refreshToken } })).status).toBe(204);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect((await refresh(signedOut.refreshToken)).status).toBe(401);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
+    expect((await refresh(otherDevice.refreshToken)).status).toBe(200);
+  });
+
   it("another user's sessions are untouched by a reuse", async () => {
     const victim = await createUser();
     const bystander = await createUser();

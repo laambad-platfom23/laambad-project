@@ -148,7 +148,8 @@ export async function openSessions(user: AuthUser, q: URLSearchParams) {
   requireAdmin(user);
   const { page, take, skip } = pageOf(q.get("page"));
   const t = new Date();
-  const where = { expiresAt: { gt: t } };
+  // B1: a rotated row is a used refresh token, not a signed-in device
+  const where = { expiresAt: { gt: t }, rotatedAt: null };
   const [total, rows, users, onlineNow] = await Promise.all([
     prisma.session.count({ where }),
     prisma.session.findMany({ where, orderBy: { updatedAt: "desc" }, skip, take, include: { user: { select: { name: true, email: true } } } }),
