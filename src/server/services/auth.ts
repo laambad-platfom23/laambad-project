@@ -313,7 +313,15 @@ export async function refresh(refreshToken: string, ip: string, userAgent: strin
   }
   // rotated rows are kept until their token expires; clear this user's expired ones
   await prisma.session.deleteMany({ where: { userId: parsed.userId, expiresAt: { lt: t } } });
-  return issueTokens(full, ip, userAgent);
+  const tokens = await issueTokens(full, ip, userAgent);
+  // if the user's sessions were ended meanwhile (a reuse, a password or role change), the rotated row is
+  // gone: the session just created must not outlive that, so remove it
+  if (!(await prisma.session.count({ where: { jti: parsed.jti } }))) {
+    const { jti } = await parseRefresh(tokens.refresh_token);
+    await prisma.session.deleteMany({ where: { jti } });
+    throw Err.refreshRevoked();
+  }
+  return tokens;
 }
 
 export async function logout(refreshToken: string) {
@@ -359,7 +367,7 @@ export async function updateMe(
 export async function changePassword(
   userId: string,
   input: { current_password?: unknown; new_password?: unknown },
-  client: { ip: string; userAgent: string },
+  meta: { ip: string; userAgent: string },
 ) {
   const current = String(input.current_password ?? "");
   const next = String(input.new_password ?? "");
@@ -385,7 +393,7 @@ export async function changePassword(
   ]);
   const full = await findUserWithRole(userId);
   if (!full) throw Err.notFound("user not found");
-  return { ok: true, ...(await issueTokens(full, client.ip, client.userAgent)) };
+  return { ok: true, ...(await issueTokens(full, meta.ip, meta.userAgent)) };
 }
 
 // ── Password reset + e-mail verification (A1) ──

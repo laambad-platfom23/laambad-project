@@ -116,6 +116,15 @@ apiClient.interceptors.response.use(
         processQueue(null, newAccessToken);
         return apiClient(originalRequest);
       } catch (refreshError) {
+        // B2: the tokens were replaced while this refresh ran (a password change stores a fresh pair):
+        // keep the new pair and retry with it instead of signing out
+        const stored = localStorage.getItem("refresh_token");
+        const storedAccess = localStorage.getItem("access_token");
+        if (stored && stored !== refreshToken && storedAccess) {
+          if (originalRequest.headers) originalRequest.headers.Authorization = `Bearer ${storedAccess}`;
+          processQueue(null, storedAccess);
+          return apiClient(originalRequest);
+        }
         processQueue(refreshError as AxiosError, null);
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");

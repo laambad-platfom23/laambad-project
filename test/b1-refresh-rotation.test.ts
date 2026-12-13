@@ -8,12 +8,18 @@ function refresh(refreshToken: string) {
 }
 
 describe("B1: refresh tokens rotate atomically", () => {
-  it("simultaneous refreshes with one token: exactly one gets 200", async () => {
+  it("simultaneous refreshes with one token: at most one gets 200, and the reuse leaves no session alive", async () => {
     const user = await createUser();
     for (let round = 0; round < 5; round++) {
       const { refreshToken } = await tokensFor(user);
       const results = await Promise.all(Array.from({ length: 10 }, () => refresh(refreshToken)));
-      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+      const winners = results.filter((r) => r.status === 200);
+      expect(winners.length).toBeLessThanOrEqual(1);
+      // the other nine calls reused a rotated token, so the winner's new session is ended too
+      for (const w of winners) {
+        const { refresh_token: fresh } = await json<{ refresh_token: string }>(w);
+        expect((await refresh(fresh)).status).toBe(401);
+      }
     }
   });
 
