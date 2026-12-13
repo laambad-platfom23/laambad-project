@@ -223,3 +223,29 @@ export async function createUploadedFile(opts: {
 export function uploadedFilePath(storageKey: string): string {
   return path.join(localUploadDir(), ...storageKey.replace(/^uploads\//, "").split("/"));
 }
+
+/**
+ * A lesson question by `author`. With `courseLevel`, it is a migrated course-level thread (no lesson,
+ * only the course), as the G9 Tutor import stores them.
+ */
+export async function createLessonQuestion(opts: {
+  author: { id: string };
+  lesson: { id: string };
+  course: { id: string };
+  courseLevel?: boolean;
+  body?: string;
+  createdAt?: Date;
+}) {
+  const t = opts.createdAt ?? new Date();
+  return prisma.lessonQuestion.create({
+    data: {
+      id: newId(),
+      lessonId: opts.courseLevel ? null : opts.lesson.id,
+      courseId: opts.course.id,
+      authorId: opts.author.id,
+      body: opts.body ?? "A question",
+      createdAt: t,
+      updatedAt: t,
+    },
+  });
+}
