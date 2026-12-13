@@ -3,7 +3,8 @@
  * K1 — start (or reuse) the disposable Postgres container for the test suite and build the schema in it
  * from prisma/schema.prisma (`prisma db push`). Run with `npm run test:db`, then `npm test`.
  *
- * The database URL is TEST_DATABASE_URL (default: postgresql://laambad:laambad@localhost:55432/laambad_test).
+ * The database URL is TEST_DATABASE_URL (default: one database per checkout folder, see
+ * test/harness/db-guard.mjs). `prisma db push` creates it in the container if it does not exist yet.
  * It must point at localhost: this script and the test suite refuse anything else, so the Neon URL in
  * .env.local can never be wiped.
  *

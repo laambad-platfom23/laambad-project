@@ -53,14 +53,17 @@ The full list of settings, with a comment for each, is in [`.env.example`](.env.
 | `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Applies one SQL change from `prisma/app-sql/` to the pinned app database (it checks the target first; `--dry-run` changes nothing) |
 | `npm run test:db` | Starts (or reuses) the test Postgres in Docker on `localhost:55432` and builds the schema from `prisma/schema.prisma` |
 | `npm test` | Runs the Vitest suite against that database (run `npm run test:db` first) |
+| `npm run typecheck` | TypeScript check (`tsc -p tsconfig.typecheck.json`) |
+| `npm run check` | Typecheck, lint and tests in one go: run it before every commit you push |
 
 ### Tests
 
 Tests live in `test/`. They call the API dispatcher in-process (`test/harness/api.ts`) with fixture users
 and real tokens (`fixtures.ts`, `tokens.ts`). Every table is emptied before each test file, and files run
-one after another. The suite only runs when `TEST_DATABASE_URL` (default
-`postgresql://laambad:laambad@localhost:55432/laambad_test`) points at localhost, so it can never reach
-the database in `.env.local`. Local uploads go to a temporary folder (`LOCAL_UPLOAD_DIR`), never
+one after another. The suite only runs when `TEST_DATABASE_URL` points at localhost, so it can never reach
+the database in `.env.local`. By default each checkout gets its own database in the shared container,
+named after the checkout folder (`laambad-project` → `laambad_test_laambad_project`), so tests in two git
+worktrees never empty each other's tables; `npm run test:db` creates it. Local uploads go to a temporary folder (`LOCAL_UPLOAD_DIR`), never
 `public/uploads`. If `schema.prisma` changes and `npm run test:db` cannot apply it, remove the container
 (`docker rm -f laambad-test-db`) and run `npm run test:db` again.
 
