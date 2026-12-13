@@ -279,12 +279,8 @@ export async function adminApplyCouponToPayment(paymentId: string, code: string)
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
   if (r.amount_minor === 0) {
-    await prisma.payment.update({
-      where: { id: p.id },
-      data: { amount: fromMinor(0), couponId: r.coupon_id, status: "paid", paidAt: t, updatedAt: t },
-    });
-    await coupons.countUse(r.coupon_id);
-    if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
+    await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(0), couponId: r.coupon_id, updatedAt: t } });
+    await settlePaid({ kind: "course", id: p.id }, { by: "admin" });
     return { ok: true, status: "paid", amount: 0 };
   }
   await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });

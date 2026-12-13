@@ -798,12 +798,8 @@ export async function adminApplyCoupon(id: string, code: string) {
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
   if (r.amount_minor === 0) {
-    await prisma.bookOrder.update({
-      where: { id },
-      data: { amount: fromMinor(0), couponId: r.coupon_id, status: "paid", paidAt: t, note: `coupon ${r.code} by admin`, updatedAt: t },
-    });
-    await coupons.countUse(r.coupon_id);
-    notifyBook(o.userId, o.id, o.book.title);
+    await prisma.bookOrder.update({ where: { id }, data: { amount: fromMinor(0), couponId: r.coupon_id, updatedAt: t } });
+    await settlePaid({ kind: "book", id }, { by: "admin", note: `coupon ${r.code} by admin` });
     return { ok: true, status: "paid", amount: 0 };
   }
   await prisma.bookOrder.update({ where: { id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });

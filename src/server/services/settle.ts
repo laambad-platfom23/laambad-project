@@ -3,7 +3,7 @@
  *
  * `settlePaid()` is the single entry point used both by the WaafiPay checkouts (an APPROVED answer) and by
  * the admin approvals (course `completePayment` / "Completed", book approve / "Completed", bundle approve,
- * exam-prep "paid"). Behind it there is one settle function per product kind: mark the row paid, then count
+ * exam-prep "paid", and an admin coupon that brings a pending course / book order to 0). Behind it there is one settle function per product kind: mark the row paid, then count
  * the coupon and open the product.
  *
  * This prefactor keeps each kind's behaviour exactly as it was before the shared path; F3 makes all of them
