@@ -24,8 +24,11 @@ type Options = {
   now?: Date;
 };
 
+/** Windows older than this are deleted by the daily cron (the longest window is 1 hour). */
+export const RATE_LIMIT_RETENTION_MS = 2 * 24 * 3_600_000;
+
 /** The stored form of a logical key: hex HMAC-SHA256 under the rate-limit secret. */
-export function rateLimitKey(logicalKey: string): string {
+function rateLimitKey(logicalKey: string): string {
   return createHmac("sha256", startupConfig().rateLimitSecret).update(logicalKey).digest("hex");
 }
 
@@ -55,9 +58,9 @@ export async function rateLimit(key: string, max: number, windowMs: number, opts
   }
 }
 
-/** Daily cron: delete windows that started more than 2 days ago (the longest window is 1 hour). */
+/** Daily cron: delete windows that started more than RATE_LIMIT_RETENTION_MS (2 days) ago. */
 export async function pruneRateLimits(opts: Options = {}): Promise<{ deleted: number }> {
-  const before = new Date((opts.now ?? new Date()).getTime() - 2 * 24 * 3_600_000);
+  const before = new Date((opts.now ?? new Date()).getTime() - RATE_LIMIT_RETENTION_MS);
   const deleted = await (opts.db ?? prisma).$executeRaw`DELETE FROM rate_limits WHERE window_start < ${before}`;
   return { deleted };
 }

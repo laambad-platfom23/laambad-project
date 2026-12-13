@@ -35,11 +35,13 @@ describe("C1: shared, durable rate limiter", () => {
     const second = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
     try {
       const key = "c1-two-instances:203.0.113.7";
-      await rateLimit(key, 3, 3_600_000, { db: prisma });
-      await rateLimit(key, 3, 3_600_000, { db: second });
-      await rateLimit(key, 3, 3_600_000, { db: prisma });
+      // one fixed moment, so the four hits can never straddle a window boundary
+      const now = new Date();
+      await rateLimit(key, 3, 3_600_000, { db: prisma, now });
+      await rateLimit(key, 3, 3_600_000, { db: second, now });
+      await rateLimit(key, 3, 3_600_000, { db: prisma, now });
 
-      await expect(rateLimit(key, 3, 3_600_000, { db: second })).rejects.toMatchObject({ status: 429 });
+      await expect(rateLimit(key, 3, 3_600_000, { db: second, now })).rejects.toMatchObject({ status: 429 });
     } finally {
       await second.$disconnect();
     }
@@ -82,8 +84,8 @@ describe("C1: shared, durable rate limiter", () => {
     const old = new Date(Date.now() - 3 * 24 * 3_600_000);
     await rateLimit("c1-old-window", 5, 3_600_000, { now: old });
     await rateLimit("c1-recent-window", 5, 3_600_000);
-    const before = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM rate_limits WHERE window_start < now() - interval '2 days'`;
-    expect(before[0].n).toBe(1);
+    const oldCount = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM rate_limits WHERE window_start < now() - interval '2 days'`;
+    expect(oldCount[0].n).toBe(1);
 
     const res = await api("GET", "cron/reminders", { headers: { authorization: `Bearer ${CRON_SECRET}` } });
 
