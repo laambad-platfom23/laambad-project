@@ -14,6 +14,9 @@ import { PaginationBar } from "@/components/ui/pagination-bar";
 
 const PAGE_SIZE = 10;
 
+/** D1: the list answers 403 to anyone who is not a member of the course */
+const isNotMember = (e: unknown) => isAxiosError(e) && e.response?.status === 403;
+
 type Props = {
   lessonId: string | null;
   isInstructor: boolean;
@@ -36,9 +39,9 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
   const [draft, setDraft] = useState("");
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
   // D1: the server pages the questions; back to page 1 when the lesson changes
-  const [pageOf, setPageOf] = useState<{ lessonId: string | null; page: number }>({ lessonId, page: 1 });
-  const page = pageOf.lessonId === lessonId ? pageOf.page : 1;
-  const setPage = (p: number) => setPageOf({ lessonId, page: p });
+  const [lessonPage, setLessonPage] = useState<{ lessonId: string | null; page: number }>({ lessonId, page: 1 });
+  const page = lessonPage.lessonId === lessonId ? lessonPage.page : 1;
+  const setPage = (p: number) => setLessonPage({ lessonId, page: p });
 
   const { data: result, isLoading, isError, error } = useQuery({
     queryKey: ["lesson-qa", lessonId, page],
@@ -48,10 +51,10 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
     // keep the current page on screen while the next one loads, but never another lesson's questions
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === lessonId ? prev : undefined),
     // a non-member's 403 will not change by retrying
-    retry: (n, e) => !(isAxiosError(e) && e.response?.status === 403) && n < 2,
+    retry: (n, e) => !isNotMember(e) && n < 2,
   });
   const data = result?.data;
-  const notMember = isError && isAxiosError(error) && error.response?.status === 403;
+  const notMember = isError && isNotMember(error);
 
   const askMutation = useMutation({
     mutationFn: () => lessonQaApi.ask(lessonId!, draft.trim()),

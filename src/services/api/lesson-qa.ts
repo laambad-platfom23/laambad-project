@@ -21,7 +21,7 @@ export type LessonQuestionPage = {
 
 export const lessonQaApi = {
   /** Course members only (enrolled students, the course's instructor, content admins). */
-  list: (lessonId: string, page = 1, pageSize = 10) =>
+  list: (lessonId: string, page: number, pageSize: number) =>
     apiClient.get<LessonQuestionPage>(`/api/v1/lessons/${encodeURIComponent(lessonId)}/questions`, {
       params: { page, page_size: pageSize },
     }),

@@ -3,7 +3,7 @@ import { api, json } from "./harness/api";
 import { createCourse, createEnrollment, createLesson, createLessonQuestion, createUser, type TestUser } from "./harness/fixtures";
 import { tokensFor } from "./harness/tokens";
 
-async function paidLesson() {
+async function lessonInCourse() {
   const instructor = await createUser({ role: "instructor" });
   const course = await createCourse({ owner: instructor });
   const lesson = await createLesson({ course });
@@ -20,26 +20,26 @@ function listQuestions(lessonId: string, token?: string, query?: Record<string, 
 
 describe("D1: lesson Q&A is readable only by course members", () => {
   it("an anonymous listing gets 401", async () => {
-    const { lesson } = await paidLesson();
+    const { lesson } = await lessonInCourse();
 
     expect((await listQuestions(lesson.id)).status).toBe(401);
   });
 
   it("a signed-in user who is not enrolled gets 403", async () => {
-    const { lesson } = await paidLesson();
+    const { lesson } = await lessonInCourse();
     const stranger = await createUser();
 
     expect((await listQuestions(lesson.id, await tokenOf(stranger))).status).toBe(403);
   });
 
   it("the old un-versioned listing path also needs sign-in", async () => {
-    const { lesson } = await paidLesson();
+    const { lesson } = await lessonInCourse();
 
     expect((await api("GET", `lessons/${lesson.id}/questions`)).status).toBe(401);
   });
 
   it("an enrolled student, the course instructor and a content admin get 200", async () => {
-    const { instructor, course, lesson } = await paidLesson();
+    const { instructor, course, lesson } = await lessonInCourse();
     const student = await createUser();
     await createEnrollment({ user: student, course });
     const members = [student, instructor, await createUser({ role: "admin" }), await createUser({ role: "editor" })];
@@ -50,7 +50,7 @@ describe("D1: lesson Q&A is readable only by course members", () => {
   });
 
   it("another course's instructor gets 403", async () => {
-    const { lesson } = await paidLesson();
+    const { lesson } = await lessonInCourse();
     const otherInstructor = await createUser({ role: "instructor" });
 
     expect((await listQuestions(lesson.id, await tokenOf(otherInstructor))).status).toBe(403);
@@ -62,7 +62,7 @@ type Page = { data: { id: string; body: string; is_course_level: boolean }[]; to
 describe("D1: lesson Q&A is paged", () => {
   /** 20 lesson questions and 5 migrated course-level threads, one minute apart, newest last. */
   async function lessonWith25Questions() {
-    const { course, lesson } = await paidLesson();
+    const { course, lesson } = await lessonInCourse();
     const student = await createUser();
     await createEnrollment({ user: student, course });
     const start = Date.now() - 60 * 60_000;
@@ -117,7 +117,7 @@ describe("D1: only course members post lesson questions", () => {
   }
 
   it("a student who is not enrolled and another course's instructor get 403", async () => {
-    const { lesson } = await paidLesson();
+    const { lesson } = await lessonInCourse();
 
     for (const outsider of [await createUser(), await createUser({ role: "instructor" })]) {
       expect((await ask(lesson.id, await tokenOf(outsider), "How does this work?")).status, outsider.roleSlug).toBe(403);
@@ -125,7 +125,7 @@ describe("D1: only course members post lesson questions", () => {
   });
 
   it("a question over 5,000 characters gets 400", async () => {
-    const { course, lesson } = await paidLesson();
+    const { course, lesson } = await lessonInCourse();
     const student = await createUser();
     await createEnrollment({ user: student, course });
 
@@ -133,7 +133,7 @@ describe("D1: only course members post lesson questions", () => {
   });
 
   it("an enrolled student's question of exactly 5,000 characters is posted and listed", async () => {
-    const { course, lesson } = await paidLesson();
+    const { course, lesson } = await lessonInCourse();
     const student = await createUser();
     await createEnrollment({ user: student, course });
     const token = await tokenOf(student);

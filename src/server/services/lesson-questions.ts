@@ -28,8 +28,8 @@ async function requireLessonMember(user: AuthUser, lessonId: string) {
   return { courseId: course.id, staff };
 }
 
-export const QA_PAGE_SIZE = 20;
-export const QA_MAX_PAGE_SIZE = 50;
+const QA_PAGE_SIZE = 20;
+const QA_MAX_PAGE_SIZE = 50;
 
 /** One page of a lesson's questions, newest first, with the total. */
 export async function listLessonQuestions(user: AuthUser, lessonId: string, opts: { page?: number; pageSize?: number } = {}) {
@@ -71,7 +71,7 @@ export async function listLessonQuestions(user: AuthUser, lessonId: string, opts
   return { data, total, page, page_size: pageSize };
 }
 
-export const QA_MAX_BODY = 5000;
+const QA_MAX_BODY = 5000;
 
 export async function createLessonQuestion(
   user: AuthUser,
