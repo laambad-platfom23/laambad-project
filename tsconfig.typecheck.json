@@ -8,6 +8,6 @@
       "@prisma/client": ["./node_modules/.prisma/client/default"]
     }
   },
-  "include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx"],
+  "include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.mjs", "vitest.config.ts"],
   "exclude": ["node_modules", ".next"]
 }
