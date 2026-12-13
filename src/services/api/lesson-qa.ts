@@ -11,10 +11,20 @@ export type LessonQuestion = {
   answered_at?: string | null;
 };
 
+/** D1: one page of a lesson's questions, newest first */
+export type LessonQuestionPage = {
+  data: LessonQuestion[];
+  total: number;
+  page: number;
+  page_size: number;
+};
+
 export const lessonQaApi = {
-  /** Public — no auth required (published courses only). */
-  list: (lessonId: string) =>
-    apiClient.get<{ data: LessonQuestion[] }>(`/api/lessons/${encodeURIComponent(lessonId)}/questions`),
+  /** Course members only (enrolled students, the course's instructor, content admins). */
+  list: (lessonId: string, page = 1, pageSize = 10) =>
+    apiClient.get<LessonQuestionPage>(`/api/v1/lessons/${encodeURIComponent(lessonId)}/questions`, {
+      params: { page, page_size: pageSize },
+    }),
 
   ask: (lessonId: string, body: string) =>
     apiClient.post<{ data: LessonQuestion }>(`/api/v1/lessons/${encodeURIComponent(lessonId)}/questions`, {

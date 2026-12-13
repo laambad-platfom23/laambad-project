@@ -2,15 +2,17 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { Loader2, MessageCircleQuestion, Send, UserCircle2 } from "lucide-react";
-import { lessonQaApi, type LessonQuestion } from "@/services/api/lesson-qa";
+import { lessonQaApi } from "@/services/api/lesson-qa";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
-import { usePaged } from "@/hooks/use-paged";
+
+const PAGE_SIZE = 10;
 
 type Props = {
   lessonId: string | null;
@@ -33,25 +35,29 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
   const [answerDrafts, setAnswerDrafts] = useState<Record<string, string>>({});
+  // D1: the server pages the questions; back to page 1 when the lesson changes
+  const [pageOf, setPageOf] = useState<{ lessonId: string | null; page: number }>({ lessonId, page: 1 });
+  const page = pageOf.lessonId === lessonId ? pageOf.page : 1;
+  const setPage = (p: number) => setPageOf({ lessonId, page: p });
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["lesson-qa", lessonId],
-    // never resolve to undefined (react-query rejects it): accept { data: [] } or a bare array
-    queryFn: () =>
-      lessonQaApi.list(lessonId!).then((r) => {
-        const d = r.data as unknown;
-        if (Array.isArray(d)) return d as LessonQuestion[];
-        return ((d as { data?: LessonQuestion[] } | null)?.data ?? []) as LessonQuestion[];
-      }),
+  const { data: result, isLoading, isError, error } = useQuery({
+    queryKey: ["lesson-qa", lessonId, page],
+    queryFn: () => lessonQaApi.list(lessonId!, page, PAGE_SIZE).then((r) => r.data),
     enabled: !!lessonId,
     staleTime: 30 * 1000,
+    // keep the current page on screen while the next one loads, but never another lesson's questions
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === lessonId ? prev : undefined),
+    // a non-member's 403 will not change by retrying
+    retry: (n, e) => !(isAxiosError(e) && e.response?.status === 403) && n < 2,
   });
-  const paged = usePaged(data, { size: 9, resetKey: lessonId });
+  const data = result?.data;
+  const notMember = isError && isAxiosError(error) && error.response?.status === 403;
 
   const askMutation = useMutation({
     mutationFn: () => lessonQaApi.ask(lessonId!, draft.trim()),
     onSuccess: () => {
       setDraft("");
+      setPage(1); // newest first: show the question just posted
       queryClient.invalidateQueries({ queryKey: ["lesson-qa", lessonId] });
       toast.success("Question posted");
     },
@@ -68,7 +74,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
         return n;
       });
       queryClient.invalidateQueries({ queryKey: ["lesson-qa", lessonId] });
-      toast.success("Answer published — visible to everyone");
+      toast.success("Answer published — visible to the course's students");
     },
     onError: (e: unknown) => toast.error(getApiErrorMessage(e, "Could not save answer")),
   });
@@ -87,7 +93,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
         <div>
           <h3 className="text-sm font-bold tracking-tight text-[#0f172a] dark:text-white">Lesson Q&amp;A</h3>
           <p className="text-[11px] text-muted-foreground dark:text-[#c4d4f4]/85">
-            Ask the instructor. Answers are public for this published course.
+            Ask the instructor. Questions and answers are visible to the course&apos;s students and staff.
           </p>
         </div>
       </div>
@@ -123,6 +129,8 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading…
             </div>
+          ) : notMember ? (
+            <p className="py-4 text-sm text-muted-foreground">Enroll in the course to see and ask questions.</p>
           ) : isError ? (
             <p className="py-4 text-sm text-destructive">Could not load questions.</p>
           ) : !data?.length ? (
@@ -130,7 +138,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
           ) : (
             <div className="mt-2 space-y-4">
             <ul className="space-y-4">
-              {paged.slice.map((q) => (
+              {data.map((q) => (
                 <li
                   key={q.id}
                   className="rounded-xl border border-brand-navy/10 bg-[#f8fafc]/90 p-3 dark:border-white/20 dark:bg-[#0d1f35]/60"
@@ -198,7 +206,7 @@ export function LessonQAPanel({ lessonId, isInstructor }: Props) {
                 </li>
               ))}
             </ul>
-            <PaginationBar page={paged.page} pageSize={paged.size} total={paged.total} onPage={paged.setPage} noun="questions" />
+            <PaginationBar page={page} pageSize={PAGE_SIZE} total={result?.total ?? 0} onPage={setPage} noun="questions" />
             </div>
           )}
         </div>
