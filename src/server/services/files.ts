@@ -1,10 +1,12 @@
 /** Private file uploads (attachments). (moved from misc.ts) */
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import type { AuthUser } from "@/lib/auth/request";
+import { requireRole, type AuthUser } from "@/lib/auth/request";
 import { savePublicUpload } from "@/lib/local-storage";
 
 export async function uploadFile(user: AuthUser, file: File) {
+  // E1: admin, editor or instructor only
+  requireRole(user, "admin", "editor", "instructor");
   const buf = Buffer.from(await file.arrayBuffer());
   const saved = await savePublicUpload(
     "files",

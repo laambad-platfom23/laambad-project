@@ -3,21 +3,32 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Err } from "@/lib/api/errors";
 import { localUploadDir, savePublicUpload } from "@/lib/local-storage";
-import type { AuthUser } from "@/lib/auth/request";
+import { requireAdminOr, requireRole, requireTeacherOr, type AuthUser } from "@/lib/auth/request";
+import { STAFF_ROLES } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 import { assertUuid } from "@/lib/uuid";
 import { courseContext } from "./curriculum";
 
-const ALLOWED = new Set(["courses", "curriculum", "avatars", "assets", "website"]);
+/** E1: who may upload into each media folder (any other folder is refused). */
+const FOLDER_RULES: Record<string, (user: AuthUser) => void> = {
+  // every signed-in user: students need it for their profile picture
+  avatars: () => {},
+  courses: (u) => requireTeacherOr(u, "courses.edit"),
+  curriculum: (u) => requireTeacherOr(u, "courses.edit"),
+  website: (u) => requireAdminOr(u, "site"),
+  assets: (u) => requireRole(u, ...STAFF_ROLES),
+};
 const MAX = 20 * 1024 * 1024;
 
 export async function uploadMedia(
-  _user: AuthUser,
+  user: AuthUser,
   file: File,
   folderRaw?: string
 ) {
   const folder = (folderRaw || "assets").trim() || "assets";
-  if (!ALLOWED.has(folder)) throw Err.invalidInput("invalid folder");
+  const rule = Object.hasOwn(FOLDER_RULES, folder) ? FOLDER_RULES[folder] : null;
+  if (!rule) throw Err.invalidInput("invalid folder");
+  rule(user);
   if (file.size > MAX) throw Err.invalidInput("file too large (max 20MB)");
 
   const type = file.type || "application/octet-stream";
