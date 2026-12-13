@@ -1,15 +1,18 @@
 /**
- * K1 — runs before every test file (vitest.config.ts → setupFiles), in that file's own process.
+ * K1 — runs before every test file, unit and database alike (vitest.config.ts → setupFiles), in that
+ * file's own process.
  *
- * - points the app at the local test database (and re-checks the localhost guard);
+ * - points the app at the local test database (and re-checks the localhost guard), so even a unit test
+ *   that reaches Prisma by mistake can never touch Neon;
  * - sets the test signing secrets, and unsets anything that would reach an outside service;
- * - sends the local-disk upload fallback to a temporary folder (never public/uploads);
- * - empties every table and seeds the roles before the file's tests run (tests in a file share fixtures).
+ * - sends the local-disk upload fallback to a temporary folder (never public/uploads).
+ *
+ * Database files also run setup-db.ts, which empties the tables before the file's tests.
  */
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll } from "vitest";
+import { afterAll } from "vitest";
 import { assertLocalDatabaseUrl, TEST_DATABASE_URL } from "./db-guard.mjs";
 import { TEST_SECRETS } from "./secrets";
 
@@ -49,13 +52,6 @@ for (const key of [
 const uploadDir = mkdtempSync(path.join(os.tmpdir(), "laambad-test-uploads-"));
 process.env.LOCAL_UPLOAD_DIR = uploadDir;
 
-beforeAll(async () => {
-  const { resetDatabase } = await import("./db");
-  await resetDatabase();
-});
-
-afterAll(async () => {
-  const { prisma } = await import("@/lib/db");
-  await prisma.$disconnect();
+afterAll(() => {
   rmSync(uploadDir, { recursive: true, force: true });
 });
