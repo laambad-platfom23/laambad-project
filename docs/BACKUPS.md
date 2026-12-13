@@ -33,10 +33,8 @@
    | `BACKUP_PASSPHRASE` | a long random passphrase, **at least 24 characters** (e.g. the output of `openssl rand -base64 32`). **Store a copy offline** (password manager + paper): without it no backup can be opened. |
 
 2. The workflow file must be on the repository's **default branch**. GitHub runs scheduled workflows only
-   from the default branch, and the admin page can only start a workflow that is on the default branch. While
-   the default branch is `upload-tmp` and this file is only on `main`, neither the nightly run nor
-   **Back up now** works. Either make `main` the default branch (*Settings → General → Default branch*), or
-   bring the file onto `upload-tmp` as well.
+   from the default branch, and the admin page can only start a workflow that is on the default branch. The
+   default branch is `main`; keep it that way (or copy this file to the new default branch).
 3. *Actions → Nightly database backup → Run workflow* once, and check that it is green and that the run shows
    on **Dashboard → Backups** as `ok`.
 4. Do one real restore by hand (below), once.
