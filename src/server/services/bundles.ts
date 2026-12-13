@@ -5,7 +5,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { can, type AuthUser } from "@/lib/auth/request";
+import { can, requireRole, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
 import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -406,7 +406,9 @@ export async function requestManual(user: AuthUser, bundleId: string, input: { s
 }
 
 export async function adminOrders(user: AuthUser, status?: string | null) {
-  if (!can(user, "catalog")) throw Err.forbidden();
+  // D5: admin only, as course payments; the editor's catalog capability does not cover money.
+  // The route checks this too; the service keeps its own check so no other caller can skip it.
+  requireRole(user, "admin");
   const rows = await prisma.bundleOrder.findMany({
     where: status ? { status } : {},
     orderBy: { createdAt: "desc" },
@@ -426,7 +428,7 @@ export async function adminOrders(user: AuthUser, status?: string | null) {
 }
 
 export async function adminDecide(user: AuthUser, id: string, approve: boolean, text?: string) {
-  if (!can(user, "catalog")) throw Err.forbidden();
+  requireRole(user, "admin"); // D5
   assertUuid(id, "order not found");
   const o = await prisma.bundleOrder.findFirst({ where: { id } });
   if (!o) throw Err.notFound("order not found");
