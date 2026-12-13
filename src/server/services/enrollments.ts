@@ -112,7 +112,7 @@ export async function myCourses(userId: string) {
     include: {
       course: {
         include: {
-          instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+          instructor: { select: { id: true, name: true, avatarUrl: true } },
           category: true,
         },
       },

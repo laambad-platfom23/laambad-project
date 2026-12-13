@@ -27,7 +27,7 @@ export async function publicInstructor(id: string) {
   if (!u) throw Err.notFound("instructor not found");
   const rows = await prisma.course.findMany({
     where: { instructorId: id, deletedAt: null, status: "published" },
-    include: { instructor: { select: { id: true, name: true, email: true, avatarUrl: true } }, category: true },
+    include: { instructor: { select: { id: true, name: true, avatarUrl: true } }, category: true },
     orderBy: { createdAt: "desc" },
     take: 100,
   });

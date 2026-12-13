@@ -19,7 +19,7 @@ export async function list(user: AuthUser) {
   if (!saved.length) return { data: [] };
   const rows = await prisma.course.findMany({
     where: { id: { in: saved.map((s) => s.courseId) }, deletedAt: null, status: "published" },
-    include: { instructor: { select: { id: true, name: true, email: true, avatarUrl: true } }, category: true },
+    include: { instructor: { select: { id: true, name: true, avatarUrl: true } }, category: true },
   });
   const mapped = await mapCourseList(rows);
   const byId = new Map(mapped.map((c) => [String((c as { id: string }).id), c]));

@@ -90,7 +90,9 @@ export async function createUser(
 
 export type TestUser = Awaited<ReturnType<typeof createUser>>;
 
-export async function createCourse(opts: { owner: { id: string }; status?: "published" | "draft"; title?: string }) {
+export type CourseStatus = "published" | "draft" | "pending" | "private" | "suspended";
+
+export async function createCourse(opts: { owner: { id: string }; status?: CourseStatus; title?: string }) {
   const t = new Date();
   const title = opts.title ?? "Test course";
   return prisma.course.create({
