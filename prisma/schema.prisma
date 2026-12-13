@@ -2055,13 +2055,20 @@ model MentorshipReminderLog {
 model MessageLog {
   id         String    @id @db.Uuid
   userId     String?   @map("user_id") @db.Uuid
+  /// whatsapp | email
   channel    String    @db.VarChar(10)
+  /// loginCode | passwordReset | verifyWhatsapp | accountAlert
   template   String    @db.VarChar(40)
+  /// Twilio Message SID (SM…)
   providerId String?   @map("provider_id") @db.VarChar(64)
+  /// queued | sent | delivered | read | failed | undelivered (Twilio status webhook)
   status     String    @default("queued") @db.VarChar(20)
   errorCode  String?   @map("error_code") @db.VarChar(16)
+  /// AES-256-GCM encrypted: what to send by e-mail if WhatsApp fails; cleared when done
   payload    String?
+  /// email_codes.id for code messages
   codeId     String?   @map("code_id") @db.Uuid
+  /// when the e-mail fallback was sent (at most once)
   fallbackAt DateTime? @map("fallback_at") @db.Timestamptz(6)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)

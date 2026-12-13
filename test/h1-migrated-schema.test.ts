@@ -19,19 +19,21 @@ describe("H1: the test database has the live schema", () => {
   it("refuses a second refund for the same payment (partial unique index wallet_transactions_refund_once)", async () => {
     const user = await createUser();
     const paymentId = randomUUID();
-    const entry = (kind: string) => prisma.$executeRaw`
+    const insertWalletEntry = (kind: string) => prisma.$executeRaw`
       INSERT INTO wallet_transactions (id, user_id, amount, kind, payment_id)
       VALUES (${randomUUID()}::uuid, ${user.id}::uuid, 10, ${kind}, ${paymentId}::uuid)`;
 
-    await entry("refund");
+    await insertWalletEntry("refund");
 
     // 23505 = unique_violation on payment_id
-    await expect(entry("refund")).rejects.toMatchObject({ meta: { code: "23505" } });
+    await expect(insertWalletEntry("refund")).rejects.toMatchObject({
+      meta: { code: "23505", message: expect.stringContaining("(payment_id)") },
+    });
     // the index only covers refunds: another kind of entry for the same payment is allowed
-    await expect(entry("credit")).resolves.toBe(1);
+    await expect(insertWalletEntry("credit")).resolves.toBe(1);
   });
 
-  it("refuses a code channel other than email / whatsapp / both (CHECK users_notify_channel_chk)", async () => {
+  it("refuses a notify channel other than email / whatsapp / both (CHECK users_notify_channel_chk)", async () => {
     const user = await createUser();
 
     await expect(

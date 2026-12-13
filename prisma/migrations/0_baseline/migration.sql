@@ -10,6 +10,8 @@
 -- (the owner does this, never a Claude session). A new, empty database gets it with `prisma migrate deploy`.
 --
 -- It keeps what schema.prisma cannot express: partial and expression indexes, CHECK constraints.
+-- Not made with `prisma migrate diff --from-empty --to-url` (the spec's first idea): Prisma 6.19 leaves those
+-- out. The live schema "laambad_migration" (data-migration tooling, not the app) is left out on purpose.
 
 --
 -- Name: affiliate_commissions; Type: TABLE; Schema: public; Owner: -

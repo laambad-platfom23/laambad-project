@@ -24,6 +24,11 @@ const url = new URL(TEST_DATABASE_URL);
 const user = decodeURIComponent(url.username || "postgres");
 const password = decodeURIComponent(url.password || "postgres");
 const database = url.pathname.replace(/^\//, "") || "postgres";
+// the database below is dropped and created again: never one of Postgres' own
+if (database === "postgres" || database.startsWith("template")) {
+  console.error(`[test-db] refusing to recreate the database "${database}": name a test database in TEST_DATABASE_URL`);
+  process.exit(1);
+}
 const port = url.port || "5432";
 
 function run(cmd, args, opts = {}) {

@@ -103,6 +103,9 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - Scheduled jobs (reminders, digests) are declared in [`vercel.json`](vercel.json) and protected by `CRON_SECRET`.
 - Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the live database with
   `npx prisma migrate deploy` **before** the code that needs them is deployed; `npm run build` never touches the database.
+  Once, before the first `migrate deploy` on the live branch: check that `npx prisma migrate diff --from-url <live>
+  --to-migrations prisma/migrations --shadow-database-url <empty local db>` says "No difference detected", then run
+  `npx prisma migrate resolve --applied 0_baseline` (see [`prisma/app-sql/README.md`](prisma/app-sql/README.md)).
 - Nightly encrypted database backups with a restore test: see [`docs/BACKUPS.md`](docs/BACKUPS.md).
 
 ## Security

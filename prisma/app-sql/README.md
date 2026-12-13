@@ -4,7 +4,8 @@ These `A*.sql` files are the history of the database schema **before Prisma Migr
 hand, in order, to the live branch (`rehearsal-app`).
 
 **Do not add new files here.** From H1 on, every schema change is a Prisma migration in
-`prisma/migrations/` (`npx prisma migrate dev --name <change>` on a local database).
+`prisma/migrations/` (`npx prisma migrate dev --name <change>` on a local database). Prisma does not see partial or
+expression indexes or CHECK constraints: write those by hand into the migration's SQL (`--create-only`, then edit).
 
 - `prisma/migrations/0_baseline/migration.sql` is the live schema as it was on 13 Dec 2026,
   taken from the live database with `pg_dump --schema-only` (see the comment at the top of that file).
