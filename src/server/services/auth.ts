@@ -354,9 +354,13 @@ export async function updateMe(
 
 /**
  * A25: change the password while signed in (Settings). The current password is checked (old-site
- * accounts too); the other sessions are signed out.
+ * accounts too). B2: every earlier session ends; the response carries a fresh token pair for this device.
  */
-export async function changePassword(userId: string, input: { current_password?: unknown; new_password?: unknown }) {
+export async function changePassword(
+  userId: string,
+  input: { current_password?: unknown; new_password?: unknown },
+  client: { ip: string; userAgent: string },
+) {
   const current = String(input.current_password ?? "");
   const next = String(input.new_password ?? "");
   if (next.trim().length < 8) throw Err.weakPassword();
@@ -371,11 +375,17 @@ export async function changePassword(userId: string, input: { current_password?:
   if (!ok) throw new ApiError(400, "wrong_password", "Your current password is not correct. Signed up with Google? Use “Forgot password” to set one.");
   if (current === next) throw Err.invalidInput("the new password must be different");
   const hash = await bcrypt.hash(next, BCRYPT_COST);
-  await prisma.user.update({
-    where: { id: userId },
-    data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
-  });
-  return { ok: true };
+  // B2: every session ends with the old password; this device gets a fresh pair so it stays signed in
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: userId },
+      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
+    }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
+  const full = await findUserWithRole(userId);
+  if (!full) throw Err.notFound("user not found");
+  return { ok: true, ...(await issueTokens(full, client.ip, client.userAgent)) };
 }
 
 // ── Password reset + e-mail verification (A1) ──

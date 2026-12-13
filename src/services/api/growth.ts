@@ -237,7 +237,9 @@ export const growthApi = {
   deleteComment: (id: string) => apiClient.delete(`/api/v1/lesson-comments/${id}`),
   // invoice + password
   invoice: (kind: string, id: string) => apiClient.get<Invoice>(`/api/v1/my/orders/${kind}/${id}/invoice`),
-  changePassword: (current_password: string, new_password: string) => apiClient.post("/api/v1/me/password", { current_password, new_password }),
+  // B2: the other sessions end; the response carries a fresh token pair for this device
+  changePassword: (current_password: string, new_password: string) =>
+    apiClient.post<{ ok: true; access_token: string; refresh_token: string }>("/api/v1/me/password", { current_password, new_password }),
   // Q&A management
   staffQuestions: (p: { status?: string; course?: string; q?: string; page?: number }) =>
     apiClient.get<{

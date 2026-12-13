@@ -82,7 +82,11 @@ export async function updateUserRole(id: string, roleSlugIn: string) {
   if (!["admin", "instructor", "editor", "staff", "user"].includes(roleSlug)) throw Err.invalidInput("unknown role");
   const role = await prisma.role.findFirst({ where: { slug: roleSlug, deletedAt: null } });
   if (!role) throw Err.notFound("role not found");
-  await prisma.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });
+  // B2: a role change signs the user out everywhere, so an old refresh token cannot renew the old role
+  await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } }),
+    prisma.session.deleteMany({ where: { userId: id } }),
+  ]);
   return getUser(id);
 }
 
