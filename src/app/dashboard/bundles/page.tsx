@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { coursesApi } from "@/services/api/courses";
 import { bundleApi, money, type Bundle } from "@/services/api/course-features";
 import { useAuthStore } from "@/store/auth-store";
-import { userCan } from "@/lib/auth-routing";
+import { isAdminUser, userCan } from "@/lib/auth-routing";
 import { cn, formatDateTime, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/ui/pagination-bar";
@@ -30,12 +30,14 @@ import { AssetUploadButton } from "@/components/dashboard/asset-upload-button";
 export default function BundlesPage() {
   const user = useAuthStore((s) => s.user);
   const admin = userCan(user, "catalog");
+  /** D5: orders are money, so only an admin sees and decides them; an editor manages the diplomas */
+  const financeAdmin = isAdminUser(user);
   const qc = useQueryClient();
   const [tab, setTab] = useState<"store" | "orders">("store");
   const [editing, setEditing] = useState<Bundle | "new" | null>(null);
 
   const list = useQuery({ queryKey: ["bundles", user?.id], queryFn: () => bundleApi.list().then((r) => r.data), enabled: !!user });
-  const orders = useQuery({ queryKey: ["bundle-orders"], queryFn: () => bundleApi.orders().then((r) => r.data), enabled: admin && tab === "orders" });
+  const orders = useQuery({ queryKey: ["bundle-orders"], queryFn: () => bundleApi.orders().then((r) => r.data), enabled: financeAdmin && tab === "orders" });
   const decide = useMutation({
     mutationFn: ({ id, ok }: { id: string; ok: boolean }) => (ok ? bundleApi.approve(id) : bundleApi.reject(id)),
     onSuccess: () => {
@@ -73,7 +75,7 @@ export default function BundlesPage() {
         )}
       </div>
 
-      {admin ? (
+      {financeAdmin ? (
         <div className="inline-flex rounded-lg border p-1">
           {(["store", "orders"] as const).map((t) => (
             <button
@@ -88,7 +90,7 @@ export default function BundlesPage() {
         </div>
       ) : null}
 
-      {tab === "orders" && admin ? (
+      {tab === "orders" && financeAdmin ? (
         orders.isLoading ? (
           <Skeleton className="h-40 rounded-xl" />
         ) : !orders.data?.length ? (
