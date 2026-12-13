@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { growthApi } from "@/services/api/growth";
 import { uploadsApi } from "@/services/api/uploads";
+import { MAX_UPLOAD, shrinkImage } from "@/components/dashboard/asset-upload-button";
 import { getApiErrorMessage } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { deviceSubscribed, pushSupported, turnPushOff, turnPushOn } from "@/lib/push-client";
@@ -168,7 +169,13 @@ export function InstructorProfileCard({ userId }: { userId: string }) {
     if (!file.type.startsWith("image/")) return toast.error("Please choose an image");
     setUploading(true);
     try {
-      const r = await uploadsApi.uploadMedia(file, "avatars");
+      // E1: the server takes at most 4 MB, so phone photos are shrunk first
+      const small = await shrinkImage(file);
+      if (small.size > MAX_UPLOAD) {
+        toast.error("This picture is larger than 4 MB. Please choose a smaller one.");
+        return;
+      }
+      const r = await uploadsApi.uploadMedia(small, "avatars");
       setF((x) => ({ ...x, cover_url: r.url }));
       toast.success("Cover uploaded — remember to save");
     } catch (err) {

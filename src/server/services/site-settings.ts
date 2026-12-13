@@ -1,6 +1,7 @@
 import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { savePublicUpload } from "@/lib/local-storage";
+import { readUploadedFile } from "./uploads";
 import { cleanConfig, clearHeroCache, HERO_SLIDES_KEY } from "@/server/services/hero";
 
 function isKnownKey(key: string) {
@@ -107,16 +108,13 @@ export async function upsertImages(payload: Record<string, string>) {
   return getMap();
 }
 
-export async function uploadSiteImage(
-  settingKey: string,
-  filename: string,
-  contentType: string,
-  data: Buffer
-) {
+export async function uploadSiteImage(settingKey: string, file: File) {
   if (!isImageUploadKey(settingKey)) {
     throw Err.invalidInput("key does not accept image upload");
   }
-  const saved = await savePublicUpload("website", filename, data, contentType);
+  // E1: the type (and stored extension) comes from the picture's bytes, not its name
+  const { buf, type } = await readUploadedFile(file, { imagesOnly: true });
+  const saved = await savePublicUpload("website", buf, type);
   if (settingKey !== "campaign_image" && settingKey !== "hero_slide_image") await upsertImages({ [settingKey]: saved.url });
   return saved.url;
 }

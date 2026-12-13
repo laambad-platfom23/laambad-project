@@ -18,6 +18,7 @@ export const Err = {
   unauthorized: () => new ApiError(401, "unauthorized", "authentication required"),
   forbidden: () => new ApiError(403, "forbidden", "insufficient permissions"),
   notFound: (msg = "not found") => new ApiError(404, "not_found", msg),
+  tooLarge: (msg = "the file is too large") => new ApiError(413, "too_large", msg),
   conflict: (code: string, msg: string) => new ApiError(409, code, msg),
   emailTaken: () => new ApiError(409, "email_taken", "email already registered"),
   usernameTaken: () => new ApiError(409, "username_taken", "username already taken"),

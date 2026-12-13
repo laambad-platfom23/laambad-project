@@ -39,7 +39,9 @@ describe("K1: local uploads go to the temporary folder", () => {
     const user = await createUser({ role: "admin" });
     const { accessToken } = await tokensFor(user);
     const form = new FormData();
-    form.append("file", new File([Buffer.from("hello")], "note.txt", { type: "text/plain" }));
+    // E1: the generic upload takes only detected types, so a real (1×1) PNG
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+    form.append("file", new File([new Uint8Array(png)], "pixel.png", { type: "image/png" }));
 
     const res = await api("POST", "v1/files", { token: accessToken, body: form });
     expect(res.status).toBe(201);

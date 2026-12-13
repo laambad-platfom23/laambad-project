@@ -322,7 +322,7 @@ export async function uploadAudio(user: AuthUser, courseIdOrSlug: string, file: 
   const buf = new Uint8Array(await file.arrayBuffer());
   const kind = audioKind(buf);
   if (!kind) throw Err.invalidInput("unsupported audio format");
-  const saved = await savePublicUpload("discussion", `voice.${kind.ext}`, Buffer.from(buf), kind.type);
+  const saved = await savePublicUpload("discussion", Buffer.from(buf), { ext: kind.ext, mime: kind.type });
   return { url: saved.url };
 }
 
@@ -358,7 +358,7 @@ export async function uploadImage(user: AuthUser, courseIdOrSlug: string, file: 
   const buf = new Uint8Array(await file.arrayBuffer());
   const kind = imageKind(buf);
   if (!kind) throw Err.invalidInput("only JPG, PNG, WebP or GIF images");
-  const saved = await savePublicUpload("discussion", `image.${kind.ext}`, Buffer.from(buf), kind.type);
+  const saved = await savePublicUpload("discussion", Buffer.from(buf), { ext: kind.ext, mime: kind.type });
   return { url: saved.url };
 }
 

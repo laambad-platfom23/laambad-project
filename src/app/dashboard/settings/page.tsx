@@ -9,6 +9,7 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useAuthStore } from "@/store/auth-store";
 import { authApi } from "@/services/api/auth";
 import { uploadsApi } from "@/services/api/uploads";
+import { MAX_UPLOAD, shrinkImage } from "@/components/dashboard/asset-upload-button";
 import { getInitials, getApiErrorMessage } from "@/lib/utils";
 import { toast } from "sonner";
 import { Loader2, Camera, Settings } from "lucide-react";
@@ -39,7 +40,13 @@ export default function SettingsPage() {
     }
     setUploading(true);
     try {
-      const result = await uploadsApi.uploadMedia(file, "avatars");
+      // E1: the server takes at most 4 MB, so phone photos are shrunk first
+      const small = await shrinkImage(file);
+      if (small.size > MAX_UPLOAD) {
+        toast.error("This photo is larger than 4 MB. Please choose a smaller one.");
+        return;
+      }
+      const result = await uploadsApi.uploadMedia(small, "avatars");
       setAvatarUrl(result.url);
       toast.success("Photo uploaded — remember to save");
     } catch (err) {
