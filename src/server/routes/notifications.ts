@@ -15,7 +15,8 @@ import * as authService from "@/server/services/auth";
 import * as notificationRules from "@/server/notification-rules";
 import * as channels from "@/server/channels";
 import { createMissingTemplates, ensureCodeTemplate, templateOverview } from "@/server/wa-templates";
-import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
+import { type RouteContext, readJson, pageParams } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
@@ -121,24 +122,24 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A48: prove the WhatsApp number with a code, then choose where sign-in / reset codes go ──
   if (v1 === "me/whatsapp/verify/send" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`wa-verify:${meta.ip}`, 10, 3_600_000);
+    await rateLimit(`wa-verify:${meta.ip}`, 10, 3_600_000);
     return json(await whatsapp.sendWhatsappVerification(user.user_id, meta.ip));
   }
   if (v1 === "me/whatsapp/verify" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`wa-verify-v:${meta.ip}`, 30, 3_600_000);
+    await rateLimit(`wa-verify-v:${meta.ip}`, 30, 3_600_000);
     const body = await readJson<{ code?: string }>(req);
     return json(await whatsapp.confirmWhatsappVerification(user.user_id, String(body?.code ?? "")));
   }
   // A68: confirm another way (e-mail code or password) when the WhatsApp code does not arrive → 24 hours
   if (v1 === "me/whatsapp/skip/email-code" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`wa-later-send:${meta.ip}`, 20, 3_600_000);
+    await rateLimit(`wa-later-send:${meta.ip}`, 20, 3_600_000);
     return json(await authService.sendWhatsappLaterCode(user.user_id, meta.ip));
   }
   if (v1 === "me/whatsapp/skip" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`wa-later:${meta.ip}`, 30, 3_600_000);
+    await rateLimit(`wa-later:${meta.ip}`, 30, 3_600_000);
     const body = await readJson<{ method?: string; code?: string; password?: string }>(req);
     return json(await authService.confirmWhatsappLater(user.user_id, body ?? {}));
   }

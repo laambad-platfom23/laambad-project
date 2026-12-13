@@ -22,6 +22,7 @@ import * as activity from "@/server/services/activity-digests";
 import * as coursesSvc from "@/server/services/courses";
 import { runMentorshipReminders } from "@/server/services/mentorship-class";
 import { closeExpiredQuizAttempts } from "@/server/services/quiz-taking";
+import { pruneRateLimits } from "@/server/rate-limit";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -39,8 +40,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const trafficPrune = dryRun ? null : await traffic.prune().catch(() => null);
     // G1: open quiz attempts past their time limit + grace are closed as timed out
     const quizTimeouts = dryRun ? null : await closeExpiredQuizAttempts().catch((e) => ({ error: String((e as Error)?.message ?? e) }));
+    // C1: rate-limit windows older than 2 days are removed
+    const rateLimitPrune = dryRun ? null : await pruneRateLimits().catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     const started = Date.now();
-    const result = { ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune };
+    const result = { ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune, rate_limit_prune: rateLimitPrune };
     // A44: instructor 3-month rule, instructor weekly summary, student weekly / monthly progress
     const instructorRule = await activity.runInstructorRule({ dryRun }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     const instructorWeekly = await activity.runInstructorWeekly({ dryRun }).catch((e) => ({ error: String((e as Error)?.message ?? e) }));

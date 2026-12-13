@@ -10,7 +10,8 @@ import * as googleOAuth from "@/server/google";
 import { safeNextPath } from "@/lib/safe-redirect";
 import { parseBody } from "@/server/validation";
 import { forgotPasswordBody, loginBody, refreshTokenBody, registerBody, resetPasswordBody } from "@/server/validation/auth";
-import { type RouteContext, readJson, ipLimit } from "./context";
+import { type RouteContext, readJson } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
@@ -34,52 +35,52 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   // A46: sign in without a password — request a code by e-mail, then sign in with it
   if (path === "auth/login-code" && method === "POST") {
-    ipLimit(`login-code:${meta.ip}`, 15, 3_600_000);
+    await rateLimit(`login-code:${meta.ip}`, 15, 3_600_000);
     const body = await readJson<{ email?: string }>(req);
     return json(await auth.requestLoginCode({ email: body?.email ?? "", ip: meta.ip }));
   }
   if (path === "auth/login-code/verify" && method === "POST") {
-    ipLimit(`login-code-v:${meta.ip}`, 40, 3_600_000);
+    await rateLimit(`login-code-v:${meta.ip}`, 40, 3_600_000);
     const body = await readJson<{ email?: string; code?: string }>(req);
     return json(await auth.loginWithCode({ email: body?.email ?? "", code: body?.code ?? "", ip: meta.ip, userAgent: meta.userAgent }));
   }
   // A83: the mentorship pop-up starts from a WhatsApp number (new account / code to the proved number / e-mail sign-in)
   if (path === "auth/phone-code" && method === "POST") {
-    ipLimit(`phone-code:${meta.ip}`, 15, 3_600_000);
+    await rateLimit(`phone-code:${meta.ip}`, 15, 3_600_000);
     const body = await readJson<{ phone?: string }>(req);
     return json(await auth.requestPhoneCode({ phone: String(body?.phone ?? "").slice(0, 40), ip: meta.ip }));
   }
   if (path === "auth/phone-code/verify" && method === "POST") {
-    ipLimit(`phone-code-v:${meta.ip}`, 40, 3_600_000);
+    await rateLimit(`phone-code-v:${meta.ip}`, 40, 3_600_000);
     const body = await readJson<{ phone?: string; code?: string }>(req);
     return json(await auth.loginWithPhoneCode({ phone: String(body?.phone ?? "").slice(0, 40), code: String(body?.code ?? ""), ip: meta.ip, userAgent: meta.userAgent }));
   }
   // password reset by e-mail code (public; same answer whether or not the account exists)
   if (path === "auth/forgot-password" && method === "POST") {
-    ipLimit(`forgot:${meta.ip}`, 10, 3_600_000);
+    await rateLimit(`forgot:${meta.ip}`, 10, 3_600_000);
     const body = parseBody(forgotPasswordBody, await readJson(req));
     return json(await auth.forgotPassword({ email: body?.email ?? "", ip: meta.ip, origin: req.headers.get("origin") ?? undefined }));
   }
   if (path === "auth/reset-password" && method === "POST") {
-    ipLimit(`reset:${meta.ip}`, 20, 3_600_000);
+    await rateLimit(`reset:${meta.ip}`, 20, 3_600_000);
     const body = parseBody(resetPasswordBody, await readJson(req));
     return json(await auth.resetPassword({ email: body?.email ?? "", code: body?.code ?? "", password: body?.password ?? "" }));
   }
 
   // ── A2: passkey sign-in (public; challenges are single-use and expire in 5 min) ──
   if (path === "auth/passkey/login-options" && method === "POST") {
-    ipLimit(`pk-opt:${meta.ip}`, 60, 3_600_000);
+    await rateLimit(`pk-opt:${meta.ip}`, 60, 3_600_000);
     return json(await passkeys.loginOptions(req.headers.get("origin")));
   }
   if (path === "auth/passkey/login" && method === "POST") {
-    ipLimit(`pk-login:${meta.ip}`, 30, 3_600_000);
+    await rateLimit(`pk-login:${meta.ip}`, 30, 3_600_000);
     const body = await readJson<{ challenge_id?: string; response?: never }>(req);
     return json(await passkeys.loginVerify(req.headers.get("origin"), body ?? {}, meta));
   }
 
   // ── A17: Continue with Google (sign in / sign up) — same client + redirect URI as the Meet connection ──
   if (path === "auth/google/start" && method === "GET") {
-    ipLimit(`google:${meta.ip}`, 30, 3_600_000);
+    await rateLimit(`google:${meta.ip}`, 30, 3_600_000);
     const next = safeNextPath(url.searchParams.get("next"));
     try {
       return Response.redirect(googleOAuth.loginAuthUrl(next), 302);
@@ -88,7 +89,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     }
   }
   if (path === "auth/google/finish" && method === "POST") {
-    ipLimit(`google-finish:${meta.ip}`, 30, 600_000);
+    await rateLimit(`google-finish:${meta.ip}`, 30, 600_000);
     const body = await readJson<{ ticket?: string }>(req);
     return json(await auth.googleFinish(body?.ticket ?? "", meta.ip, meta.userAgent, req.cookies.get("lb_ref")?.value ?? null));
   }
@@ -104,7 +105,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "me/verify-email" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`verify:${meta.ip}`, 30, 3_600_000);
+    await rateLimit(`verify:${meta.ip}`, 30, 3_600_000);
     const body = await readJson<{ code?: string }>(req);
     return json(await auth.verifyEmail(user.user_id, body?.code ?? ""));
   }
@@ -132,7 +133,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "me/password" && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`pw-change:${user.user_id}`, 10, 600_000);
+    await rateLimit(`pw-change:${user.user_id}`, 10, 600_000);
     const body = await readJson<{ current_password?: string; new_password?: string }>(req);
     return json(await auth.changePassword(user.user_id, body ?? {}, meta));
   }

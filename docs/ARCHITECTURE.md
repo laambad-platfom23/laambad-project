@@ -28,7 +28,9 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   order listed in `router.ts`, and inside a file a specific path (`staff/exam-preps/pending-count`) must stay
   above the general pattern it also matches (`staff/exam-preps/<id>`).
 - **`src/server/routes/context.ts`** — what a route gets (`req`, `method`, `path`, `v1`, `url`, `meta`) and the
-  shared helpers `readJson`, `pageParams`, `ipLimit`.
+  shared helpers `readJson`, `pageParams`.
+- **`src/server/rate-limit.ts`** (C1) — `await rateLimit(key, max, windowMs)`: the shared rate limiter, counted in
+  the `rate_limits` table so it holds across instances and restarts; 429 with `Retry-After` when over.
 - **`src/server/validation/`** — zod checks for request bodies (`parseBody(schema, body)` → 400 with the field
   name). Used today by sign-up / sign-in and the payment routes.
 - **`src/server/services/`** — the business rules. Routes stay thin; put logic here.

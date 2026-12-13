@@ -70,7 +70,7 @@ export function handleError(err: unknown, requestId?: string) {
           details: err.details,
         },
       },
-      { status: err.status }
+      { status: err.status, headers: err.headers }
     );
   }
   console.error("[api]", err);
