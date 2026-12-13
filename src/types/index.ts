@@ -445,9 +445,21 @@ export interface Certificate {
   course?: { id: string; title: string; slug: string; cover_image_url?: string | null };
 }
 
+/** D4: what the public check returns. No account or course IDs, no photo. */
+export type PublicCertificate = Pick<
+  Certificate,
+  "verification_id" | "issued_at" | "completed_at" | "student_name" | "course_title" | "duration" | "design"
+> & {
+  /** always "valid" until revocation exists (G9) */
+  status: "valid";
+};
+
+/** The fields the certificate picture is drawn from: a public or an owner's certificate. */
+export type CertificateDrawData = Omit<PublicCertificate, "status"> & Partial<Pick<Certificate, "id" | "user" | "course">>;
+
 export interface CertificateVerifyResponse {
   valid: boolean;
-  certificate: Certificate;
+  certificate: PublicCertificate;
 }
 
 // ── Payment ──

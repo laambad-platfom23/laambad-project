@@ -5,7 +5,7 @@ import { ABeeZee, Akaya_Kanadaka, Lexend } from "next/font/google";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { CERT_H, CERT_W, renderCertificate, type CertificateDesign, type CertificateFonts } from "@/lib/certificate-render";
-import type { Certificate } from "@/types";
+import type { CertificateDrawData } from "@/types";
 
 /**
  * The certificate shown on the page is the same canvas picture that is downloaded (PNG / PDF),
@@ -31,7 +31,7 @@ export function verifyUrl(verificationId: string) {
 
 /** Render the certificate canvas at `scale` (2 = sharp on screen, 3 = print quality). */
 export function useCertificateCanvas(
-  cert: Certificate | null | undefined,
+  cert: CertificateDrawData | null | undefined,
   scale = 2,
   /** A5 builder preview: draw with this design instead of the certificate's own */
   designOverride?: Partial<CertificateDesign> | null
@@ -62,7 +62,7 @@ export function CertificateImage({
   error,
   className,
 }: {
-  cert: Certificate;
+  cert: CertificateDrawData;
   canvas: HTMLCanvasElement | null;
   error?: boolean;
   className?: string;

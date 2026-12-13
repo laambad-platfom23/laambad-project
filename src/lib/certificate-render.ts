@@ -5,7 +5,7 @@
  * aspect ratio as the 1139×880 template, so nothing is stretched or cropped).
  */
 import { encodeQr } from "@/lib/qr";
-import type { Certificate } from "@/types";
+import type { CertificateDrawData } from "@/types";
 
 export const CERT_W = 1139;
 export const CERT_H = 880;
@@ -154,7 +154,7 @@ function fitSize(ctx: CanvasRenderingContext2D, text: string, w: number, o: Text
 }
 
 export async function renderCertificate(
-  cert: Certificate,
+  cert: CertificateDrawData,
   fonts: CertificateFonts,
   scale = 2,
   verifyUrl: string,
@@ -329,7 +329,7 @@ export function saveBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export function certificateFileName(cert: Certificate, ext: "pdf" | "png") {
+export function certificateFileName(cert: CertificateDrawData, ext: "pdf" | "png") {
   const slug = (cert.course?.slug || cert.course_title || "course")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
