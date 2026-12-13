@@ -1,0 +1,122 @@
+# K4 — nightly encrypted backup of the app database with a restore test. See docs/BACKUPS.md.
+# The steps are in .github/scripts/nightly-backup.sh (tested locally by nightly-backup.test.sh).
+# The admin page's "Back up now" starts this workflow by its file name with the inputs `reason` and
+# `requested_by` (src/server/services/system-admin.ts, requestBackup).
+name: Nightly database backup
+
+on:
+  schedule:
+    - cron: "15 0 * * *" # 03:15 Mogadishu (UTC+3)
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why this backup is taken (kept on the run)
+        required: false
+        type: string
+        default: ""
+      requested_by:
+        description: Who asked for it (the admin page sends the admin's e-mail)
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read # checkout, and reading whether the repository is private
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    # pinned: the PostgreSQL apt source below is chosen by this release's code name
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      # the restore test target: a fresh, empty PostgreSQL 18 (the live database is 18)
+      restore:
+        image: postgres:18
+        env:
+          POSTGRES_USER: restore
+          POSTGRES_PASSWORD: restore
+          POSTGRES_DB: restore
+        ports:
+          - 54318:5432
+        options: >-
+          --health-cmd "pg_isready -U restore -d restore"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      BACKUP_WORK: ${{ github.workspace }}/.backup-work
+      RESTORE_DATABASE_URL: postgresql://restore:restore@localhost:54318/restore
+      GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
+      # inputs only through the environment, never pasted into a script. REQUESTED_BY (an e-mail) is given
+      # only to steps after "prepare", which masks it: GitHub prints a step's environment in its log header.
+      REASON: ${{ inputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      # first, so that the last step can always write the result
+      - name: Install the PostgreSQL 18 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
+
+      - name: Prepare (hide secrets and the requester in the log)
+        id: prepare
+        run: bash .github/scripts/nightly-backup.sh prepare
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+
+      - name: Check that the repository is private
+        run: bash .github/scripts/nightly-backup.sh check-private
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Record the run (running)
+        run: |
+          pg_dump --version
+          bash .github/scripts/nightly-backup.sh start
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
+
+      - name: Dump the database
+        run: bash .github/scripts/nightly-backup.sh dump
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+
+      - name: Encrypt the dump
+        run: bash .github/scripts/nightly-backup.sh encrypt
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+
+      - name: Restore test into PostgreSQL 18
+        run: bash .github/scripts/nightly-backup.sh restore-test
+
+      - name: Keep the encrypted dump 30 days (private artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.prepare.outputs.artifact }}
+          path: ${{ env.BACKUP_WORK }}/out/${{ steps.prepare.outputs.artifact }}.dump.gpg
+          retention-days: 30
+          compression-level: 0 # already compressed and encrypted
+          if-no-files-found: error
+
+      - name: Record the result (ok / failed)
+        if: always()
+        run: bash .github/scripts/nightly-backup.sh finish
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
+          JOB_STATUS: ${{ job.status }}

@@ -56,6 +56,7 @@ The full list of settings, with a comment for each, is in [`.env.example`](.env.
 | `npm run test:unit` | Runs only the tests that need no database (`*.unit.test.ts`), so no Docker needed |
 | `npm run typecheck` | TypeScript check (`tsc -p tsconfig.typecheck.json`) |
 | `npm run check` | Typecheck, lint and tests in one go: run it before every commit you push |
+| `bash .github/scripts/nightly-backup.test.sh` | Tests the nightly backup script against throw-away PostgreSQL 18 containers (Docker); not part of `npm run check` (see `docs/BACKUPS.md`) |
 
 ### Tests
 
