@@ -52,7 +52,8 @@ The full list of settings, with a comment for each, is in [`.env.example`](.env.
 | `npm run lint` | ESLint |
 | `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Retired with `prisma/app-sql/` (H1); kept only for the rehearsal branch until cutover |
 | `npm run test:db` | Starts (or reuses) the test Postgres in Docker on `localhost:55432` and builds a fresh test database from `prisma/migrations` (`prisma migrate deploy`) |
-| `npm test` | Runs the Vitest suite against that database (run `npm run test:db` first) |
+| `npm test` | Runs the Vitest suite against that database (run `npm run test:db` first; database tests stop with a message when it is not built from the current `prisma/migrations`) |
+| `npm run migrate:live -- status\|baseline\|deploy` | Applies Prisma migrations to a real database, with schema checks first (see Deployment) |
 | `npm run test:unit` | Runs only the tests that need no database (`*.unit.test.ts`), so no Docker needed |
 | `npm run typecheck` | TypeScript check (`tsc -p tsconfig.typecheck.json`) |
 | `npm run check` | Typecheck, lint and tests in one go: run it before every commit you push |
@@ -101,11 +102,16 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - **Vercel** builds and deploys every push to the deployment branch; settings come from Vercel's
   Environment Variables (names in [`.env.example`](.env.example)).
 - Scheduled jobs (reminders, digests) are declared in [`vercel.json`](vercel.json) and protected by `CRON_SECRET`.
-- Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the live database with
-  `npx prisma migrate deploy` **before** the code that needs them is deployed; `npm run build` never touches the database.
-  Once, before the first `migrate deploy` on the live branch: check that `npx prisma migrate diff --from-url <live>
-  --to-migrations prisma/migrations --shadow-database-url <empty local db>` says "No difference detected", then run
-  `npx prisma migrate resolve --applied 0_baseline` (see [`prisma/app-sql/README.md`](prisma/app-sql/README.md)).
+- Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the app's database (the
+  Neon branch Vercel's `DATABASE_URL` uses) **before** the code that needs them is deployed, always through
+  `npm run migrate:live` (header of [`scripts/migrate-live.mjs`](scripts/migrate-live.mjs)), with `DATABASE_URL`
+  set in that terminal only (direct connection, not `-pooler`):
+  - `npm run migrate:live -- status`: what is recorded and pending; no writes.
+  - `npm run migrate:live -- baseline`: once per existing database; records `0_baseline` only if the database matches it
+    exactly, otherwise prints the differences and stops (wrong or drifted database).
+  - `npm run migrate:live -- deploy`: shows the SQL, asks you to type the database host, then applies.
+  An empty database (the new Neon project at cutover) gets the whole history from `deploy`. `npm run build` never
+  touches the database.
 - Nightly encrypted database backups with a restore test: see [`docs/BACKUPS.md`](docs/BACKUPS.md).
 
 ## Security
