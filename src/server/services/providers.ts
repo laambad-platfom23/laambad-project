@@ -43,16 +43,11 @@ export async function publicBySlug(slug: string) {
   if (!p) throw Err.notFound("training provider not found");
   const rows = await prisma.course.findMany({
     where: { providerId: p.id, deletedAt: null, status: "published" },
-    include: { instructor: { select: { id: true, name: true, email: true, avatarUrl: true } }, category: true },
+    include: { instructor: { select: { id: true, name: true, avatarUrl: true } }, category: true },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  const courses = (await mapCourseList(rows)).map((c) => {
-    const { instructor, ...rest } = c as { instructor?: Record<string, unknown> };
-    const { email: _e, ...pub } = instructor ?? {};
-    void _e;
-    return { ...rest, instructor: instructor ? pub : undefined };
-  });
+  const courses = await mapCourseList(rows);
   return { ...view(p, courses.length), courses };
 }
 

@@ -152,7 +152,7 @@ type CourseOut = {
 async function courseBySlug(slug: string): Promise<CourseOut | null> {
   const row = await prisma.course.findFirst({
     where: { slug, status: "published", deletedAt: null },
-    include: { instructor: { select: { id: true, name: true, email: true, avatarUrl: true } }, category: true },
+    include: { instructor: { select: { id: true, name: true, avatarUrl: true } }, category: true },
   });
   if (!row) return null;
   const [c] = (await courses.mapCourseList([row])) as unknown as CourseOut[];

@@ -20,6 +20,7 @@ import { vdoCipherVideoInfo } from "@/server/vdocipher";
 export { localLegacyUpload };
 import { blocksToText, htmlToBlocks, looksLikeHtml } from "@/lib/wp-content";
 import { cleanScheduleDays } from "./study-plan";
+import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 
 /**
  * Migrated WordPress featured image → local copy under public/legacy-uploads/.
@@ -221,7 +222,8 @@ export async function mapCourse(
     providerId?: string | null;
     createdAt: Date | null;
     updatedAt: Date | null;
-    instructor?: { id: string; name: string; email: string; avatarUrl?: string | null } | null;
+    /** D3: never the e-mail address */
+    instructor?: { id: string; name: string; avatarUrl?: string | null } | null;
     category?: { id: string; name: string; slug: string; sortOrder: bigint } | null;
     sections?: {
       id: string;
@@ -325,7 +327,6 @@ export async function mapCourse(
     out.instructor = {
       id: course.instructor.id,
       name: course.instructor.name,
-      email: course.instructor.email,
       avatar_url: photo,
     };
     out.instructor_name = course.instructor.name;
@@ -436,12 +437,12 @@ export async function publicList(page = 1, pageSize = 20, sort?: string | null) 
           ? [{ enrollments: { _count: "desc" as const } }, { createdAt: "desc" as const }]
           : { createdAt: "desc" as const },
       include: {
-        instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        instructor: { select: { id: true, name: true, avatarUrl: true } },
         category: true,
       },
     }),
   ]);
-  const data = (await mapCourseList(rows)).map(withoutInstructorEmail);
+  const data = await mapCourseList(rows);
   return { data, total, page: Math.max(page, 1) };
 }
 
@@ -457,11 +458,11 @@ export async function publicOnSale(limit = 8) {
       orderBy: { createdAt: "desc" },
       take: 400,
       include: {
-        instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        instructor: { select: { id: true, name: true, avatarUrl: true } },
         category: true,
       },
     });
-    const mapped = (await mapCourseList(rows)).map(withoutInstructorEmail) as {
+    const mapped = (await mapCourseList(rows)) as {
       active_pricing?: { is_free?: boolean; price: number; effective_amount?: number | null } | null;
     }[];
     const off = (c: (typeof mapped)[number]) => {
@@ -475,21 +476,11 @@ export async function publicOnSale(limit = 8) {
   return { data: onSaleCache.value.slice(0, Math.min(24, Math.max(1, limit))), total: onSaleCache.value.length };
 }
 
-/** Public (anonymous, CDN-cached) responses must never expose an instructor's e-mail address. */
-function withoutInstructorEmail<T>(course: T): T {
-  const c = course as { instructor?: Record<string, unknown> | null };
-  if (c && c.instructor && typeof c.instructor === "object") {
-    const { email: _email, ...rest } = c.instructor;
-    return { ...(course as object), instructor: rest } as T;
-  }
-  return course;
-}
-
 export async function publicBySlug(slug: string) {
   const course = await prisma.course.findFirst({
     where: { slug, status: "published", deletedAt: null },
     include: {
-      instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      instructor: { select: { id: true, name: true, avatarUrl: true } },
       category: true,
       sections: {
         where: { deletedAt: null },
@@ -509,7 +500,7 @@ export async function publicBySlug(slug: string) {
   // A5: required courses, shown on the course page
   const required = await prerequisites.listFor(course.id);
   return {
-    ...withoutInstructorEmail(mapped),
+    ...mapped,
     rating,
     prerequisites: required.filter((r) => r.status === "published"),
     curriculum_items: items,
@@ -589,7 +580,10 @@ export async function listAuth(
 ) {
   const take = Math.min(Math.max(pageSize, 1), 100);
   const skip = (Math.max(page, 1) - 1) * take;
-  const where: Prisma.CourseWhereInput = { deletedAt: null };
+  const and: Prisma.CourseWhereInput[] = [];
+  const where: Prisma.CourseWhereInput = { deletedAt: null, AND: and };
+  // D3: a course that is not published is listed only to its owners (see canSeeUnpublished)
+  if (!can(user, "courses.all")) and.push({ OR: [{ status: "published" }, { instructorId: user.user_id }] });
   if (publishedOnly) where.status = "published";
   else if (filters.status) {
     where.status = filters.status === "pending" ? { in: ["pending", "pending_review"] } : filters.status;
@@ -597,10 +591,12 @@ export async function listAuth(
   if (mine) where.instructorId = user.user_id;
   const q = filters.q?.trim();
   if (q) {
-    where.OR = [
-      { title: { contains: q, mode: "insensitive" } },
-      { instructor: { name: { contains: q, mode: "insensitive" } } },
-    ];
+    and.push({
+      OR: [
+        { title: { contains: q, mode: "insensitive" } },
+        { instructor: { name: { contains: q, mode: "insensitive" } } },
+      ],
+    });
   }
   const [total, rows] = await Promise.all([
     prisma.course.count({ where }),
@@ -610,7 +606,7 @@ export async function listAuth(
       take,
       orderBy: { createdAt: "desc" },
       include: {
-        instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+        instructor: { select: { id: true, name: true, avatarUrl: true } },
         category: true,
       },
     }),
@@ -623,7 +619,7 @@ export async function getById(courseId: string, redact = false, viewer?: AuthUse
   const course = await prisma.course.findFirst({
     where: { id: courseId, deletedAt: null },
     include: {
-      instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      instructor: { select: { id: true, name: true, avatarUrl: true } },
       category: true,
       sections: {
         where: { deletedAt: null },
@@ -634,7 +630,7 @@ export async function getById(courseId: string, redact = false, viewer?: AuthUse
       },
     },
   });
-  if (!course) throw Err.notFound("course not found");
+  if (!course || (viewer && !(await canSeeUnpublished(viewer, course)))) throw Err.notFound("course not found");
   const mapped = await mapCourse(course, { includeSections: true, redactLessons: redact });
   // A5: a viewer only gets the lessons they may open (enrolment + sequential order)
   return viewer ? applyLessonAccess(mapped, await lessonAccess(viewer, course)) : mapped;
@@ -644,7 +640,7 @@ export async function getBySlugAuth(slug: string, viewer?: AuthUser) {
   const course = await prisma.course.findFirst({
     where: { slug, deletedAt: null },
     include: {
-      instructor: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      instructor: { select: { id: true, name: true, avatarUrl: true } },
       category: true,
       sections: {
         where: { deletedAt: null },
@@ -655,9 +651,22 @@ export async function getBySlugAuth(slug: string, viewer?: AuthUser) {
       },
     },
   });
-  if (!course) throw Err.notFound("course not found");
+  if (!course || (viewer && !(await canSeeUnpublished(viewer, course)))) throw Err.notFound("course not found");
   const mapped = await mapCourse(course, { includeSections: true, redactLessons: false });
   return viewer ? applyLessonAccess(mapped, await lessonAccess(viewer, course)) : mapped;
+}
+
+/**
+ * D3: who may read a course that is not published (draft, pending, private, suspended…). Everyone else gets
+ * "not found", so its existence is not confirmed. The owners: the course's instructor, admin and the A82
+ * `courses.all` roles (editor, staff). A student whose enrollment gives access may also read it: mentorship
+ * classes run on "private" courses, and a course can be closed after students enrolled.
+ */
+async function canSeeUnpublished(viewer: AuthUser, course: { id: string; status: string; instructorId: string }) {
+  if (course.status === "published") return true;
+  if (can(viewer, "courses.all") || viewer.user_id === course.instructorId) return true;
+  const enrollment = await findBestEnrollment(viewer.user_id, course.id);
+  return !!enrollment && hasCourseAccess(enrollment);
 }
 
 function canManage(user: AuthUser, instructorId: string) {

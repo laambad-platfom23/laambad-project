@@ -55,7 +55,7 @@ export async function queue(user: AuthUser) {
       status: true,
       submittedAt: true,
       updatedAt: true,
-      instructor: { select: { id: true, name: true, email: true } },
+      instructor: { select: { id: true, name: true } },
       sections: {
         where: { deletedAt: null },
         select: { _count: { select: { lessons: { where: { deletedAt: null } } } } },
