@@ -68,3 +68,21 @@ describe("B2: a role change ends the user's sessions", () => {
     expect((await refresh(bystanderTokens.refreshToken)).status).toBe(200);
   });
 });
+
+describe("B2: an admin setting a user's password ends the old sessions", () => {
+  it("earlier refresh tokens get 401, and using one does not end the user's next sign-in", async () => {
+    const user = await createUser();
+    const phone = await tokensFor(user);
+    const admin = await createUser({ role: "admin" });
+    const { accessToken: adminToken } = await tokensFor(admin);
+
+    const set = await api("PATCH", `users/${user.id}/password`, { token: adminToken, body: { password: "Set-by-admin-3" } });
+    expect(set.status).toBe(200);
+    const login = await api("POST", "auth/login", { body: { email: user.email, password: "Set-by-admin-3" } });
+    expect(login.status).toBe(200);
+    const { refresh_token: fresh } = await json<{ refresh_token: string }>(login);
+
+    expect((await refresh(phone.refreshToken)).status).toBe(401);
+    expect((await refresh(fresh)).status).toBe(200);
+  });
+});

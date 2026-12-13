@@ -156,8 +156,6 @@ model Session {
   expiresAt DateTime  @map("expires_at") @db.Timestamptz()
   createdAt DateTime? @map("created_at") @db.Timestamptz()
   updatedAt DateTime? @map("updated_at") @db.Timestamptz()
-  /// B1: set when this refresh token was exchanged for a new pair; a later use of it is theft
-  rotatedAt DateTime? @map("rotated_at") @db.Timestamptz()
 
   user User @relation(fields: [userId], references: [id])
 

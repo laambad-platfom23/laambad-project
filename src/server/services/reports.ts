@@ -626,7 +626,7 @@ async function sessions(f: Filters): Promise<Report> {
   const range = Prisma.sql`started_at >= ${f.from} AND started_at < ${f.to}`;
   const [now5, open, series, buckets, devices] = await Promise.all([
     prisma.visitSession.count({ where: { lastSeenAt: { gte: new Date(Date.now() - 5 * 60_000) } } }),
-    prisma.$queryRaw<Record<string, number>[]>`SELECT count(*)::int AS sessions, count(DISTINCT user_id)::int AS users FROM sessions WHERE expires_at > now() AND rotated_at IS NULL`,
+    prisma.$queryRaw<Record<string, number>[]>`SELECT count(*)::int AS sessions, count(DISTINCT user_id)::int AS users FROM sessions WHERE expires_at > now()`,
     prisma.$queryRaw<{ d: string; visits: number; minutes: number; signed_in: number }[]>`
       SELECT ${local(f, Prisma.sql`started_at`)} AS d, count(*)::int AS visits,
         round(coalesce(avg(EXTRACT(EPOCH FROM (last_seen_at - started_at))), 0)::numeric / 60, 1)::float AS minutes,

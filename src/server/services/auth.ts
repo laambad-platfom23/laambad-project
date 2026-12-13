@@ -12,6 +12,8 @@ import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
 import { attribute as affiliateAttribute } from "@/server/services/affiliates";
+import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
+import type { Prisma } from "@prisma/client";
 
 const BCRYPT_COST = 12;
 
@@ -28,8 +30,8 @@ async function findRoleBySlug(slug: string) {
   });
 }
 
-async function findUserWithRole(userId: string) {
-  return prisma.user.findFirst({
+async function findUserWithRole(userId: string, db: Prisma.TransactionClient | typeof prisma = prisma) {
+  return db.user.findFirst({
     where: { id: userId, deletedAt: null },
     include: {
       role: { include: { permissions: { include: { permission: true } } } },
@@ -85,7 +87,9 @@ async function issueTokens(
   ip: string,
   userAgent: string,
   /** A21: how the person signed in (not set for a token refresh) */
-  method?: string
+  method?: string,
+  /** the transaction to create the session in, if any */
+  db: Prisma.TransactionClient | typeof prisma = prisma
 ) {
   if (method) await recordLogin({ userId: user.id, email: user.email, method, success: true, ip, userAgent });
   const perms = permissionKeys(user.role);
@@ -93,7 +97,7 @@ async function issueTokens(
   const jti = newId();
   const refresh = await signRefresh(user.id, jti);
   const t = now();
-  await prisma.session.create({
+  await db.session.create({
     data: {
       id: newId(),
       userId: user.id,
@@ -288,47 +292,39 @@ export async function refresh(refreshToken: string, ip: string, userAgent: strin
   } catch {
     throw Err.invalidToken();
   }
-  const t = now();
-  // B1: one conditional update marks the row rotated; only the call that marks it may issue new tokens
-  const { count } = await prisma.session.updateMany({
-    where: { jti: parsed.jti, userId: parsed.userId, rotatedAt: null },
-    data: { rotatedAt: t, updatedAt: t },
-  });
-  // deactivation and deletion already end every session, so check the account before anything else
-  const full = await findUserWithRole(parsed.userId);
-  if (!full) throw Err.refreshRevoked();
-  if (!full.isActive) throw Err.accountDisabled();
-  if (count !== 1) {
-    // a token that was already rotated is being used again: treat it as stolen and end every session.
-    // A token whose row is gone (sign-out, password or role change) is simply refused.
-    const rotated = await prisma.session.findFirst({
-      where: { jti: parsed.jti, userId: parsed.userId, rotatedAt: { not: null } },
-      select: { id: true },
-    });
-    if (rotated) {
-      await prisma.session.deleteMany({ where: { userId: parsed.userId } });
-      console.warn(`[auth] refresh token reuse for user ${parsed.userId}: all sessions revoked`);
+  const { userId, jti } = parsed;
+  const outcome = await prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const t = now();
+    // a deleted account has no sessions left, so check the account before anything else (after the lock,
+    // so a deactivation that commits meanwhile is seen)
+    const full = await findUserWithRole(userId, tx);
+    if (!full) return { error: Err.refreshRevoked() };
+    if (!full.isActive) return { error: Err.accountDisabled() };
+    // B1: one conditional delete; only the call that removes a live row may issue new tokens
+    const { count } = await tx.session.deleteMany({ where: { jti, userId, expiresAt: { gt: t } } });
+    if (count === 1) {
+      // rows of ended sessions are kept until their token has expired on its own: clear those now
+      await tx.session.deleteMany({ where: { userId, createdAt: { lt: new Date(t.getTime() - refreshTTLMs()) } } });
+      return { tokens: await issueTokens(full, ip, userAgent, undefined, tx) };
     }
-    throw Err.refreshRevoked();
-  }
-  // rotated rows are kept until their token expires; clear this user's expired ones
-  await prisma.session.deleteMany({ where: { userId: parsed.userId, expiresAt: { lt: t } } });
-  const tokens = await issueTokens(full, ip, userAgent);
-  // if the user's sessions were ended meanwhile (a reuse, a password or role change), the rotated row is
-  // gone: the session just created must not outlive that, so remove it
-  if (!(await prisma.session.count({ where: { jti: parsed.jti } }))) {
-    const { jti } = await parseRefresh(tokens.refresh_token);
-    await prisma.session.deleteMany({ where: { jti } });
-    throw Err.refreshRevoked();
-  }
-  return tokens;
+    // the session was ended (sign-out, password or role change): refuse, nothing more
+    if (await tx.session.count({ where: { jti, userId } })) return { reused: false };
+    // a validly signed token with no row was already used: treat it as stolen and end every session
+    await endSessions(tx, { userId });
+    return { reused: true };
+  }, LOCKED_TX);
+  if ("error" in outcome) throw outcome.error;
+  if ("tokens" in outcome) return outcome.tokens;
+  if (outcome.reused) console.warn(`[auth] refresh token reuse for user ${userId}: all sessions revoked`);
+  throw Err.refreshRevoked();
 }
 
 export async function logout(refreshToken: string) {
   try {
     const parsed = await parseRefresh(refreshToken);
-    // a rotated row stays, so a later reuse of that token is still recognised (B1)
-    await prisma.session.deleteMany({ where: { jti: parsed.jti, rotatedAt: null } });
+    // B1: the row is kept as ended, so a later refresh with this token is refused without counting as reuse
+    await endSessions(prisma, { jti: parsed.jti });
   } catch {
     throw Err.invalidToken();
   }
@@ -383,17 +379,19 @@ export async function changePassword(
   if (!ok) throw new ApiError(400, "wrong_password", "Your current password is not correct. Signed up with Google? Use “Forgot password” to set one.");
   if (current === next) throw Err.invalidInput("the new password must be different");
   const hash = await bcrypt.hash(next, BCRYPT_COST);
-  // B2: every session ends with the old password; this device gets a fresh pair so it stays signed in
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: userId },
-      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
-    }),
-    prisma.session.deleteMany({ where: { userId } }),
-  ]);
   const full = await findUserWithRole(userId);
   if (!full) throw Err.notFound("user not found");
-  return { ok: true, ...(await issueTokens(full, meta.ip, meta.userAgent)) };
+  // B2: every session ends with the old password; this device gets a fresh pair so it stays signed in
+  const tokens = await prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    await tx.user.update({
+      where: { id: userId },
+      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
+    });
+    await endSessions(tx, { userId });
+    return issueTokens(full, meta.ip, meta.userAgent, undefined, tx);
+  }, LOCKED_TX);
+  return { ok: true, ...tokens };
 }
 
 // ── Password reset + e-mail verification (A1) ──
@@ -459,14 +457,17 @@ export async function resetPassword(input: { email: string; code: string; passwo
   if (!used) throw invalid();
 
   const hash = await bcrypt.hash(password, BCRYPT_COST);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
-  });
+  // sign out everywhere (B1: ended, not deleted, so an old token is refused without counting as reuse)
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, user.id);
+    await tx.user.update({
+      where: { id: user.id },
+      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
+    });
+    await endSessions(tx, { userId: user.id });
+  }, LOCKED_TX);
   // the code reached this inbox, so the address is real (A48: not when it went only to WhatsApp)
   if (used.channel !== "whatsapp") await markEmailVerified(user.id);
-  // sign out everywhere
-  await prisma.session.deleteMany({ where: { userId: user.id } });
   return { ok: true };
 }
 

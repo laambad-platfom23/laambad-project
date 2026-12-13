@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
+import { endSessions } from "@/server/sessions";
 import { requireAdminOr, type AuthUser } from "@/lib/auth/request";
 
 const requireAdmin = (u: AuthUser) => {
@@ -148,8 +149,7 @@ export async function openSessions(user: AuthUser, q: URLSearchParams) {
   requireAdmin(user);
   const { page, take, skip } = pageOf(q.get("page"));
   const t = new Date();
-  // B1: a rotated row is a used refresh token, not a signed-in device
-  const where = { expiresAt: { gt: t }, rotatedAt: null };
+  const where = { expiresAt: { gt: t } };
   const [total, rows, users, onlineNow] = await Promise.all([
     prisma.session.count({ where }),
     prisma.session.findMany({ where, orderBy: { updatedAt: "desc" }, skip, take, include: { user: { select: { name: true, email: true } } } }),
@@ -178,7 +178,8 @@ export async function openSessions(user: AuthUser, q: URLSearchParams) {
 export async function endSession(user: AuthUser, id: string) {
   requireAdmin(user);
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw Err.notFound("session not found");
-  await prisma.session.deleteMany({ where: { id } });
+  // B1: ended, not deleted, so the device's next refresh is refused without counting as reuse
+  await endSessions(prisma, { id });
   return { ok: true };
 }
 
