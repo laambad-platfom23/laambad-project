@@ -455,7 +455,7 @@ export type PublicCertificate = Pick<
 };
 
 /** The fields the certificate picture is drawn from: a public or an owner's certificate. */
-export type CertificateArt = Omit<PublicCertificate, "status"> & Partial<Pick<Certificate, "id" | "user" | "course">>;
+export type CertificateDrawData = Omit<PublicCertificate, "status"> & Partial<Pick<Certificate, "id" | "user" | "course">>;
 
 export interface CertificateVerifyResponse {
   valid: boolean;

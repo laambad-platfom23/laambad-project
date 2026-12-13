@@ -33,20 +33,32 @@ type CertRow = {
   };
 };
 
-/** Everything the certificate design needs (Tutor template tutor_cb_25649). */
-async function certificateView(c: CertRow, opts: { includeEmail?: boolean } = {}) {
+/** When the holder completed the course, if a completed enrollment stores it. */
+async function latestCompletion(c: CertRow): Promise<Date | null> {
   const enrollment = await prisma.enrollment.findFirst({
     where: { userId: c.userId, courseId: c.courseId, deletedAt: null, completedAt: { not: null } },
     orderBy: { completedAt: "desc" },
     select: { completedAt: true },
   });
+  return enrollment?.completedAt ?? null;
+}
+
+/** A5: the course's certificate design; A56: else the admin's edited default (null = the built-in design). */
+async function certificateDesign(c: CertRow) {
+  const template = c.course.certificateTemplate;
+  return template && !template.deletedAt ? template.design : defaultDesign();
+}
+
+/** Everything the certificate design needs (Tutor template tutor_cb_25649). */
+async function certificateView(c: CertRow, opts: { includeEmail?: boolean } = {}) {
+  const completedAt = await latestCompletion(c);
   return ser({
     id: c.id,
     user_id: c.userId,
     course_id: c.courseId,
     verification_id: c.verificationId,
     issued_at: c.issuedAt.toISOString(),
-    completed_at: (enrollment?.completedAt ?? c.issuedAt).toISOString(),
+    completed_at: (completedAt ?? c.issuedAt).toISOString(),
     pdf_url: c.pdfUrl,
     student_name: c.user.name,
     student_photo: userPhotoUrl(c.user.id, c.user.avatarUrl),
@@ -54,9 +66,7 @@ async function certificateView(c: CertRow, opts: { includeEmail?: boolean } = {}
     duration: formatDuration(courseDurationMinutes(c.courseId)),
     user: { id: c.user.id, name: c.user.name, ...(opts.includeEmail ? { email: c.user.email } : {}) },
     course: { id: c.course.id, title: decodeHtmlEntities(c.course.title), slug: c.course.slug },
-    // A5: the course's certificate design (null = Laambad default)
-    // A56: else the admin's edited default (null = the built-in design)
-    design: c.course.certificateTemplate && !c.course.certificateTemplate.deletedAt ? c.course.certificateTemplate.design : await defaultDesign(),
+    design: await certificateDesign(c),
     created_at: c.createdAt?.toISOString(),
     updated_at: c.updatedAt?.toISOString(),
   });
@@ -161,21 +171,17 @@ export async function issueCertificate(user: AuthUser, courseId: string) {
  * course design and length that draw the certificate picture. No account or course IDs, no photo.
  */
 async function publicCertificateView(c: CertRow) {
-  const enrollment = await prisma.enrollment.findFirst({
-    where: { userId: c.userId, courseId: c.courseId, deletedAt: null, completedAt: { not: null } },
-    orderBy: { completedAt: "desc" },
-    select: { completedAt: true },
-  });
+  const completedAt = await latestCompletion(c);
   return ser({
     student_name: c.user.name,
     course_title: decodeHtmlEntities(c.course.title),
     issued_at: c.issuedAt.toISOString(),
-    ...(enrollment?.completedAt ? { completed_at: enrollment.completedAt.toISOString() } : {}),
+    ...(completedAt ? { completed_at: completedAt.toISOString() } : {}),
     verification_id: c.verificationId,
     // until revocation exists (G9) every certificate that is found is valid
     status: "valid" as const,
     duration: formatDuration(courseDurationMinutes(c.courseId)),
-    design: c.course.certificateTemplate && !c.course.certificateTemplate.deletedAt ? c.course.certificateTemplate.design : await defaultDesign(),
+    design: await certificateDesign(c),
   });
 }
 
