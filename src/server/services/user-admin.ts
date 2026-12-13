@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { prisma, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
+import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
 
 export async function listUsers(page = 1, pageSize = 20, opts: { q?: string; role?: string } = {}) {
   const take = Math.min(Math.max(pageSize, 1), 100);
@@ -82,21 +83,30 @@ export async function updateUserRole(id: string, roleSlugIn: string) {
   if (!["admin", "instructor", "editor", "staff", "user"].includes(roleSlug)) throw Err.invalidInput("unknown role");
   const role = await prisma.role.findFirst({ where: { slug: roleSlug, deletedAt: null } });
   if (!role) throw Err.notFound("role not found");
-  await prisma.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });
+  // B2: a role change signs the user out everywhere, so an old refresh token cannot renew the old role
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, id);
+    await tx.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });
+    await endSessions(tx, { userId: id });
+  }, LOCKED_TX);
   return getUser(id);
 }
 
 export async function setUserActive(id: string, active: boolean) {
   const t = now();
-  await prisma.user.update({
-    where: { id },
-    data: active
-      ? // A44: switched back on — the instructor activity rule starts a fresh 3 months
-        { isActive: true, deactivatedReason: null, deactivatedAt: null, activityClockFrom: t, updatedAt: t }
-      : { isActive: false, deactivatedReason: "admin", deactivatedAt: t, updatedAt: t },
-  });
-  // a switched-off account is signed out everywhere
-  if (!active) await prisma.session.deleteMany({ where: { userId: id } });
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, id);
+    await tx.user.update({
+      where: { id },
+      data: active
+        ? // A44: switched back on — the instructor activity rule starts a fresh 3 months
+          { isActive: true, deactivatedReason: null, deactivatedAt: null, activityClockFrom: t, updatedAt: t }
+        : { isActive: false, deactivatedReason: "admin", deactivatedAt: t, updatedAt: t },
+    });
+    // a switched-off account is signed out everywhere (B1: ended, not deleted, so after a reactivation an old
+    // device's token is refused without counting as reuse)
+    if (!active) await endSessions(tx, { userId: id });
+  }, LOCKED_TX);
   return getUser(id);
 }
 
@@ -112,8 +122,8 @@ export async function deleteUser(adminId: string, id: string) {
   if (!u) throw Err.notFound("user not found");
   const t = now();
   const hash = await bcrypt.hash(randomBytes(24).toString("hex"), 10);
+  // the user row first, then the sessions: the same lock order as refresh (B1), so the two cannot deadlock
   await prisma.$transaction([
-    prisma.session.deleteMany({ where: { userId: id } }),
     prisma.userPasskey.deleteMany({ where: { userId: id } }),
     prisma.pushSubscription.deleteMany({ where: { userId: id } }),
     prisma.googleConnection.deleteMany({ where: { userId: id } }),
@@ -142,6 +152,7 @@ export async function deleteUser(adminId: string, id: string) {
         updatedAt: t,
       },
     }),
+    prisma.session.deleteMany({ where: { userId: id } }),
   ]);
   return { ok: true };
 }
@@ -156,12 +167,14 @@ export async function setUserPassword(id: string, password: unknown) {
   const user = await prisma.user.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
   if (!user) throw Err.notFound("user not found");
   const hash = await bcrypt.hash(password, 12);
-  await prisma.$transaction([
-    prisma.user.update({
+  // B1: sessions are ended, not deleted, so an old token is refused without counting as reuse
+  await prisma.$transaction(async (tx) => {
+    await lockUser(tx, id);
+    await tx.user.update({
       where: { id },
       data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
-    }),
-    prisma.session.deleteMany({ where: { userId: id } }),
-  ]);
+    });
+    await endSessions(tx, { userId: id });
+  }, LOCKED_TX);
   return getUser(id);
 }

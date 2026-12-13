@@ -5,6 +5,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
+import { endSessions } from "@/server/sessions";
 import { requireAdminOr, type AuthUser } from "@/lib/auth/request";
 
 const requireAdmin = (u: AuthUser) => {
@@ -177,7 +178,8 @@ export async function openSessions(user: AuthUser, q: URLSearchParams) {
 export async function endSession(user: AuthUser, id: string) {
   requireAdmin(user);
   if (!/^[0-9a-f-]{36}$/i.test(id)) throw Err.notFound("session not found");
-  await prisma.session.deleteMany({ where: { id } });
+  // B1: ended, not deleted, so the device's next refresh is refused without counting as reuse
+  await endSessions(prisma, { id });
   return { ok: true };
 }
 

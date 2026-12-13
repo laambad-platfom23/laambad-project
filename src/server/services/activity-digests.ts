@@ -21,6 +21,7 @@ import { notifyNow, type NotifyEvent } from "@/server/notify";
 import { waDate } from "@/server/wa-templates";
 import { myPlans } from "./study-plan";
 import { rankAll } from "./leaderboard";
+import { endSessions } from "@/server/sessions";
 
 const DAY = 86_400_000;
 const LIMIT_DAYS = 90;
@@ -137,7 +138,7 @@ export async function runInstructorRule(opts: { dryRun?: boolean } = {}) {
       if (opts.dryRun) continue;
       const at = now();
       await prisma.user.update({ where: { id: r.id }, data: { isActive: false, deactivatedReason: off[0].reason, deactivatedAt: at, updatedAt: at } });
-      await prisma.session.deleteMany({ where: { userId: r.id } });
+      await endSessions(prisma, { userId: r.id }); // B1: ended, not deleted (see server/sessions.ts)
       const why = off.map((b) => b.text).join("; ");
       await notifyNow({
         userId: r.id,

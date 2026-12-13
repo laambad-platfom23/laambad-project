@@ -134,7 +134,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     ipLimit(`pw-change:${user.user_id}`, 10, 600_000);
     const body = await readJson<{ current_password?: string; new_password?: string }>(req);
-    return json(await auth.changePassword(user.user_id, body ?? {}));
+    return json(await auth.changePassword(user.user_id, body ?? {}, meta));
   }
   return undefined;
 }

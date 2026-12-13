@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { growthApi } from "@/services/api/growth";
 import { uploadsApi } from "@/services/api/uploads";
 import { getApiErrorMessage } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth-store";
 import { deviceSubscribed, pushSupported, turnPushOff, turnPushOn } from "@/lib/push-client";
 
 /** A25: change the password while signed in. */
@@ -27,8 +28,11 @@ export function ChangePasswordCard() {
     if (next !== again) return toast.error("The two new passwords are not the same");
     setBusy(true);
     try {
-      await growthApi.changePassword(cur, next);
-      toast.success("Password changed");
+      const { data } = await growthApi.changePassword(cur, next);
+      // B2: every other session has ended; keep this device signed in with the new pair
+      const { login, user } = useAuthStore.getState();
+      login(data.access_token, data.refresh_token, user ?? undefined);
+      toast.success("Password changed. Other devices have been signed out.");
       setCur("");
       setNext("");
       setAgain("");
