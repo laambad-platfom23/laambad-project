@@ -420,7 +420,13 @@ function QuizResultView({
           <XCircle className="mx-auto h-12 w-12 text-destructive" />
         )}
         <p className="mt-2 text-4xl font-extrabold">{Math.round(result.percent)}%</p>
-        <p className="mt-1 font-semibold">{result.passed ? "Passed — well done!" : `Not passed — you need ${result.pass_percent}%`}</p>
+        <p className="mt-1 font-semibold">
+          {result.passed
+            ? "Passed — well done!"
+            : result.timed_out
+              ? "Time ran out — this attempt was submitted after the time limit, so it does not count as passed"
+              : `Not passed — you need ${result.pass_percent}%`}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {result.score} / {result.max_score} points
           {result.feedback ? ` · ${rightCount} of ${result.feedback.length} correct` : ""}

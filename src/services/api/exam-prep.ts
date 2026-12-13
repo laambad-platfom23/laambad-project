@@ -110,6 +110,8 @@ export type AttemptResult = {
   max_score: number;
   percent: number;
   passed: boolean;
+  /** G1: submitted after the time limit (+ 60 s grace): the score is kept, but it does not pass */
+  timed_out: boolean;
   pass_percent: number;
   submitted_at: string;
   book: { title: string; slug: string } | null;

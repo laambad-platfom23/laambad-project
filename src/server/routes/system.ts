@@ -21,6 +21,7 @@ import * as storageStatus from "@/server/services/storage-status";
 import * as activity from "@/server/services/activity-digests";
 import * as coursesSvc from "@/server/services/courses";
 import { runMentorshipReminders } from "@/server/services/mentorship-class";
+import { closeExpiredQuizAttempts } from "@/server/services/quiz-taking";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -36,6 +37,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const earningsSync = dryRun ? null : await earnings.syncEarnings(true).catch(() => null);
     // A21: old page views / visits are removed (traffic analytics keeps 180 days of pages)
     const trafficPrune = dryRun ? null : await traffic.prune().catch(() => null);
+    // G1: open quiz attempts past their time limit + grace are closed as timed out
+    const quizTimeouts = dryRun ? null : await closeExpiredQuizAttempts().catch((e) => ({ error: String((e as Error)?.message ?? e) }));
     const started = Date.now();
     const result = { ...(await reminders.runReminders({ dryRun })), earnings_sync: earningsSync, traffic_prune: trafficPrune };
     // A44: instructor 3-month rule, instructor weekly summary, student weekly / monthly progress
@@ -59,7 +62,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const lessonMinutes = dryRun
       ? null
       : await coursesSvc.fillVideoDurations({ role: "admin", user_id: "cron" } as Parameters<typeof coursesSvc.fillVideoDurations>[0]).catch((e) => ({ error: String((e as Error)?.message ?? e) }));
-    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes, assessment_due: assessmentDue, affiliate_sync: affiliateSync, mentorship: mentorshipReminders });
+    return json({ ...result, instructor_rule: instructorRule, instructor_weekly: instructorWeekly, student_digests: studentDigests, lesson_minutes: lessonMinutes, assessment_due: assessmentDue, affiliate_sync: affiliateSync, mentorship: mentorshipReminders, quiz_timeouts: quizTimeouts });
   }
 
   // uploads

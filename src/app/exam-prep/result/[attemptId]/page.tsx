@@ -28,7 +28,13 @@ export default function ExamPrepResultPage() {
       <div className={cn("rounded-2xl p-6 text-center text-white sm:p-8", r.passed ? "bg-emerald-600" : "bg-brand-navy")}>
         <p className="text-sm text-white/80">{r.title}</p>
         <p className="mt-2 text-6xl font-black tabular-nums">{r.percent}%</p>
-        <p className="mt-1 text-lg font-semibold">{r.passed ? "Passed — well done!" : `Not passed yet (pass mark ${r.pass_percent}%)`}</p>
+        <p className="mt-1 text-lg font-semibold">
+          {r.passed
+            ? "Passed — well done!"
+            : r.timed_out
+              ? "Time ran out — submitted after the time limit, so it does not count as passed"
+              : `Not passed yet (pass mark ${r.pass_percent}%)`}
+        </p>
         <p className="mt-1 text-sm text-white/80">
           {right} of {r.questions.length} right · {r.score}/{r.max_score} points
         </p>
