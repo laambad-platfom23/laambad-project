@@ -35,6 +35,13 @@ export function requireAnyPerm(user: AuthUser, ...perms: string[]) {
   if (!ok) throw Err.forbidden();
 }
 
+/**
+ * The client's IP and user agent. The IP is the first `X-Forwarded-For` value, else `X-Real-IP`, else "".
+ *
+ * C1: this TRUSTS the proxy headers. On Vercel the platform sets them, so they hold the real client
+ * address; anywhere else (a self-hosted server without a proxy that overwrites them) a client can forge
+ * them and choose its own rate-limit key. Pinned by test/c1-client-ip.unit.test.ts.
+ */
 export function clientMeta(req: NextRequest) {
   const ip =
     req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||

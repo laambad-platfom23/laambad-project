@@ -8,7 +8,8 @@ import * as publicStats from "@/server/services/public-stats";
 import * as providers from "@/server/services/providers";
 import * as profiles from "@/server/services/profiles";
 import * as instructorApps from "@/server/services/instructor-applications";
-import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
+import { type RouteContext, readJson, pageParams } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
@@ -32,7 +33,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A5: Google OAuth callback (redirect back to the live-sessions page) ──
   // ── A19: "Become an instructor" application (public, accepts the Instructor terms) ──
   if (path === "instructor-applications" && method === "POST") {
-    ipLimit(`apply:${meta.ip}`, 20, 3_600_000);
+    await rateLimit(`apply:${meta.ip}`, 20, 3_600_000);
     return json(await instructorApps.apply((await readJson<Record<string, unknown>>(req)) ?? {}), 201);
   }
   // A19: instructor applications (admin)

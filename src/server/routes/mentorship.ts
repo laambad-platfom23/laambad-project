@@ -7,7 +7,8 @@ import { json, personalJson } from "@/lib/api/response";
 import { requireAuth, optionalAuth } from "@/lib/auth/request";
 import * as mentorship from "@/server/services/mentorship";
 import * as klass from "@/server/services/mentorship-class";
-import { type RouteContext, readJson, ipLimit } from "./context";
+import { type RouteContext, readJson } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, v1, url, meta } = ctx;
@@ -22,7 +23,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   m = v1.match(/^mentorship\/([^/]+)\/register$/);
   if (m && method === "POST") {
     const user = await requireAuth(req);
-    ipLimit(`mentorship:${meta.ip}`, 20, 10 * 60_000);
+    await rateLimit(`mentorship:${meta.ip}`, 20, 10 * 60_000);
     return json(await mentorship.register(user, m[1], await readJson(req)));
   }
 

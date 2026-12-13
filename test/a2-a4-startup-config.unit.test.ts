@@ -68,6 +68,18 @@ describe("A2: production refuses unsafe signing secrets", () => {
     );
   });
 
+  it("C1: the rate-limit key secret comes from EMAIL_CODE_SECRET, is not that secret, and changes with it", () => {
+    const a = resolveConfig(PROD);
+    const b = resolveConfig({ ...PROD, EMAIL_CODE_SECRET: "d".repeat(32) });
+    if (!a.ok || !b.ok) throw new Error("expected a valid production config");
+
+    expect(a.config.rateLimitSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.config.rateLimitSecret).not.toBe(GOOD.EMAIL_CODE_SECRET);
+    expect(a.config.rateLimitSecret).not.toBe(b.config.rateLimitSecret);
+    // so production refuses to start without a safe EMAIL_CODE_SECRET, rate limiter included
+    expect(problemsOf({ ...PROD, EMAIL_CODE_SECRET: undefined }).join("\n")).toContain("EMAIL_CODE_SECRET");
+  });
+
   it("the build phase is not checked", () => {
     expect(resolveConfig({ NODE_ENV: "production", NEXT_PHASE: "phase-production-build" }).ok).toBe(true);
   });

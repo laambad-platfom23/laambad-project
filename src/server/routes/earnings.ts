@@ -6,12 +6,13 @@ import { json, personalJson } from "@/lib/api/response";
 import { requireAuth, clientMeta } from "@/lib/auth/request";
 import * as earnings from "@/server/services/earnings";
 import * as affiliates from "@/server/services/affiliates";
-import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
+import { type RouteContext, readJson, pageParams } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url } = ctx;
   if (path === "affiliate/click" && method === "POST") {
-    ipLimit(`aff-click:${clientMeta(req).ip}`, 30, 600_000);
+    await rateLimit(`aff-click:${clientMeta(req).ip}`, 30, 600_000);
     const body = await readJson<{ code?: string }>(req);
     return json(await affiliates.click(body?.code));
   }

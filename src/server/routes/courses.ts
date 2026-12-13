@@ -14,7 +14,8 @@ import * as courseReview from "@/server/services/course-review";
 import * as sequencing from "@/server/services/sequencing";
 import * as certTemplates from "@/server/services/certificate-templates";
 import { isUuid } from "@/lib/uuid";
-import { type RouteContext, readJson, pageParams, ipLimit } from "./context";
+import { type RouteContext, readJson, pageParams } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
@@ -37,7 +38,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   // A38: a "Free preview" lesson plays for anyone on the course page (Udemy-style samples)
   if (path.match(/^lessons\/[^/]+\/preview$/) && method === "GET") {
-    ipLimit(`preview:${meta.ip}`, 120, 3_600_000);
+    await rateLimit(`preview:${meta.ip}`, 120, 3_600_000);
     let host: string | undefined;
     try {
       const ref = req.headers.get("referer") || req.headers.get("origin");

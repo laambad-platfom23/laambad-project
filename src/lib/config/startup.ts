@@ -5,6 +5,8 @@
  * The running app reads it through `@/lib/config/runtime`, which checks it once at server start
  * (src/instrumentation.ts) and again on first use of a secret.
  */
+import { createHmac } from "node:crypto";
+
 export type Env = Record<string, string | undefined>;
 
 export type WaafiPayMode = "live" | "test";
@@ -15,6 +17,11 @@ export type StartupConfig = {
   emailCodeSecret: string;
   /** the unsubscribe-link signer: the e-mail-code secret in production */
   unsubscribeSecret: string;
+  /**
+   * C1: the key for hashing rate-limit keys. Derived from the e-mail-code secret (no new variable), so it
+   * follows the same production rules; a distinct derivation keeps the two uses apart.
+   */
+  rateLimitSecret: string;
   waafipayMode: WaafiPayMode;
   /** worth logging, but not a reason to refuse to start */
   warnings: string[];
@@ -38,6 +45,11 @@ function isProduction(env: Env): boolean {
 /** A4: `live` only when asked for explicitly; anything else talks to the sandbox. */
 export function waafipayMode(env: Env): WaafiPayMode {
   return env.WAAFIPAY_MODE?.trim().toLowerCase() === "live" ? "live" : "test";
+}
+
+/** C1: HMAC-SHA256 of a fixed label under the e-mail-code secret (hex). */
+function deriveRateLimitSecret(emailCodeSecret: string): string {
+  return createHmac("sha256", emailCodeSecret).update("laambad:rate-limit-keys:v1").digest("hex");
 }
 
 function productionSecretProblems(env: Env): string[] {
@@ -64,13 +76,15 @@ export function resolveConfig(env: Env): ConfigResult {
 
   if (!production) {
     const access = env.JWT_SECRET || DEV_SECRET;
+    const emailCodeSecret = env.EMAIL_CODE_SECRET || env.JWT_SECRET || DEV_SECRET;
     return {
       ok: true,
       config: {
         jwtAccessSecret: access,
         jwtRefreshSecret: env.JWT_REFRESH_SECRET || access,
-        emailCodeSecret: env.EMAIL_CODE_SECRET || env.JWT_SECRET || DEV_SECRET,
+        emailCodeSecret,
         unsubscribeSecret: env.EMAIL_CODE_SECRET || env.JWT_SECRET || DEV_UNSUBSCRIBE_SECRET,
+        rateLimitSecret: deriveRateLimitSecret(emailCodeSecret),
         waafipayMode: mode,
         warnings,
       },
@@ -86,6 +100,7 @@ export function resolveConfig(env: Env): ConfigResult {
       jwtRefreshSecret: env.JWT_REFRESH_SECRET!,
       emailCodeSecret: env.EMAIL_CODE_SECRET!,
       unsubscribeSecret: env.EMAIL_CODE_SECRET!,
+      rateLimitSecret: deriveRateLimitSecret(env.EMAIL_CODE_SECRET!),
       waafipayMode: mode,
       warnings,
     },

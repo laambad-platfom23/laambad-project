@@ -15,7 +15,8 @@ import * as campaigns from "@/server/services/campaigns";
 import * as badges from "@/server/services/badges";
 import * as reviews from "@/server/services/reviews";
 import * as hero from "@/server/services/hero";
-import { type RouteContext, readJson, ipLimit } from "./context";
+import { type RouteContext, readJson } from "./context";
+import { rateLimit } from "@/server/rate-limit";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, meta } = ctx;
@@ -51,7 +52,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   // ── A21: traffic analytics beacon (public; the user id is added when signed in) ──
   if (path === "track" && method === "POST") {
-    ipLimit(`track:${meta.ip}`, 240, 60_000);
+    await rateLimit(`track:${meta.ip}`, 240, 60_000);
     const user = await optionalAuth(req).catch(() => null);
     const body = await readJson<Record<string, unknown>>(req).catch(() => ({}) as Record<string, unknown>);
     return json(
