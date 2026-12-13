@@ -50,8 +50,8 @@ The full list of settings, with a comment for each, is in [`.env.example`](.env.
 | `npm run build` | Production build (`prisma generate` + `next build`) |
 | `npm start` | Runs the production build |
 | `npm run lint` | ESLint |
-| `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Applies one SQL change from `prisma/app-sql/` to the pinned app database (it checks the target first; `--dry-run` changes nothing) |
-| `npm run test:db` | Starts (or reuses) the test Postgres in Docker on `localhost:55432` and builds the schema from `prisma/schema.prisma` |
+| `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Retired with `prisma/app-sql/` (H1); kept only for the rehearsal branch until cutover |
+| `npm run test:db` | Starts (or reuses) the test Postgres in Docker on `localhost:55432` and builds a fresh test database from `prisma/migrations` (`prisma migrate deploy`) |
 | `npm test` | Runs the Vitest suite against that database (run `npm run test:db` first) |
 | `npm run test:unit` | Runs only the tests that need no database (`*.unit.test.ts`), so no Docker needed |
 | `npm run typecheck` | TypeScript check (`tsc -p tsconfig.typecheck.json`) |
@@ -68,8 +68,7 @@ database. The suite only runs when `TEST_DATABASE_URL` points at localhost, so i
 the database in `.env.local`. By default each checkout gets its own database in the shared container,
 named after the checkout folder (`laambad-project` → `laambad_test_laambad_project`), so tests in two git
 worktrees never empty each other's tables; `npm run test:db` creates it. Local uploads go to a temporary folder (`LOCAL_UPLOAD_DIR`), never
-`public/uploads`. If `schema.prisma` changes and `npm run test:db` cannot apply it, remove the container
-(`docker rm -f laambad-test-db`) and run `npm run test:db` again. If `npm run test:db` says Docker did not
+`public/uploads`. Run `npm run test:db` again after a new migration: it recreates the test database. If `npm run test:db` says Docker did not
 answer, the Docker engine is stuck: restart Docker Desktop.
 
 Every pull request to `main` runs `npm run check` on GitHub Actions (`.github/workflows/check.yml`), with
@@ -88,8 +87,9 @@ src/
 ├── store/               Client state (signed-in user, cart)
 └── types/               Shared TypeScript types
 prisma/
-├── schema.prisma        Database schema
-└── app-sql/             Database changes, applied in order (A13, A14 …)
+├── schema.prisma        Database schema (matches the live database)
+├── migrations/          Prisma Migrate history; 0_baseline = the live schema on 13 Dec 2026
+└── app-sql/             Retired: the hand-applied changes before Prisma Migrate (see its README)
 scripts/                 One-off and maintenance scripts
 docs/                    ARCHITECTURE.md (where things live), BACKUPS.md (backup and recovery)
 ```
@@ -101,7 +101,8 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - **Vercel** builds and deploys every push to the deployment branch; settings come from Vercel's
   Environment Variables (names in [`.env.example`](.env.example)).
 - Scheduled jobs (reminders, digests) are declared in [`vercel.json`](vercel.json) and protected by `CRON_SECRET`.
-- Database changes in `prisma/app-sql/` are applied to the database **before** the code that needs them is deployed.
+- Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the live database with
+  `npx prisma migrate deploy` **before** the code that needs them is deployed; `npm run build` never touches the database.
 - Nightly encrypted database backups with a restore test: see [`docs/BACKUPS.md`](docs/BACKUPS.md).
 
 ## Security

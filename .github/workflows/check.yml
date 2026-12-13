@@ -40,8 +40,9 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # H1: the same migration history the live database has (partial indexes and CHECKs included)
       - name: Build the schema in the test database
-        run: npx prisma db push --skip-generate
+        run: npx prisma migrate deploy
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
       - run: npm run check

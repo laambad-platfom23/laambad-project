@@ -32,7 +32,8 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
 - **`src/server/validation/`** — zod checks for request bodies (`parseBody(schema, body)` → 400 with the field
   name). Used today by sign-up / sign-in and the payment routes.
 - **`src/server/services/`** — the business rules. Routes stay thin; put logic here.
-- **`prisma/`** — the schema and the SQL change files (`prisma/app-sql/A*.sql`, applied by hand before a deploy).
+- **`prisma/`** — the schema and the Prisma Migrate history (`prisma/migrations/`, applied with `prisma migrate deploy`
+  before a deploy). `prisma/app-sql/A*.sql` is the retired, hand-applied history from before H1.
 
 ### Adding an API route
 
