@@ -31,7 +31,10 @@ export default function CourseReviewsPage() {
     enabled: userCan(user, "courses.status"),
   });
   const decide = useMutation({
-    mutationFn: () => (deciding!.approve ? reviewApi.approve(deciding!.item.id, note || undefined) : reviewApi.reject(deciding!.item.id, note)),
+    mutationFn: async () => {
+      if (deciding!.approve) await reviewApi.approve(deciding!.item.id, note || undefined);
+      else await reviewApi.reject(deciding!.item.id, note);
+    },
     onSuccess: () => {
       toast.success(deciding!.approve ? "Course approved and published" : "Sent back to the instructor");
       setDeciding(null);
