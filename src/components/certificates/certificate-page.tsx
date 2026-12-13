@@ -12,9 +12,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CertificateImage, useCertificateCanvas, verifyUrl } from "@/components/certificates/certificate-view";
 import { certificateFileName, certificatePdf, certificatePng, saveBlob } from "@/lib/certificate-render";
-import type { Certificate } from "@/types";
+import type { CertificateArt } from "@/types";
 
-function share(cert: Certificate) {
+function share(cert: CertificateArt) {
   const url = verifyUrl(cert.verification_id);
   const title = `${cert.student_name ?? "Certificate"} — ${cert.course_title ?? ""}`.trim();
   if (typeof navigator !== "undefined" && navigator.share) {
@@ -28,7 +28,7 @@ function share(cert: Certificate) {
 }
 
 /** Toolbar (share · print · download PDF/PNG) + the certificate, as on the old Tutor certificate page. */
-export function CertificateWithToolbar({ cert }: { cert: Certificate }) {
+export function CertificateWithToolbar({ cert }: { cert: CertificateArt }) {
   // 3× = 3417×2640 px: sharp when printed on letter paper
   const { canvas, error } = useCertificateCanvas(cert, 3);
   const [busy, setBusy] = useState<"pdf" | "png" | null>(null);

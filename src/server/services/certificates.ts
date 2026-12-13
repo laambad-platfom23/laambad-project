@@ -156,12 +156,35 @@ export async function issueCertificate(user: AuthUser, courseId: string) {
   return cert;
 }
 
-/** Public verification page (QR target). Shows the certificate, never the e-mail. */
+/**
+ * D4: what the public check shows. Holder's name, course title, dates, verification ID and status, plus the
+ * course design and length that draw the certificate picture. No account or course IDs, no photo.
+ */
+async function publicCertificateView(c: CertRow) {
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { userId: c.userId, courseId: c.courseId, deletedAt: null, completedAt: { not: null } },
+    orderBy: { completedAt: "desc" },
+    select: { completedAt: true },
+  });
+  return ser({
+    student_name: c.user.name,
+    course_title: decodeHtmlEntities(c.course.title),
+    issued_at: c.issuedAt.toISOString(),
+    ...(enrollment?.completedAt ? { completed_at: enrollment.completedAt.toISOString() } : {}),
+    verification_id: c.verificationId,
+    // until revocation exists (G9) every certificate that is found is valid
+    status: "valid" as const,
+    duration: formatDuration(courseDurationMinutes(c.courseId)),
+    design: c.course.certificateTemplate && !c.course.certificateTemplate.deletedAt ? c.course.certificateTemplate.design : await defaultDesign(),
+  });
+}
+
+/** Public verification page (QR target). */
 export async function verifyCertificate(verificationId: string) {
   const c = await prisma.certificate.findFirst({
     where: { verificationId: { in: [verificationId.trim(), verificationId.trim().toLowerCase()] }, deletedAt: null },
     include: CERT_INCLUDE,
   });
   if (!c) throw Err.notFound("certificate not found");
-  return { valid: true, certificate: await certificateView(c) };
+  return { valid: true, certificate: await publicCertificateView(c) };
 }

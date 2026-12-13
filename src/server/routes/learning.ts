@@ -26,7 +26,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
   if (path.startsWith("certificates/verify/") && method === "GET") {
     const id = decodeURIComponent(path.slice("certificates/verify/".length));
-    return publicJson(await certificates.verifyCertificate(id), 3600);
+    // D4: 5 minutes, so a status change shows soon after it is made
+    return publicJson(await certificates.verifyCertificate(id), 300);
   }
 
   // my-courses
