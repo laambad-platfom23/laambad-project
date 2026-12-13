@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { api, json } from "./harness/api";
-import { createUser } from "./harness/fixtures";
+import { createUser, DEFAULT_PASSWORD } from "./harness/fixtures";
 import { tokensFor } from "./harness/tokens";
-import { prisma } from "@/lib/db";
 
 function refresh(refreshToken: string) {
   return api("POST", "auth/refresh", { body: { refresh_token: refreshToken } });
@@ -72,26 +71,58 @@ describe("B1: refresh tokens rotate atomically", () => {
     expect((await api("GET", "v1/me", { token: pair.access_token })).status).toBe(200);
     expect((await refresh(pair.refresh_token)).status).toBe(200);
   });
+
+  it("a normal sign-in gives a refresh token that refreshes once", async () => {
+    const user = await createUser();
+    const login = await api("POST", "auth/login", { body: { email: user.email, password: DEFAULT_PASSWORD } });
+    expect(login.status).toBe(200);
+    const { refresh_token: fromLogin } = await json<{ refresh_token: string }>(login);
+
+    expect((await refresh(fromLogin)).status).toBe(200);
+  });
 });
 
 describe("B1: inactive or deleted accounts cannot refresh", () => {
-  it("a deactivated user's refresh is refused with account_disabled", async () => {
+  async function asAdmin(method: string, path: string, body?: unknown) {
+    const admin = await createUser({ role: "admin" });
+    const { accessToken } = await tokensFor(admin);
+    const res = await api(method, path, { token: accessToken, body });
+    expect(res.status).toBe(200);
+  }
+
+  function spyWarn() {
+    return vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  }
+
+  it("a user deactivated by an admin gets account_disabled on refresh, and no reuse warning is logged", async () => {
     const user = await createUser();
     const { refreshToken } = await tokensFor(user);
-    await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
+    await asAdmin("PATCH", `users/${user.id}/active`, { active: false });
 
-    const res = await refresh(refreshToken);
-    expect(res.status).toBe(403);
-    expect(JSON.stringify(await json(res))).toContain("account_disabled");
+    const warn = spyWarn();
+    try {
+      const res = await refresh(refreshToken);
+      expect(res.status).toBe(403);
+      expect(JSON.stringify(await json(res))).toContain("account_disabled");
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  it("a deleted user's refresh is refused with refresh_token_revoked", async () => {
+  it("a user deleted by an admin gets refresh_token_revoked on refresh, and no reuse warning is logged", async () => {
     const user = await createUser();
     const { refreshToken } = await tokensFor(user);
-    await prisma.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
+    await asAdmin("DELETE", `users/${user.id}`);
 
-    const res = await refresh(refreshToken);
-    expect(res.status).toBe(401);
-    expect(JSON.stringify(await json(res))).toContain("refresh_token_revoked");
+    const warn = spyWarn();
+    try {
+      const res = await refresh(refreshToken);
+      expect(res.status).toBe(401);
+      expect(JSON.stringify(await json(res))).toContain("refresh_token_revoked");
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

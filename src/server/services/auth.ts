@@ -290,15 +290,16 @@ export async function refresh(refreshToken: string, ip: string, userAgent: strin
   }
   // B1: one conditional delete; only the call that removes the row may issue new tokens
   const { count } = await prisma.session.deleteMany({ where: { jti: parsed.jti, userId: parsed.userId } });
+  // deactivation and deletion already end every session, so check the account before calling it reuse
+  const full = await findUserWithRole(parsed.userId);
+  if (!full) throw Err.refreshRevoked();
+  if (!full.isActive) throw Err.accountDisabled();
   if (count !== 1) {
     // a validly signed token with no session row was already used: treat it as stolen and end every session
     await prisma.session.deleteMany({ where: { userId: parsed.userId } });
     console.warn(`[auth] refresh token reuse for user ${parsed.userId}: all sessions revoked`);
     throw Err.refreshRevoked();
   }
-  const full = await findUserWithRole(parsed.userId);
-  if (!full) throw Err.refreshRevoked();
-  if (!full.isActive) throw Err.accountDisabled();
   return issueTokens(full, ip, userAgent);
 }
 
