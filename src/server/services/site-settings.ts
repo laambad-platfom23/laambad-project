@@ -87,8 +87,9 @@ export async function getMap() {
 
 export async function upsertImages(payload: Record<string, string>) {
   const t = now();
-  for (let [key, value] of Object.entries(payload)) {
+  for (const [key, raw] of Object.entries(payload)) {
     if (!isKnownKey(key)) throw Err.invalidInput(`unknown setting key: ${key}`);
+    let value = raw;
     if (key === HERO_SLIDES_KEY) value = cleanConfig(String(value ?? ""));
     const existing = await prisma.siteSetting.findUnique({ where: { key } });
     if (existing) {
