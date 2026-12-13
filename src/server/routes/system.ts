@@ -168,8 +168,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     return json(await files.uploadFile(user, file), 201);
   }
   if (v1.match(/^files\/[^/]+$/) && method === "GET") {
-    await requireAuth(req);
-    return json(await files.getFile(v1.split("/")[1]));
+    const user = await requireAuth(req);
+    return json(await files.getFile(user, v1.split("/")[1]));
   }
   return undefined;
 }
