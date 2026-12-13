@@ -14,6 +14,7 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { assertLocalDatabaseUrl, TEST_DATABASE_URL } from "../test/harness/db-guard.mjs";
+import { probeDocker } from "./docker-probe.mjs";
 
 const CONTAINER = process.env.TEST_DB_CONTAINER || "laambad-test-db";
 const IMAGE = process.env.TEST_DB_IMAGE || "postgres:16-alpine";
@@ -36,8 +37,16 @@ function docker(...args) {
   return run("docker", args);
 }
 
-if (docker("version", "--format", "{{.Server.Version}}").status !== 0) {
+const dockerState = probeDocker();
+if (dockerState === "stopped") {
   console.error("[test-db] Docker is not running. Start Docker Desktop and try again.");
+  process.exit(1);
+}
+if (dockerState === "stuck") {
+  console.error(
+    "[test-db] Docker did not answer within 15 s, so its engine is probably stuck. Restart Docker Desktop " +
+      "(tray icon → Restart) and try again. If the disk Docker uses is full, free some space first.",
+  );
   process.exit(1);
 }
 
