@@ -8,140 +8,162 @@ datasource db {
 }
 
 model User {
-  id                  String    @id @db.Uuid
-  createdAt           DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt           DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz()
-  name                String    @db.VarChar(255)
-  email               String    @unique @db.VarChar(255)
-  username            String?   @unique @db.VarChar(100)
-  phone               String?   @db.VarChar(30)
-  address             String?   @db.VarChar(500)
-  gender              String?   @db.VarChar(20)
-  avatarUrl           String?   @map("avatar_url") @db.VarChar(1024)
-  isActive            Boolean   @default(true) @map("is_active")
-  password            String    @db.VarChar(255)
-  roleId              String    @map("role_id") @db.Uuid
-  legacyWpId          BigInt?   @unique @map("legacy_wp_id")
-  legacyRegisteredAt  DateTime? @map("legacy_registered_at") @db.Timestamptz()
-  passwordScheme      String    @default("bcrypt") @map("password_scheme") @db.VarChar(32)
-  legacyPasswordHash  String?   @map("legacy_password_hash") @db.VarChar(255)
-  mustResetPassword   Boolean   @default(false) @map("must_reset_password")
+  id                          String                    @id @db.Uuid
+  createdAt                   DateTime?                 @map("created_at") @db.Timestamptz(6)
+  updatedAt                   DateTime?                 @map("updated_at") @db.Timestamptz(6)
+  deletedAt                   DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  name                        String                    @db.VarChar(255)
+  email                       String                    @unique @db.VarChar(255)
+  username                    String?                   @unique @db.VarChar(100)
+  phone                       String?                   @db.VarChar(30)
+  address                     String?                   @db.VarChar(500)
+  gender                      String?                   @db.VarChar(20)
+  avatarUrl                   String?                   @map("avatar_url") @db.VarChar(1024)
+  isActive                    Boolean                   @default(true) @map("is_active")
+  password                    String                    @db.VarChar(255)
+  roleId                      String                    @map("role_id") @db.Uuid
+  legacyPasswordHash          String?                   @map("legacy_password_hash") @db.VarChar(255)
+  legacyRegisteredAt          DateTime?                 @map("legacy_registered_at") @db.Timestamptz(6)
+  legacyWpId                  BigInt?                   @unique @map("legacy_wp_id")
+  mustResetPassword           Boolean                   @default(false) @map("must_reset_password")
+  passwordScheme              String                    @default("bcrypt") @map("password_scheme") @db.VarChar(32)
   /// A1 (prisma/app-sql/A1-email-verification.sql): null = e-mail not verified yet
-  emailVerifiedAt     DateTime? @map("email_verified_at") @db.Timestamptz()
-  /// A19: Terms + Privacy accepted (sign up)
-  termsAcceptedAt     DateTime? @map("terms_accepted_at") @db.Timestamptz()
-  /// A44: why / when the account was switched off (empty while active)
-  deactivatedReason   String?   @map("deactivated_reason") @db.VarChar(160)
-  deactivatedAt       DateTime? @map("deactivated_at") @db.Timestamptz()
-  /// A44: the instructor 3-month activity rule counts from here (go-live, or the admin's re-activation)
-  activityClockFrom   DateTime? @map("activity_clock_from") @db.Timestamptz()
-  /// A46: WhatsApp reminders are on until the person turns them off (when)
-  whatsappOffAt       DateTime? @map("whatsapp_off_at") @db.Timestamptz()
+  emailVerifiedAt             DateTime?                 @map("email_verified_at") @db.Timestamptz(6)
   /// A2: WhatsApp reminders only with consent (null = no consent)
-  whatsappPhone       String?   @map("whatsapp_phone") @db.VarChar(30)
-  whatsappConsentAt   DateTime? @map("whatsapp_consent_at") @db.Timestamptz()
+  whatsappPhone               String?                   @map("whatsapp_phone") @db.VarChar(30)
+  whatsappConsentAt           DateTime?                 @map("whatsapp_consent_at") @db.Timestamptz(6)
   /// A4: learning reminder e-mails turned off (null = on)
-  emailRemindersOffAt DateTime? @map("email_reminders_off_at") @db.Timestamptz()
+  emailRemindersOffAt         DateTime?                 @map("email_reminders_off_at") @db.Timestamptz(6)
+  /// A19: Terms + Privacy accepted (sign up)
+  termsAcceptedAt             DateTime?                 @map("terms_accepted_at") @db.Timestamptz(6)
   /// A25: instructor public profile
-  headline            String?   @db.VarChar(160)
-  bio                 String?   @db.Text
-  qualifications      String?   @db.Text
-  coverUrl            String?   @map("cover_url") @db.VarChar(1024)
+  headline                    String?                   @db.VarChar(160)
+  bio                         String?
+  qualifications              String?
+  coverUrl                    String?                   @map("cover_url") @db.VarChar(1024)
   /// A25: signed up through an affiliate link (affiliates.id)
-  referredBy          String?   @map("referred_by") @db.Uuid
-  referredAt          DateTime? @map("referred_at") @db.Timestamptz()
-
-  role               Role                 @relation(fields: [roleId], references: [id])
-  legacyRoles        UserLegacyRole[]
-  sessions           Session[]
-  coursesInstructed  Course[]             @relation("CourseInstructor")
-  enrollments        Enrollment[]
-  lessonProgress     LessonProgress[]
-  certificates       Certificate[]
-  payments           Payment[]
-  orders             Order[]
-  earnings           InstructorEarning[]  @relation("EarningInstructor")
-  withdrawals        InstructorWithdrawal[]
-  notifications      Notification[]
-  uploadedFiles      UploadedFile[]
-  courseReviews      CourseReview[]
-  researchPapers     ResearchPaper[]
-  researchReviews    ResearchReview[]
-  lessonQuestions    LessonQuestion[]     @relation("QuestionAuthor")
-  answeredQuestions  LessonQuestion[]     @relation("QuestionAnswerer")
-  quizAttempts       QuizAttempt[]
-  submissions        Submission[]         @relation("StudentSubmission")
-  gradedSubmissions  Submission[]         @relation("GradedBy")
-  auditLogs          AuditLog[]
-  emailCodes         EmailCode[]
-  passkeys           UserPasskey[]
-  learningDays       LearningDay[]
-  discussionMessages CourseDiscussionMessage[]
-  bookOrders         BookOrder[]
-  emailLogs          EmailLog[]
-  bundleOrders       BundleOrder[]
-  liveSessions       LiveSession[]
-  googleConnection   GoogleConnection?
+  referredBy                  String?                   @map("referred_by") @db.Uuid
+  referredAt                  DateTime?                 @map("referred_at") @db.Timestamptz(6)
+  /// A44: why / when the account was switched off (empty while active)
+  deactivatedReason           String?                   @map("deactivated_reason") @db.VarChar(160)
+  deactivatedAt               DateTime?                 @map("deactivated_at") @db.Timestamptz(6)
+  /// A44: the instructor 3-month activity rule counts from here (go-live, or the admin's re-activation)
+  activityClockFrom           DateTime?                 @map("activity_clock_from") @db.Timestamptz(6)
+  /// A46: WhatsApp reminders are on until the person turns them off (when)
+  whatsappOffAt               DateTime?                 @map("whatsapp_off_at") @db.Timestamptz(6)
+  /// A48: where sign-in / reset codes go: email | whatsapp | both (CHECK users_notify_channel_chk; default "both" since A68)
+  notifyChannel               String                    @default("both") @map("notify_channel") @db.VarChar(10)
+  /// A48: the WhatsApp number proved with a code, and when
+  whatsappVerifiedPhone       String?                   @map("whatsapp_verified_phone") @db.VarChar(30)
+  whatsappVerifiedAt          DateTime?                 @map("whatsapp_verified_at") @db.Timestamptz(6)
+  /// A50: when this person was asked to confirm a WhatsApp number / chose "verify by e-mail instead"
+  whatsappRequiredAt          DateTime?                 @map("whatsapp_required_at") @db.Timestamptz(6)
+  whatsappSkippedAt           DateTime?                 @map("whatsapp_skipped_at") @db.Timestamptz(6)
+  affiliateWithdrawals        AffiliateWithdrawal[]
+  auditLogs                   AuditLog[]
+  bookOrders                  BookOrder[]
+  bookProgress                BookProgress[]
+  bookReadingLogs             BookReadingLog[]
+  bookReviews                 BookReview[]
+  booksCreated                Book[]
+  bundleOrders                BundleOrder[]
+  bundlesCreated              Bundle[]
+  certificateTemplatesCreated CertificateTemplate[]
+  certificates                Certificate[]
+  commissionRates             CommissionRate[]
+  announcements               CourseAnnouncement[]
+  discussionMessages          CourseDiscussionMessage[]
+  courseResourcesCreated      CourseResource[]
+  courseReviews               CourseReview[]
+  coursesInstructed           Course[]                  @relation("CourseInstructor")
+  coursesReviewed             Course[]                  @relation("CourseReviewer")
+  discussionPresence          DiscussionPresence[]
+  emailCodes                  EmailCode[]
+  emailLogs                   EmailLog[]
+  enrollments                 Enrollment[]
+  examPrepAttempts            ExamPrepAttempt[]
+  examPrepPurchases           ExamPrepPurchase[]
+  examPreps                   ExamPrep[]                @relation("ExamPrepInstructor")
+  googleConnection            GoogleConnection?
+  instructorApplications      InstructorApplication[]
+  earnings                    InstructorEarning[]       @relation("EarningInstructor")
+  withdrawals                 InstructorWithdrawal[]
+  learningDays                LearningDay[]
+  learningPathsCreated        LearningPath[]
   /// A7
-  lessonNotes        LessonNote[]
-  announcements      CourseAnnouncement[]
+  lessonNotes                 LessonNote[]
+  lessonProgress              LessonProgress[]
+  answeredQuestions           LessonQuestion[]          @relation("QuestionAnswerer")
+  lessonQuestions             LessonQuestion[]          @relation("QuestionAuthor")
+  liveSessionAttendance       LiveSessionAttendance[]
+  liveSessions                LiveSession[]
+  /// A80
+  mentorshipRegistrations     MentorshipRegistration[]
+  messageLogs                 MessageLog[]
+  notifications               Notification[]
+  orders                      Order[]
+  payments                    Payment[]
+  quizAttempts                QuizAttempt[]
+  researchPapers              ResearchPaper[]
+  researchReviews             ResearchReview[]
+  sessions                    Session[]
+  studyPlans                  StudyPlan[]
+  gradedSubmissions           Submission[]              @relation("GradedBy")
+  submissions                 Submission[]              @relation("StudentSubmission")
+  uploadedFiles               UploadedFile[]
+  badges                      UserBadge[]
+  legacyRoles                 UserLegacyRole[]
+  passkeys                    UserPasskey[]
+  presence                    UserPresence?
+  role                        Role                      @relation(fields: [roleId], references: [id])
+  walletTransactions          WalletTransaction[]
+  webauthnChallenges          WebauthnChallenge[]
 
   @@index([passwordScheme])
-  bookProgress BookProgress[]
-  bookReviews  BookReview[]
-  examPreps    ExamPrep[] @relation("ExamPrepInstructor")
-  /// A80
-  mentorshipRegistrations MentorshipRegistration[]
-
   @@map("users")
 }
 
 model UserLegacyRole {
   userId   String @map("user_id") @db.Uuid
   roleSlug String @map("role_slug") @db.VarChar(64)
-
-  user User @relation(fields: [userId], references: [id])
+  user     User   @relation(fields: [userId], references: [id])
 
   @@id([userId, roleSlug])
   @@map("user_legacy_roles")
 }
 
 model Role {
-  id          String    @id @db.Uuid
-  createdAt   DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-  name        String    @db.VarChar(128)
-  slug        String    @unique @db.VarChar(64)
-  description String?   @db.VarChar(512)
-
-  users       User[]
+  id          String           @id @db.Uuid
+  createdAt   DateTime?        @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime?        @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  name        String           @db.VarChar(128)
+  slug        String           @unique @db.VarChar(64)
+  description String?          @db.VarChar(512)
   permissions RolePermission[]
+  users       User[]
 
   @@map("roles")
 }
 
 model Permission {
-  id          String    @id @db.Uuid
-  createdAt   DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-  name        String    @db.VarChar(128)
-  key         String    @unique @db.VarChar(128)
-  description String?   @db.VarChar(512)
-
-  roles RolePermission[]
+  id          String           @id @db.Uuid
+  createdAt   DateTime?        @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime?        @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  name        String           @db.VarChar(128)
+  key         String           @unique @db.VarChar(128)
+  description String?          @db.VarChar(512)
+  roles       RolePermission[]
 
   @@map("permissions")
 }
 
 model RolePermission {
-  permissionId String @map("permission_id") @db.Uuid
-  roleId       String @map("role_id") @db.Uuid
-
-  permission Permission @relation(fields: [permissionId], references: [id])
-  role       Role       @relation(fields: [roleId], references: [id])
+  permissionId String     @map("permission_id") @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  permission   Permission @relation(fields: [permissionId], references: [id])
+  role         Role       @relation(fields: [roleId], references: [id])
 
   @@id([permissionId, roleId])
   @@map("role_permissions")
@@ -153,41 +175,38 @@ model Session {
   jti       String    @unique @db.Uuid
   ip        String?   @db.VarChar(255)
   userAgent String?   @map("user_agent") @db.VarChar(512)
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz()
-  createdAt DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt DateTime? @map("updated_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id])
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime? @map("updated_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id])
 
   @@map("sessions")
 }
 
 model CourseCategory {
-  id           String    @id @db.Uuid
-  createdAt    DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt    DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz()
-  name         String    @db.VarChar(128)
-  slug         String    @unique @db.VarChar(128)
-  sortOrder    BigInt    @default(0) @map("sort_order")
-  legacyTermId BigInt?   @unique @map("legacy_term_id")
-  parentId     String?   @map("parent_id") @db.Uuid
-
-  parent   CourseCategory?  @relation("CategoryTree", fields: [parentId], references: [id])
-  children CourseCategory[] @relation("CategoryTree")
-  courses  Course[]
-  links    CourseCategoryLink[]
+  id           String               @id @db.Uuid
+  createdAt    DateTime?            @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime?            @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  name         String               @db.VarChar(128)
+  slug         String               @unique @db.VarChar(128)
+  sortOrder    BigInt               @default(0) @map("sort_order")
+  legacyTermId BigInt?              @unique @map("legacy_term_id")
+  parentId     String?              @map("parent_id") @db.Uuid
+  parent       CourseCategory?      @relation("CategoryTree", fields: [parentId], references: [id])
+  children     CourseCategory[]     @relation("CategoryTree")
+  links        CourseCategoryLink[]
+  courses      Course[]
 
   @@map("course_categories")
 }
 
 model CourseCategoryLink {
-  courseId   String  @map("course_id") @db.Uuid
-  categoryId String  @map("category_id") @db.Uuid
-  isPrimary  Boolean @default(false) @map("is_primary")
-
-  course   Course         @relation(fields: [courseId], references: [id])
-  category CourseCategory @relation(fields: [categoryId], references: [id])
+  courseId   String         @map("course_id") @db.Uuid
+  categoryId String         @map("category_id") @db.Uuid
+  isPrimary  Boolean        @default(false) @map("is_primary")
+  category   CourseCategory @relation(fields: [categoryId], references: [id])
+  course     Course         @relation(fields: [courseId], references: [id])
 
   @@id([courseId, categoryId])
   @@index([categoryId])
@@ -195,153 +214,154 @@ model CourseCategoryLink {
 }
 
 model Course {
-  id                 String    @id @db.Uuid
-  createdAt          DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt          DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz()
-  title              String    @db.VarChar(255)
-  slug               String    @unique @db.VarChar(220)
-  description        String?   @db.Text
-  excerpt            String?   @db.Text
-  instructorId       String    @map("instructor_id") @db.Uuid
-  categoryId         String?   @map("category_id") @db.Uuid
-  status             String    @default("draft") @db.VarChar(24)
-  legacyWpId         BigInt?   @unique @map("legacy_wp_id")
-  legacyProductId    BigInt?   @map("legacy_product_id")
-  legacyThumbnailId  BigInt?   @map("legacy_thumbnail_id")
-  priceType          String?   @map("price_type") @db.VarChar(16)
-  level              String?   @db.VarChar(32)
-  isPublic           Boolean   @default(false) @map("is_public")
-  benefits           String?   @db.Text
-  requirements       String?   @db.Text
-  targetAudience     String?   @map("target_audience") @db.Text
-  materials          String?   @db.Text
+  id                    String                    @id @db.Uuid
+  createdAt             DateTime?                 @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime?                 @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  title                 String                    @db.VarChar(255)
+  slug                  String                    @unique @db.VarChar(220)
+  description           String?
+  instructorId          String                    @map("instructor_id") @db.Uuid
+  categoryId            String?                   @map("category_id") @db.Uuid
+  status                String                    @default("draft") @db.VarChar(24)
+  benefits              String?
+  excerpt               String?
+  isPublic              Boolean                   @default(false) @map("is_public")
+  legacyProductId       BigInt?                   @map("legacy_product_id")
+  legacyThumbnailId     BigInt?                   @map("legacy_thumbnail_id")
+  legacyWpId            BigInt?                   @unique @map("legacy_wp_id")
+  level                 String?                   @db.VarChar(32)
+  materials             String?
+  priceType             String?                   @map("price_type") @db.VarChar(16)
+  requirements          String?
+  targetAudience        String?                   @map("target_audience")
   /// A5: review queue
-  submittedAt        DateTime? @map("submitted_at") @db.Timestamptz()
-  reviewedAt         DateTime? @map("reviewed_at") @db.Timestamptz()
-  reviewedBy         String?   @map("reviewed_by") @db.Uuid
-  reviewNote         String?   @map("review_note") @db.Text
+  submittedAt           DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  reviewedAt            DateTime?                 @map("reviewed_at") @db.Timestamptz(6)
+  reviewedBy            String?                   @map("reviewed_by") @db.Uuid
+  reviewNote            String?                   @map("review_note")
   /// A5: next lesson opens only after the previous one is completed
-  sequentialLessons  Boolean   @default(false) @map("sequential_lessons")
+  sequentialLessons     Boolean                   @default(false) @map("sequential_lessons")
   /// A5: certificate design (null = default design)
-  certificateTemplateId String? @map("certificate_template_id") @db.Uuid
+  certificateTemplateId String?                   @map("certificate_template_id") @db.Uuid
   /// A8: cover image of a course made in this app (old-site courses use legacyThumbnailId)
-  coverUrl           String?   @map("cover_url") @db.VarChar(1024)
+  coverUrl              String?                   @map("cover_url") @db.VarChar(1024)
   /// A25: preview video, SEO, training provider
-  promoVideoUrl      String?   @map("promo_video_url") @db.VarChar(1024)
-  seoTitle           String?   @map("seo_title") @db.VarChar(160)
-  seoDescription     String?   @map("seo_description") @db.VarChar(320)
-  providerId         String?   @map("provider_id") @db.Uuid
-
-  instructor   User                 @relation("CourseInstructor", fields: [instructorId], references: [id])
-  category     CourseCategory?      @relation(fields: [categoryId], references: [id])
-  categoryLinks CourseCategoryLink[]
-  sections     Section[]
-  pricing      CoursePricing[]
-  enrollments  Enrollment[]
-  assignments  Assignment[]
-  reviews      CourseReview[]
-  quizzes      Quiz[]
-  certificates Certificate[]
-  payments     Payment[]
-  orderItems   OrderItem[]
-  earnings     InstructorEarning[]
-  questions    LessonQuestion[]
-  discussionMessages CourseDiscussionMessage[]
-  pathLinks    LearningPathCourse[]
-  prerequisites CoursePrerequisite[] @relation("PrereqCourse")
-  requiredBy    CoursePrerequisite[] @relation("PrereqRequired")
-  bundleLinks   BundleCourse[]
-  liveSessions  LiveSession[]
+  promoVideoUrl         String?                   @map("promo_video_url") @db.VarChar(1024)
+  seoTitle              String?                   @map("seo_title") @db.VarChar(160)
+  seoDescription        String?                   @map("seo_description") @db.VarChar(320)
+  providerId            String?                   @map("provider_id") @db.Uuid
+  assignments           Assignment[]
+  books                 Book[]
+  bundleLinks           BundleCourse[]
+  certificates          Certificate[]
+  announcements         CourseAnnouncement[]
+  categoryLinks         CourseCategoryLink[]
+  discussionMessages    CourseDiscussionMessage[]
+  prerequisites         CoursePrerequisite[]      @relation("PrereqCourse")
+  requiredBy            CoursePrerequisite[]      @relation("PrereqRequired")
+  pricing               CoursePricing[]
   /// A6: files / links added in the Course Builder
-  resources     CourseResource[]
+  resources             CourseResource[]
+  reviews               CourseReview[]
+  category              CourseCategory?           @relation(fields: [categoryId], references: [id])
+  certificateTemplate   CertificateTemplate?      @relation(fields: [certificateTemplateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  instructor            User                      @relation("CourseInstructor", fields: [instructorId], references: [id])
+  reviewer              User?                     @relation("CourseReviewer", fields: [reviewedBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  discussionPresence    DiscussionPresence[]
+  enrollments           Enrollment[]
+  examPreps             ExamPrep[]
+  earnings              InstructorEarning[]
+  pathLinks             LearningPathCourse[]
   /// A7: student notes and course announcements
-  notes         LessonNote[]
-  announcements CourseAnnouncement[]
-  certificateTemplate CertificateTemplate? @relation(fields: [certificateTemplateId], references: [id])
+  notes                 LessonNote[]
+  questions             LessonQuestion[]
+  liveSessions          LiveSession[]
+  /// A83: the mentorship classes that use this course in their learning path
+  mentorshipClasses     MentorshipProgramCourse[]
+  /// A80: the mentorship program that owns this hidden course
+  mentorship            MentorshipProgram?
+  mentorshipUnlocks     MentorshipUnlock[]
+  orderItems            OrderItem[]
+  payments              Payment[]
+  quizzes               Quiz[]
+  sections              Section[]
+  giftForBadges         StreakBadge[]
+  studyPlans            StudyPlan[]
 
   @@index([instructorId, status])
   @@index([legacyProductId])
-  books Book[]
-  /// A80: the mentorship program that owns this hidden course
-  mentorship MentorshipProgram?
-  /// A83: the mentorship classes that use this course in their learning path
-  mentorshipClasses MentorshipProgramCourse[]
-
   @@map("courses")
 }
 
 model CoursePricing {
   id            String    @id @db.Uuid
-  createdAt     DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt     DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
   courseId      String    @map("course_id") @db.Uuid
   price         Decimal   @default(0) @db.Decimal(16, 2)
   currency      String    @default("USD") @db.VarChar(8)
   isFree        Boolean   @default(false) @map("is_free")
   discountPrice Decimal?  @map("discount_price") @db.Decimal(16, 2)
-  startDate     DateTime? @map("start_date") @db.Timestamptz()
-  endDate       DateTime? @map("end_date") @db.Timestamptz()
+  startDate     DateTime? @map("start_date") @db.Timestamptz(6)
+  endDate       DateTime? @map("end_date") @db.Timestamptz(6)
   isActive      Boolean   @default(false) @map("is_active")
-
-  course Course @relation(fields: [courseId], references: [id])
+  course        Course    @relation(fields: [courseId], references: [id])
 
   @@index([courseId, isActive])
   @@map("course_pricing")
 }
 
 model Section {
-  id         String    @id @db.Uuid
-  createdAt  DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt  DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz()
-  courseId   String    @map("course_id") @db.Uuid
-  title      String    @db.VarChar(255)
-  sortOrder  BigInt    @default(0) @map("sort_order")
-  legacyWpId BigInt?   @unique @map("legacy_wp_id")
+  id           String       @id @db.Uuid
+  createdAt    DateTime?    @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime?    @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  courseId     String       @map("course_id") @db.Uuid
+  title        String       @db.VarChar(255)
+  sortOrder    BigInt       @default(0) @map("sort_order")
+  legacyWpId   BigInt?      @unique @map("legacy_wp_id")
   /// A17: days a learner should spend on this topic (null = automatic)
-  scheduleDays Int?    @map("schedule_days")
-
-  course  Course   @relation(fields: [courseId], references: [id])
-  lessons Lesson[]
-  quizzes Quiz[]
-  assignments Assignment[]
+  scheduleDays Int?         @map("schedule_days")
+  assignments  Assignment[]
+  lessons      Lesson[]
+  quizzes      Quiz[]
+  course       Course       @relation(fields: [courseId], references: [id])
 
   @@index([courseId, sortOrder])
   @@map("sections")
 }
 
 model Lesson {
-  id                String    @id @db.Uuid
-  createdAt         DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt         DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz()
-  sectionId         String    @map("section_id") @db.Uuid
-  title             String    @db.VarChar(255)
-  description       String?   @db.Text
-  content           String?   @db.Text
-  videoProvider     String?   @map("video_provider") @db.VarChar(32)
-  videoUrl          String?   @map("video_url") @db.VarChar(2048)
-  vdocipherVideoId  String?   @map("vdocipher_video_id") @db.VarChar(64)
-  videoParseStatus  String    @default("none") @map("video_parse_status") @db.VarChar(24)
-  durationSeconds   Int?      @map("duration_seconds")
+  id               String           @id @db.Uuid
+  createdAt        DateTime?        @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime?        @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  sectionId        String           @map("section_id") @db.Uuid
+  title            String           @db.VarChar(255)
+  description      String?
+  content          String?
+  videoProvider    String?          @map("video_provider") @db.VarChar(32)
+  videoUrl         String?          @map("video_url") @db.VarChar(2048)
+  attachmentsJson  String?          @map("attachments_json")
+  sortOrder        BigInt           @default(0) @map("sort_order")
+  durationSeconds  Int?             @map("duration_seconds")
+  isPreview        Boolean          @default(false) @map("is_preview")
+  legacyWpId       BigInt?          @unique @map("legacy_wp_id")
+  vdocipherVideoId String?          @map("vdocipher_video_id") @db.VarChar(64)
+  videoParseStatus String           @default("none") @map("video_parse_status") @db.VarChar(24)
   /// A45: optional sub-heading inside the topic (lessons with the same label are grouped)
-  subSection        String?   @map("sub_section") @db.VarChar(160)
-  isPreview         Boolean   @default(false) @map("is_preview")
-  attachmentsJson   String?   @map("attachments_json") @db.Text
-  sortOrder         BigInt    @default(0) @map("sort_order")
-  legacyWpId        BigInt?   @unique @map("legacy_wp_id")
-
-  section   Section          @relation(fields: [sectionId], references: [id])
-  progress  LessonProgress[]
-  questions LessonQuestion[]
-  /// A6: quizzes / assignments / resources shown under this lesson
-  quizzes     Quiz[]
-  assignments Assignment[]
-  resources   CourseResource[]
+  subSection       String?          @map("sub_section") @db.VarChar(160)
+  assignments      Assignment[]
+  resources        CourseResource[]
   /// A7: students' notes on this lesson
-  notes       LessonNote[]
+  notes            LessonNote[]
+  progress         LessonProgress[]
+  questions        LessonQuestion[]
+  section          Section          @relation(fields: [sectionId], references: [id])
+  /// A6: quizzes / assignments / resources shown under this lesson
+  quizzes          Quiz[]
 
   @@index([sectionId, sortOrder])
   @@index([vdocipherVideoId])
@@ -349,29 +369,28 @@ model Lesson {
 }
 
 model Enrollment {
-  id              String    @id @db.Uuid
-  createdAt       DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt       DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
-  userId          String    @map("user_id") @db.Uuid
-  courseId        String    @map("course_id") @db.Uuid
-  orderId         String?   @map("order_id") @db.Uuid
-  status          String    @default("active") @db.VarChar(32)
-  sourceStatus    String?   @map("source_status") @db.VarChar(32)
-  paymentStatus   String    @default("pending") @map("payment_status") @db.VarChar(32)
-  enrolledAt      DateTime  @map("enrolled_at") @db.Timestamptz()
-  completedAt     DateTime? @map("completed_at") @db.Timestamptz()
-  legacyWpId      BigInt?   @unique @map("legacy_wp_id")
-  legacyOrderId   BigInt?   @map("legacy_order_id")
-  legacyProductId BigInt?   @map("legacy_product_id")
+  id              String           @id @db.Uuid
+  createdAt       DateTime?        @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime?        @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  userId          String           @map("user_id") @db.Uuid
+  courseId        String           @map("course_id") @db.Uuid
+  status          String           @default("active") @db.VarChar(32)
+  paymentStatus   String           @default("pending") @map("payment_status") @db.VarChar(32)
+  enrolledAt      DateTime         @map("enrolled_at") @db.Timestamptz(6)
+  completedAt     DateTime?        @map("completed_at") @db.Timestamptz(6)
+  legacyOrderId   BigInt?          @map("legacy_order_id")
+  legacyProductId BigInt?          @map("legacy_product_id")
+  legacyWpId      BigInt?          @unique @map("legacy_wp_id")
+  orderId         String?          @map("order_id") @db.Uuid
+  sourceStatus    String?          @map("source_status") @db.VarChar(32)
   /// A2: course retake (progress reset by UPDATE; the certificate stays)
-  retakeCount     Int       @default(0) @map("retake_count")
-  lastRetakeAt    DateTime? @map("last_retake_at") @db.Timestamptz()
-
-  user     User             @relation(fields: [userId], references: [id])
-  course   Course           @relation(fields: [courseId], references: [id])
-  order    Order?           @relation(fields: [orderId], references: [id])
-  progress LessonProgress[]
+  retakeCount     Int              @default(0) @map("retake_count")
+  lastRetakeAt    DateTime?        @map("last_retake_at") @db.Timestamptz(6)
+  course          Course           @relation(fields: [courseId], references: [id])
+  order           Order?           @relation(fields: [orderId], references: [id])
+  user            User             @relation(fields: [userId], references: [id])
+  progress        LessonProgress[]
 
   @@index([userId, courseId])
   @@index([legacyOrderId])
@@ -380,21 +399,20 @@ model Enrollment {
 }
 
 model LessonProgress {
-  id               String    @id @db.Uuid
-  createdAt        DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt        DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz()
-  userId           String    @map("user_id") @db.Uuid
-  enrollmentId     String?   @map("enrollment_id") @db.Uuid
-  lessonId         String    @map("lesson_id") @db.Uuid
-  completed        Boolean   @default(false)
-  completedPercent BigInt    @default(0) @map("completed_percent")
-  completedAt      DateTime? @map("completed_at") @db.Timestamptz()
-  legacyUmetaId    BigInt?   @unique @map("legacy_umeta_id")
-
-  user       User        @relation(fields: [userId], references: [id])
-  enrollment Enrollment? @relation(fields: [enrollmentId], references: [id])
-  lesson     Lesson      @relation(fields: [lessonId], references: [id])
+  id               String      @id @db.Uuid
+  createdAt        DateTime?   @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime?   @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?   @map("deleted_at") @db.Timestamptz(6)
+  enrollmentId     String?     @map("enrollment_id") @db.Uuid
+  lessonId         String      @map("lesson_id") @db.Uuid
+  completed        Boolean     @default(false)
+  completedPercent BigInt      @default(0) @map("completed_percent")
+  completedAt      DateTime?   @map("completed_at") @db.Timestamptz(6)
+  legacyUmetaId    BigInt?     @unique @map("legacy_umeta_id")
+  userId           String      @map("user_id") @db.Uuid
+  enrollment       Enrollment? @relation(fields: [enrollmentId], references: [id])
+  lesson           Lesson      @relation(fields: [lessonId], references: [id])
+  user             User        @relation(fields: [userId], references: [id])
 
   @@unique([userId, lessonId])
   @@index([enrollmentId])
@@ -403,51 +421,49 @@ model LessonProgress {
 
 model LessonQuestion {
   id              String    @id @db.Uuid
-  createdAt       DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt       DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt       DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
   lessonId        String?   @map("lesson_id") @db.Uuid
-  courseId        String?   @map("course_id") @db.Uuid
   authorId        String    @map("author_id") @db.Uuid
-  body            String    @db.Text
-  answerBody      String?   @map("answer_body") @db.Text
+  body            String
+  answerBody      String?   @map("answer_body")
   answererId      String?   @map("answerer_id") @db.Uuid
-  answeredAt      DateTime? @map("answered_at") @db.Timestamptz()
+  answeredAt      DateTime? @map("answered_at") @db.Timestamptz(6)
+  courseId        String?   @map("course_id") @db.Uuid
   legacyCommentId BigInt?   @unique @map("legacy_comment_id")
-
-  lesson   Lesson? @relation(fields: [lessonId], references: [id])
-  course   Course? @relation(fields: [courseId], references: [id])
-  author   User    @relation("QuestionAuthor", fields: [authorId], references: [id])
-  answerer User?   @relation("QuestionAnswerer", fields: [answererId], references: [id])
+  answerer        User?     @relation("QuestionAnswerer", fields: [answererId], references: [id])
+  author          User      @relation("QuestionAuthor", fields: [authorId], references: [id])
+  course          Course?   @relation(fields: [courseId], references: [id])
+  lesson          Lesson?   @relation(fields: [lessonId], references: [id])
 
   @@index([courseId])
   @@map("lesson_questions")
 }
 
 model Assignment {
-  id          String    @id @db.Uuid
-  createdAt   DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-  courseId    String    @map("course_id") @db.Uuid
-  title       String    @db.VarChar(255)
-  description String?   @db.Text
-  dueAt       DateTime? @map("due_at") @db.Timestamptz()
-  maxPoints   Decimal   @default(100) @map("max_points") @db.Decimal(16, 2)
-  passPoints  Decimal?  @map("pass_points") @db.Decimal(16, 2)
-  attachmentsJson String? @map("attachments_json") @db.Text
-  published   Boolean   @default(false)
-  legacyWpId  BigInt?   @unique @map("legacy_wp_id")
+  id              String       @id @db.Uuid
+  createdAt       DateTime?    @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime?    @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  courseId        String       @map("course_id") @db.Uuid
+  title           String       @db.VarChar(255)
+  description     String?
+  dueAt           DateTime?    @map("due_at") @db.Timestamptz(6)
+  maxPoints       Decimal      @default(100) @map("max_points") @db.Decimal(16, 2)
+  published       Boolean      @default(false)
+  attachmentsJson String?      @map("attachments_json")
+  legacyWpId      BigInt?      @unique @map("legacy_wp_id")
+  passPoints      Decimal?     @map("pass_points") @db.Decimal(16, 2)
   /// A6: placement in the curriculum (no topic = not shown to students)
-  sectionId   String?   @map("section_id") @db.Uuid
-  lessonId    String?   @map("lesson_id") @db.Uuid
+  sectionId       String?      @map("section_id") @db.Uuid
+  lessonId        String?      @map("lesson_id") @db.Uuid
   /// A6: order among the quizzes / assignments of the same lesson (shared sequence)
-  sortOrder   Int       @default(0) @map("sort_order")
-
-  course      Course       @relation(fields: [courseId], references: [id])
-  section     Section?     @relation(fields: [sectionId], references: [id])
-  lesson      Lesson?      @relation(fields: [lessonId], references: [id])
-  submissions Submission[]
+  sortOrder       Int          @default(0) @map("sort_order")
+  course          Course       @relation(fields: [courseId], references: [id])
+  lesson          Lesson?      @relation(fields: [lessonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  section         Section?     @relation(fields: [sectionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  submissions     Submission[]
 
   @@index([courseId], map: "assignments_course_idx")
   @@index([lessonId], map: "assignments_lesson_idx")
@@ -455,109 +471,105 @@ model Assignment {
 }
 
 model Submission {
-  id              String    @id @db.Uuid
-  createdAt       DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt       DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
-  assignmentId    String    @map("assignment_id") @db.Uuid
-  studentId       String    @map("student_id") @db.Uuid
-  body            String?   @db.Text
-  fileUrl         String?   @map("file_url") @db.VarChar(2048)
-  attachmentsJson String?   @map("attachments_json") @db.Text
-  submittedAt     DateTime  @map("submitted_at") @db.Timestamptz()
-  grade           Decimal?  @db.Decimal(16, 2)
-  feedback        String?   @db.Text
-  gradedAt        DateTime? @map("graded_at") @db.Timestamptz()
-  gradedById      String?   @map("graded_by_id") @db.Uuid
-  legacyCommentId BigInt?   @unique @map("legacy_comment_id")
-
-  assignment Assignment @relation(fields: [assignmentId], references: [id])
-  student    User       @relation("StudentSubmission", fields: [studentId], references: [id])
-  gradedBy   User?      @relation("GradedBy", fields: [gradedById], references: [id])
+  id              String     @id @db.Uuid
+  createdAt       DateTime?  @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime?  @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  assignmentId    String     @map("assignment_id") @db.Uuid
+  studentId       String     @map("student_id") @db.Uuid
+  fileUrl         String?    @map("file_url") @db.VarChar(2048)
+  submittedAt     DateTime   @map("submitted_at") @db.Timestamptz(6)
+  grade           Decimal?   @db.Decimal(16, 2)
+  feedback        String?
+  gradedAt        DateTime?  @map("graded_at") @db.Timestamptz(6)
+  gradedById      String?    @map("graded_by_id") @db.Uuid
+  attachmentsJson String?    @map("attachments_json")
+  body            String?
+  legacyCommentId BigInt?    @unique @map("legacy_comment_id")
+  assignment      Assignment @relation(fields: [assignmentId], references: [id])
+  gradedBy        User?      @relation("GradedBy", fields: [gradedById], references: [id])
+  student         User       @relation("StudentSubmission", fields: [studentId], references: [id])
 
   @@index([assignmentId, studentId])
   @@map("submissions")
 }
 
 model Certificate {
-  id             String    @id @db.Uuid
-  createdAt      DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt      DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
-  userId         String    @map("user_id") @db.Uuid
-  courseId       String    @map("course_id") @db.Uuid
-  verificationId String    @unique @map("verification_id") @db.VarChar(64)
-  issuedAt       DateTime  @map("issued_at") @db.Timestamptz()
-  pdfUrl         String?   @map("pdf_url") @db.VarChar(2048)
-  legacyCommentId BigInt?  @unique @map("legacy_comment_id")
-
-  user   User   @relation(fields: [userId], references: [id])
-  course Course @relation(fields: [courseId], references: [id])
+  id              String    @id @db.Uuid
+  createdAt       DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+  userId          String    @map("user_id") @db.Uuid
+  courseId        String    @map("course_id") @db.Uuid
+  verificationId  String    @unique @map("verification_id") @db.VarChar(64)
+  issuedAt        DateTime  @map("issued_at") @db.Timestamptz(6)
+  pdfUrl          String?   @map("pdf_url") @db.VarChar(2048)
+  legacyCommentId BigInt?   @unique @map("legacy_comment_id")
+  course          Course    @relation(fields: [courseId], references: [id])
+  user            User      @relation(fields: [userId], references: [id])
 
   @@index([userId, courseId])
   @@map("certificates")
 }
 
 model Coupon {
-  id              String    @id @db.Uuid
-  createdAt       DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt       DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
-  code            String    @unique @db.VarChar(191)
-  discountType    String    @default("percent") @map("discount_type") @db.VarChar(32)
-  discountPercent Decimal?  @map("discount_percent") @db.Decimal(8, 2)
-  discountAmount  Decimal?  @map("discount_amount") @db.Decimal(16, 2)
-  expiresAt       DateTime? @map("expires_at") @db.Timestamptz()
-  usageLimit      BigInt?   @map("usage_limit")
-  usageCount      BigInt    @default(0) @map("usage_count")
-  isActive        Boolean   @default(true) @map("is_active")
-  legacyWpId      BigInt?   @unique @map("legacy_wp_id")
+  id                String      @id @db.Uuid
+  createdAt         DateTime?   @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime?   @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?   @map("deleted_at") @db.Timestamptz(6)
+  code              String      @unique @db.VarChar(191)
+  discountPercent   Decimal?    @map("discount_percent") @db.Decimal(8, 2)
+  expiresAt         DateTime?   @map("expires_at") @db.Timestamptz(6)
+  usageLimit        BigInt?     @map("usage_limit")
+  usageCount        BigInt      @default(0) @map("usage_count")
+  isActive          Boolean     @default(true) @map("is_active")
+  discountAmount    Decimal?    @map("discount_amount") @db.Decimal(16, 2)
+  discountType      String      @default("percent") @map("discount_type") @db.VarChar(32)
+  legacyWpId        BigInt?     @unique @map("legacy_wp_id")
   /// A11: all | courses | books
-  appliesTo       String    @default("all") @map("applies_to") @db.VarChar(16)
+  appliesTo         String      @default("all") @map("applies_to") @db.VarChar(16)
   /// A16: only these courses (empty = every course) / never these courses
-  includedCourseIds String[]  @default([]) @map("included_course_ids") @db.Uuid
-  excludedCourseIds String[]  @default([]) @map("excluded_course_ids") @db.Uuid
+  includedCourseIds String[]    @default([]) @map("included_course_ids") @db.Uuid
+  excludedCourseIds String[]    @default([]) @map("excluded_course_ids") @db.Uuid
   /// A16: how many times one learner may use it (null = no limit)
-  usageLimitPerUser Int?      @map("usage_limit_per_user")
+  usageLimitPerUser Int?        @map("usage_limit_per_user")
   /// A16: the coupon works from this moment (null = at once)
-  startsAt          DateTime? @map("starts_at") @db.Timestamptz()
+  startsAt          DateTime?   @map("starts_at") @db.Timestamptz(6)
   /// A16: the item must cost at least this much (dollars; null = any price)
-  minAmount         Decimal?  @map("min_amount") @db.Decimal(16, 2)
+  minAmount         Decimal?    @map("min_amount") @db.Decimal(16, 2)
   /// A16: not for courses that already have a sale price
-  excludeSaleItems  Boolean   @default(false) @map("exclude_sale_items")
+  excludeSaleItems  Boolean     @default(false) @map("exclude_sale_items")
   /// A16: only learners with these e-mails (empty = everyone)
-  allowedEmails     String[]  @default([]) @map("allowed_emails")
-
-  payments   Payment[]
-  orderItems OrderItem[]
-  bookOrders BookOrder[]
+  allowedEmails     String[]    @default([]) @map("allowed_emails")
+  bookOrders        BookOrder[]
+  orderItems        OrderItem[]
+  payments          Payment[]
 
   @@map("coupons")
 }
 
 model Order {
-  id             String    @id @db.Uuid
-  createdAt      DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt      DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
-  userId         String?   @map("user_id") @db.Uuid
-  status         String    @db.VarChar(32)
-  sourceStatus   String    @map("source_status") @db.VarChar(32)
-  currency       String    @default("USD") @db.VarChar(8)
-  total          Decimal   @db.Decimal(16, 2)
-  provider       String    @db.VarChar(64)
-  providerTitle  String?   @map("provider_title") @db.VarChar(191)
-  transactionId  String?   @map("transaction_id") @db.VarChar(255)
-  paidAt         DateTime? @map("paid_at") @db.Timestamptz()
-  completedAt    DateTime? @map("completed_at") @db.Timestamptz()
-  legacyWpId     BigInt?   @unique @map("legacy_wp_id")
-
-  user        User?            @relation(fields: [userId], references: [id])
-  items       OrderItem[]
-  refunds     OrderRefund[]
-  payments    Payment[]
-  enrollments Enrollment[]
-  earnings    InstructorEarning[]
+  id            String              @id @db.Uuid
+  createdAt     DateTime?           @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime?           @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  userId        String?             @map("user_id") @db.Uuid
+  status        String              @db.VarChar(32)
+  sourceStatus  String              @map("source_status") @db.VarChar(32)
+  currency      String              @default("USD") @db.VarChar(8)
+  total         Decimal             @db.Decimal(16, 2)
+  provider      String              @db.VarChar(64)
+  providerTitle String?             @map("provider_title") @db.VarChar(191)
+  transactionId String?             @map("transaction_id") @db.VarChar(255)
+  paidAt        DateTime?           @map("paid_at") @db.Timestamptz(6)
+  completedAt   DateTime?           @map("completed_at") @db.Timestamptz(6)
+  legacyWpId    BigInt?             @unique @map("legacy_wp_id")
+  enrollments   Enrollment[]
+  earnings      InstructorEarning[]
+  items         OrderItem[]
+  refunds       OrderRefund[]
+  user          User?               @relation(fields: [userId], references: [id])
+  payments      Payment[]
 
   @@index([userId, status])
   @@index([provider])
@@ -577,11 +589,10 @@ model OrderItem {
   couponCode      String?  @map("coupon_code") @db.VarChar(64)
   legacyItemId    BigInt?  @unique @map("legacy_item_id")
   legacyProductId BigInt?  @map("legacy_product_id")
-
-  order   Order    @relation(fields: [orderId], references: [id])
-  course  Course?  @relation(fields: [courseId], references: [id])
-  coupon  Coupon?  @relation(fields: [couponId], references: [id])
-  payment Payment?
+  coupon          Coupon?  @relation(fields: [couponId], references: [id])
+  course          Course?  @relation(fields: [courseId], references: [id])
+  order           Order    @relation(fields: [orderId], references: [id])
+  payment         Payment?
 
   @@index([orderId])
   @@index([courseId])
@@ -590,45 +601,43 @@ model OrderItem {
 
 model OrderRefund {
   id         String    @id @db.Uuid
-  createdAt  DateTime? @map("created_at") @db.Timestamptz()
+  createdAt  DateTime? @map("created_at") @db.Timestamptz(6)
   orderId    String    @map("order_id") @db.Uuid
   amount     Decimal   @db.Decimal(16, 2)
-  reason     String?   @db.Text
+  reason     String?
   legacyWpId BigInt?   @unique @map("legacy_wp_id")
-
-  order Order @relation(fields: [orderId], references: [id])
+  order      Order     @relation(fields: [orderId], references: [id])
 
   @@index([orderId])
   @@map("order_refunds")
 }
 
 model Payment {
-  id                 String    @id @db.Uuid
-  createdAt          DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt          DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz()
-  userId             String?   @map("user_id") @db.Uuid
-  courseId           String    @map("course_id") @db.Uuid
-  orderId            String?   @map("order_id") @db.Uuid
-  orderItemId        String?   @unique @map("order_item_id") @db.Uuid
-  amount             Decimal   @db.Decimal(16, 2)
-  currency           String    @default("USD") @db.VarChar(8)
-  status             String    @default("pending") @db.VarChar(32)
-  provider           String    @default("stripe") @db.VarChar(32)
-  transactionId      String?   @map("transaction_id") @db.VarChar(255)
-  idempotencyKey     String?   @unique @map("idempotency_key") @db.VarChar(128)
-  couponId           String?   @map("coupon_id") @db.Uuid
-  providerRefId      String?   @map("provider_ref_id") @db.VarChar(255)
-  paidAt             DateTime? @map("paid_at") @db.Timestamptz()
-  refundedAt         DateTime? @map("refunded_at") @db.Timestamptz()
-  refundReason       String?   @map("refund_reason") @db.Text
-  legacyOrderItemId  BigInt?   @unique @map("legacy_order_item_id")
-
-  user      User?      @relation(fields: [userId], references: [id])
-  course    Course     @relation(fields: [courseId], references: [id])
-  order     Order?     @relation(fields: [orderId], references: [id])
-  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
-  coupon    Coupon?    @relation(fields: [couponId], references: [id])
+  id                String     @id @db.Uuid
+  createdAt         DateTime?  @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime?  @map("updated_at") @db.Timestamptz(6)
+  deletedAt         DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  userId            String?    @map("user_id") @db.Uuid
+  courseId          String     @map("course_id") @db.Uuid
+  amount            Decimal    @db.Decimal(16, 2)
+  currency          String     @default("USD") @db.VarChar(8)
+  status            String     @default("pending") @db.VarChar(32)
+  provider          String     @default("stripe") @db.VarChar(32)
+  transactionId     String?    @map("transaction_id") @db.VarChar(255)
+  idempotencyKey    String?    @unique @map("idempotency_key") @db.VarChar(128)
+  couponId          String?    @map("coupon_id") @db.Uuid
+  providerRefId     String?    @map("provider_ref_id") @db.VarChar(255)
+  paidAt            DateTime?  @map("paid_at") @db.Timestamptz(6)
+  refundedAt        DateTime?  @map("refunded_at") @db.Timestamptz(6)
+  refundReason      String?    @map("refund_reason")
+  legacyOrderItemId BigInt?    @unique @map("legacy_order_item_id")
+  orderId           String?    @map("order_id") @db.Uuid
+  orderItemId       String?    @unique @map("order_item_id") @db.Uuid
+  coupon            Coupon?    @relation(fields: [couponId], references: [id])
+  course            Course     @relation(fields: [courseId], references: [id])
+  order             Order?     @relation(fields: [orderId], references: [id])
+  orderItem         OrderItem? @relation(fields: [orderItemId], references: [id])
+  user              User?      @relation(fields: [userId], references: [id])
 
   @@index([orderId])
   @@index([userId, courseId])
@@ -636,35 +645,34 @@ model Payment {
 }
 
 model InstructorEarning {
-  id                String    @id @db.Uuid
-  createdAt         DateTime? @map("created_at") @db.Timestamptz()
-  userId            String?   @map("user_id") @db.Uuid
-  courseId          String?   @map("course_id") @db.Uuid
-  orderId           String?   @map("order_id") @db.Uuid
-  legacyEarningId   BigInt?   @unique @map("legacy_earning_id")
-  legacyOrderId     BigInt?   @map("legacy_order_id")
-  orderStatus       String?   @map("order_status") @db.VarChar(50)
-  coursePriceTotal  Decimal?  @map("course_price_total") @db.Decimal(16, 2)
-  grandTotal        Decimal?  @map("grand_total") @db.Decimal(16, 2)
-  instructorAmount  Decimal?  @map("instructor_amount") @db.Decimal(16, 2)
-  instructorRate    Decimal?  @map("instructor_rate") @db.Decimal(16, 2)
-  adminAmount       Decimal?  @map("admin_amount") @db.Decimal(16, 2)
-  adminRate         Decimal?  @map("admin_rate") @db.Decimal(16, 2)
-  commissionType    String?   @map("commission_type") @db.VarChar(20)
-  deductFeesAmount  Decimal?  @map("deduct_fees_amount") @db.Decimal(16, 2)
-  deductFeesName    String?   @map("deduct_fees_name") @db.VarChar(250)
-  deductFeesType    String?   @map("deduct_fees_type") @db.VarChar(20)
-  processBy         String?   @map("process_by") @db.VarChar(20)
+  id               String    @id @db.Uuid
+  createdAt        DateTime? @map("created_at") @db.Timestamptz(6)
+  userId           String?   @map("user_id") @db.Uuid
+  courseId         String?   @map("course_id") @db.Uuid
+  orderId          String?   @map("order_id") @db.Uuid
+  legacyEarningId  BigInt?   @unique @map("legacy_earning_id")
+  legacyOrderId    BigInt?   @map("legacy_order_id")
+  orderStatus      String?   @map("order_status") @db.VarChar(50)
+  coursePriceTotal Decimal?  @map("course_price_total") @db.Decimal(16, 2)
+  grandTotal       Decimal?  @map("grand_total") @db.Decimal(16, 2)
+  instructorAmount Decimal?  @map("instructor_amount") @db.Decimal(16, 2)
+  instructorRate   Decimal?  @map("instructor_rate") @db.Decimal(16, 2)
+  adminAmount      Decimal?  @map("admin_amount") @db.Decimal(16, 2)
+  adminRate        Decimal?  @map("admin_rate") @db.Decimal(16, 2)
+  commissionType   String?   @map("commission_type") @db.VarChar(20)
+  deductFeesAmount Decimal?  @map("deduct_fees_amount") @db.Decimal(16, 2)
+  deductFeesName   String?   @map("deduct_fees_name") @db.VarChar(250)
+  deductFeesType   String?   @map("deduct_fees_type") @db.VarChar(20)
+  processBy        String?   @map("process_by") @db.VarChar(20)
   /// A18: a sale made in this app (Tutor rows keep these NULL)
-  paymentId         String?   @map("payment_id") @db.Uuid
-  bookOrderId       String?   @map("book_order_id") @db.Uuid
-  bookId            String?   @map("book_id") @db.Uuid
-  paidAt            DateTime? @map("paid_at") @db.Timestamptz()
-  updatedAt         DateTime? @map("updated_at") @db.Timestamptz()
-
-  user   User?   @relation("EarningInstructor", fields: [userId], references: [id])
-  course Course? @relation(fields: [courseId], references: [id])
-  order  Order?  @relation(fields: [orderId], references: [id])
+  paymentId        String?   @map("payment_id") @db.Uuid
+  bookOrderId      String?   @map("book_order_id") @db.Uuid
+  bookId           String?   @map("book_id") @db.Uuid
+  paidAt           DateTime? @map("paid_at") @db.Timestamptz(6)
+  updatedAt        DateTime? @map("updated_at") @db.Timestamptz(6)
+  course           Course?   @relation(fields: [courseId], references: [id])
+  order            Order?    @relation(fields: [orderId], references: [id])
+  user             User?     @relation("EarningInstructor", fields: [userId], references: [id])
 
   @@index([userId])
   @@index([orderId])
@@ -674,24 +682,23 @@ model InstructorEarning {
 
 model InstructorWithdrawal {
   id               String    @id @db.Uuid
-  createdAt        DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt        DateTime? @map("updated_at") @db.Timestamptz()
+  createdAt        DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime? @map("updated_at") @db.Timestamptz(6)
   userId           String?   @map("user_id") @db.Uuid
   amount           Decimal?  @db.Decimal(16, 2)
-  methodData       String?   @map("method_data") @db.Text
+  methodData       String?   @map("method_data")
   status           String?   @db.VarChar(50)
   legacyWithdrawId BigInt?   @unique @map("legacy_withdraw_id")
   /// A18: requests made in this app
   method           String?   @db.VarChar(32)
   account          String?   @db.VarChar(255)
   accountName      String?   @map("account_name") @db.VarChar(255)
-  note             String?   @db.Text
-  adminNote        String?   @map("admin_note") @db.Text
+  note             String?
+  adminNote        String?   @map("admin_note")
   reference        String?   @db.VarChar(255)
-  processedAt      DateTime? @map("processed_at") @db.Timestamptz()
+  processedAt      DateTime? @map("processed_at") @db.Timestamptz(6)
   processedBy      String?   @map("processed_by") @db.Uuid
-
-  user User? @relation(fields: [userId], references: [id])
+  user             User?     @relation(fields: [userId], references: [id])
 
   @@index([userId, status])
   @@map("instructor_withdrawals")
@@ -699,59 +706,56 @@ model InstructorWithdrawal {
 
 model CourseReview {
   id              String    @id @db.Uuid
-  createdAt       DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt       DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt       DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
   userId          String    @map("user_id") @db.Uuid
   courseId        String    @map("course_id") @db.Uuid
   rating          BigInt
-  comment         String?   @db.Text
+  comment         String?
   isApproved      Boolean   @default(true) @map("is_approved")
   legacyCommentId BigInt?   @unique @map("legacy_comment_id")
-
-  user   User   @relation(fields: [userId], references: [id])
-  course Course @relation(fields: [courseId], references: [id])
+  course          Course    @relation(fields: [courseId], references: [id])
+  user            User      @relation(fields: [userId], references: [id])
 
   @@map("course_reviews")
 }
 
 model Notification {
   id        String    @id @db.Uuid
-  createdAt DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
   userId    String    @map("user_id") @db.Uuid
   type      String    @db.VarChar(64)
   title     String    @db.VarChar(512)
-  body      String    @db.Text
+  body      String
   meta      Json?
-  readAt    DateTime? @map("read_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id])
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  user      User      @relation(fields: [userId], references: [id])
 
   @@map("notifications")
 }
 
 model UploadedFile {
   id            String    @id @db.Uuid
-  createdAt     DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt     DateTime? @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime? @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz(6)
   userId        String    @map("user_id") @db.Uuid
   storageDriver String    @map("storage_driver") @db.VarChar(16)
   storageKey    String    @unique @map("storage_key") @db.VarChar(512)
   originalName  String?   @map("original_name") @db.VarChar(255)
   contentType   String    @map("content_type") @db.VarChar(128)
   size          BigInt
-
-  user User @relation(fields: [userId], references: [id])
+  user          User      @relation(fields: [userId], references: [id])
 
   @@map("uploaded_files")
 }
 
 model AuditLog {
   id         String    @id @db.Uuid
-  createdAt  DateTime? @map("created_at") @db.Timestamptz()
+  createdAt  DateTime? @map("created_at") @db.Timestamptz(6)
   userId     String?   @map("user_id") @db.Uuid
   roleSlug   String?   @map("role_slug") @db.VarChar(64)
   method     String    @db.VarChar(16)
@@ -762,39 +766,38 @@ model AuditLog {
   userAgent  String?   @map("user_agent") @db.VarChar(512)
   requestId  String?   @map("request_id") @db.VarChar(64)
   metadata   Json?
+  user       User?     @relation(fields: [userId], references: [id])
 
-  user User? @relation(fields: [userId], references: [id])
-
+  @@index([createdAt(sort: Desc)], map: "audit_logs_created_idx")
   @@map("audit_logs")
 }
 
 model Quiz {
-  id               String    @id @db.Uuid
-  createdAt        DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt        DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz()
-  courseId         String    @map("course_id") @db.Uuid
-  sectionId        String?   @map("section_id") @db.Uuid
-  title            String    @db.VarChar(255)
-  description      String?   @db.Text
-  timeLimitSecs    BigInt    @default(0) @map("time_limit_secs")
-  passPercent      Decimal   @default(60) @map("pass_percent") @db.Decimal(8, 2)
-  maxAttempts      BigInt    @default(0) @map("max_attempts")
-  shuffleQuestions Boolean   @default(false) @map("shuffle_questions")
-  feedbackMode     String?   @map("feedback_mode") @db.VarChar(24)
-  published        Boolean   @default(false)
-  requiredForCert  Boolean   @default(false) @map("required_for_cert")
-  legacyWpId       BigInt?   @unique @map("legacy_wp_id")
+  id               String         @id @db.Uuid
+  createdAt        DateTime?      @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime?      @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?      @map("deleted_at") @db.Timestamptz(6)
+  courseId         String         @map("course_id") @db.Uuid
+  sectionId        String?        @map("section_id") @db.Uuid
+  title            String         @db.VarChar(255)
+  description      String?
+  timeLimitSecs    BigInt         @default(0) @map("time_limit_secs")
+  passPercent      Decimal        @default(60) @map("pass_percent") @db.Decimal(8, 2)
+  maxAttempts      BigInt         @default(0) @map("max_attempts")
+  shuffleQuestions Boolean        @default(false) @map("shuffle_questions")
+  published        Boolean        @default(false)
+  requiredForCert  Boolean        @default(false) @map("required_for_cert")
+  feedbackMode     String?        @map("feedback_mode") @db.VarChar(24)
+  legacyWpId       BigInt?        @unique @map("legacy_wp_id")
   /// A6: the lesson the quiz is shown under (null = topic-level quiz)
-  lessonId         String?   @map("lesson_id") @db.Uuid
+  lessonId         String?        @map("lesson_id") @db.Uuid
   /// A6: order among the quizzes / assignments of the same lesson (shared sequence)
-  sortOrder        Int       @default(0) @map("sort_order")
-
-  course    Course         @relation(fields: [courseId], references: [id])
-  section   Section?       @relation(fields: [sectionId], references: [id])
-  lesson    Lesson?        @relation(fields: [lessonId], references: [id])
-  questions QuizQuestion[]
-  attempts  QuizAttempt[]
+  sortOrder        Int            @default(0) @map("sort_order")
+  attempts         QuizAttempt[]
+  questions        QuizQuestion[]
+  course           Course         @relation(fields: [courseId], references: [id])
+  lesson           Lesson?        @relation(fields: [lessonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  section          Section?       @relation(fields: [sectionId], references: [id])
 
   @@index([courseId])
   @@index([lessonId], map: "quizzes_lesson_idx")
@@ -802,136 +805,130 @@ model Quiz {
 }
 
 model QuizQuestion {
-  id                String    @id @db.Uuid
-  createdAt         DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt         DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz()
-  quizId            String    @map("quiz_id") @db.Uuid
-  type              String    @db.VarChar(32)
-  text              String    @db.Text
-  explanation       String?   @db.Text
-  points            Decimal   @default(1) @db.Decimal(9, 2)
-  sortOrder         BigInt    @default(0) @map("sort_order")
-  optionsJson       Json?     @map("options_json")
-  correctAnswer     String?   @map("correct_answer") @db.Text
-  legacyQuestionId  BigInt?   @unique @map("legacy_question_id")
+  id               String              @id @db.Uuid
+  createdAt        DateTime?           @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime?           @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  quizId           String              @map("quiz_id") @db.Uuid
+  type             String              @db.VarChar(32)
+  text             String
+  explanation      String?
+  points           Decimal             @default(1) @db.Decimal(9, 2)
+  sortOrder        BigInt              @default(0) @map("sort_order")
+  optionsJson      Json?               @map("options_json")
+  correctAnswer    String?             @map("correct_answer")
+  legacyQuestionId BigInt?             @unique @map("legacy_question_id")
   /// A17 exam prep: the book page that explains the answer
-  referenceBookId   String?   @map("reference_book_id") @db.Uuid
-  referencePage     Int?      @map("reference_page")
-
-  quiz    Quiz                 @relation(fields: [quizId], references: [id])
-  answers QuizAttemptAnswer[]
+  referenceBookId  String?             @map("reference_book_id") @db.Uuid
+  referencePage    Int?                @map("reference_page")
+  answers          QuizAttemptAnswer[]
+  quiz             Quiz                @relation(fields: [quizId], references: [id])
+  referenceBook    Book?               @relation(fields: [referenceBookId], references: [id], onUpdate: NoAction)
 
   @@index([quizId, sortOrder])
   @@map("quiz_questions")
 }
 
 model QuizAttempt {
-  id                   String    @id @db.Uuid
-  createdAt            DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt            DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz()
-  quizId               String    @map("quiz_id") @db.Uuid
-  userId               String    @map("user_id") @db.Uuid
-  startedAt            DateTime  @map("started_at") @db.Timestamptz()
-  finishedAt           DateTime? @map("finished_at") @db.Timestamptz()
-  score                Decimal   @default(0) @db.Decimal(9, 2)
-  maxScore             Decimal   @default(0) @map("max_score") @db.Decimal(9, 2)
-  percent              Decimal   @default(0) @db.Decimal(8, 2)
-  passed               Boolean   @default(false)
-  attemptNum           BigInt    @default(1) @map("attempt_num")
-  attemptStatus        String?   @map("attempt_status") @db.VarChar(32)
-  result               String?   @db.VarChar(16)
-  totalQuestions       Int?      @map("total_questions")
-  totalAnswered        Int?      @map("total_answered")
-  isManuallyReviewed   Boolean   @default(false) @map("is_manually_reviewed")
-  manuallyReviewedAt   DateTime? @map("manually_reviewed_at") @db.Timestamptz()
-  attemptIp            String?   @map("attempt_ip") @db.VarChar(64)
-  attemptInfoJson      Json?     @map("attempt_info_json")
-  legacyAttemptId      BigInt?   @unique @map("legacy_attempt_id")
-
-  quiz    Quiz                @relation(fields: [quizId], references: [id])
-  user    User                @relation(fields: [userId], references: [id])
-  answers QuizAttemptAnswer[]
+  id                 String              @id @db.Uuid
+  createdAt          DateTime?           @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime?           @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?           @map("deleted_at") @db.Timestamptz(6)
+  quizId             String              @map("quiz_id") @db.Uuid
+  userId             String              @map("user_id") @db.Uuid
+  startedAt          DateTime            @map("started_at") @db.Timestamptz(6)
+  finishedAt         DateTime?           @map("finished_at") @db.Timestamptz(6)
+  score              Decimal             @default(0) @db.Decimal(9, 2)
+  maxScore           Decimal             @default(0) @map("max_score") @db.Decimal(9, 2)
+  percent            Decimal             @default(0) @db.Decimal(8, 2)
+  passed             Boolean             @default(false)
+  attemptNum         BigInt              @default(1) @map("attempt_num")
+  attemptInfoJson    Json?               @map("attempt_info_json")
+  attemptIp          String?             @map("attempt_ip") @db.VarChar(64)
+  attemptStatus      String?             @map("attempt_status") @db.VarChar(32)
+  isManuallyReviewed Boolean             @default(false) @map("is_manually_reviewed")
+  legacyAttemptId    BigInt?             @unique @map("legacy_attempt_id")
+  manuallyReviewedAt DateTime?           @map("manually_reviewed_at") @db.Timestamptz(6)
+  result             String?             @db.VarChar(16)
+  totalAnswered      Int?                @map("total_answered")
+  totalQuestions     Int?                @map("total_questions")
+  answers            QuizAttemptAnswer[]
+  quiz               Quiz                @relation(fields: [quizId], references: [id])
+  user               User                @relation(fields: [userId], references: [id])
 
   @@index([userId, quizId])
   @@map("quiz_attempts")
 }
 
 model QuizAttemptAnswer {
-  id             String    @id @db.Uuid
-  createdAt      DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt      DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz()
-  attemptId      String    @map("attempt_id") @db.Uuid
-  questionId     String    @map("question_id") @db.Uuid
-  answer         String    @db.Text
-  isCorrect      Boolean   @default(false) @map("is_correct")
-  pointsAwarded  Decimal   @default(0) @map("points_awarded") @db.Decimal(8, 2)
-  pointsDeducted Decimal   @default(0) @map("points_deducted") @db.Decimal(8, 2)
-  legacyAnswerId BigInt?   @unique @map("legacy_answer_id")
-
-  attempt  QuizAttempt  @relation(fields: [attemptId], references: [id])
-  question QuizQuestion @relation(fields: [questionId], references: [id])
+  id             String       @id @db.Uuid
+  createdAt      DateTime?    @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime?    @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  attemptId      String       @map("attempt_id") @db.Uuid
+  questionId     String       @map("question_id") @db.Uuid
+  answer         String
+  isCorrect      Boolean      @default(false) @map("is_correct")
+  pointsAwarded  Decimal      @default(0) @map("points_awarded") @db.Decimal(8, 2)
+  legacyAnswerId BigInt?      @unique @map("legacy_answer_id")
+  pointsDeducted Decimal      @default(0) @map("points_deducted") @db.Decimal(8, 2)
+  attempt        QuizAttempt  @relation(fields: [attemptId], references: [id])
+  question       QuizQuestion @relation(fields: [questionId], references: [id])
 
   @@index([attemptId])
   @@map("quiz_attempt_answers")
 }
 
 model ResearchCategory {
-  id        String    @id @db.Uuid
-  createdAt DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-  name      String    @db.VarChar(128)
-  slug      String    @unique @db.VarChar(64)
-
-  papers ResearchPaperCategory[]
+  id        String                  @id @db.Uuid
+  createdAt DateTime?               @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime?               @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  name      String                  @db.VarChar(128)
+  slug      String                  @unique @db.VarChar(64)
+  papers    ResearchPaperCategory[]
 
   @@map("research_categories")
 }
 
 model ResearchPaper {
-  id        String    @id @db.Uuid
-  createdAt DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-  authorId  String    @map("author_id") @db.Uuid
-  title     String    @db.VarChar(512)
-  abstract  String?   @db.Text
-  pdfUrl    String    @map("pdf_url") @db.VarChar(2048)
-  status    String    @default("draft") @db.VarChar(32)
-
-  author     User                     @relation(fields: [authorId], references: [id])
+  id         String                  @id @db.Uuid
+  createdAt  DateTime?               @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime?               @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime?               @map("deleted_at") @db.Timestamptz(6)
+  authorId   String                  @map("author_id") @db.Uuid
+  title      String                  @db.VarChar(512)
+  abstract   String?
+  pdfUrl     String                  @map("pdf_url") @db.VarChar(2048)
+  status     String                  @default("draft") @db.VarChar(32)
   categories ResearchPaperCategory[]
+  author     User                    @relation(fields: [authorId], references: [id])
   reviews    ResearchReview[]
 
   @@map("research_papers")
 }
 
 model ResearchPaperCategory {
-  researchPaperId String @map("research_paper_id") @db.Uuid
-  categoryId      String @map("category_id") @db.Uuid
-
-  paper    ResearchPaper    @relation(fields: [researchPaperId], references: [id])
-  category ResearchCategory @relation(fields: [categoryId], references: [id])
+  researchPaperId String           @map("research_paper_id") @db.Uuid
+  categoryId      String           @map("category_id") @db.Uuid
+  category        ResearchCategory @relation(fields: [categoryId], references: [id])
+  paper           ResearchPaper    @relation(fields: [researchPaperId], references: [id])
 
   @@id([researchPaperId, categoryId])
   @@map("research_paper_categories")
 }
 
 model ResearchReview {
-  id         String    @id @db.Uuid
-  createdAt  DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt  DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz()
-  paperId    String    @map("paper_id") @db.Uuid
-  reviewerId String    @map("reviewer_id") @db.Uuid
-  comment    String    @db.Text
+  id         String        @id @db.Uuid
+  createdAt  DateTime?     @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime?     @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  paperId    String        @map("paper_id") @db.Uuid
+  reviewerId String        @map("reviewer_id") @db.Uuid
+  comment    String
   rating     BigInt?
-
-  paper    ResearchPaper @relation(fields: [paperId], references: [id])
-  reviewer User          @relation(fields: [reviewerId], references: [id])
+  paper      ResearchPaper @relation(fields: [paperId], references: [id])
+  reviewer   User          @relation(fields: [reviewerId], references: [id])
 
   @@map("research_reviews")
 }
@@ -939,9 +936,9 @@ model ResearchReview {
 model SiteSetting {
   id        String   @id @db.Uuid
   key       String   @unique @db.VarChar(120)
-  value     String   @db.Text
-  createdAt DateTime @map("created_at") @db.Timestamptz()
-  updatedAt DateTime @map("updated_at") @db.Timestamptz()
+  value     String
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
 
   @@map("site_settings")
 }
@@ -950,7 +947,7 @@ model LegacyIdMap {
   entityType String   @map("entity_type") @db.VarChar(64)
   legacyId   BigInt   @map("legacy_id")
   entityUuid String   @map("entity_uuid") @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@id([entityType, legacyId])
   @@index([entityUuid])
@@ -959,7 +956,7 @@ model LegacyIdMap {
 
 model MigrationException {
   id         String   @id @db.Uuid
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   entityType String   @map("entity_type") @db.VarChar(64)
   // 0 means "no single source id". NOT NULL so the unique key below dedupes on rerun
   // (PostgreSQL treats NULLs as distinct in a unique index).
@@ -978,55 +975,54 @@ model EmailCode {
   userId     String    @map("user_id") @db.Uuid
   purpose    String    @db.VarChar(32)
   codeHash   String    @map("code_hash") @db.VarChar(128)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz()
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
   attempts   Int       @default(0)
-  consumedAt DateTime? @map("consumed_at") @db.Timestamptz()
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
   ip         String?   @db.VarChar(255)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// A48: the way the code was sent: email | whatsapp
+  channel    String    @default("email") @db.VarChar(10)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId, purpose, createdAt(sort: Desc)], map: "email_codes_user_purpose_created_idx")
   @@map("email_codes")
 }
 
 // ───────────── A2 (prisma/app-sql/A2-student-features.sql) ─────────────
-
 /// Streak: one row per user per learning day (Africa/Mogadishu calendar day).
 model LearningDay {
   userId        String   @map("user_id") @db.Uuid
   day           DateTime @db.Date
   activityCount Int      @default(1) @map("activity_count")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([userId, day])
+  @@index([day])
   @@map("learning_days")
 }
 
 /// Group discussion: one room per course.
 model CourseDiscussionMessage {
-  id        String    @id @db.Uuid
-  courseId  String    @map("course_id") @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  parentId  String?   @map("parent_id") @db.Uuid
-  body      String    @db.Text
+  id           String                    @id @db.Uuid
+  courseId     String                    @map("course_id") @db.Uuid
+  userId       String                    @map("user_id") @db.Uuid
+  parentId     String?                   @map("parent_id") @db.Uuid
+  body         String
+  isPinned     Boolean                   @default(false) @map("is_pinned")
+  createdAt    DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?                 @map("deleted_at") @db.Timestamptz(6)
   /// A3: optional image (uploaded through the class room)
-  imageUrl  String?   @map("image_url") @db.VarChar(1024)
+  imageUrl     String?                   @map("image_url") @db.VarChar(1024)
   /// A19: voice message
-  audioUrl     String?   @map("audio_url") @db.VarChar(1024)
-  audioSeconds Int?      @map("audio_seconds")
-  isPinned  Boolean   @default(false) @map("is_pinned")
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-
-  course  Course                    @relation(fields: [courseId], references: [id])
-  user    User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent  CourseDiscussionMessage?  @relation("DiscussionReplies", fields: [parentId], references: [id])
-  replies CourseDiscussionMessage[] @relation("DiscussionReplies")
+  audioUrl     String?                   @map("audio_url") @db.VarChar(1024)
+  audioSeconds Int?                      @map("audio_seconds")
+  course       Course                    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parent       CourseDiscussionMessage?  @relation("DiscussionReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies      CourseDiscussionMessage[] @relation("DiscussionReplies")
+  user         User                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([courseId, createdAt(sort: Desc)], map: "course_discussion_course_created_idx")
   @@map("course_discussion_messages")
@@ -1035,8 +1031,9 @@ model CourseDiscussionMessage {
 /// A15 (Phase 2): the user's last check-in from any open page (learning, dashboard, live, chat) — "active now".
 model UserPresence {
   userId     String   @id @map("user_id") @db.Uuid
-  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
   place      String?  @db.VarChar(24)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([lastSeenAt(sort: Desc)], map: "user_presence_seen_idx")
   @@map("user_presence")
@@ -1046,8 +1043,10 @@ model UserPresence {
 model DiscussionPresence {
   courseId   String    @map("course_id") @db.Uuid
   userId     String    @map("user_id") @db.Uuid
-  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz()
-  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz()
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  lastReadAt DateTime? @map("last_read_at") @db.Timestamptz(6)
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([courseId, userId])
   @@index([courseId, lastSeenAt(sort: Desc)], map: "discussion_presence_course_seen_idx")
@@ -1056,31 +1055,30 @@ model DiscussionPresence {
 
 /// Learning path: an ordered list of courses.
 model LearningPath {
-  id          String    @id @db.Uuid
-  title       String    @db.VarChar(255)
-  slug        String    @unique @db.VarChar(220)
-  description String?   @db.Text
-  coverUrl    String?   @map("cover_url") @db.VarChar(1024)
-  level       String?   @db.VarChar(32)
-  status      String    @default("draft") @db.VarChar(16)
-  sortOrder   Int       @default(0) @map("sort_order")
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-
-  courses LearningPathCourse[]
+  id          String               @id @db.Uuid
+  title       String               @db.VarChar(255)
+  slug        String               @unique @db.VarChar(220)
+  description String?
+  coverUrl    String?              @map("cover_url") @db.VarChar(1024)
+  level       String?              @db.VarChar(32)
+  status      String               @default("draft") @db.VarChar(16)
+  sortOrder   Int                  @default(0) @map("sort_order")
+  createdBy   String?              @map("created_by") @db.Uuid
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?            @map("deleted_at") @db.Timestamptz(6)
+  courses     LearningPathCourse[]
+  creator     User?                @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("learning_paths")
 }
 
 model LearningPathCourse {
-  pathId    String @map("path_id") @db.Uuid
-  courseId  String @map("course_id") @db.Uuid
-  sortOrder Int    @default(0) @map("sort_order")
-
-  path   LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
-  course Course       @relation(fields: [courseId], references: [id])
+  pathId    String       @map("path_id") @db.Uuid
+  courseId  String       @map("course_id") @db.Uuid
+  sortOrder Int          @default(0) @map("sort_order")
+  course    Course       @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  path      LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([pathId, courseId])
   @@map("learning_path_courses")
@@ -1097,10 +1095,9 @@ model UserPasskey {
   deviceType   String?   @map("device_type") @db.VarChar(32)
   backedUp     Boolean   @default(false) @map("backed_up")
   name         String?   @db.VarChar(100)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId], map: "user_passkeys_user_idx")
   @@map("user_passkeys")
@@ -1111,46 +1108,50 @@ model WebauthnChallenge {
   userId     String?   @map("user_id") @db.Uuid
   purpose    String    @db.VarChar(16)
   challenge  String    @db.VarChar(255)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz()
-  consumedAt DateTime? @map("consumed_at") @db.Timestamptz()
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("webauthn_challenges")
 }
 
 /// Book (PDF). file_url is server-only: it is never sent to the browser.
 model Book {
-  id          String    @id @db.Uuid
-  title       String    @db.VarChar(255)
-  slug        String    @unique @db.VarChar(220)
-  author      String?   @db.VarChar(255)
-  description String?   @db.Text
-  coverUrl    String?   @map("cover_url") @db.VarChar(1024)
-  fileUrl     String?   @map("file_url") @db.VarChar(1024)
-  fileName    String?   @map("file_name") @db.VarChar(255)
-  fileSize    BigInt?   @map("file_size")
-  isFree      Boolean   @default(true) @map("is_free")
-  price       Decimal   @default(0) @db.Decimal(16, 2)
-  currency    String    @default("USD") @db.VarChar(8)
-  status      String    @default("draft") @db.VarChar(16)
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+  id                    String           @id @db.Uuid
+  title                 String           @db.VarChar(255)
+  slug                  String           @unique @db.VarChar(220)
+  author                String?          @db.VarChar(255)
+  description           String?
+  coverUrl              String?          @map("cover_url") @db.VarChar(1024)
+  fileUrl               String?          @map("file_url") @db.VarChar(1024)
+  fileName              String?          @map("file_name") @db.VarChar(255)
+  fileSize              BigInt?          @map("file_size")
+  isFree                Boolean          @default(true) @map("is_free")
+  price                 Decimal          @default(0) @db.Decimal(16, 2)
+  currency              String           @default("USD") @db.VarChar(8)
+  status                String           @default("draft") @db.VarChar(16)
+  createdBy             String?          @map("created_by") @db.Uuid
+  createdAt             DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime         @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt             DateTime?        @map("deleted_at") @db.Timestamptz(6)
   /// A12
-  pageCount   Int?      @map("page_count")
+  pageCount             Int?             @map("page_count")
   /// A12: "Practise what this book teaches"
-  courseId    String?   @map("course_id") @db.Uuid
+  courseId              String?          @map("course_id") @db.Uuid
   /// A14: what the admin asked to change (status "rejected"), and when the instructor sent it for review
-  reviewNote  String?   @map("review_note") @db.Text
-  submittedAt DateTime? @map("submitted_at") @db.Timestamptz()
+  reviewNote            String?          @map("review_note")
+  submittedAt           DateTime?        @map("submitted_at") @db.Timestamptz(6)
+  orders                BookOrder[]
+  progress              BookProgress[]
+  readingLogs           BookReadingLog[]
+  reviews               BookReview[]
+  course                Course?          @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creator               User?            @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  examPreps             ExamPrep[]
+  referencedByQuestions QuizQuestion[]
 
-  orders   BookOrder[]
-  course   Course?        @relation(fields: [courseId], references: [id])
-  progress BookProgress[]
-  reviews  BookReview[]
-
-  @@index([createdBy], map: "books_created_by_idx")
+  @@index([createdBy])
   @@map("books")
 }
 
@@ -1161,11 +1162,10 @@ model BookProgress {
   lastPage  Int      @default(1) @map("last_page")
   pageCount Int?     @map("page_count")
   bookmarks Json     @default("[]")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id])
-  book Book @relation(fields: [bookId], references: [id])
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user      User     @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([userId, bookId])
   @@map("book_progress")
@@ -1177,13 +1177,12 @@ model BookReview {
   bookId    String    @map("book_id") @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   rating    Int       @db.SmallInt
-  comment   String?   @db.Text
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-
-  book Book @relation(fields: [bookId], references: [id])
-  user User @relation(fields: [userId], references: [id])
+  comment   String?
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  book      Book      @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user      User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("book_reviews")
 }
@@ -1198,16 +1197,15 @@ model BookOrder {
   provider      String    @db.VarChar(16)
   providerRefId String?   @map("provider_ref_id") @db.VarChar(255)
   transactionId String?   @map("transaction_id") @db.VarChar(255)
-  note          String?   @db.Text
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz()
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  note          String?
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   /// A11
   couponId      String?   @map("coupon_id") @db.Uuid
-
-  book   Book    @relation(fields: [bookId], references: [id])
-  user   User    @relation(fields: [userId], references: [id])
-  coupon Coupon? @relation(fields: [couponId], references: [id])
+  book          Book      @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  coupon        Coupon?   @relation(fields: [couponId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user          User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, bookId], map: "book_orders_user_book_idx")
   @@index([status, createdAt(sort: Desc)], map: "book_orders_status_idx")
@@ -1221,9 +1219,8 @@ model EmailLog {
   kind      String   @db.VarChar(40)
   refKey    String   @map("ref_key") @db.VarChar(120)
   ok        Boolean  @default(false)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@unique([userId, kind, refKey], map: "email_log_user_kind_ref_uq")
   @@index([kind, createdAt(sort: Desc)], map: "email_log_kind_created_idx")
@@ -1231,14 +1228,12 @@ model EmailLog {
 }
 
 // ───────────── A5 (prisma/app-sql/A5-course-features.sql) ─────────────
-
 model CoursePrerequisite {
   courseId         String   @map("course_id") @db.Uuid
   requiredCourseId String   @map("required_course_id") @db.Uuid
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
-
-  course   Course @relation("PrereqCourse", fields: [courseId], references: [id])
-  required Course @relation("PrereqRequired", fields: [requiredCourseId], references: [id])
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  course           Course   @relation("PrereqCourse", fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  required         Course   @relation("PrereqRequired", fields: [requiredCourseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([courseId, requiredCourseId])
   @@map("course_prerequisites")
@@ -1250,37 +1245,37 @@ model CertificateTemplate {
   design    Json
   isDefault Boolean   @default(false) @map("is_default")
   createdBy String?   @map("created_by") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-
-  courses Course[]
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  creator   User?     @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  courses   Course[]
 
   @@map("certificate_templates")
 }
 
 model Bundle {
-  id          String    @id @db.Uuid
-  title       String    @db.VarChar(255)
-  slug        String    @unique @db.VarChar(220)
-  description String?   @db.Text
+  id            String         @id @db.Uuid
+  title         String         @db.VarChar(255)
+  slug          String         @unique @db.VarChar(220)
+  description   String?
+  coverUrl      String?        @map("cover_url") @db.VarChar(1024)
+  price         Decimal        @default(0) @db.Decimal(16, 2)
+  salePrice     Decimal?       @map("sale_price") @db.Decimal(16, 2)
+  currency      String         @default("USD") @db.VarChar(8)
+  status        String         @default("draft") @db.VarChar(16)
+  legacyWpId    BigInt?        @unique @map("legacy_wp_id")
+  createdBy     String?        @map("created_by") @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?      @map("deleted_at") @db.Timestamptz(6)
   /// A45: "What will be covered" — one point per line
-  covers      String?   @db.Text
-  coverUrl    String?   @map("cover_url") @db.VarChar(1024)
+  covers        String?
   /// A52: intro video on the diploma page (https link: YouTube, Vimeo, VdoCipher, MP4 …)
-  introVideoUrl String? @map("intro_video_url") @db.VarChar(1024)
-  price       Decimal   @default(0) @db.Decimal(16, 2)
-  salePrice   Decimal?  @map("sale_price") @db.Decimal(16, 2)
-  currency    String    @default("USD") @db.VarChar(8)
-  status      String    @default("draft") @db.VarChar(16)
-  legacyWpId  BigInt?   @unique @map("legacy_wp_id")
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-
-  courses BundleCourse[]
-  orders  BundleOrder[]
+  introVideoUrl String?        @map("intro_video_url") @db.VarChar(1024)
+  courses       BundleCourse[]
+  orders        BundleOrder[]
+  creator       User?          @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("bundles")
 }
@@ -1289,9 +1284,8 @@ model BundleCourse {
   bundleId  String @map("bundle_id") @db.Uuid
   courseId  String @map("course_id") @db.Uuid
   sortOrder Int    @default(0) @map("sort_order")
-
-  bundle Bundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
-  course Course @relation(fields: [courseId], references: [id])
+  bundle    Bundle @relation(fields: [bundleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course    Course @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@id([bundleId, courseId])
   @@map("bundle_courses")
@@ -1307,13 +1301,12 @@ model BundleOrder {
   provider      String    @db.VarChar(16)
   providerRefId String?   @map("provider_ref_id") @db.VarChar(255)
   transactionId String?   @map("transaction_id") @db.VarChar(255)
-  note          String?   @db.Text
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz()
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-
-  bundle Bundle @relation(fields: [bundleId], references: [id])
-  user   User   @relation(fields: [userId], references: [id])
+  note          String?
+  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  bundle        Bundle    @relation(fields: [bundleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user          User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, bundleId], map: "bundle_orders_user_idx")
   @@index([status, createdAt(sort: Desc)], map: "bundle_orders_status_idx")
@@ -1321,25 +1314,25 @@ model BundleOrder {
 }
 
 model LiveSession {
-  id            String   @id @db.Uuid
-  courseId      String   @map("course_id") @db.Uuid
-  instructorId  String   @map("instructor_id") @db.Uuid
-  title         String   @db.VarChar(255)
-  description   String?  @db.Text
-  startsAt      DateTime @map("starts_at") @db.Timestamptz()
-  durationMin   Int      @default(60) @map("duration_min")
-  meetUrl       String?  @map("meet_url") @db.VarChar(512)
-  googleEventId String?  @map("google_event_id") @db.VarChar(255)
-  status        String   @default("scheduled") @db.VarChar(16)
+  id            String                  @id @db.Uuid
+  courseId      String                  @map("course_id") @db.Uuid
+  instructorId  String                  @map("instructor_id") @db.Uuid
+  title         String                  @db.VarChar(255)
+  description   String?
+  startsAt      DateTime                @map("starts_at") @db.Timestamptz(6)
+  durationMin   Int                     @default(60) @map("duration_min")
+  meetUrl       String?                 @map("meet_url") @db.VarChar(512)
+  googleEventId String?                 @map("google_event_id") @db.VarChar(255)
+  status        String                  @default("scheduled") @db.VarChar(16)
+  createdAt     DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime                @default(now()) @map("updated_at") @db.Timestamptz(6)
   /// A19: weekly series, real start / end
-  seriesId      String?   @map("series_id") @db.Uuid
-  startedAt     DateTime? @map("started_at") @db.Timestamptz()
-  endedAt       DateTime? @map("ended_at") @db.Timestamptz()
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz()
-
-  course     Course @relation(fields: [courseId], references: [id])
-  instructor User   @relation(fields: [instructorId], references: [id])
+  seriesId      String?                 @map("series_id") @db.Uuid
+  startedAt     DateTime?               @map("started_at") @db.Timestamptz(6)
+  endedAt       DateTime?               @map("ended_at") @db.Timestamptz(6)
+  attendance    LiveSessionAttendance[]
+  course        Course                  @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  instructor    User                    @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([courseId, startsAt], map: "live_sessions_course_start_idx")
   @@map("live_sessions")
@@ -1348,12 +1341,11 @@ model LiveSession {
 model GoogleConnection {
   userId          String   @id @map("user_id") @db.Uuid
   googleEmail     String?  @map("google_email") @db.VarChar(255)
-  refreshTokenEnc String   @map("refresh_token_enc") @db.Text
-  scope           String?  @db.Text
-  connectedAt     DateTime @default(now()) @map("connected_at") @db.Timestamptz()
-  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz()
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokenEnc String   @map("refresh_token_enc")
+  scope           String?
+  connectedAt     DateTime @default(now()) @map("connected_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@map("google_connections")
 }
@@ -1372,12 +1364,12 @@ model CourseResource {
   size      BigInt?
   sortOrder Int       @default(0) @map("sort_order")
   createdBy String?   @map("created_by") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
-
-  course Course  @relation(fields: [courseId], references: [id])
-  lesson Lesson? @relation(fields: [lessonId], references: [id])
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  creator   User?     @relation(fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lesson    Lesson?   @relation(fields: [lessonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([courseId, lessonId], map: "course_resources_course_idx")
   @@map("course_resources")
@@ -1389,16 +1381,15 @@ model LessonNote {
   userId       String    @map("user_id") @db.Uuid
   courseId     String    @map("course_id") @db.Uuid
   lessonId     String    @map("lesson_id") @db.Uuid
-  body         String    @db.Text
+  body         String
   /// video position when the note was written ("at 03:25")
   positionSecs Int?      @map("position_secs")
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz()
-
-  user   User   @relation(fields: [userId], references: [id])
-  course Course @relation(fields: [courseId], references: [id])
-  lesson Lesson @relation(fields: [lessonId], references: [id])
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+  course       Course    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lesson       Lesson    @relation(fields: [lessonId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user         User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, courseId, createdAt(sort: Desc)], map: "lesson_notes_user_idx")
   @@map("lesson_notes")
@@ -1410,14 +1401,13 @@ model CourseAnnouncement {
   courseId   String    @map("course_id") @db.Uuid
   authorId   String?   @map("author_id") @db.Uuid
   title      String    @db.VarChar(255)
-  body       String    @db.Text
+  body       String
   legacyWpId BigInt?   @unique @map("legacy_wp_id")
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz()
-
-  course Course @relation(fields: [courseId], references: [id])
-  author User?  @relation(fields: [authorId], references: [id])
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  author     User?     @relation(fields: [authorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  course     Course    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([courseId, createdAt(sort: Desc)], map: "course_announcements_course_idx")
   @@map("course_announcements")
@@ -1428,7 +1418,9 @@ model StudyPlan {
   userId    String   @map("user_id") @db.Uuid
   courseId  String   @map("course_id") @db.Uuid
   startedOn DateTime @map("started_on") @db.Date
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([userId, courseId])
   @@map("study_plans")
@@ -1439,10 +1431,11 @@ model CommissionRate {
   id             String   @id @db.Uuid
   userId         String?  @map("user_id") @db.Uuid
   instructorRate Decimal  @map("instructor_rate") @db.Decimal(5, 2)
-  effectiveFrom  DateTime @map("effective_from") @db.Timestamptz()
-  note           String?  @db.Text
+  effectiveFrom  DateTime @map("effective_from") @db.Timestamptz(6)
+  note           String?
   createdBy      String?  @map("created_by") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user           User?    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId, effectiveFrom(sort: Desc)], map: "commission_rates_user_idx")
   @@map("commission_rates")
@@ -1452,7 +1445,7 @@ model CommissionRate {
 model PayoutSettings {
   id            Int      @id @default(1) @db.SmallInt
   minWithdrawal Decimal  @default(10) @map("min_withdrawal") @db.Decimal(16, 2)
-  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
   updatedBy     String?  @map("updated_by") @db.Uuid
 
   @@map("payout_settings")
@@ -1460,31 +1453,31 @@ model PayoutSettings {
 
 /// A18: global discount campaign (+ homepage slider / pop-up)
 model Campaign {
-  id         String    @id @db.Uuid
-  title      String    @db.VarChar(160)
-  percentOff Int       @default(0) @map("percent_off")
-  /// A22: percent | amount_off ($ off) | fixed_price (e.g. every course $10)
-  discountType   String   @default("percent") @map("discount_type") @db.VarChar(16)
-  discountAmount Decimal? @map("discount_amount") @db.Decimal(16, 2)
-  appliesTo  String    @default("all") @map("applies_to") @db.VarChar(16)
-  courseIds  String[]  @default([]) @map("course_ids") @db.Uuid
-  startsAt   DateTime  @map("starts_at") @db.Timestamptz()
-  endsAt     DateTime  @map("ends_at") @db.Timestamptz()
-  isActive   Boolean   @default(true) @map("is_active")
-  showSlider Boolean   @default(true) @map("show_slider")
-  showPopup  Boolean   @default(false) @map("show_popup")
-  headline   String?   @db.VarChar(200)
-  message    String?   @db.Text
-  imageUrl   String?   @map("image_url") @db.VarChar(1024)
-  ctaLabel   String?   @map("cta_label") @db.VarChar(60)
-  ctaLink    String?   @map("cta_link") @db.VarChar(500)
+  id             String    @id @db.Uuid
+  title          String    @db.VarChar(160)
+  percentOff     Int       @default(0) @map("percent_off")
+  appliesTo      String    @default("all") @map("applies_to") @db.VarChar(16)
+  courseIds      String[]  @default([]) @map("course_ids") @db.Uuid
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime  @map("ends_at") @db.Timestamptz(6)
+  isActive       Boolean   @default(true) @map("is_active")
+  showSlider     Boolean   @default(true) @map("show_slider")
+  showPopup      Boolean   @default(false) @map("show_popup")
+  headline       String?   @db.VarChar(200)
+  message        String?
+  imageUrl       String?   @map("image_url") @db.VarChar(1024)
+  ctaLabel       String?   @map("cta_label") @db.VarChar(60)
+  ctaLink        String?   @map("cta_link") @db.VarChar(500)
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
   /// A20: design of the home page slide / pop-up
-  sliderStyle String   @default("gradient") @map("slider_style") @db.VarChar(16)
-  popupStyle  String   @default("classic") @map("popup_style") @db.VarChar(16)
-  createdBy  String?   @map("created_by") @db.Uuid
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz()
+  sliderStyle    String    @default("gradient") @map("slider_style") @db.VarChar(16)
+  popupStyle     String    @default("classic") @map("popup_style") @db.VarChar(16)
+  /// A22: percent | amount_off ($ off) | fixed_price (e.g. every course $10)
+  discountType   String    @default("percent") @map("discount_type") @db.VarChar(16)
+  discountAmount Decimal?  @map("discount_amount") @db.Decimal(16, 2)
 
   @@map("campaigns")
 }
@@ -1494,28 +1487,31 @@ model NotificationRule {
   kind      String   @id @db.VarChar(40)
   inApp     Boolean  @default(true) @map("in_app")
   email     Boolean  @default(true)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  updatedBy String?  @map("updated_by") @db.Uuid
   /// A25
   whatsapp  Boolean  @default(true)
   push      Boolean  @default(true)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
-  updatedBy String?  @map("updated_by") @db.Uuid
 
   @@map("notification_rules")
 }
 
 /// A19: who pressed "Join" on a live session
 model LiveSessionAttendance {
-  sessionId     String   @map("session_id") @db.Uuid
-  userId        String   @map("user_id") @db.Uuid
-  firstJoinedAt DateTime @default(now()) @map("first_joined_at") @db.Timestamptz()
-  lastJoinedAt  DateTime @default(now()) @map("last_joined_at") @db.Timestamptz()
-  joins         Int      @default(1)
+  sessionId     String      @map("session_id") @db.Uuid
+  userId        String      @map("user_id") @db.Uuid
+  firstJoinedAt DateTime    @default(now()) @map("first_joined_at") @db.Timestamptz(6)
+  lastJoinedAt  DateTime    @default(now()) @map("last_joined_at") @db.Timestamptz(6)
+  joins         Int         @default(1)
+  session       LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([sessionId, userId])
   @@map("live_session_attendance")
 }
 
 /// A19: "Become an instructor" applications
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
 model InstructorApplication {
   id              String    @id @db.Uuid
   userId          String?   @map("user_id") @db.Uuid
@@ -1523,16 +1519,18 @@ model InstructorApplication {
   email           String    @db.VarChar(255)
   phone           String?   @db.VarChar(40)
   expertise       String    @db.VarChar(200)
-  bio             String    @db.Text
-  courseIdea      String?   @map("course_idea") @db.Text
-  links           String?   @db.Text
+  bio             String
+  courseIdea      String?   @map("course_idea")
+  links           String?
   status          String    @default("pending") @db.VarChar(16)
-  adminNote       String?   @map("admin_note") @db.Text
-  termsAcceptedAt DateTime  @default(now()) @map("terms_accepted_at") @db.Timestamptz()
-  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz()
+  adminNote       String?   @map("admin_note")
+  termsAcceptedAt DateTime  @default(now()) @map("terms_accepted_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  reviewedAt      DateTime? @map("reviewed_at") @db.Timestamptz(6)
   reviewedBy      String?   @map("reviewed_by") @db.Uuid
+  user            User?     @relation(fields: [userId], references: [id], onUpdate: NoAction)
 
+  @@index([status, createdAt(sort: Desc)], map: "instructor_applications_status_idx")
   @@map("instructor_applications")
 }
 
@@ -1545,71 +1543,72 @@ model WalletTransaction {
   paymentId          String?  @map("payment_id") @db.Uuid
   courseId           String?  @map("course_id") @db.Uuid
   examPrepPurchaseId String?  @map("exam_prep_purchase_id") @db.Uuid
-  reason             String?  @db.Text
+  reason             String?
   watchedPercent     Int?     @map("watched_percent")
   createdBy          String?  @map("created_by") @db.Uuid
-  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([userId, createdAt])
+  @@index([userId, createdAt(sort: Desc)], map: "wallet_transactions_user_idx")
   @@map("wallet_transactions")
 }
 
 /// A20: Exam Prep — a practice exam sold like a course / a book
 model ExamPrep {
-  id               String    @id @db.Uuid
-  title            String    @db.VarChar(200)
-  slug             String    @unique @db.VarChar(220)
-  description      String?   @db.Text
-  coverUrl         String?   @map("cover_url") @db.VarChar(1024)
-  instructorId     String    @map("instructor_id") @db.Uuid
-  courseId         String?   @map("course_id") @db.Uuid
+  id                  String             @id @db.Uuid
+  title               String             @db.VarChar(200)
+  slug                String             @unique @db.VarChar(220)
+  description         String?
+  coverUrl            String?            @map("cover_url") @db.VarChar(1024)
+  instructorId        String             @map("instructor_id") @db.Uuid
+  courseId            String?            @map("course_id") @db.Uuid
+  isFree              Boolean            @default(false) @map("is_free")
+  price               Decimal            @default(0) @db.Decimal(16, 2)
+  salePrice           Decimal?           @map("sale_price") @db.Decimal(16, 2)
+  currency            String             @default("USD") @db.VarChar(8)
+  timeLimitMinutes    Int?               @map("time_limit_minutes")
+  passPercent         Int                @default(50) @map("pass_percent")
+  shuffleQuestions    Boolean            @default(true) @map("shuffle_questions")
+  status              String             @default("draft") @db.VarChar(16)
+  reviewNote          String?            @map("review_note")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?          @map("deleted_at") @db.Timestamptz(6)
   /// A22: the reference book (students of the exam may read it)
-  bookId           String?   @map("book_id") @db.Uuid
-  isFree           Boolean   @default(false) @map("is_free")
-  price            Decimal   @default(0) @db.Decimal(16, 2)
-  salePrice        Decimal?  @map("sale_price") @db.Decimal(16, 2)
-  currency         String    @default("USD") @db.VarChar(8)
-  timeLimitMinutes Int?      @map("time_limit_minutes")
-  passPercent      Int       @default(50) @map("pass_percent")
-  shuffleQuestions Boolean   @default(true) @map("shuffle_questions")
+  bookId              String?            @map("book_id") @db.Uuid
   /// A46: questions drawn for one practice (null = all)
-  questionsPerAttempt Int?  @map("questions_per_attempt")
+  questionsPerAttempt Int?               @map("questions_per_attempt")
   /// A46: "What you'll practise" — one point per line
-  highlights       String?   @db.Text
-  status           String    @default("draft") @db.VarChar(16)
-  reviewNote       String?   @map("review_note") @db.Text
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt        DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz()
-
-  instructor User               @relation("ExamPrepInstructor", fields: [instructorId], references: [id])
-  sections   ExamPrepSection[]
-  questions  ExamPrepQuestion[]
-  purchases  ExamPrepPurchase[]
-  attempts   ExamPrepAttempt[]
+  highlights          String?
+  attempts            ExamPrepAttempt[]
+  purchases           ExamPrepPurchase[]
+  questions           ExamPrepQuestion[]
+  sections            ExamPrepSection[]
+  book                Book?              @relation(fields: [bookId], references: [id], onUpdate: NoAction)
+  course              Course?            @relation(fields: [courseId], references: [id], onUpdate: NoAction)
+  instructor          User               @relation("ExamPrepInstructor", fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("exam_preps")
 }
 
 /// A20: an Exam Prep question (mcq | true_false | fill_blank | matching); the answer key is in data
 model ExamPrepQuestion {
-  id          String    @id @db.Uuid
-  examId      String    @map("exam_id") @db.Uuid
+  id          String           @id @db.Uuid
+  examId      String           @map("exam_id") @db.Uuid
+  type        String           @db.VarChar(16)
+  prompt      String
+  data        Json             @default("{}")
+  explanation String?
+  points      Int              @default(1)
+  sortOrder   Int              @default(0) @map("sort_order")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt   DateTime?        @map("deleted_at") @db.Timestamptz(6)
   /// A22: the section and the page of the book the question comes from
-  sectionId   String?   @map("section_id") @db.Uuid
-  refPage     Int?      @map("ref_page")
-  type        String    @db.VarChar(16)
-  prompt      String    @db.Text
-  data        Json      @default("{}")
-  explanation String?   @db.Text
-  points      Int       @default(1)
-  sortOrder   Int       @default(0) @map("sort_order")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+  sectionId   String?          @map("section_id") @db.Uuid
+  refPage     Int?             @map("ref_page")
+  exam        ExamPrep         @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  section     ExamPrepSection? @relation(fields: [sectionId], references: [id], onUpdate: NoAction)
 
-  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
-
-  @@index([examId, sortOrder])
   @@map("exam_prep_questions")
 }
 
@@ -1623,13 +1622,13 @@ model ExamPrepPurchase {
   status      String    @default("pending") @db.VarChar(16)
   provider    String    @db.VarChar(16)
   providerRef String?   @map("provider_ref") @db.VarChar(255)
-  paidAt      DateTime? @map("paid_at") @db.Timestamptz()
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
+  paidAt      DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  exam        ExamPrep  @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
-
-  @@index([userId, examId])
+  @@index([userId, examId], map: "exam_prep_purchases_user_idx")
   @@map("exam_prep_purchases")
 }
 
@@ -1639,19 +1638,19 @@ model ExamPrepAttempt {
   examId      String    @map("exam_id") @db.Uuid
   userId      String    @map("user_id") @db.Uuid
   questionIds String[]  @default([]) @map("question_ids") @db.Uuid
-  /// A46: practice of one unit (section); null = the whole exam
-  sectionId   String?   @map("section_id") @db.Uuid
   answers     Json?
   score       Int       @default(0)
   maxScore    Int       @default(0) @map("max_score")
   percent     Int       @default(0)
   passed      Boolean   @default(false)
-  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz()
-  submittedAt DateTime? @map("submitted_at") @db.Timestamptz()
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  submittedAt DateTime? @map("submitted_at") @db.Timestamptz(6)
+  /// A46: practice of one unit (section); null = the whole exam
+  sectionId   String?   @map("section_id") @db.Uuid
+  exam        ExamPrep  @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
-
-  @@index([userId, examId, startedAt])
+  @@index([userId, examId, startedAt(sort: Desc)], map: "exam_prep_attempts_user_idx")
   @@map("exam_prep_attempts")
 }
 
@@ -1660,8 +1659,8 @@ model VisitSession {
   id           String   @id @db.Uuid
   visitorId    String   @map("visitor_id") @db.Uuid
   userId       String?  @map("user_id") @db.Uuid
-  startedAt    DateTime @default(now()) @map("started_at") @db.Timestamptz()
-  lastSeenAt   DateTime @default(now()) @map("last_seen_at") @db.Timestamptz()
+  startedAt    DateTime @default(now()) @map("started_at") @db.Timestamptz(6)
+  lastSeenAt   DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
   pages        Int      @default(0)
   source       String   @default("direct") @db.VarChar(32)
   referrerHost String?  @map("referrer_host") @db.VarChar(255)
@@ -1670,6 +1669,8 @@ model VisitSession {
   device       String?  @db.VarChar(16)
   country      String?  @db.VarChar(8)
 
+  @@index([startedAt(sort: Desc)], map: "visit_sessions_started_idx")
+  @@index([visitorId], map: "visit_sessions_visitor_idx")
   @@map("visit_sessions")
 }
 
@@ -1680,8 +1681,9 @@ model PageView {
   visitorId String   @map("visitor_id") @db.Uuid
   userId    String?  @map("user_id") @db.Uuid
   path      String   @db.VarChar(500)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@index([createdAt(sort: Desc)], map: "page_views_created_idx")
   @@map("page_views")
 }
 
@@ -1695,8 +1697,9 @@ model LoginEvent {
   ip        String?  @db.VarChar(64)
   userAgent String?  @map("user_agent") @db.VarChar(300)
   country   String?  @db.VarChar(8)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@index([createdAt(sort: Desc)], map: "login_events_created_idx")
   @@map("login_events")
 }
 
@@ -1706,22 +1709,23 @@ model SentEmail {
   toEmail   String   @map("to_email") @db.VarChar(255)
   subject   String   @db.VarChar(300)
   ok        Boolean
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  @@index([createdAt(sort: Desc)], map: "sent_emails_created_idx")
   @@map("sent_emails")
 }
 
 /// A21: FAQ entries (/faq)
 model Faq {
   id          String    @id @db.Uuid
-  question    String    @db.Text
-  answer      String    @db.Text
+  question    String
+  answer      String
   category    String    @default("General") @db.VarChar(80)
   sortOrder   Int       @default(0) @map("sort_order")
   isPublished Boolean   @default(true) @map("is_published")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   @@map("faqs")
 }
@@ -1729,40 +1733,40 @@ model Faq {
 /// A21: nightly backup + restore test (GitHub Actions)
 model BackupRun {
   id          String    @id @db.Uuid
-  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz()
-  finishedAt  DateTime? @map("finished_at") @db.Timestamptz()
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(6)
   status      String    @default("running") @db.VarChar(16)
   sizeBytes   BigInt?   @map("size_bytes")
   tables      Int?
   restoreOk   Boolean?  @map("restore_ok")
-  restoreNote String?   @map("restore_note") @db.Text
+  restoreNote String?   @map("restore_note")
   artifact    String?   @db.VarChar(255)
   runUrl      String?   @map("run_url") @db.VarChar(500)
   /// A23: scheduled | manual, why, and who asked (e-mail)
   trigger     String    @default("scheduled") @db.VarChar(16)
-  note        String?   @db.Text
+  note        String?
   requestedBy String?   @map("requested_by") @db.VarChar(255)
 
+  @@index([startedAt(sort: Desc)], map: "backup_runs_started_idx")
   @@map("backup_runs")
 }
 
 /// A22: a part of an exam prep — a range of pages of the reference book and how many questions it gets
 model ExamPrepSection {
-  id            String    @id @db.Uuid
-  examId        String    @map("exam_id") @db.Uuid
-  title         String    @db.VarChar(200)
-  pageFrom      Int?      @map("page_from")
-  pageTo        Int?      @map("page_to")
-  questionCount Int       @default(10) @map("question_count")
-  questionTypes String[]  @default(["mcq", "true_false"]) @map("question_types") @db.VarChar(16)
-  sortOrder     Int       @default(0) @map("sort_order")
-  generatedAt   DateTime? @map("generated_at") @db.Timestamptz()
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  deletedAt     DateTime? @map("deleted_at") @db.Timestamptz()
+  id            String             @id @db.Uuid
+  examId        String             @map("exam_id") @db.Uuid
+  title         String             @db.VarChar(200)
+  pageFrom      Int?               @map("page_from")
+  pageTo        Int?               @map("page_to")
+  questionCount Int                @default(10) @map("question_count")
+  questionTypes String[]           @default(["mcq", "true_false"]) @map("question_types") @db.VarChar(16)
+  sortOrder     Int                @default(0) @map("sort_order")
+  generatedAt   DateTime?          @map("generated_at") @db.Timestamptz(6)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt     DateTime?          @map("deleted_at") @db.Timestamptz(6)
+  questions     ExamPrepQuestion[]
+  exam          ExamPrep           @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  exam ExamPrep @relation(fields: [examId], references: [id], onDelete: Cascade)
-
-  @@index([examId, sortOrder])
   @@map("exam_prep_sections")
 }
 
@@ -1770,7 +1774,7 @@ model ExamPrepSection {
 model Wishlist {
   userId    String   @map("user_id") @db.Uuid
   courseId  String   @map("course_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@id([userId, courseId])
   @@map("wishlists")
@@ -1783,12 +1787,12 @@ model LessonComment {
   courseId  String    @map("course_id") @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   parentId  String?   @map("parent_id") @db.Uuid
-  body      String    @db.Text
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt DateTime? @map("deleted_at") @db.Timestamptz()
+  body      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
 
-  @@index([lessonId, createdAt])
+  @@index([lessonId, createdAt], map: "lesson_comments_lesson_idx")
   @@map("lesson_comments")
 }
 
@@ -1799,11 +1803,11 @@ model TrainingProvider {
   slug        String    @unique @db.VarChar(220)
   logoUrl     String?   @map("logo_url") @db.VarChar(1024)
   website     String?   @db.VarChar(500)
-  description String?   @db.Text
+  description String?
   isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
 
   @@map("training_providers")
 }
@@ -1815,54 +1819,56 @@ model PushSubscription {
   endpoint  String    @unique
   p256dh    String    @db.VarChar(200)
   auth      String    @db.VarChar(100)
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  lastOkAt  DateTime? @map("last_ok_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastOkAt  DateTime? @map("last_ok_at") @db.Timestamptz(6)
   failCount Int       @default(0) @map("fail_count")
 
-  @@index([userId])
+  @@index([userId], map: "push_subscriptions_user_idx")
   @@map("push_subscriptions")
 }
 
 /// A25: affiliate system
 model Affiliate {
-  id        String   @id @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
-  code      String   @unique @db.VarChar(32)
-  rate      Decimal? @db.Decimal(5, 2)
-  status    String   @default("active") @db.VarChar(16)
-  clicks    Int      @default(0)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  id             String                @id @db.Uuid
+  userId         String                @unique @map("user_id") @db.Uuid
+  code           String                @unique @db.VarChar(32)
+  rate           Decimal?              @db.Decimal(5, 2)
+  status         String                @default("active") @db.VarChar(16)
+  clicks         Int                   @default(0)
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
   /// A38: "your balance can be withdrawn" was sent (cleared by the next withdrawal)
-  balanceAlertAt DateTime? @map("balance_alert_at") @db.Timestamptz()
+  balanceAlertAt DateTime?             @map("balance_alert_at") @db.Timestamptz(6)
   /// A38: the last payout account, filled in the next withdrawal form
-  payoutMethod  String? @map("payout_method") @db.VarChar(32)
-  payoutAccount String? @map("payout_account") @db.VarChar(255)
-  payoutName    String? @map("payout_name") @db.VarChar(255)
+  payoutMethod   String?               @map("payout_method") @db.VarChar(32)
+  payoutAccount  String?               @map("payout_account") @db.VarChar(255)
+  payoutName     String?               @map("payout_name") @db.VarChar(255)
+  withdrawals    AffiliateWithdrawal[]
 
   @@map("affiliates")
 }
 
 model AffiliateCommission {
-  id          String    @id @db.Uuid
-  affiliateId String    @map("affiliate_id") @db.Uuid
-  orderKind   String    @map("order_kind") @db.VarChar(8)
-  orderId     String    @map("order_id") @db.Uuid
-  buyerId     String    @map("buyer_id") @db.Uuid
-  amount      Decimal   @db.Decimal(12, 2)
-  rate        Decimal   @db.Decimal(5, 2)
-  commission  Decimal   @db.Decimal(12, 2)
-  currency    String    @default("USD") @db.VarChar(8)
-  status      String    @default("pending") @db.VarChar(16)
-  reference   String?   @db.VarChar(200)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  paidAt      DateTime? @map("paid_at") @db.Timestamptz()
-  /// A38: available since (admin approval, or 14 days after the sale); the withdrawal that pays it out
-  approvedAt   DateTime? @map("approved_at") @db.Timestamptz()
+  id           String    @id @db.Uuid
+  affiliateId  String    @map("affiliate_id") @db.Uuid
+  orderKind    String    @map("order_kind") @db.VarChar(8)
+  orderId      String    @map("order_id") @db.Uuid
+  buyerId      String    @map("buyer_id") @db.Uuid
+  amount       Decimal   @db.Decimal(12, 2)
+  rate         Decimal   @db.Decimal(5, 2)
+  commission   Decimal   @db.Decimal(12, 2)
+  currency     String    @default("USD") @db.VarChar(8)
+  status       String    @default("pending") @db.VarChar(16)
+  reference    String?   @db.VarChar(200)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  paidAt       DateTime? @map("paid_at") @db.Timestamptz(6)
   withdrawalId String?   @map("withdrawal_id") @db.Uuid
+  /// A38: available since (admin approval, or 14 days after the sale); the withdrawal that pays it out
+  approvedAt   DateTime? @map("approved_at") @db.Timestamptz(6)
 
   @@unique([orderKind, orderId])
-  @@index([affiliateId, createdAt])
+  @@index([affiliateId, createdAt], map: "affiliate_commissions_aff_idx")
+  @@index([withdrawalId], map: "affiliate_commissions_withdrawal_idx")
   @@map("affiliate_commissions")
 }
 
@@ -1876,13 +1882,15 @@ model AffiliateWithdrawal {
   method      String    @db.VarChar(32)
   account     String    @db.VarChar(255)
   accountName String?   @map("account_name") @db.VarChar(255)
-  note        String?   @db.Text
+  note        String?
   status      String    @default("pending") @db.VarChar(16)
-  adminNote   String?   @map("admin_note") @db.Text
+  adminNote   String?   @map("admin_note")
   reference   String?   @db.VarChar(255)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz()
-  processedAt DateTime? @map("processed_at") @db.Timestamptz()
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
   processedBy String?   @map("processed_by") @db.Uuid
+  affiliate   Affiliate @relation(fields: [affiliateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user        User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([affiliateId, createdAt(sort: Desc)], map: "affiliate_withdrawals_aff_idx")
   @@index([status, createdAt(sort: Desc)], map: "affiliate_withdrawals_status_idx")
@@ -1891,32 +1899,36 @@ model AffiliateWithdrawal {
 
 /// A38: a streak level an admin names (7 days = "7-Day Warrior"), with an optional gift
 model StreakBadge {
-  id           String   @id @db.Uuid
-  title        String   @db.VarChar(80)
-  days         Int      @unique
-  description  String?  @db.VarChar(300)
-  icon         String   @default("flame") @db.VarChar(24)
+  id           String      @id @db.Uuid
+  title        String      @db.VarChar(80)
+  days         Int         @unique
+  description  String?     @db.VarChar(300)
+  icon         String      @default("flame") @db.VarChar(24)
   /// none | coupon | course | text
-  giftType     String   @default("none") @map("gift_type") @db.VarChar(16)
-  giftPercent  Int?     @map("gift_percent")
-  giftCourseId String?  @map("gift_course_id") @db.Uuid
-  giftText     String?  @map("gift_text") @db.VarChar(500)
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  giftType     String      @default("none") @map("gift_type") @db.VarChar(16)
+  giftPercent  Int?        @map("gift_percent")
+  giftCourseId String?     @map("gift_course_id") @db.Uuid
+  giftText     String?     @map("gift_text") @db.VarChar(500)
+  isActive     Boolean     @default(true) @map("is_active")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @default(now()) @map("updated_at") @db.Timestamptz(6)
+  giftCourse   Course?     @relation(fields: [giftCourseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  awards       UserBadge[]
 
   @@map("streak_badges")
 }
 
 /// A38: a badge a learner earned (and the gift given with it)
 model UserBadge {
-  id         String   @id @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  badgeId    String   @map("badge_id") @db.Uuid
-  earnedAt   DateTime @default(now()) @map("earned_at") @db.Timestamptz()
-  streakDays Int?     @map("streak_days")
-  giftType   String?  @map("gift_type") @db.VarChar(16)
-  giftDetail String?  @map("gift_detail") @db.VarChar(500)
+  id         String      @id @db.Uuid
+  userId     String      @map("user_id") @db.Uuid
+  badgeId    String      @map("badge_id") @db.Uuid
+  earnedAt   DateTime    @default(now()) @map("earned_at") @db.Timestamptz(6)
+  streakDays Int?        @map("streak_days")
+  giftType   String?     @map("gift_type") @db.VarChar(16)
+  giftDetail String?     @map("gift_detail") @db.VarChar(500)
+  badge      StreakBadge @relation(fields: [badgeId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user       User        @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@unique([userId, badgeId], map: "user_badges_user_badge_uq")
   @@index([userId, earnedAt(sort: Desc)], map: "user_badges_user_idx")
@@ -1929,7 +1941,9 @@ model BookReadingLog {
   bookId    String   @map("book_id") @db.Uuid
   day       DateTime @db.Date
   pages     Int      @default(0)
-  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz()
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([userId, bookId, day])
   @@index([day])
@@ -1938,60 +1952,58 @@ model BookReadingLog {
 
 /// A80: a mentorship class — its page is reached only by its link; it owns a hidden ("private") course
 model MentorshipProgram {
-  id          String    @id @db.Uuid
-  createdAt   DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt   DateTime? @map("updated_at") @db.Timestamptz()
-  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz()
-  courseId    String    @unique @map("course_id") @db.Uuid
-  slug        String    @unique @db.VarChar(220)
-  title       String    @db.VarChar(255)
-  tagline     String?   @db.VarChar(320)
-  description String?   @db.Text
+  id            String                    @id @db.Uuid
+  createdAt     DateTime?                 @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime?                 @map("updated_at") @db.Timestamptz(6)
+  deletedAt     DateTime?                 @map("deleted_at") @db.Timestamptz(6)
+  courseId      String                    @unique @map("course_id") @db.Uuid
+  slug          String                    @unique @db.VarChar(220)
+  title         String                    @db.VarChar(255)
+  tagline       String?                   @db.VarChar(320)
+  description   String?
   /// what the program covers, one point per line
-  covers      String?   @db.Text
-  duration    String?   @db.VarChar(160)
+  covers        String?
+  duration      String?                   @db.VarChar(160)
   /// how it is delivered
-  delivery    String?   @db.Text
-  schedule    String?   @db.VarChar(255)
-  startsOn    DateTime? @map("starts_on") @db.Date
-  seats       Int?
-  coverUrl    String?   @map("cover_url") @db.VarChar(1024)
+  delivery      String?
+  schedule      String?                   @db.VarChar(255)
+  startsOn      DateTime?                 @map("starts_on") @db.Date
+  seats         Int?
+  coverUrl      String?                   @map("cover_url") @db.VarChar(1024)
   /// review | auto
-  approval    String    @default("review") @db.VarChar(16)
-  isOpen      Boolean   @default(true) @map("is_open")
-  createdBy   String?   @map("created_by") @db.Uuid
+  approval      String                    @default("review") @db.VarChar(16)
+  isOpen        Boolean                   @default(true) @map("is_open")
+  createdBy     String?                   @map("created_by") @db.Uuid
   /// A83: program length in months, end date, reminder settings
-  months      Int?
-  endsOn      DateTime? @map("ends_on") @db.Date
-  reminders   Json?
-
-  course        Course                    @relation(fields: [courseId], references: [id])
-  registrations MentorshipRegistration[]
+  months        Int?
+  endsOn        DateTime?                 @map("ends_on") @db.Date
+  reminders     Json?
   courses       MentorshipProgramCourse[]
+  course        Course                    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registrations MentorshipRegistration[]
 
   @@map("mentorship_programs")
 }
 
 /// A80: a learner's registration for a mentorship class (pending | accepted | declined)
 model MentorshipRegistration {
-  id         String    @id @db.Uuid
-  createdAt  DateTime? @map("created_at") @db.Timestamptz()
-  updatedAt  DateTime? @map("updated_at") @db.Timestamptz()
-  programId  String    @map("program_id") @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
-  phone      String?   @db.VarChar(40)
-  motivation String?   @db.Text
-  status     String    @default("pending") @db.VarChar(16)
-  reviewedBy String?   @map("reviewed_by") @db.Uuid
-  reviewedAt DateTime? @map("reviewed_at") @db.Timestamptz()
+  id            String             @id @db.Uuid
+  createdAt     DateTime?          @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime?          @map("updated_at") @db.Timestamptz(6)
+  programId     String             @map("program_id") @db.Uuid
+  userId        String             @map("user_id") @db.Uuid
+  phone         String?            @db.VarChar(40)
+  motivation    String?
+  status        String             @default("pending") @db.VarChar(16)
+  reviewedBy    String?            @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime?          @map("reviewed_at") @db.Timestamptz(6)
   /// A83
-  accessUntil   DateTime? @map("access_until") @db.Date
-  phoneVerified Boolean   @default(false) @map("phone_verified")
-  source        String?   @db.VarChar(16)
-
-  program MentorshipProgram  @relation(fields: [programId], references: [id])
-  user    User               @relation(fields: [userId], references: [id])
-  unlocks MentorshipUnlock[]
+  accessUntil   DateTime?          @map("access_until") @db.Date
+  phoneVerified Boolean            @default(false) @map("phone_verified")
+  source        String?            @db.VarChar(16)
+  program       MentorshipProgram  @relation(fields: [programId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user          User               @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  unlocks       MentorshipUnlock[]
 
   @@unique([programId, userId])
   @@index([programId, status], map: "mentorship_registrations_program_status")
@@ -2000,15 +2012,14 @@ model MentorshipRegistration {
 
 /// A83: the learning path of a mentorship class — existing courses, each opening in a month of the program
 model MentorshipProgramCourse {
-  programId String    @map("program_id") @db.Uuid
-  courseId  String    @map("course_id") @db.Uuid
-  position  Int       @default(0)
+  programId String            @map("program_id") @db.Uuid
+  courseId  String            @map("course_id") @db.Uuid
+  position  Int               @default(0)
   month     Int?
-  unlockOn  DateTime? @map("unlock_on") @db.Date
-  included  Boolean   @default(false)
-
-  program MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
-  course  Course            @relation(fields: [courseId], references: [id])
+  unlockOn  DateTime?         @map("unlock_on") @db.Date
+  included  Boolean           @default(false)
+  course    Course            @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  program   MentorshipProgram @relation(fields: [programId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([programId, courseId])
   @@index([courseId], map: "mentorship_program_courses_course")
@@ -2017,12 +2028,12 @@ model MentorshipProgramCourse {
 
 /// A83: a course opened for one learner by the team (early, or without payment)
 model MentorshipUnlock {
-  registrationId String    @map("registration_id") @db.Uuid
-  courseId       String    @map("course_id") @db.Uuid
-  unlockedBy     String?   @map("unlocked_by") @db.Uuid
-  createdAt      DateTime? @map("created_at") @db.Timestamptz()
-
-  registration MentorshipRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  registrationId String                 @map("registration_id") @db.Uuid
+  courseId       String                 @map("course_id") @db.Uuid
+  unlockedBy     String?                @map("unlocked_by") @db.Uuid
+  createdAt      DateTime?              @map("created_at") @db.Timestamptz(6)
+  course         Course                 @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  registration   MentorshipRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([registrationId, courseId])
   @@map("mentorship_unlocks")
@@ -2034,8 +2045,36 @@ model MentorshipReminderLog {
   userId    String   @map("user_id") @db.Uuid
   kind      String   @db.VarChar(24)
   ref       String   @db.VarChar(120)
-  sentAt    DateTime @default(now()) @map("sent_at") @db.Timestamptz()
+  sentAt    DateTime @default(now()) @map("sent_at") @db.Timestamptz(6)
 
   @@id([programId, userId, kind, ref])
   @@map("mentorship_reminder_log")
+}
+
+/// A48: one row per WhatsApp message sent (status from Twilio); the e-mail fallback copy is encrypted.
+model MessageLog {
+  id         String    @id @db.Uuid
+  userId     String?   @map("user_id") @db.Uuid
+  /// whatsapp | email
+  channel    String    @db.VarChar(10)
+  /// loginCode | passwordReset | verifyWhatsapp | accountAlert
+  template   String    @db.VarChar(40)
+  /// Twilio Message SID (SM…)
+  providerId String?   @map("provider_id") @db.VarChar(64)
+  /// queued | sent | delivered | read | failed | undelivered (Twilio status webhook)
+  status     String    @default("queued") @db.VarChar(20)
+  errorCode  String?   @map("error_code") @db.VarChar(16)
+  /// AES-256-GCM encrypted: what to send by e-mail if WhatsApp fails; cleared when done
+  payload    String?
+  /// email_codes.id for code messages
+  codeId     String?   @map("code_id") @db.Uuid
+  /// when the e-mail fallback was sent (at most once)
+  fallbackAt DateTime? @map("fallback_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([createdAt(sort: Desc)], map: "message_log_created_idx")
+  @@index([userId, createdAt(sort: Desc)], map: "message_log_user_idx")
+  @@map("message_log")
 }

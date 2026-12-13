@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 /**
- * K1 — start (or reuse) the disposable Postgres container for the test suite and build the schema in it
- * from prisma/schema.prisma (`prisma db push`). Run with `npm run test:db`, then `npm test`.
+ * K1 — start (or reuse) the disposable Postgres container for the test suite and build the schema in it.
+ * Run with `npm run test:db`, then `npm test`.
+ *
+ * H1: the schema comes from prisma/migrations (`prisma migrate deploy`), the same history the live database
+ * has, so tests see its partial indexes and CHECK constraints too. The test database is dropped and created
+ * again on every run.
  *
  * The database URL is TEST_DATABASE_URL (default: one database per checkout folder, see
- * test/harness/db-guard.mjs). `prisma db push` creates it in the container if it does not exist yet.
- * It must point at localhost: this script and the test suite refuse anything else, so the Neon URL in
- * .env.local can never be wiped.
- *
- * The container is reused between runs. If schema.prisma changes in a way `db push` will not apply to the
- * existing tables, remove the container (`docker rm -f laambad-test-db`) and run this again.
+ * test/harness/db-guard.mjs). It must point at localhost: this script and the test suite refuse anything
+ * else, so the Neon URL in .env.local can never be wiped.
  */
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
@@ -24,6 +24,11 @@ const url = new URL(TEST_DATABASE_URL);
 const user = decodeURIComponent(url.username || "postgres");
 const password = decodeURIComponent(url.password || "postgres");
 const database = url.pathname.replace(/^\//, "") || "postgres";
+// the database below is dropped and created again: never one of Postgres' own
+if (database === "postgres" || database.startsWith("template")) {
+  console.error(`[test-db] refusing to recreate the database "${database}": name a test database in TEST_DATABASE_URL`);
+  process.exit(1);
+}
 const port = url.port || "5432";
 
 function run(cmd, args, opts = {}) {
@@ -84,10 +89,24 @@ for (;;) {
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-console.log("[test-db] building the schema from prisma/schema.prisma");
+// H1: always start from an empty database. `migrate deploy` refuses a database that has tables but no
+// migration history (for example one built earlier with `db push`), and a fresh one never has old tables.
+const quoted = `"${database.replace(/"/g, '""')}"`;
+console.log(`[test-db] recreating the test database ${database}`);
+const recreate = docker(
+  "exec", CONTAINER, "psql", "-U", user, "-d", "postgres", "-v", "ON_ERROR_STOP=1",
+  "-c", `DROP DATABASE IF EXISTS ${quoted} WITH (FORCE)`,
+  "-c", `CREATE DATABASE ${quoted}`,
+);
+if (recreate.status !== 0) {
+  console.error(recreate.stderr);
+  process.exit(1);
+}
+
+console.log("[test-db] building the schema from prisma/migrations (prisma migrate deploy)");
 const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
-const push = run(process.execPath, [prismaCli, "db", "push", "--skip-generate"], {
+const deploy = run(process.execPath, [prismaCli, "migrate", "deploy"], {
   stdio: "inherit",
   env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
 });
-process.exit(push.status ?? 1);
+process.exit(deploy.status ?? 1);
