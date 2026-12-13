@@ -1,0 +1,95 @@
+/**
+ * F1–F3 — a local WaafiPay stand-in. `installWaafiPayStub()` sets test credentials and replaces `fetch`
+ * for the WaafiPay hosts only (every other fetch goes through unchanged), so no test ever reaches the real
+ * gateway. Each call is recorded with the request it carried; the next answers are chosen with `respond()`.
+ *
+ *   const waafi = installWaafiPayStub();
+ *   waafi.respond("approved");
+ *   …
+ *   expect(waafi.calls[0].transactionInfo.amount).toBe("10.00");
+ */
+import { afterEach, beforeEach, vi } from "vitest";
+
+/** How the stand-in answers the next purchase. */
+export type StubAnswer =
+  /** 2001 + state APPROVED: money taken */
+  | "approved"
+  /** WaafiPay refused (the payer rejected the prompt on the phone) */
+  | "declined"
+  /** no answer before our request timeout (the fetch is aborted) */
+  | "slow"
+  /** HTTP 200 with a body that is not JSON */
+  | "malformed";
+
+export type StubCall = {
+  url: string;
+  serviceName: string;
+  accountNo: string;
+  transactionInfo: { referenceId: string; invoiceId: string; amount: string; currency: string; description: string };
+  /** true when the request carried the configured API key (the key itself is not kept) */
+  hadApiKey: boolean;
+};
+
+const WAAFI_HOST = /(^|\.)waafipay\.net$/i;
+export const STUB_TRANSACTION_ID = "WAAFI-TX-1001";
+
+export function installWaafiPayStub() {
+  const state = { answer: "approved" as StubAnswer, calls: [] as StubCall[] };
+  const realFetch = globalThis.fetch;
+
+  const stub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!WAAFI_HOST.test(new URL(url).hostname)) return realFetch(input, init);
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    const p = body.serviceParams ?? {};
+    state.calls.push({
+      url,
+      serviceName: body.serviceName,
+      accountNo: p.payerInfo?.accountNo,
+      transactionInfo: p.transactionInfo,
+      hadApiKey: p.apiKey === process.env.WAAFIPAY_API_KEY,
+    });
+    const referenceId = p.transactionInfo?.referenceId;
+    switch (state.answer) {
+      case "approved":
+        return Response.json({
+          responseCode: "2001",
+          errorCode: "0",
+          responseMsg: "RCS_SUCCESS",
+          params: { state: "APPROVED", transactionId: STUB_TRANSACTION_ID, referenceId },
+        });
+      case "declined":
+        return Response.json({ responseCode: "5310", errorCode: "E10205", responseMsg: "RCS_USER_REJECTED", params: null });
+      case "slow": {
+        const err = new Error("The operation was aborted.");
+        err.name = "AbortError";
+        throw err;
+      }
+      case "malformed":
+        return new Response("<html>gateway error</html>", { status: 200, headers: { "content-type": "text/html" } });
+    }
+  };
+
+  beforeEach(() => {
+    state.answer = "approved";
+    state.calls = [];
+    vi.stubEnv("WAAFIPAY_API_USER_ID", "stub-user");
+    vi.stubEnv("WAAFIPAY_API_KEY", "stub-key");
+    vi.stubEnv("WAAFIPAY_MERCHANT_UID", "stub-merchant");
+    vi.stubEnv("WAAFIPAY_MODE", "test");
+    vi.stubGlobal("fetch", vi.fn(stub));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  return {
+    respond(answer: StubAnswer) {
+      state.answer = answer;
+    },
+    get calls() {
+      return state.calls;
+    },
+  };
+}
