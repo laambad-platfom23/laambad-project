@@ -11,6 +11,7 @@
  * existing tables, remove the container (`docker rm -f laambad-test-db`) and run this again.
  */
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { assertLocalDatabaseUrl, TEST_DATABASE_URL } from "../test/harness/db-guard.mjs";
 
 const CONTAINER = process.env.TEST_DB_CONTAINER || "laambad-test-db";
@@ -24,7 +25,8 @@ const database = url.pathname.replace(/^\//, "") || "postgres";
 const port = url.port || "5432";
 
 function run(cmd, args, opts = {}) {
-  const r = spawnSync(cmd, args, { encoding: "utf8", shell: process.platform === "win32", ...opts });
+  // no shell: arguments (including the user and password from the URL) are passed to the program as they are
+  const r = spawnSync(cmd, args, { encoding: "utf8", ...opts });
   if (r.error) throw r.error;
   return r;
 }
@@ -73,7 +75,8 @@ for (;;) {
 }
 
 console.log("[test-db] building the schema from prisma/schema.prisma");
-const push = run("npx", ["prisma", "db", "push", "--skip-generate"], {
+const prismaCli = createRequire(import.meta.url).resolve("prisma/build/index.js");
+const push = run(process.execPath, [prismaCli, "db", "push", "--skip-generate"], {
   stdio: "inherit",
   env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
 });

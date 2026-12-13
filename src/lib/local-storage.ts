@@ -19,7 +19,7 @@ function publicBaseUrl() {
   return base;
 }
 
-/** Save a file under public/uploads/{folder}/ and return a public URL. */
+/** Save a file under {localUploadDir()}/{folder}/ (public/uploads unless LOCAL_UPLOAD_DIR is set) and return a public URL. */
 export async function savePublicUpload(
   folder: string,
   filename: string,

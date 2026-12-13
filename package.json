@@ -13,7 +13,6 @@
     "prisma:pull": "prisma db pull",
     "test:db": "node scripts/test-db.mjs",
     "test": "vitest run",
-    "test:watch": "vitest",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -6,6 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import bcrypt from "bcryptjs";
 import { prisma, newId } from "@/lib/db";
+import { localUploadDir } from "@/lib/local-storage";
 
 export type RoleSlug = "admin" | "instructor" | "editor" | "staff" | "user";
 
@@ -123,7 +124,11 @@ export async function createLesson(opts: { course: { id: string }; title?: strin
   });
 }
 
-export async function createEnrollment(opts: { user: { id: string }; course: { id: string }; status?: string }) {
+export async function createEnrollment(opts: {
+  user: { id: string };
+  course: { id: string };
+  status?: "active" | "completed" | "cancelled" | "pending" | "on_hold";
+}) {
   const t = new Date();
   return prisma.enrollment.create({
     data: {
@@ -193,9 +198,7 @@ export async function createUploadedFile(opts: {
   const bytes = opts.bytes ?? Buffer.from("test file");
   const ext = originalName.includes(".") ? originalName.split(".").pop() : "bin";
   const storageKey = `uploads/files/${newId()}.${ext}`;
-  const dir = process.env.LOCAL_UPLOAD_DIR;
-  if (!dir) throw new Error("LOCAL_UPLOAD_DIR is not set: run through the K1 harness");
-  const abs = path.join(dir, ...storageKey.replace(/^uploads\//, "").split("/"));
+  const abs = uploadedFilePath(storageKey);
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, bytes);
   const t = new Date();
@@ -212,4 +215,9 @@ export async function createUploadedFile(opts: {
       updatedAt: t,
     },
   });
+}
+
+/** Where the local-disk fallback keeps the file with this storage key ("uploads/<folder>/<name>"). */
+export function uploadedFilePath(storageKey: string): string {
+  return path.join(localUploadDir(), ...storageKey.replace(/^uploads\//, "").split("/"));
 }
