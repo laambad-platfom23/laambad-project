@@ -2,7 +2,14 @@ import { mkdir, writeFile } from "fs/promises";
 import path from "path";
 import { newId } from "@/lib/db";
 
-const PUBLIC_UPLOADS = path.join(process.cwd(), "public", "uploads");
+/**
+ * Where the local-disk fallback (no BLOB_READ_WRITE_TOKEN) writes: public/uploads, unless LOCAL_UPLOAD_DIR
+ * names another folder. The test harness (K1) points it at a temporary folder so tests never write into
+ * public/uploads.
+ */
+export function localUploadDir(): string {
+  return process.env.LOCAL_UPLOAD_DIR || path.join(process.cwd(), "public", "uploads");
+}
 
 function publicBaseUrl() {
   const base =
@@ -42,7 +49,7 @@ export async function savePublicUpload(
     return { url: blob.url, storageKey, filename: outName };
   }
 
-  const dir = path.join(PUBLIC_UPLOADS, safeFolder);
+  const dir = path.join(localUploadDir(), safeFolder);
   await mkdir(dir, { recursive: true });
   const abs = path.join(dir, outName);
   await writeFile(abs, data);

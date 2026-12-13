@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Err } from "@/lib/api/errors";
-import { savePublicUpload } from "@/lib/local-storage";
+import { localUploadDir, savePublicUpload } from "@/lib/local-storage";
 import type { AuthUser } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { assertUuid } from "@/lib/uuid";
@@ -175,7 +175,7 @@ export async function uploadFileLocally(user: AuthUser, form: FormData) {
   });
   const contentType = checkFile(file.name, file.size, { ...target, max: Math.min(target.max, LOCAL_MAX) });
   const pathname = `${target.prefix}${randomBytes(16).toString("hex")}/${safeFileName(file.name)}`;
-  const abs = path.join(process.cwd(), "public", "uploads", ...pathname.split("/"));
+  const abs = path.join(localUploadDir(), ...pathname.split("/"));
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, Buffer.from(await file.arrayBuffer()));
   const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
