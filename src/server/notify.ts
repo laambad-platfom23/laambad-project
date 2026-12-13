@@ -9,6 +9,7 @@
 import { after } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { prisma, newId, now } from "@/lib/db";
+import { startupConfig } from "@/lib/config/runtime";
 import { channelOn } from "@/server/notification-rules";
 import { noticeMail, sendEmail } from "@/server/email";
 import { fanOut, sendChannels } from "@/server/channels";
@@ -81,8 +82,7 @@ export type NotifyEvent = {
 
 /** Signed link to turn reminder e-mails off without signing in. */
 export function unsubscribeToken(userId: string) {
-  const secret = process.env.EMAIL_CODE_SECRET || process.env.JWT_SECRET || "dev-only";
-  return createHmac("sha256", secret).update(`unsubscribe:${userId}`).digest("base64url").slice(0, 32);
+  return createHmac("sha256", startupConfig().unsubscribeSecret).update(`unsubscribe:${userId}`).digest("base64url").slice(0, 32);
 }
 export function checkUnsubscribeToken(userId: string, token: string) {
   const want = Buffer.from(unsubscribeToken(userId));

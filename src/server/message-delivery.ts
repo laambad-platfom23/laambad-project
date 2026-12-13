@@ -13,6 +13,7 @@
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { prisma, newId } from "@/lib/db";
+import { startupConfig } from "@/lib/config/runtime";
 import { loginCodeMail, noticeMail, resetPasswordMail, sendEmail } from "@/server/email";
 import { setCodeChannel, type CodeChannel } from "@/server/email-codes";
 import { channelOn } from "@/server/notification-rules";
@@ -30,8 +31,7 @@ import {
 // ───────────────────────── encrypted payload ─────────────────────────
 
 function payloadKey() {
-  const s = process.env.EMAIL_CODE_SECRET || process.env.JWT_SECRET || "development-only-replace-with-openssl-rand-base64-48";
-  return createHash("sha256").update(`message-log:${s}`).digest();
+  return createHash("sha256").update(`message-log:${startupConfig().emailCodeSecret}`).digest();
 }
 
 function seal(obj: unknown): string {

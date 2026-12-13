@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { startupConfig } from "@/lib/config/runtime";
 
 function parseDuration(raw: string | undefined, fallbackMs: number): number {
   if (!raw) return fallbackMs;
@@ -12,9 +13,8 @@ function parseDuration(raw: string | undefined, fallbackMs: number): number {
 }
 
 function secretKey(kind: "access" | "refresh") {
-  const access = process.env.JWT_SECRET || "development-only-replace-with-openssl-rand-base64-48";
-  const refresh = process.env.JWT_REFRESH_SECRET || access;
-  return new TextEncoder().encode(kind === "access" ? access : refresh);
+  const c = startupConfig();
+  return new TextEncoder().encode(kind === "access" ? c.jwtAccessSecret : c.jwtRefreshSecret);
 }
 
 export function accessTTLMs() {
@@ -27,14 +27,6 @@ export function refreshTTLMs() {
 
 export function issuer() {
   return process.env.JWT_ISSUER || "laambad";
-}
-/**
- * Tokens are signed with issuer(); tokens signed before the rename (the platform's earlier default issuer)
- * are still accepted until they expire, so nobody is signed out by the rename.
- */
-const EARLIER_ISSUER = "sodemy-backend";
-function acceptedIssuers() {
-  return [...new Set([issuer(), EARLIER_ISSUER])];
 }
 
 export type AccessClaims = {
@@ -64,7 +56,7 @@ export async function signAccess(userId: string, roleSlug: string, permissions: 
 }
 
 export async function parseAccess(token: string): Promise<AccessClaims> {
-  const { payload } = await jwtVerify(token, secretKey("access"), { issuer: acceptedIssuers() });
+  const { payload } = await jwtVerify(token, secretKey("access"), { issuer: issuer() });
   if (payload.typ !== "access") throw new Error("not an access token");
   return {
     user_id: String(payload.user_id || payload.sub),
@@ -90,7 +82,7 @@ export async function signRefresh(userId: string, jti: string) {
 }
 
 export async function parseRefresh(token: string): Promise<{ userId: string; jti: string }> {
-  const { payload } = await jwtVerify(token, secretKey("refresh"), { issuer: acceptedIssuers() });
+  const { payload } = await jwtVerify(token, secretKey("refresh"), { issuer: issuer() });
   if (payload.typ !== "refresh") throw new Error("not a refresh token");
   if (!payload.jti || !payload.sub) throw new Error("invalid refresh token");
   return { userId: String(payload.sub), jti: String(payload.jti) };

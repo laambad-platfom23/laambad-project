@@ -1,5 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma, newId } from "@/lib/db";
+import { startupConfig } from "@/lib/config/runtime";
 
 /**
  * One-time 6-digit e-mail codes (table email_codes, see prisma/app-sql/A1-email-verification.sql).
@@ -16,9 +17,7 @@ const MAX_PER_HOUR = 3;
 const COOLDOWN_MS = 60_000;
 
 function secret(): string {
-  const s = process.env.EMAIL_CODE_SECRET || process.env.JWT_SECRET;
-  if (!s && process.env.NODE_ENV === "production") throw new Error("EMAIL_CODE_SECRET / JWT_SECRET missing");
-  return `email-code:${s || "development-only-replace-with-openssl-rand-base64-48"}`;
+  return `email-code:${startupConfig().emailCodeSecret}`;
 }
 
 function hashCode(id: string, purpose: CodePurpose, code: string): string {
