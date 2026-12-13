@@ -22,9 +22,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path.match(/^courses\/[^/]+\/reviews$/) && method === "GET") {
     return publicJson(await reviews.publicReviews(path.split("/")[1], Number(url.searchParams.get("page") || 1)), 300);
   }
-  if (path.match(/^lessons\/[^/]+\/questions$/) && method === "GET") {
-    const lessonId = path.split("/")[1];
-    return wrapped(await lessonQuestions.listLessonQuestions(lessonId));
+  // D1: lesson Q&A is for course members only (the un-versioned path is the old public one)
+  const qaList = path.match(/^(?:v1\/)?lessons\/([^/]+)\/questions$/);
+  if (qaList && method === "GET") {
+    const user = await requireAuth(req);
+    const { page, pageSize } = pageParams(url);
+    return personalJson(await lessonQuestions.listLessonQuestions(user, qaList[1], { page, pageSize }));
   }
   if (v1 === "admin/course-reviews" && method === "GET") {
     const user = await requireAuth(req);
@@ -65,8 +68,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^lessons\/[^/]+\/questions$/) && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{ body: string }>(req);
-    return json({ data: await lessonQuestions.createLessonQuestion(user, v1.split("/")[1], body.body) }, 201);
+    const body = await readJson<{ body?: unknown }>(req);
+    return json({ data: await lessonQuestions.createLessonQuestion(user, v1.split("/")[1], body?.body) }, 201);
   }
   if (v1.match(/^lesson-questions\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
