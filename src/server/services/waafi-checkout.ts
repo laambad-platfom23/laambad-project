@@ -1,0 +1,128 @@
+/**
+ * F1–F3: the one WaafiPay checkout flow behind the five checkouts (course, cart, book, bundle, exam prep).
+ *
+ * Each checkout keeps its own price and access rules (and its own guards) and then calls `waafiCheckout()`:
+ * create the pending rows → call WaafiPay → settle (`settlePaid`) or fail (`failWaafi`). The checkout turns
+ * the outcome into its own answer. F1 adds the per-user lock here, F2 the reference column on every row.
+ */
+import type { BookOrder, BundleOrder, ExamPrepPurchase, Payment } from "@prisma/client";
+import { prisma, newId, now } from "@/lib/db";
+import { fromMinor } from "@/server/money";
+import { waafiPurchase, type WaafiOutcome } from "@/server/waafipay";
+import { failWaafi, settlePaid, type ProductKind } from "./settle";
+
+/** One thing being bought: its kind, its id (course / book / bundle / exam prep) and its price in cents. */
+export type CheckoutLine = {
+  kind: ProductKind;
+  productId: string;
+  amountMinor: number;
+  currency: string;
+  /** coupon applied to this line (bundles and exam preps take none) */
+  couponId?: string | null;
+};
+
+export type CreatedRow =
+  | { kind: "course"; row: Payment }
+  | { kind: "book"; row: BookOrder }
+  | { kind: "bundle"; row: BundleOrder }
+  | { kind: "exam_prep"; row: ExamPrepPurchase };
+
+type RowOf<K extends ProductKind> = Extract<CreatedRow, { kind: K }>["row"];
+
+export type CheckoutResult = { outcome: WaafiOutcome; rows: CreatedRow[] };
+
+/** The row of a one-product checkout. */
+export function onlyRow<K extends ProductKind>(result: CheckoutResult, kind: K): RowOf<K> {
+  const [created] = result.rows;
+  if (result.rows.length !== 1 || created.kind !== kind) throw new Error(`expected one ${kind} row`);
+  return created.row as RowOf<K>;
+}
+
+export async function waafiCheckout(input: {
+  userId: string;
+  /** payer wallet, international form without "+" (normalizeSomaliMobile) */
+  msisdn: string;
+  /** the charge currency (USD; the checkout checked it) */
+  currency: string;
+  /** what the payer sees on the prompt (cut to 120 characters by waafiPurchase) */
+  description: string;
+  lines: CheckoutLine[];
+  /**
+   * Cart: one charge for several rows, with a CART-… reference shown to the student and kept on the rows,
+   * and a fresh id as the WaafiPay reference. Without it there is one line and its row id is the reference.
+   */
+  cartRef?: string;
+}): Promise<CheckoutResult> {
+  if (!input.lines.length) throw new Error("waafiCheckout: no lines");
+  if (!input.cartRef && input.lines.length !== 1) throw new Error("waafiCheckout: several lines need a cart reference");
+
+  const t = now();
+  const rows: CreatedRow[] = [];
+  for (const line of input.lines) rows.push(await createPendingRow(input.userId, input.msisdn, line, t, input.cartRef));
+
+  const referenceId = input.cartRef ? newId() : rows[0].row.id;
+  const outcome = await waafiPurchase({
+    msisdn: input.msisdn,
+    amountMinor: input.lines.reduce((s, l) => s + l.amountMinor, 0),
+    currency: input.currency,
+    referenceId,
+    invoiceId: referenceId.replace(/-/g, "").slice(0, 20),
+    description: input.description,
+  });
+
+  if (outcome.kind === "approved") {
+    for (const r of rows) {
+      await settlePaid({ kind: r.kind, id: r.row.id }, { by: "waafi", transactionId: outcome.transactionId, fallbackTransactionId: input.cartRef });
+    }
+  } else if (outcome.kind === "declined") {
+    const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
+    for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
+  }
+  // unknown: the rows stay pending for an admin
+  return { outcome, rows };
+}
+
+async function createPendingRow(userId: string, msisdn: string, line: CheckoutLine, t: Date, cartRef?: string): Promise<CreatedRow> {
+  const id = newId();
+  const base = { id, userId, amount: fromMinor(line.amountMinor), currency: line.currency, status: "pending", createdAt: t, updatedAt: t };
+  switch (line.kind) {
+    case "course":
+      return {
+        kind: "course",
+        row: await prisma.payment.create({
+          data: {
+            ...base,
+            courseId: line.productId,
+            provider: "wafi",
+            couponId: line.couponId ?? null,
+            providerRefId: msisdn,
+            idempotencyKey: cartRef ? `${cartRef}:${id}` : newId(),
+          },
+        }),
+      };
+    case "book":
+      return {
+        kind: "book",
+        row: await prisma.bookOrder.create({
+          data: {
+            ...base,
+            bookId: line.productId,
+            provider: "wafi",
+            providerRefId: msisdn,
+            couponId: line.couponId ?? null,
+            ...(cartRef ? { note: cartRef } : {}),
+          },
+        }),
+      };
+    case "bundle":
+      return {
+        kind: "bundle",
+        row: await prisma.bundleOrder.create({ data: { ...base, bundleId: line.productId, provider: "wafi", providerRefId: msisdn } }),
+      };
+    case "exam_prep":
+      return {
+        kind: "exam_prep",
+        row: await prisma.examPrepPurchase.create({ data: { ...base, examId: line.productId, provider: "waafi", providerRef: msisdn } }),
+      };
+  }
+}

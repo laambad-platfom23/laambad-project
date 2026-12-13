@@ -4,7 +4,9 @@ import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRe
 import type { WaMessage } from "@/server/wa-templates";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
+import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile } from "@/server/waafipay";
+import { settlePaid } from "./settle";
+import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { fromMinor, toMinor } from "@/server/money";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -206,41 +208,17 @@ export async function payWithWaafi(
     );
   }
 
-  const row = await prisma.payment.create({
-    data: {
-      id: newId(),
-      userId: user.user_id,
-      courseId,
-      amount: fromMinor(amount),
-      currency,
-      status: "pending",
-      provider: "wafi",
-      couponId,
-      providerRefId: msisdn,
-      idempotencyKey: newId(),
-      createdAt: t,
-      updatedAt: t,
-    },
-  });
-
-  const outcome = await waafiPurchase({
+  const result = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: amount,
     currency,
-    referenceId: row.id,
-    invoiceId: row.id.replace(/-/g, "").slice(0, 20),
     description: `Laambad course: ${decodeHtmlEntities(course.title)}`,
+    lines: [{ kind: "course", productId: courseId, amountMinor: amount, currency, couponId }],
   });
+  const row = onlyRow(result, "course");
+  const outcome = result.outcome;
 
-  const t2 = now();
   if (outcome.kind === "approved") {
-    // conditional update: never re-settle a row an admin already touched
-    await prisma.payment.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || null, updatedAt: t2 },
-    });
-    await coupons.countUse(couponId);
-    await activateEnrollment(user.user_id, courseId, t2);
     return {
       ...paymentView({ ...row, status: "paid", transactionId: outcome.transactionId }),
       outcome: "approved" as const,
@@ -249,10 +227,6 @@ export async function payWithWaafi(
     };
   }
   if (outcome.kind === "declined") {
-    await prisma.payment.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "failed", refundReason: `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500), updatedAt: t2 },
-    });
     notifyPaymentFailed(user.user_id, courseId, decodeHtmlEntities(course.title)); // A49
     return {
       ...paymentView({ ...row, status: "failed" }),
@@ -276,16 +250,10 @@ export async function completePayment(paymentId: string, reference?: string) {
   if (!p) throw Err.notFound("payment not found");
   if (PAYMENT_DONE.includes(p.status)) return { ok: true, already: true };
   if (p.status === "refunded") throw Err.conflict("payment_refunded", "this payment was refunded");
-  const t = now();
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-  await prisma.payment.update({
-    where: { id: paymentId },
-    data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}) },
-  });
-  await coupons.countUse(p.couponId);
+  await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref });
   // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
   if (!p.userId) return { ok: true, enrolled: false };
-  await activateEnrollment(p.userId, p.courseId, t);
   return { ok: true };
 }
 
@@ -377,13 +345,7 @@ export async function adminSetPaymentStatus(
   const note = (input.note ?? "").trim().slice(0, 500);
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
-    await prisma.payment.update({
-      where: { id: p.id },
-      data: { status: "paid", paidAt: t, refundedAt: null, updatedAt: t, ...(ref ? { transactionId: ref } : {}), ...(note ? { refundReason: note } : {}) },
-    });
-    await coupons.countUse(p.couponId);
-    // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
-    if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
+    await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note, clearRefundedAt: true });
     return { ok: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };

@@ -16,7 +16,9 @@ import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { can, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
-import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
+import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
+import { settlePaid } from "./settle";
+import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { assertUuid, isUuid } from "@/lib/uuid";
@@ -628,44 +630,19 @@ export async function payWithWaafi(user: AuthUser, bookId: string, input: { phon
     throw Err.conflict("payment_in_progress", "A payment for this book is already waiting for your PIN.");
   }
 
-  const row = await prisma.bookOrder.create({
-    data: {
-      id: newId(),
-      bookId,
-      userId: user.user_id,
-      amount: fromMinor(amount),
-      currency: b.currency,
-      status: "pending",
-      provider: "wafi",
-      providerRefId: msisdn,
-      couponId,
-      createdAt: t,
-      updatedAt: t,
-    },
-  });
-  const outcome = await waafiPurchase({
+  const result = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: amount,
     currency: b.currency,
-    referenceId: row.id,
-    invoiceId: row.id.replace(/-/g, "").slice(0, 20),
     description: `Laambad book: ${b.title}`.slice(0, 100),
+    lines: [{ kind: "book", productId: bookId, amountMinor: amount, currency: b.currency, couponId }],
   });
-  const t2 = now();
+  const row = onlyRow(result, "book");
+  const outcome = result.outcome;
   if (outcome.kind === "approved") {
-    await prisma.bookOrder.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || null, updatedAt: t2 },
-    });
-    await coupons.countUse(couponId);
-    notifyBook(user.user_id, row.id, b.title);
     return { ...orderView({ ...row, status: "paid" }), outcome: "approved" as const, message: "Payment received. Your book is ready." };
   }
   if (outcome.kind === "declined") {
-    await prisma.bookOrder.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "failed", note: `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500), updatedAt: t2 },
-    });
     return { ...orderView({ ...row, status: "failed" }), outcome: "declined" as const, message: outcome.message };
   }
   return {
@@ -748,14 +725,7 @@ export async function adminApproveOrder(id: string, reference?: string) {
   if (!o) throw Err.notFound("order not found");
   if (o.status === "paid") return { ok: true, already: true };
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-  const t = now();
-  await prisma.bookOrder.update({
-    where: { id },
-    data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}) },
-  });
-  await coupons.countUse(o.couponId);
-  const book = await prisma.book.findFirst({ where: { id: o.bookId }, select: { title: true } });
-  notifyBook(o.userId, o.id, book?.title ?? "your book");
+  await settlePaid({ kind: "book", id }, { by: "admin", reference: ref });
   return { ok: true };
 }
 
@@ -782,12 +752,7 @@ export async function adminSetOrderStatus(
     if (wasPaid) return { ok: true, already: true, from, status: from };
     const owned = await prisma.bookOrder.findFirst({ where: { bookId: o.bookId, userId: o.userId, status: "paid", id: { not: o.id } }, select: { id: true } });
     if (owned) throw Err.conflict("already_owned", "the student already has this book (another paid order)");
-    await prisma.bookOrder.update({
-      where: { id },
-      data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}), ...(note ? { note } : {}) },
-    });
-    await coupons.countUse(o.couponId);
-    notifyBook(o.userId, o.id, title);
+    await settlePaid({ kind: "book", id }, { by: "admin", reference: ref, note });
     return { ok: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };

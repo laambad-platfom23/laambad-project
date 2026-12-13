@@ -20,7 +20,9 @@ import { assertUuid } from "@/lib/uuid";
 import { fromMinor, toMinor } from "@/server/money";
 import { toSlug } from "@/server/serialize";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
-import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
+import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
+import { settlePaid } from "./settle";
+import { waafiCheckout } from "./waafi-checkout";
 import { spend } from "@/server/services/wallet";
 
 export const QUESTION_TYPES = ["mcq", "true_false", "fill_blank", "matching"] as const;
@@ -268,26 +270,15 @@ export async function buy(user: AuthUser, id: string, input: { method?: unknown;
   if (recent.some((r) => r.examId === e.id && r.status === "pending" && r.createdAt >= new Date(t.getTime() - 3 * 60_000))) {
     throw Err.conflict("payment_in_progress", "A payment for this exam prep is already waiting for your PIN.");
   }
-  const row = await prisma.examPrepPurchase.create({
-    data: { id: newId(), examId: e.id, userId: user.user_id, amount: fromMinor(amount), currency: e.currency, status: "pending", provider: "waafi", providerRef: msisdn, createdAt: t, updatedAt: t },
-  });
-  const outcome = await waafiPurchase({
+  const { outcome } = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: amount,
     currency: e.currency,
-    referenceId: row.id,
-    invoiceId: row.id.replace(/-/g, "").slice(0, 20),
     description: `Laambad exam prep: ${e.title}`.slice(0, 100),
+    lines: [{ kind: "exam_prep", productId: e.id, amountMinor: amount, currency: e.currency }],
   });
-  const t2 = now();
-  if (outcome.kind === "approved") {
-    await prisma.examPrepPurchase.updateMany({ where: { id: row.id, status: "pending" }, data: { status: PAID, paidAt: t2, providerRef: outcome.transactionId || msisdn, updatedAt: t2 } });
-    return { outcome: "approved" as const, message: "Payment received. You can start the exam." };
-  }
-  if (outcome.kind === "declined") {
-    await prisma.examPrepPurchase.updateMany({ where: { id: row.id, status: "pending" }, data: { status: "failed", updatedAt: t2 } });
-    return { outcome: "declined" as const, message: outcome.message };
-  }
+  if (outcome.kind === "approved") return { outcome: "approved" as const, message: "Payment received. You can start the exam." };
+  if (outcome.kind === "declined") return { outcome: "declined" as const, message: outcome.message };
   return { outcome: "unknown" as const, message: "We could not confirm the payment yet. If money was taken, the exam opens after we verify it." };
 }
 
@@ -841,12 +832,13 @@ export async function settlePayment(user: AuthUser, id: string, input: { action?
   assertUuid(id, "payment not found");
   const action = String(input.action ?? "");
   if (action !== "paid" && action !== "failed") throw Err.invalidInput("action must be paid or failed");
-  const t = now();
-  const r = await prisma.examPrepPurchase.updateMany({
-    where: { id, status: "pending" },
-    data: { status: action, ...(action === "paid" ? { paidAt: t } : {}), updatedAt: t },
-  });
-  if (!r.count) throw Err.conflict("not_pending", "this payment is not pending");
+  let changed: number;
+  if (action === "paid") {
+    changed = await settlePaid({ kind: "exam_prep", id }, { by: "admin" });
+  } else {
+    ({ count: changed } = await prisma.examPrepPurchase.updateMany({ where: { id, status: "pending" }, data: { status: "failed", updatedAt: now() } }));
+  }
+  if (!changed) throw Err.conflict("not_pending", "this payment is not pending");
   return { ok: true, status: action };
 }
 

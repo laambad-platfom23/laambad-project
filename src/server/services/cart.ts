@@ -10,20 +10,19 @@
  * A coupon that does not apply to an item is skipped for that item (not an error for the whole cart).
  */
 import { randomBytes } from "node:crypto";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
-import { fromMinor } from "@/server/money";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
-import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
-import { notifyBook, notifyPaymentFailed } from "@/server/notify";
-import * as coupons from "./coupons";
+import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
+import { waafiCheckout } from "./waafi-checkout";
+import { notifyPaymentFailed } from "@/server/notify";
 import * as prerequisites from "./prerequisites";
 import * as books from "./books";
 import * as wallet from "./wallet";
-import { activateEnrollment, checkoutAmount, createPayment } from "./payments";
+import { checkoutAmount, createPayment } from "./payments";
 
 export type CartItemInput = { kind?: unknown; id?: unknown };
 type Line = {
@@ -176,48 +175,18 @@ export async function payWaafi(user: AuthUser, input: { items?: unknown; coupon_
 
   const ref = cartRef();
   const total = paid.reduce((s, l) => s + l.amount, 0);
-  const payIds: string[] = [];
-  const orderIds: string[] = [];
-  const bookTitle = new Map<string, string>();
-  for (const l of paid) {
-    const id = newId();
-    if (l.kind === "course") {
-      payIds.push(id);
-      await prisma.payment.create({
-        data: { id, userId: user.user_id, courseId: l.id, amount: fromMinor(l.amount), currency: l.currency, status: "pending", provider: "wafi", couponId: l.coupon_id, providerRefId: msisdn, idempotencyKey: `${ref}:${id}`, createdAt: t, updatedAt: t },
-      });
-    } else {
-      orderIds.push(id);
-      bookTitle.set(id, l.title);
-      await prisma.bookOrder.create({
-        data: { id, bookId: l.id, userId: user.user_id, amount: fromMinor(l.amount), currency: l.currency, status: "pending", provider: "wafi", providerRefId: msisdn, couponId: l.coupon_id, note: ref, createdAt: t, updatedAt: t },
-      });
-    }
-  }
-  const cartId = newId();
-  const outcome = await waafiPurchase({
+  const { outcome } = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: total,
     currency: q.currency,
-    referenceId: cartId,
-    invoiceId: cartId.replace(/-/g, "").slice(0, 20),
     description: `Laambad ${ref}: ${paid.length} items`.slice(0, 100),
+    lines: paid.map((l) => ({ kind: l.kind, productId: l.id, amountMinor: l.amount, currency: l.currency, couponId: l.coupon_id })),
+    cartRef: ref,
   });
-  const t2 = now();
   if (outcome.kind === "approved") {
-    await prisma.payment.updateMany({ where: { id: { in: payIds }, status: "pending" }, data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || ref, updatedAt: t2 } });
-    await prisma.bookOrder.updateMany({ where: { id: { in: orderIds }, status: "pending" }, data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || ref, updatedAt: t2 } });
-    for (const l of paid) {
-      await coupons.countUse(l.coupon_id);
-      if (l.kind === "course") await activateEnrollment(user.user_id, l.id, t2);
-    }
-    for (const id of orderIds) notifyBook(user.user_id, id, bookTitle.get(id) ?? "your book");
     return { outcome: "approved" as const, total, reference: ref, message: "Payment received. Everything in your cart is now open." };
   }
   if (outcome.kind === "declined") {
-    const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
-    await prisma.payment.updateMany({ where: { id: { in: payIds }, status: "pending" }, data: { status: "failed", refundReason: note, updatedAt: t2 } });
-    await prisma.bookOrder.updateMany({ where: { id: { in: orderIds }, status: "pending" }, data: { status: "failed", note, updatedAt: t2 } });
     // A49: WhatsApp "payment failed" (once a day for the same cart)
     const what = paid.length === 1 ? paid[0].title : `${paid[0].title} and ${paid.length - 1} more`;
     notifyPaymentFailed(user.user_id, `cart:${paid.map((l) => l.id).sort().join(",")}`.slice(0, 100), what);

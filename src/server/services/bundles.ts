@@ -7,7 +7,9 @@ import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { can, requireRole, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
-import { isWaafiPayConfigured, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
+import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
+import { settlePaid } from "./settle";
+import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
@@ -280,7 +282,7 @@ export async function deleteBundle(user: AuthUser, id: string) {
 }
 
 /** Open every course of the bundle for the student (keeps access they already have). */
-async function grant(userId: string, bundleId: string, orderId: string) {
+export async function grant(userId: string, bundleId: string, orderId: string) {
   const b = await load({ id: bundleId });
   if (!b) return;
   const t = now();
@@ -355,31 +357,19 @@ export async function payWithWaafi(user: AuthUser, bundleId: string, input: { ph
   if (recent.some((r) => r.bundleId === bundleId && r.status === "pending" && r.createdAt >= new Date(t.getTime() - 3 * 60_000))) {
     throw Err.conflict("payment_in_progress", "A payment for this bundle is already waiting for your PIN.");
   }
-  const row = await prisma.bundleOrder.create({
-    data: { id: newId(), bundleId, userId: user.user_id, amount: fromMinor(amount), currency: b.currency, status: "pending", provider: "wafi", providerRefId: msisdn, createdAt: t, updatedAt: t },
-  });
-  const outcome = await waafiPurchase({
+  const result = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: amount,
     currency: b.currency,
-    referenceId: row.id,
-    invoiceId: row.id.replace(/-/g, "").slice(0, 20),
     description: `Laambad bundle: ${b.title}`.slice(0, 100),
+    lines: [{ kind: "bundle", productId: bundleId, amountMinor: amount, currency: b.currency }],
   });
-  const t2 = now();
+  const row = onlyRow(result, "bundle");
+  const outcome = result.outcome;
   if (outcome.kind === "approved") {
-    const done = await prisma.bundleOrder.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || null, updatedAt: t2 },
-    });
-    if (done.count === 1) await grant(user.user_id, bundleId, row.id);
     return { ...orderView({ ...row, status: "paid" }), outcome: "approved" as const, message: "Payment received. All courses are open." };
   }
   if (outcome.kind === "declined") {
-    await prisma.bundleOrder.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "failed", note: `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500), updatedAt: t2 },
-    });
     return { ...orderView({ ...row, status: "failed" }), outcome: "declined" as const, message: outcome.message };
   }
   return { ...orderView(row), outcome: "unknown" as const, message: "We could not confirm the payment yet. If money was taken, the courses open after we verify it." };
@@ -436,8 +426,7 @@ export async function adminDecide(user: AuthUser, id: string, approve: boolean, 
   if (approve) {
     if (o.status === "paid") return { ok: true, already: true };
     const ref = (text ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-    await prisma.bundleOrder.update({ where: { id }, data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}) } });
-    await grant(o.userId, o.bundleId, o.id);
+    await settlePaid({ kind: "bundle", id }, { by: "admin", reference: ref });
     return { ok: true };
   }
   if (o.status !== "pending") throw Err.conflict("not_pending", "only pending orders can be rejected");
