@@ -11,6 +11,8 @@
     "lint": "next lint",
     "prisma:generate": "prisma generate",
     "prisma:pull": "prisma db pull",
+    "test:db": "node scripts/test-db.mjs",
+    "test": "vitest run",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -75,6 +77,7 @@
     "postcss": "^8.4.49",
     "prisma": "6.19.3",
     "tailwindcss": "^3.4.17",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^3.2.7"
   }
 }

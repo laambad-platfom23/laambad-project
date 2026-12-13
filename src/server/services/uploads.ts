@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Err } from "@/lib/api/errors";
-import { savePublicUpload } from "@/lib/local-storage";
+import { localUploadDir, savePublicUpload } from "@/lib/local-storage";
 import type { AuthUser } from "@/lib/auth/request";
 import { prisma } from "@/lib/db";
 import { assertUuid } from "@/lib/uuid";
@@ -36,7 +36,7 @@ export async function uploadMedia(
 // On Vercel a function accepts only ~4.5 MB, so the browser uploads straight to Vercel Blob with a
 // short-lived token that allows ONE path and ONE content type (step 1: ticket, step 2: upload,
 // step 3: the create call names the URL, which is checked against the expected path). Locally
-// (no BLOB_READ_WRITE_TOKEN) the file is posted to the server and written under public/uploads/.
+// (no BLOB_READ_WRITE_TOKEN) the file is posted to the server and written under public/uploads/ (or LOCAL_UPLOAD_DIR).
 //
 // Paths: course-files/<course id>/<random>/<name>         (course staff)
 //        submissions/<assignment id>/<user id>/<random>/<name>  (a student of the course)
@@ -164,7 +164,7 @@ export async function fileTicket(
   return { mode: "blob" as const, pathname, token, content_type: contentType, max_bytes: target.max };
 }
 
-/** Local development only: the file comes to the server and is written under public/uploads/. */
+/** Local development only: the file comes to the server and is written under public/uploads/ (or LOCAL_UPLOAD_DIR). */
 export async function uploadFileLocally(user: AuthUser, form: FormData) {
   if (process.env.BLOB_READ_WRITE_TOKEN) throw Err.invalidInput("upload the file with an upload ticket");
   const file = form.get("file");
@@ -175,7 +175,7 @@ export async function uploadFileLocally(user: AuthUser, form: FormData) {
   });
   const contentType = checkFile(file.name, file.size, { ...target, max: Math.min(target.max, LOCAL_MAX) });
   const pathname = `${target.prefix}${randomBytes(16).toString("hex")}/${safeFileName(file.name)}`;
-  const abs = path.join(process.cwd(), "public", "uploads", ...pathname.split("/"));
+  const abs = path.join(localUploadDir(), ...pathname.split("/"));
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, Buffer.from(await file.arrayBuffer()));
   const base = (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
