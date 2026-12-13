@@ -121,3 +121,16 @@ describe("E1: the file type comes from the file's bytes", () => {
     for (const n of names) expect(n).not.toMatch(/\.(html?|svg|js)$/i);
   });
 });
+
+describe("E1: a 4 MB size cap on both endpoints", () => {
+  /** A real PNG header followed by padding, just over 4 MB. */
+  const BIG = Buffer.concat([PNG, Buffer.alloc(4 * 1024 * 1024 + 1 - PNG.length)]);
+
+  it("a file over 4 MB gets a clear 'too large' error on both endpoints", async () => {
+    const admin = await tokenFor("admin");
+    for (const res of [await uploadMedia(admin, "assets", BIG), await uploadFile(admin, BIG)]) {
+      expect(res.status).toBe(413);
+      expect(JSON.stringify(await res.json())).toMatch(/too large \(max 4 MB\)/);
+    }
+  });
+});
