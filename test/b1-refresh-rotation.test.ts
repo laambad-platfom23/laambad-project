@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from "vitest";
+import { api, json } from "./harness/api";
+import { createUser } from "./harness/fixtures";
+import { tokensFor } from "./harness/tokens";
+import { prisma } from "@/lib/db";
+
+function refresh(refreshToken: string) {
+  return api("POST", "auth/refresh", { body: { refresh_token: refreshToken } });
+}
+
+describe("B1: refresh tokens rotate atomically", () => {
+  it("simultaneous refreshes with one token: exactly one gets 200", async () => {
+    const user = await createUser();
+    for (let round = 0; round < 5; round++) {
+      const { refreshToken } = await tokensFor(user);
+      const results = await Promise.all(Array.from({ length: 10 }, () => refresh(refreshToken)));
+      expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    }
+  });
+
+  it("reusing a rotated token gets 401 refresh_token_revoked, and the user's other refresh tokens then also get 401", async () => {
+    const user = await createUser();
+    const stolen = await tokensFor(user);
+    const otherDevice = await tokensFor(user);
+
+    const first = await refresh(stolen.refreshToken);
+    expect(first.status).toBe(200);
+    const { refresh_token: rotated } = await json<{ refresh_token: string }>(first);
+
+    const reuse = await refresh(stolen.refreshToken);
+    expect(reuse.status).toBe(401);
+    expect(JSON.stringify(await json(reuse))).toContain("refresh_token_revoked");
+
+    expect((await refresh(otherDevice.refreshToken)).status).toBe(401);
+    expect((await refresh(rotated)).status).toBe(401);
+  });
+
+  it("a reuse writes a warning naming the user ID to the server log", async () => {
+    const user = await createUser();
+    const stolen = await tokensFor(user);
+    await refresh(stolen.refreshToken);
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      await refresh(stolen.refreshToken);
+      expect(warn.mock.calls.map((c) => c.join(" ")).join("\n")).toContain(user.id);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("another user's sessions are untouched by a reuse", async () => {
+    const victim = await createUser();
+    const bystander = await createUser();
+    const stolen = await tokensFor(victim);
+    const bystanderTokens = await tokensFor(bystander);
+
+    await refresh(stolen.refreshToken);
+    await refresh(stolen.refreshToken);
+
+    expect((await refresh(bystanderTokens.refreshToken)).status).toBe(200);
+  });
+
+  it("a normal refresh returns a new pair, and the new access and refresh tokens both work", async () => {
+    const user = await createUser();
+    const { refreshToken } = await tokensFor(user);
+
+    const res = await refresh(refreshToken);
+    expect(res.status).toBe(200);
+    const pair = await json<{ access_token: string; refresh_token: string }>(res);
+
+    expect((await api("GET", "v1/me", { token: pair.access_token })).status).toBe(200);
+    expect((await refresh(pair.refresh_token)).status).toBe(200);
+  });
+});
+
+describe("B1: inactive or deleted accounts cannot refresh", () => {
+  it("a deactivated user's refresh is refused with account_disabled", async () => {
+    const user = await createUser();
+    const { refreshToken } = await tokensFor(user);
+    await prisma.user.update({ where: { id: user.id }, data: { isActive: false } });
+
+    const res = await refresh(refreshToken);
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(await json(res))).toContain("account_disabled");
+  });
+
+  it("a deleted user's refresh is refused with refresh_token_revoked", async () => {
+    const user = await createUser();
+    const { refreshToken } = await tokensFor(user);
+    await prisma.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
+
+    const res = await refresh(refreshToken);
+    expect(res.status).toBe(401);
+    expect(JSON.stringify(await json(res))).toContain("refresh_token_revoked");
+  });
+});
