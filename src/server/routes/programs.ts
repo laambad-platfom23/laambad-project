@@ -3,7 +3,7 @@
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
 import { json, pricedJson, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole, requireAdminOr, optionalAuth } from "@/lib/auth/request";
+import { requireAuth, requireAdminOr, optionalAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";

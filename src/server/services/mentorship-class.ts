@@ -898,7 +898,7 @@ export async function runMentorshipReminders(opts: { dryRun?: boolean; deadline?
     const s = reminderSettings(p.reminders);
     const path = await loadPath(p.id);
     const regs = await prisma.mentorshipRegistration.findMany({ where: { programId: p.id, status: { in: ["accepted", "pending"] } } });
-    if (!opts.dryRun) for (const r of regs) (await syncLearner(p, r, path)) && synced++;
+    if (!opts.dryRun) for (const r of regs) if (await syncLearner(p, r, path)) synced++;
     const accepted = await prisma.mentorshipRegistration.findMany({ where: { programId: p.id, status: "accepted" } });
     if (!accepted.length) continue;
     const link = `/dashboard/my-mentorship/${encodeURIComponent(p.slug)}`;

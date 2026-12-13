@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Award, Flag, Layers, Play } from "lucide-react";
+import { Award, Flag, Layers, Play } from "lucide-react";
 import type { Course } from "@/types";
 import { coursesApi } from "@/services/api/courses";
 import { learningPathsApi, type LearningPath } from "@/services/api/student-features";

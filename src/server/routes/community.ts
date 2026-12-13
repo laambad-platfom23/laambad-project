@@ -4,7 +4,7 @@
  */
 import { Err } from "@/lib/api/errors";
 import { json, publicJson, noContent, wrapped, personalJson } from "@/lib/api/response";
-import { requireAuth, requireRole, requireAdminOr } from "@/lib/auth/request";
+import { requireAuth, requireAdminOr } from "@/lib/auth/request";
 import * as lessonQuestions from "@/server/services/lesson-questions";
 import * as quizzes from "@/server/services/quizzes";
 import * as announcements from "@/server/services/announcements";
