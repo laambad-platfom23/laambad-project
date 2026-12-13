@@ -15,7 +15,7 @@ function ascii(b: Uint8Array, start: number, end: number) {
 }
 
 /** ISO base media brands that are plain MP4 video (not HEIC/AVIF pictures or M4A audio). */
-const MP4_BRANDS = new Set(["isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "M4VH", "M4VP", "dash", "mmp4", "f4v "]);
+const MP4_BRANDS = new Set(["isom", "iso2", "iso3", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "M4V ", "M4VH", "M4VP", "dash", "mmp4"]);
 
 /** PNG, JPEG, WebP, GIF, MP4, WebM or PDF; anything else (SVG, HTML, scripts, unknown) is null. */
 export function detectFileType(b: Uint8Array): DetectedType | null {

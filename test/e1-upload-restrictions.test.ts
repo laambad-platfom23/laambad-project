@@ -33,8 +33,8 @@ describe("E1: who may use the generic file upload", () => {
     expect((await uploadFile(await tokenFor("user"))).status).toBe(403);
   });
 
-  it.each(["staff"] as const)("a %s token also gets 403 on the generic upload", async (role) => {
-    expect((await uploadFile(await tokenFor(role))).status).toBe(403);
+  it("a staff token also gets 403 on the generic upload", async () => {
+    expect((await uploadFile(await tokenFor("staff"))).status).toBe(403);
   });
 
   it.each(["admin", "editor", "instructor"] as const)("a %s uploads a PNG through the generic upload", async (role) => {

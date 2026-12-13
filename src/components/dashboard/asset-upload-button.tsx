@@ -10,8 +10,8 @@ import { toast } from "sonner";
 /** Images, PDFs, and video — stored under public/uploads. */
 const ACCEPT = "image/*,application/pdf,video/*";
 
-/** A Vercel function accepts ≤ 4.5 MB, and a cover / picture never needs more than ~1920 px. */
-const MAX_UPLOAD = 4 * 1024 * 1024; // E1: the server refuses more than 4 MB
+/** The server refuses more than 4 MB (E1), and a cover / picture never needs more than ~1920 px. */
+export const MAX_UPLOAD = 4 * 1024 * 1024;
 
 /**
  * Photos straight from a phone are often 3–8 MB: shrink JPG / PNG / WebP to ≤ 1920 px (JPEG 85 %) in the
