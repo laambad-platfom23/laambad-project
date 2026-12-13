@@ -10,7 +10,6 @@ export type Env = Record<string, string | undefined>;
 export type WaafiPayMode = "live" | "test";
 
 export type StartupConfig = {
-  production: boolean;
   jwtAccessSecret: string;
   jwtRefreshSecret: string;
   emailCodeSecret: string;
@@ -32,7 +31,7 @@ const DEV_FALLBACKS: readonly string[] = [DEV_SECRET, DEV_UNSUBSCRIBE_SECRET];
 const MIN_SECRET_BYTES = 32;
 
 /** Production means NODE_ENV=production outside `next build` (Vercel previews included, on purpose). */
-export function isProduction(env: Env): boolean {
+function isProduction(env: Env): boolean {
   return env.NODE_ENV === "production" && env.NEXT_PHASE !== "phase-production-build";
 }
 
@@ -68,7 +67,6 @@ export function resolveConfig(env: Env): ConfigResult {
     return {
       ok: true,
       config: {
-        production,
         jwtAccessSecret: access,
         jwtRefreshSecret: env.JWT_REFRESH_SECRET || access,
         emailCodeSecret: env.EMAIL_CODE_SECRET || env.JWT_SECRET || DEV_SECRET,
@@ -84,7 +82,6 @@ export function resolveConfig(env: Env): ConfigResult {
   return {
     ok: true,
     config: {
-      production,
       jwtAccessSecret: env.JWT_SECRET!,
       jwtRefreshSecret: env.JWT_REFRESH_SECRET!,
       emailCodeSecret: env.EMAIL_CODE_SECRET!,

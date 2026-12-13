@@ -6,7 +6,7 @@
 import { resolveConfig, type StartupConfig } from "./startup";
 
 export class UnsafeConfigError extends Error {
-  constructor(readonly problems: string[]) {
+  constructor(problems: string[]) {
     super(`Refusing to run with unsafe configuration:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
     this.name = "UnsafeConfigError";
   }
@@ -23,9 +23,9 @@ export function startupConfig(): StartupConfig {
 }
 
 /** Server start: check the configuration and log the WaafiPay mode once. Throws on problems. */
-export function checkStartupConfig(log: Pick<Console, "info" | "warn"> = console): StartupConfig {
+export function checkStartupConfig(): StartupConfig {
   const config = startupConfig();
-  log.info(`[config] WaafiPay mode: ${config.waafipayMode}`);
-  for (const w of config.warnings) log.warn(`[config] warning: ${w}`);
+  console.info(`[config] WaafiPay mode: ${config.waafipayMode}`);
+  for (const w of config.warnings) console.warn(`[config] warning: ${w}`);
   return config;
 }
