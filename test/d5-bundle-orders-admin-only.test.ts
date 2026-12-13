@@ -7,8 +7,8 @@ async function tokenFor(role: RoleSlug) {
   return (await tokensFor(await createUser({ role }))).accessToken;
 }
 
-function listOrders(token: string) {
-  return api("GET", "v1/admin/bundle-orders", { token });
+function listOrders(token: string, status?: string) {
+  return api("GET", "v1/admin/bundle-orders", { token, query: status ? { status } : {} });
 }
 
 function decide(token: string, orderId: string, action: "approve" | "reject", body: Record<string, string> = {}) {
@@ -26,7 +26,7 @@ describe("D5: bundle orders are admin-only", () => {
     expect((await decide(token, order.id, "reject")).status).toBe(403);
   });
 
-  it.each(["staff", "instructor", "user"] as const)("a %s token also gets 403 on all three", async (role) => {
+  it.each(["staff", "instructor", "user"] as const)("a %s token also gets 403 on listing, approving and rejecting bundle orders", async (role) => {
     const student = await createUser();
     const order = await createBundleOrder({ user: student });
     const token = await tokenFor(role);
@@ -56,7 +56,7 @@ describe("D5: bundle orders are admin-only", () => {
 
     expect((await decide(admin, order.id, "approve", { reference: "TX-1" })).status).toBe(200);
 
-    const paid = await json<{ id: string; status: string }[]>(await api("GET", "v1/admin/bundle-orders", { token: admin, query: { status: "paid" } }));
+    const paid = await json<{ id: string; status: string }[]>(await listOrders(admin, "paid"));
     expect(paid.find((o) => o.id === order.id)?.status).toBe("paid");
     const view = await json<{ owned: boolean; owned_courses: number }>(await api("GET", `bundles/${bundle.slug}`, { token: studentToken }));
     expect(view.owned).toBe(true);
@@ -69,7 +69,7 @@ describe("D5: bundle orders are admin-only", () => {
 
     expect((await decide(admin, order.id, "reject", { reason: "no payment received" })).status).toBe(200);
 
-    const failed = await json<{ id: string }[]>(await api("GET", "v1/admin/bundle-orders", { token: admin, query: { status: "failed" } }));
+    const failed = await json<{ id: string }[]>(await listOrders(admin, "failed"));
     expect(failed.map((o) => o.id)).toContain(order.id);
   });
 });
