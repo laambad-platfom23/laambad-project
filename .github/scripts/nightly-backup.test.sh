@@ -71,6 +71,8 @@ SQL
 
 src="$HERE/nightly-backup.sh"; command -v cygpath >/dev/null && src=$(cygpath -w "$src")
 docker cp "$src" "$RUNNER:/nightly-backup.sh" >/dev/null
+# the GitHub runner has jq; the postgres image does not
+docker exec "$RUNNER" sh -c 'apt-get update -qq && apt-get install -y -qq jq' >/dev/null 2>&1 || { echo "could not install jq in the runner"; exit 1; }
 docker exec "$RUNNER" sh -c 'mkdir -p /stub && printf "#!/bin/sh\n[ \"\$FAKE_GH_FAIL\" = 1 ] && exit 1\necho \"\$FAKE_PRIVATE\"\n" > /stub/gh && chmod +x /stub/gh'
 
 # run_workflow <name> [VAR=value ...] — the workflow's steps in order: a failed step skips the rest, finish always runs.
@@ -139,6 +141,13 @@ check "note is the reason, exactly" '[[ $(row note) == "$REASON" ]]'
 check "requested_by is the e-mail" '[[ $(row requested_by) == admin.person@example.org ]]'
 check "users table still there" '[[ $(live_sql -c "select count(*) from users") == 25 ]]'
 check "log does not show the requester or secrets" '! grep -q -e admin.person@example.org -e "$PASS" -e Sup3r-Secret-Pw "$LOGS/k4-manual.log"'
+
+echo "2b. in Actions, prepare masks the requester read from the event file (no step gets it in its env before that)"
+docker exec "$RUNNER" sh -c 'echo "{\"inputs\":{\"reason\":\"x\",\"requested_by\":\"admin.person@example.org\"}}" > /work/event.json'
+docker exec -e BACKUP_WORK=/work/mask -e GITHUB_ACTIONS=true -e GITHUB_EVENT_PATH=/work/event.json -e "BACKUP_DATABASE_URL=$LIVE_URL" \
+  "$RUNNER" bash /nightly-backup.sh prepare > "$LOGS/k4-mask.log" 2>&1
+check "the e-mail is masked" 'grep -qx "::add-mask::admin.person@example.org" "$LOGS/k4-mask.log"'
+check "the connection string's password is masked" 'grep -qx "::add-mask::Sup3r-Secret-Pw" "$LOGS/k4-mask.log"'
 
 no_dump() { ! docker exec "$RUNNER" sh -c "ls /work/$1/*.dump /work/$1/out/*" >/dev/null 2>&1 && ! grep -q '^dump:' "$LOGS/k4-$1.log"; }
 

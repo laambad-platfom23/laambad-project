@@ -36,6 +36,10 @@ need_url() { [[ -n ${BACKUP_DATABASE_URL:-} ]] || fail "the secret BACKUP_DATABA
 live_psql() { psql "$BACKUP_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 restore_psql() { psql "$RESTORE_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 read_file() { [[ -f $WORK/$1 ]] && cat "$WORK/$1" || true; }
+# count_of <file> <name>: the number count_rows wrote for <name>
+count_of() { awk -v n="$2" '$1 == n { print $2 }' "$WORK/$1"; }
+# gpg with BACKUP_PASSPHRASE on fd 3, never on the command line
+gpg_pass() { gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 "$@" 3<<< "$BACKUP_PASSPHRASE"; }
 
 mask() {
   [[ ${GITHUB_ACTIONS:-} == true ]] || return 0
@@ -53,6 +57,7 @@ count_rows() {
 
 # the row values the start and finish stages both write (finish may run when start never did)
 row_vars() {
+  [[ -s $WORK/run_id ]] || cat /proc/sys/kernel/random/uuid > "$WORK/run_id"
   local trigger=${TRIGGER:-scheduled} note=${REASON:-} by=${REQUESTED_BY:-}
   [[ $trigger == manual ]] || { trigger=scheduled; note=""; by=""; }
   [[ $trigger != manual || -n $by ]] || by=${GITHUB_ACTOR:-}
@@ -80,7 +85,14 @@ prepare)
   user=${userinfo%%:*}; password=""
   [[ $userinfo == *:* ]] && password=${userinfo#*:}
   host=${hostpart%%[/?]*}; host=${host%%:*}
-  mask "$url" "$user" "$password" "$host" "${BACKUP_PASSPHRASE:-}" "${REQUESTED_BY:-}"
+  # the requester's e-mail is read from the event, not from the environment: GitHub prints a step's environment
+  # in its log header, so no step may get it before it is masked here
+  requester=${REQUESTED_BY:-}
+  if [[ -z $requester && -n ${GITHUB_EVENT_PATH:-} && -f $GITHUB_EVENT_PATH ]]; then
+    requester=$(jq -r '.inputs.requested_by // ""' "$GITHUB_EVENT_PATH") \
+      || fail "could not read the workflow inputs to hide the requester in the log"
+  fi
+  mask "$url" "$user" "$password" "$host" "$requester"
   ;;
 
 check-private)
@@ -117,13 +129,11 @@ encrypt)
   export GNUPGHOME="$WORK/gnupg"
   mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
   enc="$WORK/out/$(read_file artifact_name).dump.gpg"
-  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
-    --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
-    --compress-algo none --output "$enc" "$WORK/db.dump" 3<<< "$BACKUP_PASSPHRASE" \
+  gpg_pass --symmetric --cipher-algo AES256 --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+    --compress-algo none --output "$enc" "$WORK/db.dump" \
     || fail "gpg could not encrypt the dump"
   # the restore test uses this decrypted copy, so it also proves the encrypted file opens with the passphrase
-  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 3 \
-    --decrypt --output "$WORK/check.dump" "$enc" 3<<< "$BACKUP_PASSPHRASE" \
+  gpg_pass --decrypt --output "$WORK/check.dump" "$enc" \
     || fail "the encrypted file could not be decrypted again"
   cmp -s "$WORK/db.dump" "$WORK/check.dump" || fail "the encrypted file does not decrypt to the same dump"
   rm -f "$WORK/db.dump"
@@ -135,15 +145,17 @@ restore-test)
   [[ -f $WORK/check.dump ]] || fail "no decrypted dump to restore"
   restore_failed() { echo false > "$WORK/restore_ok"; echo "$1" > "$WORK/restore_note"; fail "restore test: $1"; }
   if ! pg_restore --no-owner --no-acl --no-password --dbname "${RESTORE_DATABASE_URL:?}" "$WORK/check.dump" 2> "$WORK/restore.err"; then
-    errors=$(grep -c 'error:' "$WORK/restore.err" || true)
-    grep 'error:' "$WORK/restore.err" | head -n 20 | cut -c1-300 >&2 || true
-    restore_failed "pg_restore reported $errors error(s): $(grep -m1 'error:' "$WORK/restore.err" | sed 's/^pg_restore: error: //' | cut -c1-200)"
+    # only the first line of each error, cut before any DETAIL: those lines can quote row data
+    grep '^pg_restore: error:' "$WORK/restore.err" | sed 's/ DETAIL: .*//' | cut -c1-200 > "$WORK/restore.errors" || true
+    head -n 20 "$WORK/restore.errors" >&2
+    errors=$(wc -l < "$WORK/restore.errors")
+    if (( errors == 0 )); then restore_failed "pg_restore failed; see the run log"; fi
+    restore_failed "pg_restore reported $errors error(s): $(head -n 1 "$WORK/restore.errors" | sed 's/^pg_restore: error: //')"
   fi
   count_rows restore_psql > "$WORK/restored" || restore_failed "could not count the restored rows"
   counts=() problems=()
   while read -r name restored; do
-    before=$(awk -v n="$name" '$1 == n { print $2 }' "$WORK/live_before")
-    after=$(awk -v n="$name" '$1 == n { print $2 }' "$WORK/live_after")
+    before=$(count_of live_before "$name"); after=$(count_of live_after "$name")
     lo=$(( before < after ? before : after )); hi=$(( before > after ? before : after ))
     # live rows may change while the dump runs: the restored count must lie between the counts before and after
     if (( restored < lo || restored > hi )); then
@@ -151,7 +163,7 @@ restore-test)
     fi
     [[ $name == tables ]] && echo "$restored" > "$WORK/tables" || counts+=("$name $restored")
   done < "$WORK/restored"
-  (( $(awk '$1 == "users" { print $2 }' "$WORK/restored") > 0 )) || problems+=("no users restored")
+  (( $(count_of restored users) > 0 )) || problems+=("no users restored")
   (( ${#problems[@]} == 0 )) || restore_failed "row counts differ: $(printf "%s; " "${problems[@]}" | sed "s/; $//")"
   echo true > "$WORK/restore_ok"
   (IFS=','; echo "${counts[*]} — $(read_file tables) tables" | sed 's/,/, /g') > "$WORK/restore_note"
@@ -172,7 +184,6 @@ finish)
   fi
   need_url
   row_vars
-  [[ -s $WORK/run_id ]] || { cat /proc/sys/kernel/random/uuid > "$WORK/run_id"; row_vars; }
   live_psql "${ROW_ARGS[@]}" -v "status=$status" -v "size=$(read_file size_bytes)" -v "tables=$(read_file tables)" \
     -v "restore_ok=$(read_file restore_ok)" -v "restore_note=$note" -v "artifact=$artifact" <<SQL
 $insert_row_sql

@@ -29,6 +29,7 @@ concurrency:
 
 jobs:
   backup:
+    # pinned: the PostgreSQL apt source below is chosen by this release's code name
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
@@ -51,9 +52,9 @@ jobs:
       RESTORE_DATABASE_URL: postgresql://restore:restore@localhost:54318/restore
       GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TRIGGER: ${{ github.event_name == 'workflow_dispatch' && 'manual' || 'scheduled' }}
-      # inputs only through the environment, never pasted into a script
+      # inputs only through the environment, never pasted into a script. REQUESTED_BY (an e-mail) is given
+      # only to steps after "prepare", which masks it: GitHub prints a step's environment in its log header.
       REASON: ${{ inputs.reason }}
-      REQUESTED_BY: ${{ inputs.requested_by }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -76,7 +77,6 @@ jobs:
         run: bash .github/scripts/nightly-backup.sh prepare
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
 
       - name: Check that the repository is private
         run: bash .github/scripts/nightly-backup.sh check-private
@@ -89,6 +89,7 @@ jobs:
           bash .github/scripts/nightly-backup.sh start
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
 
       - name: Dump the database
         run: bash .github/scripts/nightly-backup.sh dump
@@ -117,4 +118,5 @@ jobs:
         run: bash .github/scripts/nightly-backup.sh finish
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          REQUESTED_BY: ${{ inputs.requested_by }}
           JOB_STATUS: ${{ job.status }}
