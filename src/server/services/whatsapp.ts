@@ -12,6 +12,7 @@ import { normalizeSomaliMobile } from "@/server/waafipay";
 import { learningDayKey } from "./learning";
 import { cancelUnsentCode, consumeCode, issueEmailCode, type CodeChannel } from "@/server/email-codes";
 import { sendWhatsappCheckCode } from "@/server/message-delivery";
+import { limitCodeSend } from "@/server/code-send-limits";
 import { CODE_TEMPLATE_NAME, codeTemplateState } from "@/server/wa-templates";
 import { TwilioError, twilioAccountBlocked, twilioHealth, twilioMessageInfo, twilioTemplateReady } from "@/server/twilio";
 
@@ -105,8 +106,11 @@ export async function sendWhatsappVerification(userId: string, ip?: string) {
     await prisma.user.update({ where: { id: userId }, data: { whatsappPhone: fromProfile, whatsappConsentAt: now(), updatedAt: now() } });
     u.whatsappPhone = fromProfile;
   }
+  // C3: 3 per hour / 10 per day to one number, whatever account asks (sign-up and re-verify)
+  const counted = await limitCodeSend("whatsapp-verify", { phone: u.whatsappPhone });
   const issued = await issueEmailCode(userId, "verify_whatsapp", VERIFY_WA_MINUTES, ip);
   if (!issued.ok) {
+    await counted.release();
     const wait = issued.retryAfterSeconds >= 120 ? `${Math.ceil(issued.retryAfterSeconds / 60)} minutes` : `${issued.retryAfterSeconds} seconds`;
     throw new ApiError(429, "too_many_codes", `Please wait ${wait} before requesting a new code.`);
   }
@@ -114,6 +118,7 @@ export async function sendWhatsappVerification(userId: string, ip?: string) {
     await sendWhatsappCheckCode(userId, u.whatsappPhone, issued.code, issued.id);
   } catch (e) {
     console.error("[whatsapp verify]", (e as Error).message);
+    await counted.release();
     await cancelUnsentCode(issued.id); // A51: an unsent code does not count towards the wait / hourly limit
     // A51: Twilio refused the account (token / KYC) — not the person's number
     if (twilioAccountBlocked() || (e instanceof TwilioError && e.code === "account")) {

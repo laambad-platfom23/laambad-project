@@ -19,7 +19,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
   // ── Auth ──
   if (path === "auth/register" && method === "POST") {
-    await rateLimit(`register:${meta.ip}`, 10, 3_600_000); // C2 (C3 adds per phone / e-mail)
+    await rateLimit(`register:${meta.ip}`, 10, 3_600_000); // C2; C3 limits the codes it sends per phone / e-mail
     const body = parseBody(registerBody, await readJson(req));
     return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
   }

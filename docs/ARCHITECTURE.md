@@ -35,6 +35,11 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   username, known or not): 10 failures in a 15-minute window lock it until the window ends (429, even with the
   right password); one alert e-mail to the owner per lock; a password reset ends it. Sign-in is also limited to
   60 / 15 min per IP, sign-up to 10 / hour per IP, refresh to 300 / 15 min per IP and 30 / 15 min per user.
+- **`src/server/code-send-limits.ts`** (C3) — `await limitCodeSend(path, { email } | { phone })` before any code
+  is sent: 3 per hour and 10 per UTC day per send path and normalised destination (lower-cased e-mail, E.164
+  phone), whatever account or IP asks; 429 with `Retry-After` when over. `release()` takes a send back when no
+  code went out. Forgot-password and login-code count before the account lookup and never take a send back, so
+  the limit says nothing about which accounts exist. Use it for every new way of sending a code.
 - **`src/server/validation/`** — zod checks for request bodies (`parseBody(schema, body)` → 400 with the field
   name). Used today by sign-up / sign-in and the payment routes.
 - **`src/server/services/`** — the business rules. Routes stay thin; put logic here.
