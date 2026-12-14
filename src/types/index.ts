@@ -16,6 +16,8 @@ export interface RegisterRequest {
   gender?: string;
   /** A19: the Terms and the Privacy policy were accepted */
   accept_terms: boolean;
+  /** C3: the Turnstile widget's one-time token (absent when the check is off) */
+  turnstile_token?: string;
 }
 
 export interface TokenResponse {

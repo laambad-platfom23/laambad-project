@@ -15,6 +15,8 @@ export const registerBody = z
     address: optText(),
     gender: optText(),
     accept_terms: z.boolean({ invalid_type_error: "must be true or false" }).optional(),
+    /** C3: the Turnstile widget's token (Cloudflare's are at most 2048 characters); checked only when the keys are set */
+    turnstile_token: z.string({ invalid_type_error: "must be text" }).max(2048).nullish().transform((v) => v ?? undefined),
   })
   .passthrough();
 

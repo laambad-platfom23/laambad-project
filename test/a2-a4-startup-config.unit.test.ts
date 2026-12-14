@@ -10,6 +10,7 @@ const GOOD = {
   EMAIL_CODE_SECRET: "c".repeat(32),
 };
 const PROD = { NODE_ENV: "production", ...GOOD };
+const TURNSTILE = { TURNSTILE_SECRET_KEY: "turnstile-secret", NEXT_PUBLIC_TURNSTILE_SITE_KEY: "turnstile-site" };
 
 function problemsOf(env: Record<string, string | undefined>) {
   const r = resolveConfig(env);
@@ -128,10 +129,42 @@ describe("A4: WaafiPay talks to the sandbox unless live mode is set explicitly",
     if (r.ok) expect(r.config.warnings.join("\n")).toContain("WAAFIPAY_MODE");
   });
 
-  it("live mode in production, and test mode in development, warn about nothing", () => {
-    const live = resolveConfig({ ...PROD, WAAFIPAY_MODE: "live" });
-    const dev = resolveConfig({ NODE_ENV: "development" });
+  it("live mode in production, and test mode in development, warn about nothing (Turnstile keys set)", () => {
+    const live = resolveConfig({ ...PROD, ...TURNSTILE, WAAFIPAY_MODE: "live" });
+    const dev = resolveConfig({ NODE_ENV: "development", ...TURNSTILE });
     expect(live.ok && live.config.warnings).toEqual([]);
     expect(dev.ok && dev.config.warnings).toEqual([]);
+  });
+});
+
+describe("C3: the Turnstile bot check on sign-up follows its keys", () => {
+  it("with both keys set, the check is on with that secret and nothing is said", () => {
+    const r = resolveConfig({ ...PROD, ...TURNSTILE, WAAFIPAY_MODE: "live" });
+    expect(r.ok && r.config.turnstileSecret).toBe("turnstile-secret");
+    expect(r.ok && r.config.warnings).toEqual([]);
+  });
+
+  it.each([
+    ["production", PROD],
+    ["development", { NODE_ENV: "development" }],
+  ])("without keys in %s the check is skipped with one warning, and the server still starts", (_, env) => {
+    const r = resolveConfig(env);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.turnstileSecret).toBeNull();
+    expect(r.config.warnings.filter((w) => w.includes("Turnstile"))).toHaveLength(1);
+  });
+
+  it.each([
+    ["TURNSTILE_SECRET_KEY", { NEXT_PUBLIC_TURNSTILE_SITE_KEY: "turnstile-site" }],
+    ["NEXT_PUBLIC_TURNSTILE_SITE_KEY", { TURNSTILE_SECRET_KEY: "turnstile-secret" }],
+  ])("with only one key the check is skipped, and the warning names the missing %s, never a value", (missing, keys) => {
+    const r = resolveConfig({ ...PROD, ...keys });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.config.turnstileSecret).toBeNull();
+    const text = r.config.warnings.join("\n");
+    expect(text).toContain(missing);
+    expect(text).not.toContain("turnstile-secret");
   });
 });

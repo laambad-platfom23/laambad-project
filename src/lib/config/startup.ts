@@ -1,6 +1,6 @@
 /**
- * A2 + A4: the startup configuration. One pure function over an environment map decides the signing
- * secrets and the WaafiPay mode, or lists what is wrong. Problems name the variable, never its value.
+ * A2 + A4 (+ C3): the startup configuration. One pure function over an environment map decides the signing
+ * secrets, the WaafiPay mode and the Turnstile secret, or lists what is wrong. Problems name the variable, never its value.
  *
  * The running app reads it through `@/lib/config/runtime`, which checks it once at server start
  * (src/instrumentation.ts) and again on first use of a secret.
@@ -23,6 +23,12 @@ export type StartupConfig = {
    */
   rateLimitSecret: string;
   waafipayMode: WaafiPayMode;
+  /**
+   * C3: the Turnstile secret for the sign-up bot check, or null when the check is skipped (both keys are
+   * needed: the site key draws the widget, the secret verifies its token). Unset keys are a warning in every
+   * environment, production included, so previews and tests still run.
+   */
+  turnstileSecret: string | null;
   /** worth logging, but not a reason to refuse to start */
   warnings: string[];
 };
@@ -66,13 +72,24 @@ function productionSecretProblems(env: Env): string[] {
   return problems;
 }
 
+/** C3: the secret when both Turnstile keys are set; otherwise null and a warning naming what is missing. */
+function turnstileConfig(env: Env): { secret: string | null; warning?: string } {
+  const secret = env.TURNSTILE_SECRET_KEY?.trim();
+  const siteKey = env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
+  if (secret && siteKey) return { secret };
+  const missing = [!siteKey && "NEXT_PUBLIC_TURNSTILE_SITE_KEY", !secret && "TURNSTILE_SECRET_KEY"].filter(Boolean);
+  return { secret: null, warning: `${missing.join(" and ")} not set: the Turnstile bot check on sign-up is skipped` };
+}
+
 export function resolveConfig(env: Env): ConfigResult {
   const production = isProduction(env);
   const mode = waafipayMode(env);
+  const bot = turnstileConfig(env);
   const warnings =
     production && mode !== "live"
       ? ["WAAFIPAY_MODE is not \"live\": payments go to the WaafiPay sandbox"]
       : [];
+  if (bot.warning) warnings.push(bot.warning);
 
   if (!production) {
     const access = env.JWT_SECRET || DEV_SECRET;
@@ -86,6 +103,7 @@ export function resolveConfig(env: Env): ConfigResult {
         unsubscribeSecret: env.EMAIL_CODE_SECRET || env.JWT_SECRET || DEV_UNSUBSCRIBE_SECRET,
         rateLimitSecret: deriveRateLimitSecret(emailCodeSecret),
         waafipayMode: mode,
+        turnstileSecret: bot.secret,
         warnings,
       },
     };
@@ -102,6 +120,7 @@ export function resolveConfig(env: Env): ConfigResult {
       unsubscribeSecret: env.EMAIL_CODE_SECRET!,
       rateLimitSecret: deriveRateLimitSecret(env.EMAIL_CODE_SECRET!),
       waafipayMode: mode,
+      turnstileSecret: bot.secret,
       warnings,
     },
   };

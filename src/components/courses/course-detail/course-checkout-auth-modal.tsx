@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/ui/logo";
 import { useAuthStore } from "@/store/auth-store";
+import { TurnstileWidget, TURNSTILE_MISSING, useTurnstile } from "@/components/auth/turnstile-widget";
 import { authApi } from "@/services/api/auth";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
@@ -63,6 +64,7 @@ export function CourseCheckoutAuthModal({
   const [showUpPw, setShowUpPw] = useState(false);
   const [signUpLoading, setSignUpLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
+  const bot = useTurnstile(); // C3
 
   const resetTransient = () => {
     setSignInLoading(false);
@@ -142,6 +144,10 @@ export function CourseCheckoutAuthModal({
       toast.error("Please accept the Terms of Use and the Community Guidelines");
       return;
     }
+    if (bot.missing) {
+      toast.error(TURNSTILE_MISSING);
+      return;
+    }
     setSignUpLoading(true);
     try {
       const { data } = await authApi.register({
@@ -151,7 +157,8 @@ export function CourseCheckoutAuthModal({
         username: userTrim,
         password,
         accept_terms: true,
-      });
+        turnstile_token: bot.token,
+      }).finally(bot.reset);
       login(data.access_token || data.token, data.refresh_token);
       try {
         const me = await authApi.me();
@@ -407,6 +414,7 @@ export function CourseCheckoutAuthModal({
                     <a href="/community-guidelines" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand hover:underline">Community Guidelines</a>.
                   </span>
                 </label>
+                <TurnstileWidget bot={bot} />
                 <Button
                   type="submit"
                   disabled={signUpLoading}

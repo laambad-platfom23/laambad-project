@@ -5,6 +5,7 @@ import { track } from "@/lib/analytics";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ContinueWithGoogleButton } from "@/components/auth/continue-with-google-button";
+import { TurnstileWidget, TURNSTILE_MISSING, useTurnstile } from "@/components/auth/turnstile-widget";
 import Link from "next/link";
 import { useAuthStore } from "@/store/auth-store";
 import { authApi } from "@/services/api/auth";
@@ -82,6 +83,7 @@ export function RegisterForm() {
   const [loading, setLoading] = useState(false);
   // A19: the Terms of service and the Privacy policy must be accepted
   const [accepted, setAccepted] = useState(false);
+  const bot = useTurnstile(); // C3
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,6 +116,10 @@ export function RegisterForm() {
       toast.error("Please accept the Terms of Use and the Community Guidelines");
       return;
     }
+    if (bot.missing) {
+      toast.error(TURNSTILE_MISSING);
+      return;
+    }
 
     setLoading(true);
     try {
@@ -124,7 +130,8 @@ export function RegisterForm() {
         username: userTrim,
         password,
         accept_terms: true,
-      });
+        turnstile_token: bot.token,
+      }).finally(bot.reset);
       login(data.access_token || data.token, data.refresh_token);
       track("CompleteRegistration", { content_name: "email" });
       let profile;
@@ -312,6 +319,8 @@ export function RegisterForm() {
                   .
                 </span>
               </label>
+
+              <TurnstileWidget bot={bot} className="sm:col-span-2" />
 
               <div className="sm:col-span-2">
                 <Button
