@@ -23,7 +23,7 @@ async function courseCheckout(code?: string) {
 describe("F4: WaafiPay's approved answer must match what was sent", () => {
   it("an approval with another reference → unknown, the payment stays pending, nothing opens, no coupon use", async () => {
     const c = await coupon(50);
-    waafi.respond("approved", { referenceId: "someone-elses-payment" });
+    waafi.approve({ referenceId: "someone-elses-payment" });
 
     const { user, course, res, body, row } = await courseCheckout(c.code);
     expect(res.status).toBe(200);
@@ -34,7 +34,7 @@ describe("F4: WaafiPay's approved answer must match what was sent", () => {
   });
 
   it("an approval that carries no reference → unknown", async () => {
-    waafi.respond("approved", { referenceId: null });
+    waafi.approve({ referenceId: null });
     const { user, course, body, row } = await courseCheckout();
     expect(body).toMatchObject({ outcome: "unknown" });
     expect(row.status).toBe("pending");
@@ -42,15 +42,21 @@ describe("F4: WaafiPay's approved answer must match what was sent", () => {
   });
 
   it.each(["9.99", "10.01", "1000", "", "ten"])("an approval for another amount (%j, 10.00 charged) → unknown", async (txAmount) => {
-    waafi.respond("approved", { txAmount });
+    waafi.approve({ txAmount });
     const { user, course, body, row } = await courseCheckout();
     expect(body).toMatchObject({ outcome: "unknown" });
     expect(row.status).toBe("pending");
     expect(await hasPaidEnrollment(user, course.id)).toBe(false);
   });
 
-  it.each(["10.00", "10", "10.0"])("an approval for the amount charged (%j) settles as before", async (txAmount) => {
-    waafi.respond("approved", { txAmount });
+  it.each([9.99, 100])("an approval whose amount is a number (%j, 10.00 charged) → unknown", async (txAmount) => {
+    waafi.approve({ txAmount });
+    const { body } = await courseCheckout();
+    expect(body).toMatchObject({ outcome: "unknown" });
+  });
+
+  it.each(["10.00", "10", "10.0", 10])("an approval for the amount charged (%j) settles as before", async (txAmount) => {
+    waafi.approve({ txAmount });
     const { user, course, body, row } = await courseCheckout();
     expect(body).toMatchObject({ status: "paid", outcome: "approved" });
     expect(row.status).toBe("paid");
@@ -61,7 +67,7 @@ describe("F4: WaafiPay's approved answer must match what was sent", () => {
     const { user, token } = await student();
     const course = await paidCourse(10);
     const book = await paidBook(6);
-    waafi.respond("approved", { txAmount: "16.00" });
+    waafi.approve({ txAmount: "16.00" });
 
     const body = await json(
       await payCart(token, [
@@ -72,5 +78,23 @@ describe("F4: WaafiPay's approved answer must match what was sent", () => {
     expect(body).toMatchObject({ outcome: "approved" });
     expect(await prisma.bookOrder.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ status: "paid" });
     expect(await hasPaidEnrollment(user, course.id)).toBe(true);
+  });
+
+  it("cart: an approval for another total → unknown, every row stays pending", async () => {
+    const { user, token } = await student();
+    const course = await paidCourse(10);
+    const book = await paidBook(6);
+    waafi.approve({ txAmount: "10.00" });
+
+    const body = await json(
+      await payCart(token, [
+        { kind: "course", id: course.id },
+        { kind: "book", id: book.id },
+      ])
+    );
+    expect(body).toMatchObject({ outcome: "unknown" });
+    expect(await prisma.bookOrder.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ status: "pending" });
+    expect(await prisma.payment.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({ status: "pending" });
+    expect(await hasPaidEnrollment(user, course.id)).toBe(false);
   });
 });

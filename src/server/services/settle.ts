@@ -7,12 +7,13 @@
  * book order to 0).
  *
  * F3: everything happens in ONE transaction: for each row, the status update from `pending` (the only
- * status a settle starts from, for WaafiPay and admins alike; decided 14 Dec) → if it changed
+ * status a settle starts from, for WaafiPay and admins alike) → if it changed
  * no row, someone else settled it first: stop there for that row (no coupon count, no access) → coupon count
  * → enrolment / book / bundle / exam-prep access. Any failure rolls the whole settle back, so the rows stay
  * as they were (pending) and can be approved again. Messages to the student go out only after the commit.
  */
 import { prisma, now, type Db } from "@/lib/db";
+import { Err } from "@/lib/api/errors";
 import { notifyBook, notifyEnrolled } from "@/server/notify";
 import * as coupons from "./coupons";
 import { openEnrollment } from "./payments";
@@ -31,7 +32,7 @@ export type SettleHow =
       /** stored when WaafiPay sent no transaction id (the cart keeps its CART-… reference) */
       fallbackTransactionId?: string;
     }
-  /** An admin checked the money arrived (the admin pages answer 409 for a row that is not pending). */
+  /** An admin checked the money arrived (the admin pages call `assertSettleable` first). */
   | {
       by: "admin";
       /** WaafiPay / EVC / bank reference, cleaned; empty keeps the stored one */
@@ -39,6 +40,14 @@ export type SettleHow =
       /** course: kept as the payment's note (refund_reason); book: the order note */
       note?: string;
     };
+
+/**
+ * For the admin pages, before an approval: only a pending order can be settled (a failed, cancelled or
+ * refunded one is set back to Pending first). Already-paid orders are answered `already` before this.
+ */
+export function assertSettleable(status: string) {
+  if (status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+}
 
 /** Messages to the student, sent once the settle has committed. */
 type PostCommit = (() => void)[];

@@ -113,7 +113,7 @@ describe("F1: one WaafiPay prompt per user at a time", () => {
     waafi.respond(answer);
     expect((await payCourse(token, course.id)).status).toBe(200);
 
-    waafi.respond("approved");
+    waafi.approve();
     const next = await payBook(token, book.id);
     expect(next.status).toBe(200);
     expect(await json(next)).toMatchObject({ outcome: "approved" });
@@ -129,7 +129,7 @@ describe("F1: one WaafiPay prompt per user at a time", () => {
       waafi.respond(answer);
       expect(await json(await payCourse(token, course.id))).toMatchObject({ outcome: "unknown" });
 
-      waafi.respond("approved");
+      waafi.approve();
       const meanwhile = await payBook(token, book.id);
       expect(meanwhile.status).toBe(409);
       expect(await json(meanwhile)).toMatchObject({ error: { code: "payment_in_progress" } });

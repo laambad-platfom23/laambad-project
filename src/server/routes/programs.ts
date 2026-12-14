@@ -78,6 +78,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ reference?: string; reason?: string }>(req).catch(() => ({}) as { reference?: string; reason?: string });
     return json(await bundles.adminDecide(user, id, action === "approve", action === "approve" ? body?.reference : body?.reason));
   }
+  if (v1.match(/^admin\/bundle-orders\/[^/]+\/reopen$/) && method === "POST") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await bundles.adminReopen(user, v1.split("/")[2]));
+  }
 
   // ── A2: learning paths (admin) ──
   if (v1 === "learning-paths" && method === "POST") {

@@ -17,7 +17,7 @@ import { ApiError, Err } from "@/lib/api/errors";
 import { can, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
 import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
-import { settlePaid } from "./settle";
+import { assertSettleable, settlePaid } from "./settle";
 import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { slugify } from "./learning-paths";
 import { decodeHtmlEntities } from "@/lib/html-entities";
@@ -724,7 +724,7 @@ export async function adminApproveOrder(id: string, reference?: string) {
   const o = await prisma.bookOrder.findFirst({ where: { id } });
   if (!o) throw Err.notFound("order not found");
   if (o.status === "paid") return { ok: true, already: true };
-  if (o.status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+  assertSettleable(o.status);
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
   // F3: 0 rows changed → another settle got there first
   if (!(await settlePaid({ kind: "book", id }, { by: "admin", reference: ref }))) return { ok: true, already: true };
@@ -752,7 +752,7 @@ export async function adminSetOrderStatus(
   const title = o.book?.title ?? "your book";
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
-    if (from !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+    assertSettleable(from);
     const owned = await prisma.bookOrder.findFirst({ where: { bookId: o.bookId, userId: o.userId, status: "paid", id: { not: o.id } }, select: { id: true } });
     if (owned) throw Err.conflict("already_owned", "the student already has this book (another paid order)");
     const changed = await settlePaid({ kind: "book", id }, { by: "admin", reference: ref, note });

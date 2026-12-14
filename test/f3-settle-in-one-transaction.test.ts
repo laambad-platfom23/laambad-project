@@ -88,7 +88,7 @@ describe("F3: settles at the same moment", () => {
     const course = await paidCourse();
     waafi.respond("slow");
     const paymentId = String((await json(await payCourse(s.token, course.id, c ? { coupon_code: c.code } : {}))).id);
-    waafi.respond("approved");
+    waafi.approve();
     return { ...s, course, paymentId };
   }
 
@@ -300,16 +300,30 @@ describe("F3: an admin settles only a pending order", () => {
     expect(await ownsBook(token, book.id)).toBe(false);
   });
 
-  it("bundle failed: approve → 409 not_pending, no course opens", async () => {
+  it("bundle failed: approve → 409 not_pending, no course opens; set back to Pending, then approve works", async () => {
     const { user, token } = await student();
     const { bundle, courses } = await paidBundle();
     waafi.respond("declined");
     const orderId = String((await json(await payBundle(token, bundle.id))).id);
+    const admin = await adminToken();
 
-    const res = await api("POST", `v1/admin/bundle-orders/${orderId}/approve`, { token: await adminToken(), body: {} });
+    const res = await api("POST", `v1/admin/bundle-orders/${orderId}/approve`, { token: admin, body: {} });
     expect(res.status).toBe(409);
     expect(await json(res)).toMatchObject({ error: { code: "not_pending" } });
     for (const c of courses) expect(await hasPaidEnrollment(user, c.id)).toBe(false);
+
+    expect(await json(await api("POST", `v1/admin/bundle-orders/${orderId}/reopen`, { token: admin, body: {} }))).toEqual({ ok: true, status: "pending" });
+    expect(await json(await api("POST", `v1/admin/bundle-orders/${orderId}/approve`, { token: admin, body: {} }))).toEqual({ ok: true });
+    for (const c of courses) expect(await hasPaidEnrollment(user, c.id)).toBe(true);
+  });
+
+  it("bundle: only a failed or cancelled order can be set back to Pending (a paid one → 409)", async () => {
+    const { token } = await student();
+    const { bundle } = await paidBundle();
+    const orderId = String((await json(await payBundle(token, bundle.id))).id);
+    const res = await api("POST", `v1/admin/bundle-orders/${orderId}/reopen`, { token: await adminToken(), body: {} });
+    expect(res.status).toBe(409);
+    expect(await prisma.bundleOrder.findUniqueOrThrow({ where: { id: orderId } })).toMatchObject({ status: "paid" });
   });
 });
 

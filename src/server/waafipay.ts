@@ -86,20 +86,24 @@ function declineMessage(r: WaafiResponse): string {
   return "The payment was not completed. Please try again.";
 }
 
+type ApprovalMismatch = "no reference" | "another reference" | "another amount";
+
 /**
  * F4: why an APPROVED answer is not about the charge we sent, or null when it is. The reference must be
- * ours; the amount is compared when WaafiPay returns one (in cents, so "10", "10.0" and "10.00" agree).
+ * ours; the amount is compared when WaafiPay returns one.
  */
-function approvalMismatch(
-  params: WaafiResponse["params"],
-  sent: { referenceId: string; amountMinor: number }
-): string | null {
-  if (String(params?.referenceId ?? "") !== sent.referenceId) return params?.referenceId ? "another reference" : "no reference";
-  const raw = params?.txAmount;
-  if (raw === undefined || raw === null) return null;
-  const amount = typeof raw === "number" ? raw : /^\d+(\.\d{1,2})?$/.test(raw.trim()) ? Number(raw) : NaN;
-  if (!Number.isFinite(amount) || Math.round(amount * 100) !== sent.amountMinor) return "another amount";
-  return null;
+function approvalMismatch(params: WaafiResponse["params"], sent: { referenceId: string; amountMinor: number }): ApprovalMismatch | null {
+  if (!params?.referenceId) return "no reference";
+  if (String(params.referenceId) !== sent.referenceId) return "another reference";
+  if (params.txAmount === undefined || params.txAmount === null) return null;
+  return amountMinorOf(params.txAmount) === sent.amountMinor ? null : "another amount";
+}
+
+/** WaafiPay's amount ("10", "10.0", "10.00" or a number) in cents, or null when it is not a plain amount. */
+function amountMinorOf(raw: string | number): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) ? Math.round(raw * 100) : null;
+  const s = raw.trim();
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : null;
 }
 
 export async function waafiPurchase(input: {
@@ -174,7 +178,12 @@ export async function waafiPurchase(input: {
     // F4: an approval counts only for the charge we sent; anything else is left for an admin to check
     const mismatch = approvalMismatch(json.params, input);
     if (mismatch) {
-      console.warn(`[waafipay] ref=${input.referenceId} APPROVED but ${mismatch}: treated as unknown`);
+      // WaafiPay's transaction id helps the admin find the charge in the merchant portal; it is not stored
+      // on the row, since it may belong to another charge
+      console.warn(
+        `[waafipay] ref=${input.referenceId} APPROVED with ${mismatch} (tx=${json.params?.transactionId ?? "-"} ` +
+          `echoed ref=${String(json.params?.referenceId ?? "-").slice(0, 64)} amount=${String(json.params?.txAmount ?? "-").slice(0, 20)}): treated as unknown`
+      );
       return { kind: "unknown", message: `approval does not match: ${mismatch}` };
     }
     return { kind: "approved", transactionId: String(json.params?.transactionId ?? ""), referenceId: input.referenceId };

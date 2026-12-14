@@ -5,7 +5,7 @@ import type { WaMessage } from "@/server/wa-templates";
 import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile } from "@/server/waafipay";
-import { settlePaid } from "./settle";
+import { assertSettleable, settlePaid } from "./settle";
 import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { fromMinor, toMinor } from "@/server/money";
@@ -258,8 +258,7 @@ export async function completePayment(paymentId: string, reference?: string) {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
   if (!p) throw Err.notFound("payment not found");
   if (PAYMENT_DONE.includes(p.status)) return { ok: true, already: true };
-  if (p.status === "refunded") throw Err.conflict("payment_refunded", "this payment was refunded");
-  if (p.status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+  assertSettleable(p.status);
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
   // F3: 0 rows changed → another settle got there first (and opened the course)
   if (!(await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref }))) return { ok: true, already: true };
@@ -358,7 +357,7 @@ export async function adminSetPaymentStatus(
   const note = (input.note ?? "").trim().slice(0, 500);
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
-    if (from !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+    assertSettleable(from);
     // F3: 0 rows changed → another settle got there first
     const changed = await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note });
     return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };

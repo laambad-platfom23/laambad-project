@@ -125,6 +125,8 @@ export const bundleApi = {
   orders: (status?: string) => apiClient.get<BundleOrder[]>("/api/v1/admin/bundle-orders", { params: status ? { status } : undefined }),
   approve: (id: string) => apiClient.post(`/api/v1/admin/bundle-orders/${id}/approve`, {}),
   reject: (id: string) => apiClient.post(`/api/v1/admin/bundle-orders/${id}/reject`, {}),
+  /** a failed or cancelled order back to Pending, so it can be approved */
+  reopen: (id: string) => apiClient.post(`/api/v1/admin/bundle-orders/${id}/reopen`, {}),
 };
 
 // ── live sessions ──

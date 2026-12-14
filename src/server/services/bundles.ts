@@ -8,7 +8,7 @@ import { ApiError, Err } from "@/lib/api/errors";
 import { can, requireRole, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
 import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
-import { settlePaid } from "./settle";
+import { assertSettleable, settlePaid } from "./settle";
 import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { assertUuid, isUuid } from "@/lib/uuid";
@@ -434,6 +434,21 @@ export async function adminOrders(user: AuthUser, status?: string | null) {
   }));
 }
 
+/**
+ * Admin: set a failed or cancelled bundle order back to Pending (e.g. WaafiPay failed it but the money
+ * arrived), so it can be approved. Only from the status read here (F3).
+ */
+export async function adminReopen(user: AuthUser, id: string) {
+  requireRole(user, "admin");
+  assertUuid(id, "order not found");
+  const o = await prisma.bundleOrder.findFirst({ where: { id } });
+  if (!o) throw Err.notFound("order not found");
+  if (o.status !== "failed" && o.status !== "cancelled") throw Err.conflict("not_reopenable", "only a failed or cancelled order can be set back to Pending");
+  const { count } = await prisma.bundleOrder.updateMany({ where: { id, status: o.status }, data: { status: "pending", updatedAt: now() } });
+  if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+  return { ok: true, status: "pending" };
+}
+
 export async function adminDecide(user: AuthUser, id: string, approve: boolean, text?: string) {
   requireRole(user, "admin"); // D5
   assertUuid(id, "order not found");
@@ -442,7 +457,7 @@ export async function adminDecide(user: AuthUser, id: string, approve: boolean, 
   const t = now();
   if (approve) {
     if (o.status === "paid") return { ok: true, already: true };
-    if (o.status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
+    assertSettleable(o.status);
     const ref = (text ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
     // F3: 0 rows changed → another settle got there first
     if (!(await settlePaid({ kind: "bundle", id }, { by: "admin", reference: ref }))) return { ok: true, already: true };
