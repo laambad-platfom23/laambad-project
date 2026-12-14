@@ -16,7 +16,7 @@ import { ser } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 
 /** Course payment statuses that count as paid (migrated rows use success / completed). */
-export const PAYMENT_DONE = ["paid", "success", "completed"];
+const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
 export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
@@ -253,12 +253,13 @@ export async function payWithWaafi(
   };
 }
 
-/** Admin: approve a pending (or failed) payment after checking the money arrived → access. */
+/** Admin: approve a pending payment after checking the money arrived → access (F3: pending only). */
 export async function completePayment(paymentId: string, reference?: string) {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
   if (!p) throw Err.notFound("payment not found");
   if (PAYMENT_DONE.includes(p.status)) return { ok: true, already: true };
   if (p.status === "refunded") throw Err.conflict("payment_refunded", "this payment was refunded");
+  if (p.status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
   // F3: 0 rows changed → another settle got there first (and opened the course)
   if (!(await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref }))) return { ok: true, already: true };
@@ -357,8 +358,9 @@ export async function adminSetPaymentStatus(
   const note = (input.note ?? "").trim().slice(0, 500);
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
+    if (from !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
     // F3: 0 rows changed → another settle got there first
-    const changed = await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note, clearRefundedAt: true });
+    const changed = await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note });
     return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };

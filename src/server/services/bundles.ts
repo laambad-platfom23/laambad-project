@@ -442,6 +442,7 @@ export async function adminDecide(user: AuthUser, id: string, approve: boolean, 
   const t = now();
   if (approve) {
     if (o.status === "paid") return { ok: true, already: true };
+    if (o.status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
     const ref = (text ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
     // F3: 0 rows changed → another settle got there first
     if (!(await settlePaid({ kind: "bundle", id }, { by: "admin", reference: ref }))) return { ok: true, already: true };

@@ -248,6 +248,71 @@ describe("F3: a failure while giving access rolls the settle back", () => {
   });
 });
 
+describe("F3: an admin settles only a pending order", () => {
+  async function courseOrder(status: string) {
+    const s = await student();
+    const course = await paidCourse();
+    waafi.respond("slow");
+    const paymentId = String((await json(await payCourse(s.token, course.id))).id);
+    await prisma.payment.update({ where: { id: paymentId }, data: { status } });
+    return { ...s, course, paymentId };
+  }
+
+  it.each(["failed", "cancelled"])("course %s: Completed by hand and approve → 409 not_pending, no access", async (status) => {
+    const { user, course, paymentId } = await courseOrder(status);
+    const admin = await adminToken();
+
+    const byHand = await api("POST", `v1/admin/orders/course/${paymentId}/status`, { token: admin, body: { status: "paid" } });
+    expect(byHand.status).toBe(409);
+    expect(await json(byHand)).toMatchObject({ error: { code: "not_pending" } });
+    const approve = await api("POST", `v1/payments/${paymentId}/complete`, { token: admin, body: {} });
+    expect(approve.status).toBe(409);
+    expect(await json(approve)).toMatchObject({ error: { code: "not_pending" } });
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).toMatchObject({ status });
+    expect(await hasPaidEnrollment(user, course.id)).toBe(false);
+  });
+
+  it("course refunded: Completed by hand → 409, no access", async () => {
+    const { user, course, paymentId } = await courseOrder("refunded");
+    const res = await api("POST", `v1/admin/orders/course/${paymentId}/status`, { token: await adminToken(), body: { status: "paid" } });
+    expect(res.status).toBe(409);
+    expect(await hasPaidEnrollment(user, course.id)).toBe(false);
+  });
+
+  it("course failed → set back to Pending, then Completed works (the way to fix a WaafiPay payment that failed by mistake)", async () => {
+    const { user, course, paymentId } = await courseOrder("failed");
+    const admin = await adminToken();
+    expect((await api("POST", `v1/admin/orders/course/${paymentId}/status`, { token: admin, body: { status: "pending" } })).status).toBe(200);
+    expect((await api("POST", `v1/admin/orders/course/${paymentId}/status`, { token: admin, body: { status: "paid" } })).status).toBe(200);
+    expect(await hasPaidEnrollment(user, course.id)).toBe(true);
+  });
+
+  it("book cancelled: approve and Completed by hand → 409 not_pending, not the student's", async () => {
+    const { token } = await student();
+    const book = await paidBook();
+    waafi.respond("slow");
+    const orderId = String((await json(await payBook(token, book.id))).id);
+    await prisma.bookOrder.update({ where: { id: orderId }, data: { status: "cancelled" } });
+    const admin = await adminToken();
+
+    expect((await api("POST", `v1/admin/book-orders/${orderId}/approve`, { token: admin, body: {} })).status).toBe(409);
+    expect((await api("POST", `v1/admin/orders/book/${orderId}/status`, { token: admin, body: { status: "paid" } })).status).toBe(409);
+    expect(await ownsBook(token, book.id)).toBe(false);
+  });
+
+  it("bundle failed: approve → 409 not_pending, no course opens", async () => {
+    const { user, token } = await student();
+    const { bundle, courses } = await paidBundle();
+    waafi.respond("declined");
+    const orderId = String((await json(await payBundle(token, bundle.id))).id);
+
+    const res = await api("POST", `v1/admin/bundle-orders/${orderId}/approve`, { token: await adminToken(), body: {} });
+    expect(res.status).toBe(409);
+    expect(await json(res)).toMatchObject({ error: { code: "not_pending" } });
+    for (const c of courses) expect(await hasPaidEnrollment(user, c.id)).toBe(false);
+  });
+});
+
 describe("F3: a refund closes access (SEC PAY-004)", () => {
   it("course (payments/:id/refund): refunded with the reason, the course closes and the coupon use is given back", async () => {
     const { user, token } = await student();
