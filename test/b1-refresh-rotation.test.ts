@@ -9,8 +9,9 @@ function refresh(refreshToken: string) {
 
 describe("B1: refresh tokens rotate atomically", () => {
   it("simultaneous refreshes with one token: exactly one gets 200, and the reuse by the others ends its session too", async () => {
-    const user = await createUser();
     for (let round = 0; round < 5; round++) {
+      // a user per round: C2 allows 30 refreshes per user in 15 minutes
+      const user = await createUser();
       const { refreshToken } = await tokensFor(user);
       const results = await Promise.all(Array.from({ length: 10 }, () => refresh(refreshToken)));
       const winners = results.filter((r) => r.status === 200);

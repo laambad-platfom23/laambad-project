@@ -8,7 +8,8 @@
  *   (lib/config: derived from EMAIL_CODE_SECRET), so the table holds no IPs, e-mails or phone numbers.
  * - Over the limit: 429 too_many_requests with Retry-After = the seconds left in the window.
  * - Fail-open: if the database call fails the request is allowed and the error logged, so a database
- *   hiccup never locks everybody out of sign-in.
+ *   hiccup never locks everybody out of sign-in. (The C2 sign-in lock-out, server/login-lockout.ts, uses
+ *   countHit directly and fails closed for an existing account.)
  * - The daily cron deletes windows older than 2 days (pruneRateLimits).
  */
 import { createHmac } from "node:crypto";
@@ -32,30 +33,54 @@ function rateLimitKey(logicalKey: string): string {
   return createHmac("sha256", startupConfig().rateLimitSecret).update(logicalKey).digest("hex");
 }
 
+/** One counted hit: the window's total after it, the window it landed in, and the seconds left in that window. */
+export type Hit = { hits: number; windowStart: Date; retryAfterSecs: number };
+
 /**
- * Count one hit for `key`; throws 429 (with Retry-After) once more than `max` hits fall in the current
- * `windowMs` window. Never throws for a database error (fail-open, logged).
+ * Count one hit for `key` in the current `windowMs` window and return the window's total. Returns null when
+ * the database call fails (logged): each caller decides whether that fails open or closed.
  */
-export async function rateLimit(key: string, max: number, windowMs: number, opts: Options = {}): Promise<void> {
+export async function countHit(key: string, windowMs: number, opts: Options = {}): Promise<Hit | null> {
   const now = (opts.now ?? new Date()).getTime();
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
-  let hits: number;
   try {
     const rows = await (opts.db ?? prisma).$queryRaw<{ hits: number }[]>`
       INSERT INTO rate_limits (key, window_start, hits)
       VALUES (${rateLimitKey(key)}, ${windowStart}, 1)
       ON CONFLICT (key, window_start) DO UPDATE SET hits = rate_limits.hits + 1
       RETURNING hits`;
-    hits = Number(rows[0]?.hits ?? 0);
-  } catch (e) {
-    // the logical key is not logged: it can hold an IP or a user id
-    console.error("[rate-limit] check failed, request allowed:", (e as { code?: string })?.code ?? (e as Error)?.message);
-    return;
-  }
-  if (hits > max) {
     const msLeft = windowStart.getTime() + windowMs - now;
-    throw Err.tooManyRequests(Math.max(1, Math.ceil(msLeft / 1000)));
+    return { hits: Number(rows[0]?.hits ?? 0), windowStart, retryAfterSecs: Math.max(1, Math.ceil(msLeft / 1000)) };
+  } catch (e) {
+    // the logical key is not logged: it can hold an IP, an e-mail or a user id
+    console.error("[rate-limit] check failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
+    return null;
   }
+}
+
+/** Take back one hit counted by countHit (same key and window). Never throws (logged). */
+export async function uncountHit(key: string, hit: Hit, opts: Options = {}): Promise<void> {
+  try {
+    await (opts.db ?? prisma).$executeRaw`
+      UPDATE rate_limits SET hits = hits - 1
+      WHERE key = ${rateLimitKey(key)} AND window_start = ${hit.windowStart} AND hits > 0`;
+  } catch (e) {
+    console.error("[rate-limit] uncount failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
+  }
+}
+
+/** Forget every window of `key` (C2: a password reset ends the sign-in lock). Throws on a database error. */
+export async function clearRateLimit(key: string, opts: Options = {}): Promise<void> {
+  await (opts.db ?? prisma).$executeRaw`DELETE FROM rate_limits WHERE key = ${rateLimitKey(key)}`;
+}
+
+/**
+ * Count one hit for `key`; throws 429 (with Retry-After) once more than `max` hits fall in the current
+ * `windowMs` window. Never throws for a database error (fail-open, logged).
+ */
+export async function rateLimit(key: string, max: number, windowMs: number, opts: Options = {}): Promise<void> {
+  const hit = await countHit(key, windowMs, opts);
+  if (hit && hit.hits > max) throw Err.tooManyRequests(hit.retryAfterSecs);
 }
 
 /** Daily cron: delete windows that started more than RATE_LIMIT_RETENTION_MS (2 days) ago. */

@@ -13,18 +13,24 @@ import { forgotPasswordBody, loginBody, refreshTokenBody, registerBody, resetPas
 import { type RouteContext, readJson } from "./context";
 import { rateLimit } from "@/server/rate-limit";
 
+const FIFTEEN_MIN = 15 * 60_000;
+
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url, meta } = ctx;
   // ── Auth ──
   if (path === "auth/register" && method === "POST") {
+    await rateLimit(`register:${meta.ip}`, 10, 3_600_000); // C2 (C3 adds per phone / e-mail)
     const body = parseBody(registerBody, await readJson(req));
     return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
   }
   if (path === "auth/login" && method === "POST") {
+    // C2: generous per IP (many users share one carrier address); the per-identifier lock-out is in auth.login
+    await rateLimit(`login:${meta.ip}`, 60, FIFTEEN_MIN);
     const body = parseBody(loginBody, await readJson(req));
     return json(await auth.login({ ...body, ...meta }));
   }
   if (path === "auth/refresh" && method === "POST") {
+    await rateLimit(`refresh:${meta.ip}`, 300, FIFTEEN_MIN); // C2; 30 per user in auth.refresh
     const body = parseBody(refreshTokenBody, await readJson(req));
     return json(await auth.refresh(body.refresh_token ?? "", meta.ip, meta.userAgent));
   }

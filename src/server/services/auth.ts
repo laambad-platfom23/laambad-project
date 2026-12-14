@@ -13,6 +13,8 @@ import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
 import { attribute as affiliateAttribute } from "@/server/services/affiliates";
 import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
+import { beginLoginAttempt, endLoginLock } from "@/server/login-lockout";
+import { rateLimit } from "@/server/rate-limit";
 import type { Prisma } from "@prisma/client";
 
 const BCRYPT_COST = 12;
@@ -221,6 +223,13 @@ export async function register(input: {
   return { ...(await issueTokens(full, input.ip, input.userAgent, "register")), whatsapp_code_sent: whatsappCodeSent };
 }
 
+/** C2: a bcrypt hash of a random string at the real cost, made once, for sign-ins that name no account. */
+let dummyHashPromise: Promise<string> | null = null;
+function dummyHash() {
+  dummyHashPromise ??= bcrypt.hash(randomBytes(16).toString("hex"), BCRYPT_COST);
+  return dummyHashPromise;
+}
+
 export async function login(input: {
   email: string;
   password: string;
@@ -235,11 +244,18 @@ export async function login(input: {
       ? { email: { equals: identifier, mode: "insensitive" }, deletedAt: null }
       : { username: { equals: identifier, mode: "insensitive" }, deletedAt: null },
   });
+  // C2: counted before the password check, whether or not the account exists; 429 while locked
+  const attempt = await beginLoginAttempt(identifier, user && { id: user.id, email: user.email, name: user.name });
   const failed = async (userId: string | null) => {
+    await attempt.failed();
     await recordLogin({ userId, email: identifier.includes("@") ? identifier : null, method: "password", success: false, ip: input.ip, userAgent: input.userAgent });
     return Err.invalidCredentials();
   };
-  if (!user) throw await failed(null);
+  if (!user) {
+    // C2: the same work as a real check, so an unknown identifier answers no faster than a known one
+    await bcrypt.compare(input.password, await dummyHash());
+    throw await failed(null);
+  }
 
   // G4: migrated accounts keep their WordPress hash in legacy_password_hash (users.password holds a
   // random placeholder). Verify that hash; on success, upgrade to bcrypt in the same request.
@@ -248,6 +264,7 @@ export async function login(input: {
     ? verifyLegacy(input.password, user.passwordScheme, user.legacyPasswordHash)
     : await bcrypt.compare(input.password, user.password);
   if (!ok) throw await failed(user.id);
+  await attempt.succeeded();
 
   const full = await findUserWithRole(user.id);
   if (!full || !full.isActive) {
@@ -293,6 +310,8 @@ export async function refresh(refreshToken: string, ip: string, userAgent: strin
     throw Err.invalidToken();
   }
   const { userId, jti } = parsed;
+  // C2: per user, counted once the token is known to be ours
+  await rateLimit(`refresh:user:${userId}`, 30, 15 * 60_000);
   const outcome = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const t = now();
@@ -450,7 +469,7 @@ export async function resetPassword(input: { email: string; code: string; passwo
   const invalid = () => new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
-    select: { id: true },
+    select: { id: true, email: true, username: true },
   });
   if (!user) throw invalid();
   const used = await consumeCode(user.id, "reset_password", input.code);
@@ -466,6 +485,8 @@ export async function resetPassword(input: { email: string; code: string; passwo
     });
     await endSessions(tx, { userId: user.id });
   }, LOCKED_TX);
+  // C2: the new password works at once, even while the account was locked out
+  await endLoginLock([user.email, user.username]);
   // the code reached this inbox, so the address is real (A48: not when it went only to WhatsApp)
   if (used.channel !== "whatsapp") await markEmailVerified(user.id);
   return { ok: true };
