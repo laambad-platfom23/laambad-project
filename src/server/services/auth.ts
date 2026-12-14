@@ -563,8 +563,10 @@ export async function sendVerificationCode(userId: string, ip?: string) {
     throw codeLimitError(issued);
   }
   const sent = await sendEmail(verifyEmailMail({ to: user.email, name: user.name, code: issued.code, minutes: VERIFY_MINUTES }));
-  if (!sent.ok) await counted.release();
-  if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
+  if (!sent.ok) {
+    await counted.release();
+    throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
+  }
   return { ok: true, already_verified: false };
 }
 
