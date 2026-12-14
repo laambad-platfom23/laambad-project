@@ -55,6 +55,8 @@ export type ExamPrepDetail = ExamPrepCard & {
   book: BookRef | null;
   sections: { id: string; title: string; page_from: number | null; page_to: number | null; questions?: number }[];
   payment_pending: boolean;
+  /** F5: a WaafiPay payment with no clear answer after 10 minutes, being checked by an admin */
+  payment_being_checked?: boolean;
   attempts: { id: string; percent: number; passed: boolean; score: number; max_score: number; submitted_at: string | null; unit?: string | null }[];
 };
 

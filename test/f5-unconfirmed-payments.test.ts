@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { api, json } from "./harness/api";
-import { adminToken, hasPaidEnrollment, paidBook, paidCourse, payCart, payCourse, student } from "./harness/shop";
+import { adminToken, hasPaidEnrollment, paidBook, paidCourse, paidExamPrep, payCart, payCourse, payExam, student } from "./harness/shop";
 import { installWaafiPayStub } from "./harness/waafipay-stub";
 
 const waafi = installWaafiPayStub();
@@ -92,6 +92,8 @@ describe("F5: approve from the list", () => {
     const checkout = payCourse(token, course.id);
     await held.arrived;
     const row = await prisma.payment.findFirstOrThrow({ where: { userId: user.id, status: "pending" } });
+    // WaafiPay's answer comes very late: the row is already on the list
+    await prisma.payment.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
     held.release();
     const [res, approval] = await Promise.all([checkout, api("POST", `v1/admin/unconfirmed-payments/course/${row.id}/approve`, { token: admin, body: {} })]);
     expect(res.status).toBe(200);
@@ -181,5 +183,48 @@ describe("F5: the student's order page", () => {
 
     expect((await mine(old.token)).find((o) => o.id === old.paymentId)).toMatchObject({ being_checked: true });
     expect((await mine(recent.token)).find((o) => o.id === recent.paymentId)).toMatchObject({ being_checked: false });
+  });
+});
+
+describe("F5 review: the actions only take unconfirmed payments", () => {
+  it("a pending payment younger than 10 minutes (its PIN prompt may still be open) cannot be approved or failed here → 409", async () => {
+    const { paymentId } = await unansweredCoursePayment(2);
+    const admin = await adminToken();
+    for (const action of ["approve", "fail"]) {
+      const res = await api("POST", `v1/admin/unconfirmed-payments/course/${paymentId}/${action}`, { token: admin, body: {} });
+      expect(res.status).toBe(409);
+      expect(await json(res)).toMatchObject({ error: { code: "not_unconfirmed_yet" } });
+    }
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe("pending");
+  });
+
+  it("mark failed twice (double click) → one fails it, the other answers already", async () => {
+    const { paymentId } = await unansweredCoursePayment(11);
+    const admin = await adminToken();
+    const answers = await Promise.all(
+      [1, 2].map(() => api("POST", `v1/admin/unconfirmed-payments/course/${paymentId}/fail`, { token: admin, body: {} }).then((r) => json(r)))
+    );
+    expect(answers).toContainEqual(expect.objectContaining({ ok: true, failed: 1 }));
+    expect(answers).toContainEqual({ ok: true, already: true });
+  });
+
+  it("a body field of the wrong type → 400", async () => {
+    const { paymentId } = await unansweredCoursePayment(11);
+    const res = await api("POST", `v1/admin/unconfirmed-payments/course/${paymentId}/approve`, { token: await adminToken(), body: { reference: 5 } });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe("F5 review: exam prep says it is being checked", () => {
+  it("an unconfirmed exam-prep payment → payment_being_checked on the exam page", async () => {
+    const { token } = await student();
+    const exam = await paidExamPrep();
+    waafi.respond("slow");
+    await payExam(token, exam.id);
+    waafi.approve();
+    const view = async () => json<{ payment_pending: boolean; payment_being_checked: boolean }>(await api("GET", `exam-preps/${exam.slug}`, { token }));
+    expect(await view()).toMatchObject({ payment_pending: true, payment_being_checked: false });
+    await prisma.examPrepPurchase.updateMany({ where: { examId: exam.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000) } });
+    expect(await view()).toMatchObject({ payment_pending: true, payment_being_checked: true });
   });
 });

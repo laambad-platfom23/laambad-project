@@ -49,6 +49,11 @@ export function assertSettleable(status: string) {
   if (status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
 }
 
+/** The order every transaction that changes several order rows takes their row locks in: by kind, then id. */
+export function inLockOrder(orders: OrderRef[]): OrderRef[] {
+  return [...orders].sort((a, b) => (a.kind === b.kind ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.kind < b.kind ? -1 : 1));
+}
+
 /** Messages to the student, sent once the settle has committed. */
 type PostCommit = (() => void)[];
 
@@ -57,7 +62,8 @@ type PostCommit = (() => void)[];
  * paid: fewer than asked means another settle got there first (and did the coupon count and access).
  */
 export async function settlePaid(orders: OrderRef | OrderRef[], how: SettleHow): Promise<number> {
-  const list = Array.isArray(orders) ? orders : [orders];
+  // F5: rows are always changed in one order, so two transactions over the same cart wait instead of deadlocking
+  const list = inLockOrder(Array.isArray(orders) ? orders : [orders]);
   const postCommit: PostCommit = [];
   const changed = await prisma.$transaction(
     async (tx) => {

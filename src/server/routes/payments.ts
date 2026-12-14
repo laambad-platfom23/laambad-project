@@ -12,7 +12,7 @@ import * as orders from "@/server/services/orders";
 import * as unconfirmed from "@/server/services/unconfirmed-payments";
 import * as coupons from "@/server/services/coupons";
 import { parseBody } from "@/server/validation";
-import { cartBody, coursePaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
+import { cartBody, coursePaymentBody, unconfirmedPaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
 import * as cart from "@/server/services/cart";
 import { type RouteContext, readJson, pageParams } from "./context";
 
@@ -83,12 +83,11 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const [, , kind, id, action] = v1.split("/"); // admin / unconfirmed-payments / <kind> / <id> / <action>
-    const body = (await readJson<{ reference?: string; note?: string }>(req).catch(() => ({}))) as { reference?: string; note?: string };
-    const who = { ip: ctx.meta.ip || null, userAgent: ctx.meta.userAgent || null };
+    const body = parseBody(unconfirmedPaymentBody, await readJson(req).catch(() => ({})));
     return json(
       action === "approve"
-        ? await unconfirmed.approveUnconfirmed(user, kind, id, { reference: body.reference, ...who })
-        : await unconfirmed.failUnconfirmed(user, kind, id, { note: body.note, ...who })
+        ? await unconfirmed.approveUnconfirmed(kind, id, { reference: body.reference })
+        : await unconfirmed.failUnconfirmed(kind, id, { note: body.note })
     );
   }
   if (v1 === "admin/payments" && method === "GET") {

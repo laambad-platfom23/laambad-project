@@ -22,6 +22,7 @@ import { toSlug } from "@/server/serialize";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import { isWaafiPayConfigured, normalizeSomaliMobile } from "@/server/waafipay";
 import { settlePaid } from "./settle";
+import { UNCONFIRMED_AFTER_MINUTES } from "./unconfirmed-payments";
 import { waafiCheckout } from "./waafi-checkout";
 import { spend } from "@/server/services/wallet";
 
@@ -172,9 +173,13 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
     ])
   );
   const unitTitle = new Map(units.map((u) => [u.id, u.title]));
-  const pending = user
-    ? await prisma.examPrepPurchase.count({ where: { examId: e.id, userId: user.user_id, status: "pending" } })
-    : 0;
+  const pendingRows = user
+    ? await prisma.examPrepPurchase.findMany({ where: { examId: e.id, userId: user.user_id, status: "pending" }, select: { createdAt: true, providerReference: true } })
+    : [];
+  const pending = pendingRows.length;
+  // F5: a WaafiPay payment with no clear answer after 10 minutes is being checked by an admin
+  const checkingSince = new Date(Date.now() - UNCONFIRMED_AFTER_MINUTES * 60_000);
+  const beingChecked = pendingRows.some((r) => r.providerReference && r.createdAt < checkingSince);
   return {
     ...cardView(e, { questions: counts.get(e.id)?.total ?? 0, types: counts.get(e.id)?.types, owned: access, instructor: e.instructor?.name }),
     has_access: access,
@@ -188,6 +193,7 @@ export async function getPublic(user: AuthUser | null, slugOrId: string) {
       questions: perUnit.get(x.id) ?? 0,
     })),
     payment_pending: pending > 0,
+    payment_being_checked: beingChecked,
     attempts: attempts.map((a) => ({
       id: a.id,
       percent: a.percent,

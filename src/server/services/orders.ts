@@ -16,7 +16,7 @@ import { maskMobile } from "@/server/waafipay";
 import * as payments from "./payments";
 import { receiptNumber } from "@/lib/receipt-number";
 import * as books from "./books";
-import { UNCONFIRMED_AFTER_MINUTES } from "./unconfirmed-payments";
+import { unconfirmedSql } from "./unconfirmed-payments";
 
 export type OrderKind = "course" | "book";
 export type StatusGroup = "pending" | "completed" | "failed" | "refunded" | "all";
@@ -84,7 +84,7 @@ type Row = {
   note: string | null;
   created_at: Date | null;
   paid_at: Date | null;
-  provider_reference: string | null;
+  being_checked: boolean;
   student_name: string | null;
   student_email: string | null;
   student_phone: string | null;
@@ -113,7 +113,7 @@ function view(r: Row, forAdmin: boolean) {
     created_at: r.created_at?.toISOString() ?? null,
     paid_at: r.paid_at?.toISOString() ?? null,
     // F5: a WaafiPay payment with no clear answer after 10 minutes is being checked by an admin
-    being_checked: isUnconfirmed(r),
+    being_checked: r.being_checked,
     ...(forAdmin
       ? {
           user_id: r.user_id,
@@ -125,18 +125,13 @@ function view(r: Row, forAdmin: boolean) {
   };
 }
 
-/** F5: a WaafiPay row (with the reference sent) still pending 10 minutes after the checkout. */
-function isUnconfirmed(r: Pick<Row, "status" | "provider_reference" | "created_at">) {
-  return r.status === "pending" && !!r.provider_reference && !!r.created_at && Date.now() - r.created_at.getTime() > UNCONFIRMED_AFTER_MINUTES * 60_000;
-}
-
 async function list(f: Filter, page: number, pageSize: number, forAdmin: boolean) {
   const size = Math.min(50, Math.max(1, pageSize));
   const p = Math.max(1, page);
   const [rows, counted, totals] = await Promise.all([
     prisma.$queryRaw<Row[]>`
       SELECT o.kind, o.id, o.user_id, o.item_id, o.amount, o.currency, o.status, o.provider, o.payer, o.transaction_id, o.note,
-             o.created_at, o.paid_at, o.provider_reference, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
+             o.created_at, o.paid_at, ${unconfirmedSql("o")} AS being_checked, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
              COALESCE(c.title, bk.title) AS item_title, COALESCE(c.slug, bk.slug) AS item_slug, cp.code AS coupon_code
         FROM (${ORDER_UNION}) o ${JOINS}
         ${where(f, true)}
@@ -183,7 +178,7 @@ export async function myInvoice(userId: string, kind: string, id: string) {
   assertUuid(id, "invoice not found");
   const rows = await prisma.$queryRaw<Row[]>`
     SELECT o.kind, o.id, o.user_id, o.item_id, o.amount, o.currency, o.status, o.provider, o.payer, o.transaction_id, o.note,
-           o.created_at, o.paid_at, o.provider_reference, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
+           o.created_at, o.paid_at, ${unconfirmedSql("o")} AS being_checked, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
            COALESCE(c.title, bk.title) AS item_title, COALESCE(c.slug, bk.slug) AS item_slug, cp.code AS coupon_code
       FROM (${ORDER_UNION}) o ${JOINS}
      WHERE o.kind = ${k} AND o.id = ${id}::uuid AND o.user_id = ${userId}::uuid`;
