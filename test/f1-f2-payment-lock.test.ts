@@ -12,16 +12,16 @@ import { installWaafiPayStub } from "./harness/waafipay-stub";
 const waafi = installWaafiPayStub();
 
 /**
- * Starts two checkouts while the first one's prompt is still waiting for the PIN. The answer that comes
- * back first is the one that was refused (the other is held at the gateway until released).
+ * Starts `second` while `first`'s prompt is still waiting for the PIN (held at the gateway), then lets
+ * the PIN come in. Returns both answers.
  */
 async function overlapping(first: () => Promise<Response>, second: () => Promise<Response>) {
   const held = waafi.hold();
   const a = first();
   await held.arrived;
-  const refused = await second();
+  const b = await second();
   held.release();
-  return { accepted: await a, refused };
+  return { first: await a, second: b };
 }
 
 /** A payment_locks row as a checkout killed mid-prompt leaves it, expiring `inSeconds` from now. */
@@ -32,19 +32,38 @@ async function leftBehindLock(userId: string, inSeconds: number) {
   });
 }
 
+/** Moves the user's lock past its expiry, as if the three minutes had gone by. */
+async function expireLock(userId: string) {
+  await prisma.paymentLock.update({ where: { userId }, data: { expiresAt: new Date(Date.now() - 1000) } });
+}
+
+/** Runs `fn` while the database refuses every new `payments` row (this worktree's own test database). */
+async function refusePaymentRows(fn: () => Promise<void>) {
+  await prisma.$executeRawUnsafe(`
+    CREATE FUNCTION f1_test_refuse_row() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN RAISE EXCEPTION 'database went away'; END $$`);
+  await prisma.$executeRawUnsafe(`CREATE TRIGGER f1_test_refuse_payment BEFORE INSERT ON payments FOR EACH ROW EXECUTE FUNCTION f1_test_refuse_row()`);
+  try {
+    await fn();
+  } finally {
+    await prisma.$executeRawUnsafe(`DROP TRIGGER f1_test_refuse_payment ON payments`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION f1_test_refuse_row()`);
+  }
+}
+
 describe("F1: one WaafiPay prompt per user at a time", () => {
   it("a second checkout of the same course while the first waits for the PIN → 409 payment_in_progress, one charge", async () => {
     const { token } = await student();
     const course = await paidCourse();
 
-    const { accepted, refused } = await overlapping(
+    const { first, second } = await overlapping(
       () => payCourse(token, course.id),
       () => payCourse(token, course.id)
     );
-    expect(refused.status).toBe(409);
-    expect(await json(refused)).toMatchObject({ error: { code: "payment_in_progress" } });
-    expect(accepted.status).toBe(200);
-    expect(await json(accepted)).toMatchObject({ outcome: "approved" });
+    expect(second.status).toBe(409);
+    expect(await json(second)).toMatchObject({ error: { code: "payment_in_progress" } });
+    expect(first.status).toBe(200);
+    expect(await json(first)).toMatchObject({ outcome: "approved" });
     expect(waafi.calls).toHaveLength(1);
   });
 
@@ -53,13 +72,13 @@ describe("F1: one WaafiPay prompt per user at a time", () => {
     const course = await paidCourse();
     const book = await paidBook();
 
-    const { accepted, refused } = await overlapping(
+    const { first, second } = await overlapping(
       () => payCourse(token, course.id),
       () => payBook(token, book.id)
     );
-    expect(refused.status).toBe(409);
-    expect(await json(refused)).toMatchObject({ error: { code: "payment_in_progress" } });
-    expect(accepted.status).toBe(200);
+    expect(second.status).toBe(409);
+    expect(await json(second)).toMatchObject({ error: { code: "payment_in_progress" } });
+    expect(first.status).toBe(200);
     expect(waafi.calls).toHaveLength(1);
   });
 
@@ -87,35 +106,69 @@ describe("F1: one WaafiPay prompt per user at a time", () => {
   });
 
   it("another user's prompt does not hold this user back", async () => {
-    const first = await student();
-    const second = await student();
+    const one = await student();
+    const other = await student();
     const course = await paidCourse();
 
-    const { accepted, refused: other } = await overlapping(
-      () => payCourse(first.token, course.id),
-      () => payCourse(second.token, course.id)
+    const { first, second } = await overlapping(
+      () => payCourse(one.token, course.id),
+      () => payCourse(other.token, course.id)
     );
-    expect(other.status).toBe(200);
-    expect(accepted.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.status).toBe(200);
     expect(waafi.calls).toHaveLength(2);
   });
 
-  it.each(["approved", "declined", "slow", "malformed"] as const)(
-    "the lock is released once the outcome is known (%s): the next checkout starts right away",
+  it.each(["approved", "declined"] as const)("the lock is released once the outcome is known (%s): the next checkout starts right away", async (answer) => {
+    const { token } = await student();
+    const course = await paidCourse();
+    const book = await paidBook();
+    waafi.respond(answer);
+    expect((await payCourse(token, course.id)).status).toBe(200);
+
+    waafi.respond("approved");
+    const next = await payBook(token, book.id);
+    expect(next.status).toBe(200);
+    expect(await json(next)).toMatchObject({ outcome: "approved" });
+    expect(waafi.calls).toHaveLength(2);
+  });
+
+  it.each(["slow", "malformed"] as const)(
+    "an unclear answer (%s) keeps the lock (the PIN prompt may still be open) until it expires",
     async (answer) => {
-      const { token } = await student();
+      const { user, token } = await student();
       const course = await paidCourse();
       const book = await paidBook();
       waafi.respond(answer);
-      expect((await payCourse(token, course.id)).status).toBe(200);
+      expect(await json(await payCourse(token, course.id))).toMatchObject({ outcome: "unknown" });
 
       waafi.respond("approved");
-      const next = await payBook(token, book.id);
-      expect(next.status).toBe(200);
-      expect(await json(next)).toMatchObject({ outcome: "approved" });
+      const meanwhile = await payBook(token, book.id);
+      expect(meanwhile.status).toBe(409);
+      expect(await json(meanwhile)).toMatchObject({ error: { code: "payment_in_progress" } });
+      expect(waafi.calls).toHaveLength(1);
+
+      await expireLock(user.id);
+      const later = await payBook(token, book.id);
+      expect(later.status).toBe(200);
+      expect(await json(later)).toMatchObject({ outcome: "approved" });
       expect(waafi.calls).toHaveLength(2);
     }
   );
+
+  it("a checkout that breaks before WaafiPay answers releases the lock", async () => {
+    const { token } = await student();
+    const course = await paidCourse();
+    const book = await paidBook();
+    await refusePaymentRows(async () => {
+      expect((await payCourse(token, course.id)).status).toBe(500);
+    });
+    expect(waafi.calls).toHaveLength(0);
+
+    const next = await payBook(token, book.id);
+    expect(next.status).toBe(200);
+    expect(await json(next)).toMatchObject({ outcome: "approved" });
+  });
 });
 
 describe("F2: every row keeps the reference sent to WaafiPay", () => {

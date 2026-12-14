@@ -3,13 +3,14 @@
  *
  * `payment_locks` holds at most one row per user. Taking the lock is ONE atomic upsert that only takes over
  * a row whose time is up, so two checkouts racing for the same user cannot both get it. The lock lasts as
- * long as the WaafiPay request may take, plus a minute; it is released as soon as the outcome is known, and
- * one left behind by a killed function simply expires. All times are the database's clock.
+ * long as the WaafiPay request may take, plus a minute; it is released as soon as the outcome is known
+ * (after an unclear answer it is kept: the PIN prompt may still be open), and one left behind by a killed
+ * function simply expires. All times are the database's clock.
  */
 import { prisma } from "@/lib/db";
 import { WAAFI_REQUEST_TIMEOUT_MS } from "@/server/waafipay";
 
-export const PAYMENT_LOCK_SECONDS = Math.ceil(WAAFI_REQUEST_TIMEOUT_MS / 1000) + 60;
+const PAYMENT_LOCK_SECONDS = Math.ceil(WAAFI_REQUEST_TIMEOUT_MS / 1000) + 60;
 
 /** true when the lock is now this reference's; false while another WaafiPay prompt of the user is in progress. */
 export async function takePaymentLock(userId: string, reference: string): Promise<boolean> {

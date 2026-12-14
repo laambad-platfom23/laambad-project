@@ -3,8 +3,8 @@
  *
  * Each checkout keeps its own price and access rules (and its own guards) and then calls `waafiCheckout()`:
  * take the user's payment lock (F1) → create the pending rows, each with the reference sent (F2) → call
- * WaafiPay → settle (`settlePaid`) or fail (`failWaafi`) → release the lock. The checkout turns the outcome
- * into its own answer.
+ * WaafiPay → settle (`settlePaid`) or fail (`failWaafi`) → release the lock (after an unclear answer it is
+ * kept until it expires). The checkout turns the outcome into its own answer.
  */
 import type { BookOrder, BundleOrder, ExamPrepPurchase, Payment } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
@@ -60,19 +60,20 @@ export async function waafiCheckout(input: {
   if (!input.cartRef && input.lines.length !== 1) throw new Error("waafiCheckout: several lines need a cart reference");
 
   // F2: the reference sent to WaafiPay, kept on every row. One product: its row id. A cart: a fresh id.
-  const firstRowId = newId();
-  const referenceId = input.cartRef ? newId() : firstRowId;
+  const rowIds = input.lines.map(() => newId());
+  const referenceId = input.cartRef ? newId() : rowIds[0];
 
   // F1: one WaafiPay prompt per user at a time, any product
   if (!(await takePaymentLock(input.userId, referenceId))) {
     throw Err.conflict("payment_in_progress", "Another payment is already waiting for your PIN. Check your phone or try again in a few minutes.");
   }
+  // released once the outcome is known: approved, declined, or the checkout broke before an answer
+  let promptMayBeOpen = false;
   try {
     const t = now();
     const rows: CreatedRow[] = [];
     for (const [i, line] of input.lines.entries()) {
-      const id = i === 0 ? firstRowId : newId();
-      rows.push(await createPendingRow({ id, userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
+      rows.push(await createPendingRow({ id: rowIds[i], userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
     }
 
     const outcome = await waafiPurchase({
@@ -92,11 +93,12 @@ export async function waafiCheckout(input: {
       const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
       for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
     }
-    // unknown: the rows stay pending for an admin
+    // unknown: the rows stay pending for an admin, and the lock stays until it expires: the PIN prompt
+    // may still be open on the payer's phone
+    promptMayBeOpen = outcome.kind === "unknown";
     return { outcome, rows };
   } finally {
-    // the outcome is known (or the checkout broke): the next prompt may start
-    await releasePaymentLock(input.userId, referenceId);
+    if (!promptMayBeOpen) await releasePaymentLock(input.userId, referenceId);
   }
 }
 
@@ -109,14 +111,14 @@ async function createPendingRow(input: {
   referenceId: string;
   cartRef?: string;
 }): Promise<CreatedRow> {
-  const { id, userId, msisdn, line, t, cartRef } = input;
+  const { id, userId, msisdn, line, t, referenceId, cartRef } = input;
   const base = {
     id,
     userId,
     amount: fromMinor(line.amountMinor),
     currency: line.currency,
     status: "pending",
-    providerReference: input.referenceId,
+    providerReference: referenceId,
     createdAt: t,
     updatedAt: t,
   };

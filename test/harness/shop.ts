@@ -7,7 +7,7 @@ import { api } from "./api";
 import { createCourse, createUser } from "./fixtures";
 import { tokensFor } from "./tokens";
 
-export const PHONE = "61 234 5678";
+const PHONE = "61 234 5678";
 export const MSISDN = "252612345678";
 
 // ── fixtures ──

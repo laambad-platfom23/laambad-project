@@ -30,7 +30,7 @@ export type StubCall = {
   hadApiKey: boolean;
 };
 
-type Gate = { arrived: () => void; opened: Promise<void> };
+type Gate = { reach: () => void; opened: Promise<void> };
 
 const WAAFI_HOST = /(^|\.)waafipay\.net$/i;
 export const STUB_TRANSACTION_ID = "WAAFI-TX-1001";
@@ -55,7 +55,7 @@ export function installWaafiPayStub() {
     const gate = state.gate;
     if (gate) {
       state.gate = null;
-      gate.arrived();
+      gate.reach();
       await gate.opened;
     }
     switch (state.answer) {
@@ -102,12 +102,12 @@ export function installWaafiPayStub() {
      * `arrived` resolves once that purchase reached the stand-in.
      */
     hold() {
-      let arrived!: () => void;
+      let reach!: () => void;
       let release!: () => void;
-      const reached = new Promise<void>((r) => (arrived = r));
+      const arrived = new Promise<void>((r) => (reach = r));
       const opened = new Promise<void>((r) => (release = r));
-      state.gate = { arrived, opened };
-      return { arrived: reached, release };
+      state.gate = { reach, opened };
+      return { arrived, release };
     },
     get calls() {
       return state.calls;
