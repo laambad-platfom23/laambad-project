@@ -465,13 +465,20 @@ export async function register(user: AuthUser, slug: string, input: { phone?: st
   return { status: auto ? "accepted" : "pending", course_slug: p.course.slug };
 }
 
-/** A83: is this number the account's WhatsApp number proved with a code? (false when the A48 columns are missing) */
+/**
+ * A83: is this number the account's WhatsApp number proved with a code? (false when the A48 columns are missing)
+ * C3c: only while it is still the account's current number: an old proof of a number the account moved away
+ * from (and another account may have confirmed since) does not count.
+ */
 async function numberVerified(userId: string, phone: string | null) {
   const n = normalizeWhatsappNumber(phone);
   if (!n) return false;
   try {
-    const r = (await prisma.$queryRaw`SELECT whatsapp_verified_phone FROM users WHERE id = ${userId}::uuid`) as { whatsapp_verified_phone: string | null }[];
-    return r[0]?.whatsapp_verified_phone === n;
+    const r = (await prisma.$queryRaw`SELECT whatsapp_phone, whatsapp_verified_phone FROM users WHERE id = ${userId}::uuid`) as {
+      whatsapp_phone: string | null;
+      whatsapp_verified_phone: string | null;
+    }[];
+    return r[0]?.whatsapp_phone === n && r[0]?.whatsapp_verified_phone === n;
   } catch {
     return false;
   }
