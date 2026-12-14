@@ -31,6 +31,10 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   shared helpers `readJson`, `pageParams`.
 - **`src/server/rate-limit.ts`** (C1) — `await rateLimit(key, max, windowMs)`: the shared rate limiter, counted in
   the `rate_limits` table so it holds across instances and restarts; 429 with `Retry-After` when over.
+- **`src/server/login-lockout.ts`** (C2) — password sign-in lock-out per identifier (lower-cased e-mail or
+  username, known or not): 10 failures in a 15-minute window lock it until the window ends (429, even with the
+  right password); one alert e-mail to the owner per lock; a password reset ends it. Sign-in is also limited to
+  60 / 15 min per IP, sign-up to 10 / hour per IP, refresh to 300 / 15 min per IP and 30 / 15 min per user.
 - **`src/server/validation/`** — zod checks for request bodies (`parseBody(schema, body)` → 400 with the field
   name). Used today by sign-up / sign-in and the payment routes.
 - **`src/server/services/`** — the business rules. Routes stay thin; put logic here.

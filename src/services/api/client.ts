@@ -126,6 +126,8 @@ apiClient.interceptors.response.use(
           return apiClient(originalRequest);
         }
         processQueue(refreshError as AxiosError, null);
+        // C2: over the refresh limit, the refresh token is still valid: keep the session, just fail this request
+        if ((refreshError as AxiosError)?.response?.status === 429) return Promise.reject(refreshError);
         localStorage.removeItem("access_token");
         localStorage.removeItem("refresh_token");
         if (typeof window !== "undefined" && shouldRedirectToLoginAfterSessionExpired()) {
