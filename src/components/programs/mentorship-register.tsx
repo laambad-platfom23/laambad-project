@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Face } from "@/components/home/lb-ui";
 import { useAuthStore } from "@/store/auth-store";
+import { TurnstileWidget, TURNSTILE_MISSING, useTurnstile } from "@/components/auth/turnstile-widget";
 import { authApi } from "@/services/api/auth";
 import { whatsappApi } from "@/services/api/student-features";
 import { mentorshipApi, type MentorshipPublic } from "@/services/api/mentorship";
@@ -67,6 +68,7 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
   const [gender, setGender] = useState("");
   const [address, setAddress] = useState("");
   const [accepted, setAccepted] = useState(false);
+  const bot = useTurnstile(); // C3: the A83 sign-up
   const [showPw, setShowPw] = useState(false);
   // sign-in
   const [inEmail, setInEmail] = useState("");
@@ -157,6 +159,7 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
       if (!name.trim() || !email.trim()) throw new Error("Write your full name and e-mail");
       if (password.length < 8) throw new Error("The password needs at least 8 characters");
       if (!accepted) throw new Error("Please accept the Terms of Use and the Community Guidelines");
+      if (bot.missing) throw new Error(TURNSTILE_MISSING);
       const { data } = await authApi.register({
         name: name.trim(),
         email: email.trim().toLowerCase(),
@@ -165,7 +168,8 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
         gender: gender || undefined,
         address: address.trim() || undefined,
         accept_terms: true,
-      } as unknown as Parameters<typeof authApi.register>[0]);
+        turnstile_token: bot.token,
+      } as unknown as Parameters<typeof authApi.register>[0]).finally(bot.reset);
       await signedIn(data, "Account created");
       const sent = (data as TokenResponse & { whatsapp_code_sent?: boolean }).whatsapp_code_sent;
       if (sent) {
@@ -390,6 +394,7 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
                 and the Community Guidelines.
               </span>
             </label>
+            <TurnstileWidget bot={bot} />
             <Button type="submit" disabled={busy} className="h-12 w-full rounded-xl bg-lb-orange text-[15px] font-semibold text-lb-navy hover:bg-lb-orange/90">
               {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : null} Create my account
             </Button>

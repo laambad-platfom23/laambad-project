@@ -15,6 +15,8 @@ export const registerBody = z
     address: optText(),
     gender: optText(),
     accept_terms: z.boolean({ invalid_type_error: "must be true or false" }).optional(),
+    /** C3: the Turnstile widget's token; checked only when the keys are set */
+    turnstile_token: optText(),
   })
   .passthrough();
 

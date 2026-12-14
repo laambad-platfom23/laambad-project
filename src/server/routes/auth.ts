@@ -12,6 +12,7 @@ import { parseBody } from "@/server/validation";
 import { forgotPasswordBody, loginBody, refreshTokenBody, registerBody, resetPasswordBody } from "@/server/validation/auth";
 import { type RouteContext, readJson } from "./context";
 import { rateLimit } from "@/server/rate-limit";
+import { requireTurnstile } from "@/server/turnstile";
 
 const FIFTEEN_MIN = 15 * 60_000;
 
@@ -21,7 +22,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "auth/register" && method === "POST") {
     await rateLimit(`register:${meta.ip}`, 10, 3_600_000); // C2; C3 limits the codes it sends per phone / e-mail
     const body = parseBody(registerBody, await readJson(req));
-    return json(await auth.register({ ...body, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
+    // C3: the bot check (skipped when the Turnstile keys are unset); also covers the A83 pop-up's sign-up
+    await requireTurnstile(body.turnstile_token, meta.ip);
+    const { turnstile_token: _token, ...fields } = body;
+    return json(await auth.register({ ...fields, ...meta, ref_code: req.cookies.get("lb_ref")?.value ?? null }), 201);
   }
   if (path === "auth/login" && method === "POST") {
     // C2: generous per IP (many users share one carrier address); the per-identifier lock-out is in auth.login
