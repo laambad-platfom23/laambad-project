@@ -53,6 +53,20 @@ async function errorCode(res: Response) {
   return (await json<{ error: { code: string } }>(res)).error.code;
 }
 
+/**
+ * Race tests: a second database connection holds rows locked while the app's requests wait on them, and a
+ * third one watches how many wait. Both are their own clients: the waiting requests can fill the app's pool
+ * (5 connections in CI).
+ */
+function sideClient() {
+  return new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+}
+async function lockWaits(watcher: PrismaClient) {
+  const r = await watcher.$queryRaw<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+  return r[0].n;
+}
+
 describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
   it("another account cannot save a number already confirmed elsewhere, whatever its format (409)", async () => {
     const n = freshNumber();
@@ -127,9 +141,10 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
 
   it("accounts confirming one number at the same moment: exactly one succeeds", async () => {
     const n = freshNumber();
-    // codes issued directly: five sends to one number would pass the C3 limit of 3 an hour
+    // codes issued directly: four sends to one number would pass the C3 limit of 3 an hour.
+    // Four, not more: each waiting request holds one of the app's connections (5 in CI).
     const waiting: { id: string; code: string; token: string }[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const user = await createUser();
       await prisma.user.update({ where: { id: user.id }, data: { whatsappPhone: n.e164, whatsappConsentAt: new Date() } });
       const issued = await issueEmailCode(user.id, "verify_whatsapp", 10);
@@ -137,9 +152,10 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
       waiting.push({ id: user.id, code: issued.code, token: (await tokensFor(user)).accessToken });
     }
 
-    // A second connection holds the five rows locked, so every request passes its checks and then waits at
-    // the write; once all five wait, the rows are let go together. Without a lock on the number, all would win.
-    const holder = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+    // A second connection holds the four rows locked, so every request passes its checks and then waits at
+    // the write; once all four wait, the rows are let go together. Without a lock on the number, all would win.
+    const holder = sideClient();
+    const watcher = sideClient();
     let requests: Promise<Response[]> | undefined;
     try {
       await holder.$transaction(
@@ -149,23 +165,16 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
           requests = Promise.all(
             waiting.map((w) => api("POST", "v1/me/whatsapp/verify", { token: w.token, body: { code: w.code }, headers: { "x-forwarded-for": freshIp() } })),
           );
-          await vi.waitFor(
-            async () => {
-              const r = await prisma.$queryRaw<{ n: number }[]>`
-                SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-              expect(r[0].n).toBeGreaterThanOrEqual(waiting.length);
-            },
-            { timeout: 15_000, interval: 50 },
-          );
+          await vi.waitFor(async () => expect(await lockWaits(watcher)).toBeGreaterThanOrEqual(waiting.length), { timeout: 15_000, interval: 50 });
         },
         { timeout: 30_000 },
       );
       const statuses = (await requests!).map((r) => r.status).sort();
 
-      expect(statuses).toEqual([200, 409, 409, 409, 409]);
+      expect(statuses).toEqual([200, 409, 409, 409]);
     } finally {
       await requests?.catch(() => undefined);
-      await holder.$disconnect();
+      await Promise.all([holder.$disconnect(), watcher.$disconnect()]);
     }
   }, 60_000);
 
@@ -214,10 +223,8 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
     const [tokenA, tokenB] = [(await tokensFor(a)).accessToken, (await tokensFor(b)).accessToken];
 
     // B's row is held, so B's save passes its check and waits at the write while A confirms
-    const holder = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
-    const lockWaits = async () =>
-      (await prisma.$queryRaw<{ n: number }[]>`
-        SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)[0].n;
+    const holder = sideClient();
+    const watcher = sideClient();
     let saveB: Promise<Response> | undefined;
     let confirmA: Promise<Response> | undefined;
     try {
@@ -225,12 +232,12 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
         async (tx) => {
           await tx.$queryRaw`SELECT id FROM users WHERE id = ${b.id}::uuid FOR UPDATE`;
           saveB = api("PUT", "v1/me/whatsapp", { token: tokenB, body: { consent: true, whatsapp_phone: n.local }, headers: { "x-forwarded-for": freshIp() } });
-          await vi.waitFor(async () => expect(await lockWaits()).toBeGreaterThanOrEqual(1), { timeout: 15_000, interval: 50 });
+          await vi.waitFor(async () => expect(await lockWaits(watcher)).toBeGreaterThanOrEqual(1), { timeout: 15_000, interval: 50 });
           let aDone = false;
           confirmA = api("POST", "v1/me/whatsapp/verify", { token: tokenA, body: { code: issued.code }, headers: { "x-forwarded-for": freshIp() } });
           void confirmA.finally(() => (aDone = true));
           // A either finishes (nothing stops it) or waits behind B's lock on the number
-          await vi.waitFor(async () => expect(aDone || (await lockWaits()) >= 2).toBe(true), { timeout: 15_000, interval: 50 });
+          await vi.waitFor(async () => expect(aDone || (await lockWaits(watcher)) >= 2).toBe(true), { timeout: 15_000, interval: 50 });
         },
         { timeout: 30_000 },
       );
@@ -241,7 +248,7 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
       expect(confirmed[0].n).toBe(1);
     } finally {
       await Promise.allSettled([saveB, confirmA].filter(Boolean) as Promise<Response>[]);
-      await holder.$disconnect();
+      await Promise.all([holder.$disconnect(), watcher.$disconnect()]);
     }
   }, 60_000);
 
