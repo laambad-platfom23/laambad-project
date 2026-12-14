@@ -72,6 +72,14 @@ export async function paidExamPrep(price = 8) {
 }
 
 
+export const couponUses = async (id: string) => Number((await prisma.coupon.findUniqueOrThrow({ where: { id } })).usageCount);
+
+/** The student has the course as a paid, active enrolment. */
+export async function hasPaidEnrollment(user: { id: string }, courseId: string) {
+  const e = await prisma.enrollment.findFirst({ where: { userId: user.id, courseId, status: "active", paymentStatus: "paid" } });
+  return !!e;
+}
+
 // ── the checkouts ──
 
 export const payCourse = (token: string, courseId: string, body: Record<string, unknown> = {}) =>

@@ -10,7 +10,7 @@
  * A16 rules (all optional): only these courses / never these courses, uses per learner, a start date,
  * a minimum price, not on courses already on sale, only for learners with these e-mails.
  */
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { fromMinor, toMinor, toMinorOrNull } from "@/server/money";
 import { assertUuid, isUuid } from "@/lib/uuid";
@@ -166,9 +166,16 @@ export function previewView(r: CouponResult, currency: string) {
   };
 }
 
-/** One more use: called when an order carrying the coupon becomes paid (exactly once per order). */
-export async function countUse(couponId: string | null | undefined) {
+/**
+ * One more use: called when an order carrying the coupon becomes paid (exactly once per order).
+ * Inside a settle transaction (`db` given) a failure is not swallowed: it rolls the settle back.
+ */
+export async function countUse(couponId: string | null | undefined, db?: Db) {
   if (!couponId) return;
+  if (db) {
+    await db.coupon.update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } });
+    return;
+  }
   await prisma.coupon
     .update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } })
     .catch(() => undefined);

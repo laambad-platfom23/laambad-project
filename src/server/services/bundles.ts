@@ -3,7 +3,7 @@
  * EVC request approved by an admin) opens every course of the bundle for the student.
  * Price = sale_price when set, else price. The two diplomas of the old site were imported as drafts.
  */
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { can, requireRole, type AuthUser } from "@/lib/auth/request";
 import { fromMinor, toMinor } from "@/server/money";
@@ -283,28 +283,45 @@ export async function deleteBundle(user: AuthUser, id: string) {
 
 /** Open every course of the bundle for the student (keeps access they already have). */
 export async function grantBundle(userId: string, bundleId: string, orderId: string) {
-  const b = await load({ id: bundleId });
-  if (!b) return;
+  const b = await openBundle(prisma, userId, bundleId);
+  if (b) notifyBundleOpen(userId, orderId, b);
+}
+
+/**
+ * The enrolment part of `grantBundle`, without the message, on any client (F3: inside the settle
+ * transaction). Returns what the message needs, or null when the bundle is gone.
+ */
+export async function openBundle(db: Db, userId: string, bundleId: string) {
+  const b = await db.bundle.findFirst({
+    where: { id: bundleId, deletedAt: null },
+    select: { title: true, courses: { select: { courseId: true }, orderBy: { sortOrder: "asc" } } },
+  });
+  if (!b) return null;
   const t = now();
   for (const bc of b.courses) {
-    const e = await findBestEnrollment(userId, bc.courseId);
+    const e = await findBestEnrollment(userId, bc.courseId, db);
     if (e && hasCourseAccess(e)) continue;
-    if (e) await prisma.enrollment.update({ where: { id: e.id }, data: { status: "active", paymentStatus: "paid", updatedAt: t } });
+    if (e) await db.enrollment.update({ where: { id: e.id }, data: { status: "active", paymentStatus: "paid", updatedAt: t } });
     else
-      await prisma.enrollment.create({
+      await db.enrollment.create({
         data: { id: newId(), userId, courseId: bc.courseId, status: "active", paymentStatus: "paid", enrolledAt: t, createdAt: t, updatedAt: t },
       });
   }
+  return { title: b.title, courseCount: b.courses.length };
+}
+
+/** "Your diploma is open" (in-app + e-mail). */
+export function notifyBundleOpen(userId: string, orderId: string, b: { title: string; courseCount: number }) {
   notify({
     userId,
     kind: "bundle",
     ref: orderId,
     title: `Your diploma is open: ${b.title}`,
-    body: `All ${b.courses.length} courses of "${b.title}" are now open for you.`,
+    body: `All ${b.courseCount} courses of "${b.title}" are now open for you.`,
     link: "/dashboard/my-courses",
     email: {
       subject: `"${b.title}" is open`,
-      lines: [`Your payment was confirmed. All ${b.courses.length} courses of "${b.title}" are now open.`, "Start with the first course whenever you are ready."],
+      lines: [`Your payment was confirmed. All ${b.courseCount} courses of "${b.title}" are now open.`, "Start with the first course whenever you are ready."],
       cta: "Go to my courses",
     },
   });

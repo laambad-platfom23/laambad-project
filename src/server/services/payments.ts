@@ -2,7 +2,7 @@
 import * as prerequisites from "./prerequisites";
 import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRejected } from "@/server/notify";
 import type { WaMessage } from "@/server/wa-templates";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile } from "@/server/waafipay";
 import { settlePaid } from "./settle";
@@ -48,17 +48,24 @@ export async function checkoutAmount(courseId: string, couponCode: string | unde
 
 /** Give the user access after a settled payment (reuses the best existing enrollment row). */
 export async function activateEnrollment(userId: string, courseId: string, t: Date) {
-  const existing = await findBestEnrollment(userId, courseId);
-  if (existing && hasCourseAccess(existing)) return;
-  notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
+  if (await openEnrollment(prisma, userId, courseId, t)) notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
+}
+
+/**
+ * The enrolment part of `activateEnrollment`, without the message, on any client (F3: inside the settle
+ * transaction; the caller sends the message after it commits). true when it opened the course.
+ */
+export async function openEnrollment(db: Db, userId: string, courseId: string, t: Date): Promise<boolean> {
+  const existing = await findBestEnrollment(userId, courseId, db);
+  if (existing && hasCourseAccess(existing)) return false;
   if (existing) {
-    await prisma.enrollment.update({
+    await db.enrollment.update({
       where: { id: existing.id },
       data: { paymentStatus: "paid", status: "active", updatedAt: t },
     });
-    return;
+    return true;
   }
-  await prisma.enrollment.create({
+  await db.enrollment.create({
     data: {
       id: newId(),
       userId,
@@ -70,6 +77,7 @@ export async function activateEnrollment(userId: string, courseId: string, t: Da
       updatedAt: t,
     },
   });
+  return true;
 }
 
 function paymentView(row: {
@@ -368,19 +376,10 @@ export async function adminSetPaymentStatus(
   return { ok: true, from, status: to, access_closed: closed };
 }
 
+/** Admin: refund a course payment. F3 (SEC PAY-004): the same path as "Refunded" by hand, so access closes. */
 export async function refundPayment(paymentId: string, reason?: string) {
-  const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
-  if (!p) throw Err.notFound("payment not found");
-  await prisma.payment.update({
-    where: { id: paymentId },
-    data: {
-      status: "refunded",
-      refundedAt: now(),
-      refundReason: reason || null,
-      updatedAt: now(),
-    },
-  });
-  return { ok: true };
+  const r = await adminSetPaymentStatus(paymentId, "refunded", { note: reason });
+  return { ok: true, already: r.already ?? false, access_closed: r.access_closed ?? false };
 }
 
 export async function listMyPayments(userId: string) {

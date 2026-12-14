@@ -8,7 +8,7 @@ import { prisma, newId } from "@/lib/db";
 import { api, json } from "./harness/api";
 import { type TestUser } from "./harness/fixtures";
 import { tokensFor } from "./harness/tokens";
-import { MSISDN, adminToken, coupon, paidBook, paidBundle, paidCourse, paidExamPrep, payBook, payBundle, payCart, payCourse, payExam, student } from "./harness/shop";
+import { MSISDN, adminToken, coupon, couponUses, hasPaidEnrollment, paidBook, paidBundle, paidCourse, paidExamPrep, payBook, payBundle, payCart, payCourse, payExam, student } from "./harness/shop";
 import { installWaafiPayStub, STUB_TRANSACTION_ID } from "./harness/waafipay-stub";
 
 const waafi = installWaafiPayStub();
@@ -17,12 +17,6 @@ const DECLINE_MESSAGE = "The payment was cancelled on the phone.";
 const DECLINE_NOTE = `waafipay 5310/E10205: ${DECLINE_MESSAGE}`;
 const ANY_UUID = expect.stringMatching(/^[0-9a-f-]{36}$/);
 
-const couponUses = async (id: string) => Number((await prisma.coupon.findUniqueOrThrow({ where: { id } })).usageCount);
-
-async function hasPaidEnrollment(user: TestUser, courseId: string) {
-  const e = await prisma.enrollment.findFirst({ where: { userId: user.id, courseId, status: "active", paymentStatus: "paid" } });
-  return !!e;
-}
 
 describe("course checkout (courses/:id/payments/waafi)", () => {
   it("approved: one charge for the coupon price, the payment is paid, the coupon counted and the course opens", async () => {

@@ -3,8 +3,9 @@
  *
  * Each checkout keeps its own price and access rules (and its own guards) and then calls `waafiCheckout()`:
  * take the user's payment lock (F1) → create the pending rows, each with the reference sent (F2) → call
- * WaafiPay → settle (`settlePaid`) or fail (`failWaafi`) → release the lock (after an unclear answer it is
- * kept until it expires). The checkout turns the outcome into its own answer.
+ * WaafiPay → settle (`settlePaid`, one transaction for all rows) or fail (`failWaafi`) → release the lock
+ * (after an unclear answer it is kept until it expires). An approval whose settle fails is answered as
+ * unknown: the rows stay pending for an admin. The checkout turns the outcome into its own answer.
  */
 import type { BookOrder, BundleOrder, ExamPrepPurchase, Payment } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
@@ -76,7 +77,7 @@ export async function waafiCheckout(input: {
       rows.push(await createPendingRow({ id: rowIds[i], userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
     }
 
-    const outcome = await waafiPurchase({
+    const answer = await waafiPurchase({
       msisdn: input.msisdn,
       amountMinor: input.lines.reduce((s, l) => s + l.amountMinor, 0),
       currency: input.currency,
@@ -84,18 +85,25 @@ export async function waafiCheckout(input: {
       invoiceId: referenceId.replace(/-/g, "").slice(0, 20),
       description: input.description,
     });
-
-    if (outcome.kind === "approved") {
-      for (const r of rows) {
-        await settlePaid({ kind: r.kind, id: r.row.id }, { by: "waafi", transactionId: outcome.transactionId, fallbackTransactionId: input.cartRef });
-      }
-    } else if (outcome.kind === "declined") {
-      const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
-      for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
-    }
     // unknown: the rows stay pending for an admin, and the lock stays until it expires: the PIN prompt
     // may still be open on the payer's phone
-    promptMayBeOpen = outcome.kind === "unknown";
+    promptMayBeOpen = answer.kind === "unknown";
+
+    let outcome: WaafiOutcome = answer;
+    if (answer.kind === "approved") {
+      const orders = rows.map((r) => ({ kind: r.kind, id: r.row.id }));
+      try {
+        // F3: one transaction for every row (a cart is all or nothing)
+        await settlePaid(orders, { by: "waafi", transactionId: answer.transactionId, fallbackTransactionId: input.cartRef });
+      } catch (err) {
+        // the money was taken but the settle rolled back: the rows stay pending for an admin to approve
+        console.error(`[waafi-checkout] approved ref=${referenceId} tx=${answer.transactionId || "-"} but the settle failed`, err);
+        outcome = { kind: "unknown", message: "settle failed" };
+      }
+    } else if (answer.kind === "declined") {
+      const note = `waafipay ${answer.code}: ${answer.message}`.slice(0, 500);
+      for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
+    }
     return { outcome, rows };
   } finally {
     if (!promptMayBeOpen) await releasePaymentLock(input.userId, referenceId);

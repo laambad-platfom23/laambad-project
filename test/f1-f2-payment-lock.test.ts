@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
 import { json } from "./harness/api";
 import { paidBook, paidBundle, paidCourse, paidExamPrep, payBook, payBundle, payCart, payCourse, payExam, student } from "./harness/shop";
+import { refuseRows } from "./harness/refuse-rows";
 import { installWaafiPayStub } from "./harness/waafipay-stub";
 
 const waafi = installWaafiPayStub();
@@ -35,20 +36,6 @@ async function leftBehindLock(userId: string, inSeconds: number) {
 /** Moves the user's lock past its expiry, as if the three minutes had gone by. */
 async function expireLock(userId: string) {
   await prisma.paymentLock.update({ where: { userId }, data: { expiresAt: new Date(Date.now() - 1000) } });
-}
-
-/** Runs `fn` while the database refuses every new `payments` row (this worktree's own test database). */
-async function refusePaymentRows(fn: () => Promise<void>) {
-  await prisma.$executeRawUnsafe(`
-    CREATE FUNCTION f1_test_refuse_row() RETURNS trigger LANGUAGE plpgsql AS $$
-    BEGIN RAISE EXCEPTION 'database went away'; END $$`);
-  await prisma.$executeRawUnsafe(`CREATE TRIGGER f1_test_refuse_payment BEFORE INSERT ON payments FOR EACH ROW EXECUTE FUNCTION f1_test_refuse_row()`);
-  try {
-    await fn();
-  } finally {
-    await prisma.$executeRawUnsafe(`DROP TRIGGER f1_test_refuse_payment ON payments`);
-    await prisma.$executeRawUnsafe(`DROP FUNCTION f1_test_refuse_row()`);
-  }
 }
 
 describe("F1: one WaafiPay prompt per user at a time", () => {
@@ -160,7 +147,7 @@ describe("F1: one WaafiPay prompt per user at a time", () => {
     const { token } = await student();
     const course = await paidCourse();
     const book = await paidBook();
-    await refusePaymentRows(async () => {
+    await refuseRows("payments", "INSERT", async () => {
       expect((await payCourse(token, course.id)).status).toBe(500);
     });
     expect(waafi.calls).toHaveLength(0);

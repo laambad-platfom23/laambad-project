@@ -1,19 +1,21 @@
 /**
  * F1–F3: the one way an order becomes paid (or a WaafiPay order fails), for every product kind.
  *
- * `settlePaid()` is the single entry point used both by the WaafiPay checkouts (an APPROVED answer) and by
- * the admin approvals (course `completePayment` / "Completed", book approve / "Completed", bundle approve,
- * exam-prep "paid", and an admin coupon that brings a pending course / book order to 0). Behind it there is one settle function per product kind: mark the row paid, then count
- * the coupon and open the product.
+ * `settlePaid()` is the single entry point used both by the WaafiPay checkouts (an APPROVED answer; a cart
+ * settles all its rows at once) and by the admin approvals (course `completePayment` / "Completed", book
+ * approve / "Completed", bundle approve, exam-prep "paid", and an admin coupon that brings a pending course /
+ * book order to 0).
  *
- * This prefactor keeps each kind's behaviour exactly as it was before the shared path; F3 makes all of them
- * stop when the status update changed no row, and runs each settle in one transaction.
+ * F3: everything happens in ONE transaction: for each row, the conditional status update → if it changed
+ * no row, someone else settled it first: stop there for that row (no coupon count, no access) → coupon count
+ * → enrolment / book / bundle / exam-prep access. Any failure rolls the whole settle back, so the rows stay
+ * as they were (pending) and can be approved again. Messages to the student go out only after the commit.
  */
-import { prisma, now } from "@/lib/db";
-import { notifyBook } from "@/server/notify";
+import { prisma, now, type Db } from "@/lib/db";
+import { notifyBook, notifyEnrolled } from "@/server/notify";
 import * as coupons from "./coupons";
-import { activateEnrollment } from "./payments";
-import { grantBundle } from "./bundles";
+import { openEnrollment } from "./payments";
+import { notifyBundleOpen, openBundle } from "./bundles";
 
 export type ProductKind = "course" | "book" | "bundle" | "exam_prep";
 
@@ -28,7 +30,11 @@ export type SettleHow =
       /** stored when WaafiPay sent no transaction id (the cart keeps its CART-… reference) */
       fallbackTransactionId?: string;
     }
-  /** An admin checked the money arrived. */
+  /**
+   * An admin checked the money arrived: a row not paid yet is marked paid (course, book and bundle orders
+   * may also be failed, cancelled or refunded first: the admin pages decide which; an exam-prep purchase
+   * must be pending).
+   */
   | {
       by: "admin";
       /** WaafiPay / EVC / bank reference, cleaned; empty keeps the stored one */
@@ -39,17 +45,41 @@ export type SettleHow =
       clearRefundedAt?: boolean;
     };
 
-/** How many rows the status update changed (0: the row was not in a state that could be settled). */
-export async function settlePaid(order: OrderRef, how: SettleHow): Promise<number> {
+/** Statuses that already count as paid, per kind (a settle never touches such a row). */
+const PAID_COURSE = ["paid", "success", "completed"];
+
+/** Messages to send once the settle has committed. */
+type After = (() => void)[];
+
+/**
+ * Settles one order, or all rows of a cart together, in one transaction. Returns how many rows it marked
+ * paid: fewer than asked means another settle got there first (and did the coupon count and access).
+ */
+export async function settlePaid(orders: OrderRef | OrderRef[], how: SettleHow): Promise<number> {
+  const list = Array.isArray(orders) ? orders : [orders];
+  const after: After = [];
+  const changed = await prisma.$transaction(
+    async (tx) => {
+      let n = 0;
+      for (const order of list) n += await settleOne(tx, order, how, after);
+      return n;
+    },
+    { timeout: 20_000 }
+  );
+  for (const send of after) send();
+  return changed;
+}
+
+async function settleOne(tx: Db, order: OrderRef, how: SettleHow, after: After): Promise<number> {
   switch (order.kind) {
     case "course":
-      return settleCourse(order.id, how);
+      return settleCourse(tx, order.id, how, after);
     case "book":
-      return settleBook(order.id, how);
+      return settleBook(tx, order.id, how, after);
     case "bundle":
-      return settleBundle(order.id, how);
+      return settleBundle(tx, order.id, how, after);
     case "exam_prep":
-      return settleExamPrep(order.id, how);
+      return settleExamPrep(tx, order.id, how);
   }
 }
 
@@ -77,85 +107,68 @@ function waafiTransactionId(how: Extract<SettleHow, { by: "waafi" }>) {
   return how.transactionId || how.fallbackTransactionId || null;
 }
 
-async function settleCourse(id: string, how: SettleHow) {
-  const t = now();
-  let count: number;
-  if (how.by === "waafi") {
-    ({ count } = await prisma.payment.updateMany({
-      where: { id, status: "pending" },
-      data: { status: "paid", paidAt: t, transactionId: waafiTransactionId(how), updatedAt: t },
-    }));
-  } else {
-    await prisma.payment.update({
-      where: { id },
-      data: {
-        status: "paid",
-        paidAt: t,
-        updatedAt: t,
-        ...(how.clearRefundedAt ? { refundedAt: null } : {}),
-        ...(how.reference ? { transactionId: how.reference } : {}),
-        ...(how.note ? { refundReason: how.note } : {}),
-      },
-    });
-    count = 1;
-  }
-  const p = await prisma.payment.findUniqueOrThrow({ where: { id }, select: { userId: true, courseId: true, couponId: true } });
-  await coupons.countUse(p.couponId);
-  // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
-  if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
-  return count;
+/** The fields the status update writes besides the status: WaafiPay's transaction id, or the admin's reference. */
+function paidFields(how: SettleHow, t: Date) {
+  return {
+    status: "paid",
+    paidAt: t,
+    updatedAt: t,
+    ...(how.by === "waafi" ? { transactionId: waafiTransactionId(how) } : how.reference ? { transactionId: how.reference } : {}),
+  };
 }
 
-async function settleBook(id: string, how: SettleHow) {
-  const t = now();
-  let count: number;
-  if (how.by === "waafi") {
-    ({ count } = await prisma.bookOrder.updateMany({
-      where: { id, status: "pending" },
-      data: { status: "paid", paidAt: t, transactionId: waafiTransactionId(how), updatedAt: t },
-    }));
-  } else {
-    await prisma.bookOrder.update({
-      where: { id },
-      data: {
-        status: "paid",
-        paidAt: t,
-        updatedAt: t,
-        ...(how.reference ? { transactionId: how.reference } : {}),
-        ...(how.note ? { note: how.note } : {}),
-      },
-    });
-    count = 1;
-  }
-  const o = await prisma.bookOrder.findUniqueOrThrow({ where: { id }, include: { book: { select: { title: true } } } });
-  await coupons.countUse(o.couponId);
-  notifyBook(o.userId, o.id, o.book?.title ?? "your book");
-  return count;
+/** WaafiPay settles only a pending row; an admin any row not paid yet. */
+function settleable(how: SettleHow, paid: string[]) {
+  return how.by === "waafi" ? "pending" : { notIn: paid };
 }
 
-async function settleBundle(id: string, how: SettleHow) {
+async function settleCourse(tx: Db, id: string, how: SettleHow, after: After) {
   const t = now();
-  const o = await prisma.bundleOrder.findUniqueOrThrow({ where: { id }, select: { userId: true, bundleId: true } });
-  if (how.by === "waafi") {
-    const { count } = await prisma.bundleOrder.updateMany({
-      where: { id, status: "pending" },
-      data: { status: "paid", paidAt: t, transactionId: waafiTransactionId(how), updatedAt: t },
-    });
-    if (count === 1) await grantBundle(o.userId, o.bundleId, id);
-    return count;
-  }
-  await prisma.bundleOrder.update({
-    where: { id },
-    data: { status: "paid", paidAt: t, updatedAt: t, ...(how.reference ? { transactionId: how.reference } : {}) },
+  const { count } = await tx.payment.updateMany({
+    where: { id, status: settleable(how, PAID_COURSE) },
+    data: {
+      ...paidFields(how, t),
+      ...(how.by === "admin" && how.clearRefundedAt ? { refundedAt: null } : {}),
+      ...(how.by === "admin" && how.note ? { refundReason: how.note } : {}),
+    },
   });
-  await grantBundle(o.userId, o.bundleId, id);
-  return 1;
+  if (count === 0) return 0;
+  const p = await tx.payment.findUniqueOrThrow({ where: { id }, select: { userId: true, courseId: true, couponId: true } });
+  await coupons.countUse(p.couponId, tx);
+  // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
+  const userId = p.userId;
+  if (userId && (await openEnrollment(tx, userId, p.courseId, t))) after.push(() => notifyEnrolled(userId, p.courseId));
+  return count;
+}
+
+async function settleBook(tx: Db, id: string, how: SettleHow, after: After) {
+  const t = now();
+  const { count } = await tx.bookOrder.updateMany({
+    where: { id, status: settleable(how, ["paid"]) },
+    data: { ...paidFields(how, t), ...(how.by === "admin" && how.note ? { note: how.note } : {}) },
+  });
+  if (count === 0) return 0;
+  // a book is the student's while a paid order exists: the status update is the access
+  const o = await tx.bookOrder.findUniqueOrThrow({ where: { id }, include: { book: { select: { title: true } } } });
+  await coupons.countUse(o.couponId, tx);
+  after.push(() => notifyBook(o.userId, o.id, o.book?.title ?? "your book"));
+  return count;
+}
+
+async function settleBundle(tx: Db, id: string, how: SettleHow, after: After) {
+  const t = now();
+  const { count } = await tx.bundleOrder.updateMany({ where: { id, status: settleable(how, ["paid"]) }, data: paidFields(how, t) });
+  if (count === 0) return 0;
+  const o = await tx.bundleOrder.findUniqueOrThrow({ where: { id }, select: { userId: true, bundleId: true } });
+  const opened = await openBundle(tx, o.userId, o.bundleId);
+  if (opened) after.push(() => notifyBundleOpen(o.userId, id, opened));
+  return count;
 }
 
 /** Exam prep has no coupon and no message; a paid purchase is the access (see exam-prep hasAccess). */
-async function settleExamPrep(id: string, how: SettleHow) {
+async function settleExamPrep(tx: Db, id: string, how: SettleHow) {
   const t = now();
-  const { count } = await prisma.examPrepPurchase.updateMany({
+  const { count } = await tx.examPrepPurchase.updateMany({
     where: { id, status: "pending" },
     // WaafiPay's transaction id replaces the payer number kept in provider_ref (none sent: the number stays)
     data: { status: "paid", paidAt: t, updatedAt: t, ...(how.by === "waafi" && how.transactionId ? { providerRef: how.transactionId } : {}) },
