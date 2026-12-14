@@ -11,9 +11,14 @@ afterAll(() => {
   delete process.env.CRON_SECRET;
 });
 
-/** "Forgot password" allows 10 requests an hour per IP; an unknown address sends no e-mail. */
+let emailSeq = 0;
+/**
+ * "Forgot password" allows 10 requests an hour per IP; an unknown address sends no e-mail. Each request names
+ * its own address, so the C3 per-address limit never decides these tests: only the IP does.
+ */
 function forgot(ip: string) {
-  return api("POST", "auth/forgot-password", { body: { email: "nobody@example.com" }, headers: { "x-forwarded-for": ip } });
+  emailSeq += 1;
+  return api("POST", "auth/forgot-password", { body: { email: `nobody-${emailSeq}@example.com` }, headers: { "x-forwarded-for": ip } });
 }
 
 describe("C1: shared, durable rate limiter", () => {

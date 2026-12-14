@@ -25,7 +25,7 @@ type Options = {
   now?: Date;
 };
 
-/** Windows older than this are deleted by the daily cron (the longest window is 1 hour). */
+/** Windows older than this are deleted by the daily cron (the longest window is 1 day: C3 code sends). */
 export const RATE_LIMIT_RETENTION_MS = 2 * 24 * 3_600_000;
 
 /** The stored form of a logical key: hex HMAC-SHA256 under the rate-limit secret. */

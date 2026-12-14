@@ -15,6 +15,7 @@ import { attribute as affiliateAttribute } from "@/server/services/affiliates";
 import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
 import { beginLoginAttempt, endLoginLock } from "@/server/login-lockout";
 import { rateLimit } from "@/server/rate-limit";
+import { limitCodeSend } from "@/server/code-send-limits";
 import type { Prisma } from "@prisma/client";
 
 const BCRYPT_COST = 12;
@@ -451,6 +452,8 @@ export async function forgotPassword(input: { email: string; ip: string; origin?
   const email = String(input.email ?? "").trim().toLowerCase().slice(0, 255);
   const generic = { ok: true, message: "If an account exists for this e-mail, we sent a reset code to it (or to your WhatsApp, if you chose that)." };
   if (!email.includes("@")) return generic;
+  // C3: counted before the account is looked up and never taken back, so the limit hides the account too
+  await limitCodeSend("forgot-password", { email });
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
     select: { id: true, name: true, email: true },
@@ -509,6 +512,8 @@ export async function requestLoginCode(input: { email: string; ip: string }) {
     minutes: LOGIN_CODE_MINUTES,
   };
   if (!email.includes("@")) throw Err.invalidInput("enter your e-mail address");
+  // C3: counted before the account is looked up and never taken back, so the limit hides the account too
+  await limitCodeSend("login-code", { email });
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
     select: { id: true, name: true, email: true },
@@ -550,10 +555,18 @@ export async function sendVerificationCode(userId: string, ip?: string) {
   const user = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true, name: true, email: true } });
   if (!user) throw Err.notFound("user not found");
   if (await emailVerifiedAt(user.id)) return { ok: true, already_verified: true };
+  // C3: 3 per hour / 10 per day to one address, whatever account asks
+  const counted = await limitCodeSend("verify-email", { email: user.email });
   const issued = await issueEmailCode(user.id, "verify_email", VERIFY_MINUTES, ip);
-  if (!issued.ok) throw codeLimitError(issued);
+  if (!issued.ok) {
+    await counted.release();
+    throw codeLimitError(issued);
+  }
   const sent = await sendEmail(verifyEmailMail({ to: user.email, name: user.name, code: issued.code, minutes: VERIFY_MINUTES }));
-  if (!sent.ok) throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
+  if (!sent.ok) {
+    await counted.release();
+    throw new ApiError(502, "email_failed", "We could not send the e-mail right now. Please try again in a moment.");
+  }
   return { ok: true, already_verified: false };
 }
 
@@ -574,13 +587,17 @@ const LATER_CODE_MINUTES = 10;
 export async function sendWhatsappLaterCode(userId: string, ip?: string) {
   const u = await prisma.user.findFirst({ where: { id: userId, deletedAt: null, isActive: true }, select: { name: true, email: true } });
   if (!u?.email) throw Err.invalidInput("this account has no e-mail address");
+  // C3: 3 per hour / 10 per day to one address, whatever account asks
+  const counted = await limitCodeSend("whatsapp-later", { email: u.email });
   const issued = await issueEmailCode(userId, "whatsapp_later", LATER_CODE_MINUTES, ip);
   if (!issued.ok) {
+    await counted.release();
     const wait = issued.retryAfterSeconds >= 120 ? `${Math.ceil(issued.retryAfterSeconds / 60)} minutes` : `${issued.retryAfterSeconds} seconds`;
     throw new ApiError(429, "too_many_codes", `Please wait ${wait} before requesting a new code.`);
   }
   const sent = await sendEmail(confirmCodeMail({ to: u.email, name: u.name ?? "", code: issued.code, minutes: LATER_CODE_MINUTES }));
   if (!sent.ok) {
+    await counted.release();
     await cancelUnsentCode(issued.id);
     throw new ApiError(502, "email_failed", "We could not send the e-mail. Try again in a minute.");
   }
@@ -746,13 +763,19 @@ export async function requestPhoneCode(input: { phone: string; ip: string }) {
   const proved = rows.filter((r) => r.verified);
   if (proved.length !== 1 || !twilioTemplateReady("loginCode")) return { status: "sign_in" as const };
   const userId = proved[0].id;
+  // C3: 3 per hour / 10 per day to one number (this answer already says whether the number has an account)
+  const counted = await limitCodeSend("phone-code", { phone: n });
   const issued = await issueEmailCode(userId, "login", PHONE_CODE_MINUTES, input.ip);
-  if (!issued.ok) throw codeLimitError(issued);
+  if (!issued.ok) {
+    await counted.release();
+    throw codeLimitError(issued);
+  }
   try {
     await sendWhatsappCheckCode(userId, n, issued.code, issued.id);
     await setCodeChannel(issued.id, "whatsapp");
   } catch (e) {
     console.error("[phone code]", (e as Error)?.message);
+    await counted.release();
     await cancelUnsentCode(issued.id);
     return { status: "sign_in" as const };
   }
