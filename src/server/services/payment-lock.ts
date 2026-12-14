@@ -28,3 +28,8 @@ export async function takePaymentLock(userId: string, reference: string): Promis
 export async function releasePaymentLock(userId: string, reference: string): Promise<void> {
   await prisma.paymentLock.deleteMany({ where: { userId, reference } });
 }
+
+/** F5: the job deletes the locks whose time is up (a new checkout would take them over anyway). Returns how many. */
+export async function releaseExpiredLocks(): Promise<number> {
+  return prisma.$executeRaw`DELETE FROM payment_locks WHERE expires_at < now()`;
+}

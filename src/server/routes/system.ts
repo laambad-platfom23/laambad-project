@@ -23,12 +23,19 @@ import * as coursesSvc from "@/server/services/courses";
 import { runMentorshipReminders } from "@/server/services/mentorship-class";
 import { closeExpiredQuizAttempts } from "@/server/services/quiz-taking";
 import { pruneRateLimits } from "@/server/rate-limit";
+import { runUnconfirmedPaymentsJob } from "@/server/services/unconfirmed-payments";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   const { req, method, path, v1, url } = ctx;
   // ── A48: Twilio WhatsApp delivery updates (signature-checked inside; failed / undelivered → e-mail fallback) ──
   if (path === "webhooks/twilio-status" && method === "POST") return handleTwilioStatus(req);
+  // ── F5: every 10 minutes (GitHub Actions, Decision 6): release stale WaafiPay payment locks, count unconfirmed payments ──
+  if (path === "cron/waafi-unconfirmed" && method === "GET") {
+    const secret = process.env.CRON_SECRET?.trim();
+    if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) throw Err.unauthorized();
+    return json(await runUnconfirmedPaymentsJob());
+  }
   // ── A4: daily learning reminders (Vercel Cron sends "Authorization: Bearer <CRON_SECRET>") ──
   if (path === "cron/reminders" && method === "GET") {
     const secret = process.env.CRON_SECRET?.trim();

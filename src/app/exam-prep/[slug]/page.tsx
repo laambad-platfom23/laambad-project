@@ -228,7 +228,9 @@ export default function ExamPrepPage() {
                   <>
                     {e.payment_pending ? (
                       <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                        A payment is waiting to be confirmed. The exam opens as soon as it is.
+                        {e.payment_being_checked
+                          ? "We are checking your payment with WaafiPay. The exam opens as soon as it is confirmed; there is no need to pay again."
+                          : "A payment is waiting to be confirmed. The exam opens as soon as it is."}
                       </p>
                     ) : null}
                     {wallet.data && wallet.data.balance >= e.effective_price ? (

@@ -31,3 +31,6 @@ export const cartBody = z
     reference: optText(),
   })
   .passthrough();
+
+/** F5: approve an unconfirmed WaafiPay payment (WaafiPay's transaction id, optional) or mark it failed (a note). */
+export const unconfirmedPaymentBody = z.object({ reference: optText(), note: optText() }).passthrough();

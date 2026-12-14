@@ -101,6 +101,11 @@ function MyPayments() {
                       {o.coupon_code ? <span className="ml-2">coupon {o.coupon_code}</span> : null}
                     </p>
                     {o.status_group === "failed" && o.note ? <p className="mt-0.5 text-xs text-destructive">{o.note}</p> : null}
+                    {o.being_checked ? (
+                      <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                        We are checking this payment with WaafiPay. You get access as soon as it is confirmed; there is no need to pay again.
+                      </p>
+                    ) : null}
                   </div>
                   <p className="whitespace-nowrap text-sm font-bold">{formatMoney(o.amount, o.currency)}</p>
                   <StatusPill o={o} />

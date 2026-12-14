@@ -22,6 +22,8 @@ export type Order = {
   note: string | null;
   created_at: string | null;
   paid_at: string | null;
+  /** F5: a WaafiPay payment with no clear answer after 10 minutes, being checked by an admin */
+  being_checked?: boolean;
   // admin only
   user_id?: string | null;
   student_name?: string | null;
@@ -121,4 +123,33 @@ export const couponsApi = {
   create: (data: CouponInput) => apiClient.post<Coupon>("/api/v1/admin/coupons", data),
   update: (id: string, data: Partial<CouponInput>) => apiClient.patch<Coupon>(`/api/v1/admin/coupons/${id}`, data),
   remove: (id: string) => apiClient.delete(`/api/v1/admin/coupons/${id}`),
+};
+
+/** F5: a WaafiPay charge with no clear answer 10 minutes after the checkout (a cart: several rows). */
+export type UnconfirmedPayment = {
+  /** the referenceId sent to WaafiPay: search for it in the WaafiPay merchant portal */
+  reference: string;
+  created_at: string;
+  user_id: string | null;
+  student_name: string | null;
+  student_email: string | null;
+  student_phone: string | null;
+  payer_phone: string | null;
+  currency: string;
+  /** cents, all rows together */
+  amount: number;
+  /** WaafiPay's transaction id, when it approved but the settle failed */
+  transaction_id: string | null;
+  rows: { kind: "course" | "book" | "bundle" | "exam_prep"; id: string; item_title: string; amount: number }[];
+};
+
+export const unconfirmedPaymentsApi = {
+  list: () => apiClient.get<{ unconfirmed_after_minutes: number; data: UnconfirmedPayment[] }>("/api/v1/admin/unconfirmed-payments"),
+  approve: (row: { kind: string; id: string }, reference?: string) =>
+    apiClient.post<{ ok: boolean; already?: boolean; settled?: number }>(
+      `/api/v1/admin/unconfirmed-payments/${row.kind}/${row.id}/approve`,
+      reference ? { reference } : {}
+    ),
+  fail: (row: { kind: string; id: string }, note?: string) =>
+    apiClient.post<{ ok: boolean; already?: boolean; failed?: number }>(`/api/v1/admin/unconfirmed-payments/${row.kind}/${row.id}/fail`, note ? { note } : {}),
 };

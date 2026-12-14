@@ -49,6 +49,11 @@ export function assertSettleable(status: string) {
   if (status !== "pending") throw Err.conflict("not_pending", "only a pending order can be completed: set it back to Pending first");
 }
 
+/** The order every transaction that changes several order rows takes their row locks in: by kind, then id. */
+export function inLockOrder(orders: OrderRef[]): OrderRef[] {
+  return [...orders].sort((a, b) => (a.kind === b.kind ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.kind < b.kind ? -1 : 1));
+}
+
 /** Messages to the student, sent once the settle has committed. */
 type PostCommit = (() => void)[];
 
@@ -57,7 +62,8 @@ type PostCommit = (() => void)[];
  * paid: fewer than asked means another settle got there first (and did the coupon count and access).
  */
 export async function settlePaid(orders: OrderRef | OrderRef[], how: SettleHow): Promise<number> {
-  const list = Array.isArray(orders) ? orders : [orders];
+  // F5: rows are always changed in one order, so two transactions over the same cart wait instead of deadlocking
+  const list = inLockOrder(Array.isArray(orders) ? orders : [orders]);
   const postCommit: PostCommit = [];
   const changed = await prisma.$transaction(
     async (tx) => {
@@ -84,23 +90,22 @@ async function settleOne(tx: Db, order: OrderRef, how: SettleHow, postCommit: Po
   }
 }
 
-/** WaafiPay refused the charge: a row still `pending` fails, with WaafiPay's reason where the kind keeps one. */
-export async function failWaafi(order: OrderRef, note: string): Promise<void> {
+/**
+ * WaafiPay refused the charge (or an admin found no payment in the WaafiPay portal, F5): a row still `pending`
+ * fails, with the reason where the kind keeps one. Returns 1 when it failed the row, 0 when it was no longer pending.
+ */
+export async function failWaafi(order: OrderRef, note: string, db: Db = prisma): Promise<number> {
   const t = now();
   const where = { id: order.id, status: "pending" };
   switch (order.kind) {
     case "course":
-      await prisma.payment.updateMany({ where, data: { status: "failed", refundReason: note, updatedAt: t } });
-      return;
+      return (await db.payment.updateMany({ where, data: { status: "failed", refundReason: note, updatedAt: t } })).count;
     case "book":
-      await prisma.bookOrder.updateMany({ where, data: { status: "failed", note, updatedAt: t } });
-      return;
+      return (await db.bookOrder.updateMany({ where, data: { status: "failed", note, updatedAt: t } })).count;
     case "bundle":
-      await prisma.bundleOrder.updateMany({ where, data: { status: "failed", note, updatedAt: t } });
-      return;
+      return (await db.bundleOrder.updateMany({ where, data: { status: "failed", note, updatedAt: t } })).count;
     case "exam_prep":
-      await prisma.examPrepPurchase.updateMany({ where, data: { status: "failed", updatedAt: t } });
-      return;
+      return (await db.examPrepPurchase.updateMany({ where, data: { status: "failed", updatedAt: t } })).count;
   }
 }
 
