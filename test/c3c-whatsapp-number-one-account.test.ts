@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { issueEmailCode } from "@/server/email-codes";
 import { api, json } from "./harness/api";
-import { createUser, type TestUser } from "./harness/fixtures";
+import { createCourse, createUser, type TestUser } from "./harness/fixtures";
+import { newId } from "@/lib/db";
 import { tokensFor } from "./harness/tokens";
 
 // WhatsApp is an outside service: Twilio is "ready", every send succeeds, and the test can read the code sent
@@ -198,5 +199,88 @@ describe("C3c: a confirmed WhatsApp number belongs to one account", () => {
       expect(res.status).toBe(200);
       expect((await json<{ number_verified: boolean }>(res)).number_verified).toBe(true);
     }
+  });
+
+  it("switching back to a number confirmed long ago, while another account confirms it: only one ends up confirmed", async () => {
+    const n = freshNumber();
+    // B proved n once, then moved to another number: its old proof of n is still stored
+    const b = await confirmedOwner(n.e164);
+    await prisma.user.update({ where: { id: b.id }, data: { whatsappPhone: `252${freshNumber().local}` } });
+    // A has n saved and a code for it
+    const a = await createUser();
+    await prisma.user.update({ where: { id: a.id }, data: { whatsappPhone: n.e164, whatsappConsentAt: new Date() } });
+    const issued = await issueEmailCode(a.id, "verify_whatsapp", 10);
+    if (!issued.ok) throw new Error("no code issued");
+    const [tokenA, tokenB] = [(await tokensFor(a)).accessToken, (await tokensFor(b)).accessToken];
+
+    // B's row is held, so B's save passes its check and waits at the write while A confirms
+    const holder = new PrismaClient({ datasources: { db: { url: process.env.DATABASE_URL } } });
+    const lockWaits = async () =>
+      (await prisma.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`)[0].n;
+    let saveB: Promise<Response> | undefined;
+    let confirmA: Promise<Response> | undefined;
+    try {
+      await holder.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${b.id}::uuid FOR UPDATE`;
+          saveB = api("PUT", "v1/me/whatsapp", { token: tokenB, body: { consent: true, whatsapp_phone: n.local }, headers: { "x-forwarded-for": freshIp() } });
+          await vi.waitFor(async () => expect(await lockWaits()).toBeGreaterThanOrEqual(1), { timeout: 15_000, interval: 50 });
+          let aDone = false;
+          confirmA = api("POST", "v1/me/whatsapp/verify", { token: tokenA, body: { code: issued.code }, headers: { "x-forwarded-for": freshIp() } });
+          void confirmA.finally(() => (aDone = true));
+          // A either finishes (nothing stops it) or waits behind B's lock on the number
+          await vi.waitFor(async () => expect(aDone || (await lockWaits()) >= 2).toBe(true), { timeout: 15_000, interval: 50 });
+        },
+        { timeout: 30_000 },
+      );
+      await Promise.all([saveB, confirmA]);
+
+      const confirmed = await prisma.$queryRaw<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM users WHERE whatsapp_phone = ${n.e164} AND whatsapp_verified_phone = ${n.e164}`;
+      expect(confirmed[0].n).toBe(1);
+    } finally {
+      await Promise.allSettled([saveB, confirmA].filter(Boolean) as Promise<Response>[]);
+      await holder.$disconnect();
+    }
+  }, 60_000);
+
+  it("a number confirmed elsewhere is not saved from the profile phone when a code is asked for", async () => {
+    const n = freshNumber();
+    await confirmedOwner(n.e164);
+    const other = await createUser();
+    await prisma.user.update({ where: { id: other.id }, data: { phone: `+${n.e164}` } });
+
+    expect((await call(other, "POST", "v1/me/whatsapp/verify/send")).status).toBe(409);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: other.id } })).whatsappPhone).toBeNull();
+  });
+
+  describe("mentorship sign-up (A83): the number counts as proved only while it is the account's confirmed number", () => {
+    async function program() {
+      const teacher = await createUser({ role: "instructor" });
+      const course = await createCourse({ owner: teacher });
+      const slug = `c3c-${course.id.slice(0, 8)}`;
+      await prisma.mentorshipProgram.create({ data: { id: newId(), courseId: course.id, slug, title: "C3c program", createdAt: new Date() } });
+      return slug;
+    }
+    async function registeredAsProved(user: TestUser, slug: string, phone: string) {
+      expect((await call(user, "POST", `v1/mentorship/${slug}/register`, { phone })).status).toBe(200);
+      const reg = await prisma.mentorshipRegistration.findFirstOrThrow({ where: { userId: user.id } });
+      return reg.phoneVerified;
+    }
+
+    it("its own confirmed number → proved", async () => {
+      const n = freshNumber();
+      expect(await registeredAsProved(await confirmedOwner(n.e164), await program(), n.local)).toBe(true);
+    });
+
+    it("a number it proved long ago and another account confirmed since → not proved", async () => {
+      const n = freshNumber();
+      const b = await confirmedOwner(n.e164);
+      await prisma.user.update({ where: { id: b.id }, data: { whatsappPhone: `252${freshNumber().local}` } });
+      await confirmedOwner(n.e164);
+
+      expect(await registeredAsProved(b, await program(), n.local)).toBe(false);
+    });
   });
 });
