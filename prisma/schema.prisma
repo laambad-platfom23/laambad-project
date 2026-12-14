@@ -627,6 +627,8 @@ model Payment {
   idempotencyKey    String?    @unique @map("idempotency_key") @db.VarChar(128)
   couponId          String?    @map("coupon_id") @db.Uuid
   providerRefId     String?    @map("provider_ref_id") @db.VarChar(255)
+  /// F2: the referenceId sent to WaafiPay (a cart: shared by all its rows)
+  providerReference String?    @map("provider_reference") @db.VarChar(64)
   paidAt            DateTime?  @map("paid_at") @db.Timestamptz(6)
   refundedAt        DateTime?  @map("refunded_at") @db.Timestamptz(6)
   refundReason      String?    @map("refund_reason")
@@ -641,6 +643,7 @@ model Payment {
 
   @@index([orderId])
   @@index([userId, courseId])
+  @@index([providerReference], map: "payments_provider_reference_idx")
   @@map("payments")
 }
 
@@ -1188,27 +1191,30 @@ model BookReview {
 }
 
 model BookOrder {
-  id            String    @id @db.Uuid
-  bookId        String    @map("book_id") @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  amount        Decimal   @default(0) @db.Decimal(16, 2)
-  currency      String    @default("USD") @db.VarChar(8)
-  status        String    @default("pending") @db.VarChar(16)
-  provider      String    @db.VarChar(16)
-  providerRefId String?   @map("provider_ref_id") @db.VarChar(255)
-  transactionId String?   @map("transaction_id") @db.VarChar(255)
-  note          String?
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  id                String    @id @db.Uuid
+  bookId            String    @map("book_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  amount            Decimal   @default(0) @db.Decimal(16, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  status            String    @default("pending") @db.VarChar(16)
+  provider          String    @db.VarChar(16)
+  providerRefId     String?   @map("provider_ref_id") @db.VarChar(255)
+  /// F2: the referenceId sent to WaafiPay (a cart: shared by all its rows)
+  providerReference String?   @map("provider_reference") @db.VarChar(64)
+  transactionId     String?   @map("transaction_id") @db.VarChar(255)
+  note              String?
+  paidAt            DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
   /// A11
-  couponId      String?   @map("coupon_id") @db.Uuid
-  book          Book      @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  coupon        Coupon?   @relation(fields: [couponId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  user          User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  couponId          String?   @map("coupon_id") @db.Uuid
+  book              Book      @relation(fields: [bookId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  coupon            Coupon?   @relation(fields: [couponId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user              User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, bookId], map: "book_orders_user_book_idx")
   @@index([status, createdAt(sort: Desc)], map: "book_orders_status_idx")
+  @@index([providerReference], map: "book_orders_provider_reference_idx")
   @@map("book_orders")
 }
 
@@ -1292,24 +1298,27 @@ model BundleCourse {
 }
 
 model BundleOrder {
-  id            String    @id @db.Uuid
-  bundleId      String    @map("bundle_id") @db.Uuid
-  userId        String    @map("user_id") @db.Uuid
-  amount        Decimal   @default(0) @db.Decimal(16, 2)
-  currency      String    @default("USD") @db.VarChar(8)
-  status        String    @default("pending") @db.VarChar(16)
-  provider      String    @db.VarChar(16)
-  providerRefId String?   @map("provider_ref_id") @db.VarChar(255)
-  transactionId String?   @map("transaction_id") @db.VarChar(255)
-  note          String?
-  paidAt        DateTime? @map("paid_at") @db.Timestamptz(6)
-  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  bundle        Bundle    @relation(fields: [bundleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  user          User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  id                String    @id @db.Uuid
+  bundleId          String    @map("bundle_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  amount            Decimal   @default(0) @db.Decimal(16, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  status            String    @default("pending") @db.VarChar(16)
+  provider          String    @db.VarChar(16)
+  providerRefId     String?   @map("provider_ref_id") @db.VarChar(255)
+  /// F2: the referenceId sent to WaafiPay (a cart: shared by all its rows)
+  providerReference String?   @map("provider_reference") @db.VarChar(64)
+  transactionId     String?   @map("transaction_id") @db.VarChar(255)
+  note              String?
+  paidAt            DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  bundle            Bundle    @relation(fields: [bundleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user              User      @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, bundleId], map: "bundle_orders_user_idx")
   @@index([status, createdAt(sort: Desc)], map: "bundle_orders_status_idx")
+  @@index([providerReference], map: "bundle_orders_provider_reference_idx")
   @@map("bundle_orders")
 }
 
@@ -1614,21 +1623,24 @@ model ExamPrepQuestion {
 
 /// A20: who bought an Exam Prep
 model ExamPrepPurchase {
-  id          String    @id @db.Uuid
-  examId      String    @map("exam_id") @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  amount      Decimal   @default(0) @db.Decimal(16, 2)
-  currency    String    @default("USD") @db.VarChar(8)
-  status      String    @default("pending") @db.VarChar(16)
-  provider    String    @db.VarChar(16)
-  providerRef String?   @map("provider_ref") @db.VarChar(255)
-  paidAt      DateTime? @map("paid_at") @db.Timestamptz(6)
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
-  exam        ExamPrep  @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                String    @id @db.Uuid
+  examId            String    @map("exam_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  amount            Decimal   @default(0) @db.Decimal(16, 2)
+  currency          String    @default("USD") @db.VarChar(8)
+  status            String    @default("pending") @db.VarChar(16)
+  provider          String    @db.VarChar(16)
+  providerRef       String?   @map("provider_ref") @db.VarChar(255)
+  /// F2: the referenceId sent to WaafiPay (a cart: shared by all its rows)
+  providerReference String?   @map("provider_reference") @db.VarChar(64)
+  paidAt            DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  exam              ExamPrep  @relation(fields: [examId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([userId, examId], map: "exam_prep_purchases_user_idx")
+  @@index([providerReference], map: "exam_prep_purchases_provider_reference_idx")
   @@map("exam_prep_purchases")
 }
 
@@ -2090,4 +2102,15 @@ model RateLimit {
   @@id([key, windowStart])
   @@index([windowStart], map: "rate_limits_window_start_idx")
   @@map("rate_limits")
+}
+
+/// F1: one WaafiPay prompt in progress per user, for any product (src/server/services/payment-lock.ts)
+model PaymentLock {
+  userId    String   @id @map("user_id") @db.Uuid
+  /// the referenceId of the WaafiPay purchase holding the lock
+  reference String   @db.VarChar(64)
+  startedAt DateTime @map("started_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@map("payment_locks")
 }

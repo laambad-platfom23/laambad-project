@@ -30,11 +30,13 @@ export type StubCall = {
   hadApiKey: boolean;
 };
 
+type Gate = { arrived: () => void; opened: Promise<void> };
+
 const WAAFI_HOST = /(^|\.)waafipay\.net$/i;
 export const STUB_TRANSACTION_ID = "WAAFI-TX-1001";
 
 export function installWaafiPayStub() {
-  const state = { answer: "approved" as StubAnswer, calls: [] as StubCall[] };
+  const state = { answer: "approved" as StubAnswer, calls: [] as StubCall[], gate: null as Gate | null };
   const realFetch = globalThis.fetch;
 
   const stub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -50,6 +52,12 @@ export function installWaafiPayStub() {
       hadApiKey: p.apiKey === process.env.WAAFIPAY_API_KEY,
     });
     const referenceId = p.transactionInfo?.referenceId;
+    const gate = state.gate;
+    if (gate) {
+      state.gate = null;
+      gate.arrived();
+      await gate.opened;
+    }
     switch (state.answer) {
       case "approved":
         return Response.json({
@@ -73,6 +81,7 @@ export function installWaafiPayStub() {
   beforeEach(() => {
     state.answer = "approved";
     state.calls = [];
+    state.gate = null;
     vi.stubEnv("WAAFIPAY_API_USER_ID", "stub-user");
     vi.stubEnv("WAAFIPAY_API_KEY", "stub-key");
     vi.stubEnv("WAAFIPAY_MERCHANT_UID", "stub-merchant");
@@ -87,6 +96,18 @@ export function installWaafiPayStub() {
   return {
     respond(answer: StubAnswer) {
       state.answer = answer;
+    },
+    /**
+     * Holds the next purchase back (the payer has not entered the PIN yet) until `release()`:
+     * `arrived` resolves once that purchase reached the stand-in.
+     */
+    hold() {
+      let arrived!: () => void;
+      let release!: () => void;
+      const reached = new Promise<void>((r) => (arrived = r));
+      const opened = new Promise<void>((r) => (release = r));
+      state.gate = { arrived, opened };
+      return { arrived: reached, release };
     },
     get calls() {
       return state.calls;

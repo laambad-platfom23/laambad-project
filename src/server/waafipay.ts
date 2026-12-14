@@ -19,7 +19,7 @@ const ENDPOINTS = {
 } as const;
 
 /** Generous: the payer may take up to ~60 s to enter the PIN. */
-const REQUEST_TIMEOUT_MS = 120_000;
+export const WAAFI_REQUEST_TIMEOUT_MS = 120_000;
 
 type Config = { endpoint: string; apiUserId: string; apiKey: string; merchantUid: string };
 
@@ -122,7 +122,7 @@ export async function waafiPurchase(input: {
   };
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), WAAFI_REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(cfg.endpoint, {

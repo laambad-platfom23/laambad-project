@@ -2,14 +2,17 @@
  * F1–F3: the one WaafiPay checkout flow behind the five checkouts (course, cart, book, bundle, exam prep).
  *
  * Each checkout keeps its own price and access rules (and its own guards) and then calls `waafiCheckout()`:
- * create the pending rows → call WaafiPay → settle (`settlePaid`) or fail (`failWaafi`). The checkout turns
- * the outcome into its own answer. F1 adds the per-user lock here, F2 the reference column on every row.
+ * take the user's payment lock (F1) → create the pending rows, each with the reference sent (F2) → call
+ * WaafiPay → settle (`settlePaid`) or fail (`failWaafi`) → release the lock. The checkout turns the outcome
+ * into its own answer.
  */
 import type { BookOrder, BundleOrder, ExamPrepPurchase, Payment } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
+import { Err } from "@/lib/api/errors";
 import { fromMinor } from "@/server/money";
 import { waafiPurchase, type WaafiOutcome } from "@/server/waafipay";
 import { failWaafi, settlePaid, type ProductKind } from "./settle";
+import { releasePaymentLock, takePaymentLock } from "./payment-lock";
 
 /** One thing being bought: its kind, its id (course / book / bundle / exam prep) and its price in cents. */
 export type CheckoutLine = {
@@ -56,35 +59,67 @@ export async function waafiCheckout(input: {
   if (!input.lines.length) throw new Error("waafiCheckout: no lines");
   if (!input.cartRef && input.lines.length !== 1) throw new Error("waafiCheckout: several lines need a cart reference");
 
-  const t = now();
-  const rows: CreatedRow[] = [];
-  for (const line of input.lines) rows.push(await createPendingRow(input.userId, input.msisdn, line, t, input.cartRef));
+  // F2: the reference sent to WaafiPay, kept on every row. One product: its row id. A cart: a fresh id.
+  const firstRowId = newId();
+  const referenceId = input.cartRef ? newId() : firstRowId;
 
-  const referenceId = input.cartRef ? newId() : rows[0].row.id;
-  const outcome = await waafiPurchase({
-    msisdn: input.msisdn,
-    amountMinor: input.lines.reduce((s, l) => s + l.amountMinor, 0),
-    currency: input.currency,
-    referenceId,
-    invoiceId: referenceId.replace(/-/g, "").slice(0, 20),
-    description: input.description,
-  });
-
-  if (outcome.kind === "approved") {
-    for (const r of rows) {
-      await settlePaid({ kind: r.kind, id: r.row.id }, { by: "waafi", transactionId: outcome.transactionId, fallbackTransactionId: input.cartRef });
-    }
-  } else if (outcome.kind === "declined") {
-    const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
-    for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
+  // F1: one WaafiPay prompt per user at a time, any product
+  if (!(await takePaymentLock(input.userId, referenceId))) {
+    throw Err.conflict("payment_in_progress", "Another payment is already waiting for your PIN. Check your phone or try again in a few minutes.");
   }
-  // unknown: the rows stay pending for an admin
-  return { outcome, rows };
+  try {
+    const t = now();
+    const rows: CreatedRow[] = [];
+    for (const [i, line] of input.lines.entries()) {
+      const id = i === 0 ? firstRowId : newId();
+      rows.push(await createPendingRow({ id, userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
+    }
+
+    const outcome = await waafiPurchase({
+      msisdn: input.msisdn,
+      amountMinor: input.lines.reduce((s, l) => s + l.amountMinor, 0),
+      currency: input.currency,
+      referenceId,
+      invoiceId: referenceId.replace(/-/g, "").slice(0, 20),
+      description: input.description,
+    });
+
+    if (outcome.kind === "approved") {
+      for (const r of rows) {
+        await settlePaid({ kind: r.kind, id: r.row.id }, { by: "waafi", transactionId: outcome.transactionId, fallbackTransactionId: input.cartRef });
+      }
+    } else if (outcome.kind === "declined") {
+      const note = `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500);
+      for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
+    }
+    // unknown: the rows stay pending for an admin
+    return { outcome, rows };
+  } finally {
+    // the outcome is known (or the checkout broke): the next prompt may start
+    await releasePaymentLock(input.userId, referenceId);
+  }
 }
 
-async function createPendingRow(userId: string, msisdn: string, line: CheckoutLine, t: Date, cartRef?: string): Promise<CreatedRow> {
-  const id = newId();
-  const base = { id, userId, amount: fromMinor(line.amountMinor), currency: line.currency, status: "pending", createdAt: t, updatedAt: t };
+async function createPendingRow(input: {
+  id: string;
+  userId: string;
+  msisdn: string;
+  line: CheckoutLine;
+  t: Date;
+  referenceId: string;
+  cartRef?: string;
+}): Promise<CreatedRow> {
+  const { id, userId, msisdn, line, t, cartRef } = input;
+  const base = {
+    id,
+    userId,
+    amount: fromMinor(line.amountMinor),
+    currency: line.currency,
+    status: "pending",
+    providerReference: input.referenceId,
+    createdAt: t,
+    updatedAt: t,
+  };
   switch (line.kind) {
     case "course":
       return {
