@@ -129,7 +129,7 @@ describe("A4: WaafiPay talks to the sandbox unless live mode is set explicitly",
     if (r.ok) expect(r.config.warnings.join("\n")).toContain("WAAFIPAY_MODE");
   });
 
-  it("live mode in production, and test mode in development, warn about nothing", () => {
+  it("live mode in production, and test mode in development, warn about nothing (Turnstile keys set)", () => {
     const live = resolveConfig({ ...PROD, ...TURNSTILE, WAAFIPAY_MODE: "live" });
     const dev = resolveConfig({ NODE_ENV: "development", ...TURNSTILE });
     expect(live.ok && live.config.warnings).toEqual([]);

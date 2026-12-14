@@ -40,6 +40,11 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   phone), whatever account or IP asks; 429 with `Retry-After` when over. `release()` takes a send back when no
   code went out. Forgot-password and login-code count before the account lookup and never take a send back, so
   the limit says nothing about which accounts exist. Use it for every new way of sending a code.
+- **`src/server/turnstile.ts`** (C3) — `await requireTurnstile(token, ip)` before an account is made: asks
+  Cloudflare Turnstile about the widget's one-time token; 400 `bot_check_failed` when it is missing or rejected,
+  503 `bot_check_unavailable` when Cloudflare cannot be asked. Skipped (one startup warning) unless both
+  `TURNSTILE_SECRET_KEY` and `NEXT_PUBLIC_TURNSTILE_SITE_KEY` are set. Forms use `useTurnstile()` +
+  `<TurnstileWidget>` from `src/components/auth/turnstile-widget.tsx`.
 - **`src/server/validation/`** — zod checks for request bodies (`parseBody(schema, body)` → 400 with the field
   name). Used today by sign-up / sign-in and the payment routes.
 - **`src/server/services/`** — the business rules. Routes stay thin; put logic here.

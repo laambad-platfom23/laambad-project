@@ -1,6 +1,6 @@
 /**
- * A2 + A4: the startup configuration. One pure function over an environment map decides the signing
- * secrets and the WaafiPay mode, or lists what is wrong. Problems name the variable, never its value.
+ * A2 + A4 (+ C3): the startup configuration. One pure function over an environment map decides the signing
+ * secrets, the WaafiPay mode and the Turnstile secret, or lists what is wrong. Problems name the variable, never its value.
  *
  * The running app reads it through `@/lib/config/runtime`, which checks it once at server start
  * (src/instrumentation.ts) and again on first use of a secret.
@@ -73,7 +73,7 @@ function productionSecretProblems(env: Env): string[] {
 }
 
 /** C3: the secret when both Turnstile keys are set; otherwise null and a warning naming what is missing. */
-function turnstile(env: Env): { secret: string | null; warning?: string } {
+function turnstileConfig(env: Env): { secret: string | null; warning?: string } {
   const secret = env.TURNSTILE_SECRET_KEY?.trim();
   const siteKey = env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
   if (secret && siteKey) return { secret };
@@ -84,7 +84,7 @@ function turnstile(env: Env): { secret: string | null; warning?: string } {
 export function resolveConfig(env: Env): ConfigResult {
   const production = isProduction(env);
   const mode = waafipayMode(env);
-  const bot = turnstile(env);
+  const bot = turnstileConfig(env);
   const warnings =
     production && mode !== "live"
       ? ["WAAFIPAY_MODE is not \"live\": payments go to the WaafiPay sandbox"]

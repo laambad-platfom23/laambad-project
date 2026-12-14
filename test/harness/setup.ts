@@ -45,6 +45,8 @@ for (const key of [
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
   "GITHUB_BACKUP_TOKEN",
+  "TURNSTILE_SECRET_KEY",
+  "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
 ]) {
   delete process.env[key];
 }

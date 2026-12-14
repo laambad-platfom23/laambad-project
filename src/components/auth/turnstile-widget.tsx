@@ -112,6 +112,7 @@ export function TurnstileWidget({ bot, className }: { bot: TurnstileState; class
       cancelled = true;
       if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
       widgetId.current = null;
+      setToken(undefined); // a removed widget's token is never refreshed: do not send it later
     };
   }, [setToken]);
 
@@ -124,7 +125,7 @@ export function TurnstileWidget({ bot, className }: { bot: TurnstileState; class
     <div className={cn("min-h-[65px]", className)}>
       <div ref={box} />
       {failed && (
-        <p className="m-0 mt-1 text-xs text-red-600" role="alert">
+        <p className="m-0 mt-1 text-xs text-destructive" role="alert">
           The security check could not load. Check your connection and reload the page.
         </p>
       )}

@@ -7,8 +7,6 @@ import { ApiError } from "@/lib/api/errors";
 import { startupConfig } from "@/lib/config/runtime";
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-/** Cloudflare's tokens are at most 2048 characters */
-const MAX_TOKEN_LENGTH = 2048;
 const TIMEOUT_MS = 8_000;
 
 const failed = () =>
@@ -17,10 +15,10 @@ const unavailable = () =>
   new ApiError(503, "bot_check_unavailable", "The security check is not available right now. Please try again shortly.");
 
 /** Throws 400 `bot_check_failed` for a missing or rejected token, 503 when Cloudflare cannot be asked. */
-export async function requireTurnstile(token: unknown, ip: string): Promise<void> {
+export async function requireTurnstile(token: string | undefined, ip: string): Promise<void> {
   const secret = startupConfig().turnstileSecret;
   if (!secret) return;
-  if (typeof token !== "string" || !token || token.length > MAX_TOKEN_LENGTH) throw failed();
+  if (!token) throw failed();
 
   let outcome: { success?: unknown };
   try {
