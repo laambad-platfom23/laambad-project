@@ -2,9 +2,11 @@
 import * as prerequisites from "./prerequisites";
 import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRejected } from "@/server/notify";
 import type { WaMessage } from "@/server/wa-templates";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile, waafiPurchase } from "@/server/waafipay";
+import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile } from "@/server/waafipay";
+import { assertSettleable, settlePaid } from "./settle";
+import { onlyRow, waafiCheckout } from "./waafi-checkout";
 import { withLegacyPrice } from "@/server/legacy-prices";
 import { fromMinor, toMinor } from "@/server/money";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -13,6 +15,7 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { ser } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 
+/** Course payment statuses that count as paid (migrated rows use success / completed). */
 const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
@@ -46,17 +49,24 @@ export async function checkoutAmount(courseId: string, couponCode: string | unde
 
 /** Give the user access after a settled payment (reuses the best existing enrollment row). */
 export async function activateEnrollment(userId: string, courseId: string, t: Date) {
-  const existing = await findBestEnrollment(userId, courseId);
-  if (existing && hasCourseAccess(existing)) return;
-  notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
+  if (await openEnrollment(userId, courseId, t)) notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
+}
+
+/**
+ * The enrolment part of `activateEnrollment`, without the message, on any client (F3: inside the settle
+ * transaction; the caller sends the message after it commits). true when it opened the course.
+ */
+export async function openEnrollment(userId: string, courseId: string, t: Date, db: Db = prisma): Promise<boolean> {
+  const existing = await findBestEnrollment(userId, courseId, db);
+  if (existing && hasCourseAccess(existing)) return false;
   if (existing) {
-    await prisma.enrollment.update({
+    await db.enrollment.update({
       where: { id: existing.id },
       data: { paymentStatus: "paid", status: "active", updatedAt: t },
     });
-    return;
+    return true;
   }
-  await prisma.enrollment.create({
+  await db.enrollment.create({
     data: {
       id: newId(),
       userId,
@@ -68,6 +78,7 @@ export async function activateEnrollment(userId: string, courseId: string, t: Da
       updatedAt: t,
     },
   });
+  return true;
 }
 
 function paymentView(row: {
@@ -206,41 +217,17 @@ export async function payWithWaafi(
     );
   }
 
-  const row = await prisma.payment.create({
-    data: {
-      id: newId(),
-      userId: user.user_id,
-      courseId,
-      amount: fromMinor(amount),
-      currency,
-      status: "pending",
-      provider: "wafi",
-      couponId,
-      providerRefId: msisdn,
-      idempotencyKey: newId(),
-      createdAt: t,
-      updatedAt: t,
-    },
-  });
-
-  const outcome = await waafiPurchase({
+  const result = await waafiCheckout({
+    userId: user.user_id,
     msisdn,
-    amountMinor: amount,
     currency,
-    referenceId: row.id,
-    invoiceId: row.id.replace(/-/g, "").slice(0, 20),
     description: `Laambad course: ${decodeHtmlEntities(course.title)}`,
+    lines: [{ kind: "course", productId: courseId, amountMinor: amount, currency, couponId }],
   });
+  const row = onlyRow(result, "course");
+  const outcome = result.outcome;
 
-  const t2 = now();
   if (outcome.kind === "approved") {
-    // conditional update: never re-settle a row an admin already touched
-    await prisma.payment.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "paid", paidAt: t2, transactionId: outcome.transactionId || null, updatedAt: t2 },
-    });
-    await coupons.countUse(couponId);
-    await activateEnrollment(user.user_id, courseId, t2);
     return {
       ...paymentView({ ...row, status: "paid", transactionId: outcome.transactionId }),
       outcome: "approved" as const,
@@ -249,10 +236,6 @@ export async function payWithWaafi(
     };
   }
   if (outcome.kind === "declined") {
-    await prisma.payment.updateMany({
-      where: { id: row.id, status: "pending" },
-      data: { status: "failed", refundReason: `waafipay ${outcome.code}: ${outcome.message}`.slice(0, 500), updatedAt: t2 },
-    });
     notifyPaymentFailed(user.user_id, courseId, decodeHtmlEntities(course.title)); // A49
     return {
       ...paymentView({ ...row, status: "failed" }),
@@ -270,22 +253,17 @@ export async function payWithWaafi(
   };
 }
 
-/** Admin: approve a pending (or failed) payment after checking the money arrived → access. */
+/** Admin: approve a pending payment after checking the money arrived → access (F3: pending only). */
 export async function completePayment(paymentId: string, reference?: string) {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
   if (!p) throw Err.notFound("payment not found");
   if (PAYMENT_DONE.includes(p.status)) return { ok: true, already: true };
-  if (p.status === "refunded") throw Err.conflict("payment_refunded", "this payment was refunded");
-  const t = now();
+  assertSettleable(p.status);
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-  await prisma.payment.update({
-    where: { id: paymentId },
-    data: { status: "paid", paidAt: t, updatedAt: t, ...(ref ? { transactionId: ref } : {}) },
-  });
-  await coupons.countUse(p.couponId);
+  // F3: 0 rows changed → another settle got there first (and opened the course)
+  if (!(await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref }))) return { ok: true, already: true };
   // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
   if (!p.userId) return { ok: true, enrolled: false };
-  await activateEnrollment(p.userId, p.courseId, t);
   return { ok: true };
 }
 
@@ -311,12 +289,8 @@ export async function adminApplyCouponToPayment(paymentId: string, code: string)
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
   if (r.amount_minor === 0) {
-    await prisma.payment.update({
-      where: { id: p.id },
-      data: { amount: fromMinor(0), couponId: r.coupon_id, status: "paid", paidAt: t, updatedAt: t },
-    });
-    await coupons.countUse(r.coupon_id);
-    if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
+    await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(0), couponId: r.coupon_id, updatedAt: t } });
+    await settlePaid({ kind: "course", id: p.id }, { by: "admin" });
     return { ok: true, status: "paid", amount: 0 };
   }
   await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });
@@ -344,13 +318,19 @@ export async function rejectPayment(paymentId: string, reason?: string) {
  * for the student, unless they also have it another way (another paid order, a paid diploma). Progress,
  * notes and certificates stay; completing the order again re-opens the same enrolment.
  */
-async function closeCourseAccess(userId: string, courseId: string, exceptPaymentId: string, to: "pending" | "cancelled" | "refunded") {
+async function closeCourseAccess(
+  userId: string,
+  courseId: string,
+  exceptPaymentId: string,
+  to: "pending" | "cancelled" | "refunded",
+  db: Db = prisma
+) {
   const [otherPaid, diploma] = await Promise.all([
-    prisma.payment.count({ where: { userId, courseId, deletedAt: null, status: { in: PAYMENT_DONE }, id: { not: exceptPaymentId } } }),
-    prisma.bundleOrder.count({ where: { userId, status: { in: PAYMENT_DONE }, bundle: { courses: { some: { courseId } } } } }),
+    db.payment.count({ where: { userId, courseId, deletedAt: null, status: { in: PAYMENT_DONE }, id: { not: exceptPaymentId } } }),
+    db.bundleOrder.count({ where: { userId, status: { in: PAYMENT_DONE }, bundle: { courses: { some: { courseId } } } } }),
   ]);
   if (otherPaid || diploma) return false;
-  const r = await prisma.enrollment.updateMany({
+  const r = await db.enrollment.updateMany({
     where: { userId, courseId, deletedAt: null, paymentStatus: { equals: "paid", mode: "insensitive" } },
     data: { paymentStatus: to, updatedAt: now() },
   });
@@ -377,32 +357,31 @@ export async function adminSetPaymentStatus(
   const note = (input.note ?? "").trim().slice(0, 500);
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
-    await prisma.payment.update({
-      where: { id: p.id },
-      data: { status: "paid", paidAt: t, refundedAt: null, updatedAt: t, ...(ref ? { transactionId: ref } : {}), ...(note ? { refundReason: note } : {}) },
-    });
-    await coupons.countUse(p.couponId);
-    // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
-    if (p.userId) await activateEnrollment(p.userId, p.courseId, t);
-    return { ok: true, from, status: "paid" };
+    assertSettleable(from);
+    // F3: 0 rows changed → another settle got there first
+    const changed = await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note });
+    return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };
-  await prisma.payment.update({
-    where: { id: p.id },
-    data: {
-      status: to,
-      refundedAt: to === "refunded" ? t : null,
-      ...(to === "pending" ? { paidAt: null } : {}),
-      ...(ref ? { transactionId: ref } : {}),
-      ...(note ? { refundReason: note } : {}),
-      updatedAt: t,
-    },
+  // F3: one transaction, and only from the status read above: a settle or another change that came in
+  // meanwhile makes this one stop (no second coupon release, no access closed for a row that is not paid)
+  const closed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.payment.updateMany({
+      where: { id: p.id, status: from },
+      data: {
+        status: to,
+        refundedAt: to === "refunded" ? t : null,
+        ...(to === "pending" ? { paidAt: null } : {}),
+        ...(ref ? { transactionId: ref } : {}),
+        ...(note ? { refundReason: note } : {}),
+        updatedAt: t,
+      },
+    });
+    if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+    if (!wasPaid) return false;
+    await coupons.releaseUseIn(p.couponId, tx);
+    return p.userId ? closeCourseAccess(p.userId, p.courseId, p.id, to, tx) : false;
   });
-  let closed = false;
-  if (wasPaid) {
-    await coupons.releaseUse(p.couponId);
-    if (p.userId) closed = await closeCourseAccess(p.userId, p.courseId, p.id, to);
-  }
   if (p.userId && (to !== "pending" || closed)) {
     const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } });
     notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed, wa: input.wa });
@@ -410,19 +389,10 @@ export async function adminSetPaymentStatus(
   return { ok: true, from, status: to, access_closed: closed };
 }
 
+/** Admin: refund a course payment. F3 (SEC PAY-004): the same path as "Refunded" by hand, so access closes. */
 export async function refundPayment(paymentId: string, reason?: string) {
-  const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
-  if (!p) throw Err.notFound("payment not found");
-  await prisma.payment.update({
-    where: { id: paymentId },
-    data: {
-      status: "refunded",
-      refundedAt: now(),
-      refundReason: reason || null,
-      updatedAt: now(),
-    },
-  });
-  return { ok: true };
+  const r = await adminSetPaymentStatus(paymentId, "refunded", { note: reason });
+  return { ok: true, already: r.already ?? false, access_closed: r.access_closed ?? false };
 }
 
 export async function listMyPayments(userId: string) {

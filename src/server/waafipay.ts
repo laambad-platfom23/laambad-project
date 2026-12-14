@@ -19,7 +19,7 @@ const ENDPOINTS = {
 } as const;
 
 /** Generous: the payer may take up to ~60 s to enter the PIN. */
-const REQUEST_TIMEOUT_MS = 120_000;
+export const WAAFI_REQUEST_TIMEOUT_MS = 120_000;
 
 type Config = { endpoint: string; apiUserId: string; apiKey: string; merchantUid: string };
 
@@ -68,7 +68,7 @@ type WaafiResponse = {
   responseCode?: string;
   errorCode?: string;
   responseMsg?: string;
-  params?: { state?: string; transactionId?: string; referenceId?: string } | null;
+  params?: { state?: string; transactionId?: string; referenceId?: string; txAmount?: string | number } | null;
 };
 
 /** Payer-facing text for WaafiPay's refusal messages (which are often technical codes). */
@@ -84,6 +84,26 @@ function declineMessage(r: WaafiResponse): string {
   // WaafiPay's own text is human readable when it is not an RCS_* code; keep it short
   if (raw && !/^RCS_/i.test(raw)) return raw.length > 180 ? `${raw.slice(0, 177)}…` : raw;
   return "The payment was not completed. Please try again.";
+}
+
+type ApprovalMismatch = "no reference" | "another reference" | "another amount";
+
+/**
+ * F4: why an APPROVED answer is not about the charge we sent, or null when it is. The reference must be
+ * ours; the amount is compared when WaafiPay returns one.
+ */
+function approvalMismatch(params: WaafiResponse["params"], sent: { referenceId: string; amountMinor: number }): ApprovalMismatch | null {
+  if (!params?.referenceId) return "no reference";
+  if (String(params.referenceId) !== sent.referenceId) return "another reference";
+  if (params.txAmount === undefined || params.txAmount === null) return null;
+  return amountMinorOf(params.txAmount) === sent.amountMinor ? null : "another amount";
+}
+
+/** WaafiPay's amount ("10", "10.0", "10.00" or a number) in cents, or null when it is not a plain amount. */
+function amountMinorOf(raw: string | number): number | null {
+  if (typeof raw === "number") return Number.isFinite(raw) ? Math.round(raw * 100) : null;
+  const s = raw.trim();
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : null;
 }
 
 export async function waafiPurchase(input: {
@@ -122,7 +142,7 @@ export async function waafiPurchase(input: {
   };
 
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), WAAFI_REQUEST_TIMEOUT_MS);
   let res: Response;
   try {
     res = await fetch(cfg.endpoint, {
@@ -155,11 +175,18 @@ export async function waafiPurchase(input: {
   }
   const state = String(json.params?.state ?? "").toUpperCase();
   if (json.responseCode === "2001" && state === "APPROVED") {
-    return {
-      kind: "approved",
-      transactionId: String(json.params?.transactionId ?? ""),
-      referenceId: String(json.params?.referenceId ?? input.referenceId),
-    };
+    // F4: an approval counts only for the charge we sent; anything else is left for an admin to check
+    const mismatch = approvalMismatch(json.params, input);
+    if (mismatch) {
+      // WaafiPay's transaction id helps the admin find the charge in the merchant portal; it is not stored
+      // on the row, since it may belong to another charge
+      console.warn(
+        `[waafipay] ref=${input.referenceId} APPROVED with ${mismatch} (tx=${json.params?.transactionId ?? "-"} ` +
+          `echoed ref=${String(json.params?.referenceId ?? "-").slice(0, 64)} amount=${String(json.params?.txAmount ?? "-").slice(0, 20)}): treated as unknown`
+      );
+      return { kind: "unknown", message: `approval does not match: ${mismatch}` };
+    }
+    return { kind: "approved", transactionId: String(json.params?.transactionId ?? ""), referenceId: input.referenceId };
   }
   // "success" envelope without an APPROVED state: do not guess, let an admin check it
   if (json.responseCode === "2001") return { kind: "unknown", message: `state ${state || "missing"}` };

@@ -46,6 +46,14 @@ export default function BundlesPage() {
     },
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not save")),
   });
+  const reopen = useMutation({
+    mutationFn: (id: string) => bundleApi.reopen(id),
+    onSuccess: () => {
+      toast.success("Set back to Pending");
+      qc.invalidateQueries({ queryKey: ["bundle-orders"] });
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not save")),
+  });
   const remove = useMutation({
     mutationFn: (id: string) => bundleApi.remove(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["bundles"] }),
@@ -119,6 +127,14 @@ export default function BundlesPage() {
                       <X className="h-4 w-4" /> Reject
                     </Button>
                   </>
+                ) : o.status === "failed" || o.status === "cancelled" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => window.confirm("Set this order back to Pending? You can approve it after.") && reopen.mutate(o.id)}
+                  >
+                    Set back to Pending
+                  </Button>
                 ) : null}
               </div>
             ))}

@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/db";
+import { prisma, type Db } from "@/lib/db";
 
 /**
  * G3 — enrollment status mapping.
@@ -60,8 +60,8 @@ export function sourceStatuses(e: EnrollmentLike & { sourceStatus?: string | nul
  * The user's best enrollment for a course. WordPress created one enrollment per order, so a user can
  * have several rows for the same course: prefer one that grants access, then the most recent.
  */
-export async function findBestEnrollment(userId: string, courseId: string) {
-  const rows = await prisma.enrollment.findMany({
+export async function findBestEnrollment(userId: string, courseId: string, db: Db = prisma) {
+  const rows = await db.enrollment.findMany({
     where: { userId, courseId, deletedAt: null },
     orderBy: { enrolledAt: "desc" },
   });
