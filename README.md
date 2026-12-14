@@ -102,6 +102,11 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 - **Vercel** builds and deploys every push to the deployment branch; settings come from Vercel's
   Environment Variables (names in [`.env.example`](.env.example)).
 - Scheduled jobs (reminders, digests) are declared in [`vercel.json`](vercel.json) and protected by `CRON_SECRET`.
+- The WaafiPay unconfirmed-payments job runs every 10 minutes from GitHub Actions
+  ([`.github/workflows/waafi-unconfirmed.yml`](.github/workflows/waafi-unconfirmed.yml)), because Vercel Hobby crons run
+  only once a day. It needs the repository variable `APP_URL` and the repository secret `CRON_SECRET` (same value as in
+  Vercel); without them it is skipped with a warning. Admins handle the payments it finds on
+  `/dashboard/unconfirmed-payments`.
 - Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the app's database (the
   Neon branch Vercel's `DATABASE_URL` uses) **before** the code that needs them is deployed, always through
   `npm run migrate:live` (header of [`scripts/migrate-live.mjs`](scripts/migrate-live.mjs)), with `DATABASE_URL`

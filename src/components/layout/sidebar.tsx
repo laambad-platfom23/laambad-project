@@ -23,6 +23,7 @@ import {
   MessageSquare,
   Image as ImageIcon,
   ShoppingBag,
+  Hourglass,
   Route,
   MessagesSquare,
   BookMarked,
@@ -316,6 +317,8 @@ const staffNavGroups: NavGroup[] = [
     icon: TrendingUp,
     items: [
       { label: "Orders & payments", href: "/dashboard/orders", icon: ShoppingBag, visible: admin, badge: "pendingOrders" },
+      // F5: WaafiPay payments with no clear answer after 10 minutes
+      { label: "Unconfirmed WaafiPay", href: "/dashboard/unconfirmed-payments", icon: Hourglass, visible: admin },
       { label: "Refunds & balances", href: "/dashboard/refunds", icon: Undo2, visible: admin },
       { label: "Coupons", href: "/dashboard/coupons", icon: TicketPercent, visible: cap("discounts") },
       // A18: discounts, commission and payouts (A82: editor / staff make discounts too)

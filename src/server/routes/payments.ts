@@ -9,6 +9,7 @@ import * as courses from "@/server/services/courses";
 import * as payments from "@/server/services/payments";
 import * as wallet from "@/server/services/wallet";
 import * as orders from "@/server/services/orders";
+import * as unconfirmed from "@/server/services/unconfirmed-payments";
 import * as coupons from "@/server/services/coupons";
 import { parseBody } from "@/server/validation";
 import { cartBody, coursePaymentBody, waafiPaymentBody, walletPaymentBody } from "@/server/validation/payments";
@@ -71,6 +72,24 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     if (action === "approve") return json(await orders.approve(k, id, body.reference));
     if (action === "reject") return json(await orders.reject(k, id, body.reason));
     return json(await orders.applyCoupon(k, id, body.code));
+  }
+  // ── F5: WaafiPay payments with no clear answer after 10 minutes (search the reference in the WaafiPay portal) ──
+  if (v1 === "admin/unconfirmed-payments" && method === "GET") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    return json(await unconfirmed.listUnconfirmed());
+  }
+  if (v1.match(/^admin\/unconfirmed-payments\/[a-z_]+\/[^/]+\/(approve|fail)$/) && method === "POST") {
+    const user = await requireAuth(req);
+    requireRole(user, "admin");
+    const [, , kind, id, action] = v1.split("/"); // admin / unconfirmed-payments / <kind> / <id> / <action>
+    const body = (await readJson<{ reference?: string; note?: string }>(req).catch(() => ({}))) as { reference?: string; note?: string };
+    const who = { ip: ctx.meta.ip || null, userAgent: ctx.meta.userAgent || null };
+    return json(
+      action === "approve"
+        ? await unconfirmed.approveUnconfirmed(user, kind, id, { reference: body.reference, ...who })
+        : await unconfirmed.failUnconfirmed(user, kind, id, { note: body.note, ...who })
+    );
   }
   if (v1 === "admin/payments" && method === "GET") {
     const user = await requireAuth(req);
