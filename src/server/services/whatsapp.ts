@@ -93,6 +93,24 @@ async function codesBackToEmail(userId: string) {
 
 const VERIFY_WA_MINUTES = 10;
 
+/**
+ * C3c: a WhatsApp number confirmed by one active account belongs to it: no other account may save, get a code
+ * for, or confirm it. "Confirmed" = the account's current number and its proved number are both `n` (the same
+ * rule as phone-code sign-in). Accounts that already shared a confirmed number before C3c are left alone.
+ */
+async function numberConfirmedElsewhere(n: string, userId: string, db: Pick<typeof prisma, "$queryRaw"> = prisma): Promise<boolean> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT id FROM users
+     WHERE id <> ${userId}::uuid AND deleted_at IS NULL AND is_active
+       AND whatsapp_phone = ${n} AND whatsapp_verified_phone = ${n}
+     LIMIT 1`;
+  return rows.length > 0;
+}
+
+function numberTaken() {
+  return new ApiError(409, "whatsapp_number_taken", "This WhatsApp number is already confirmed on another Laambad account. Use another number.");
+}
+
 /** A48 POST me/whatsapp/verify/send — a 6-digit code to the saved WhatsApp number (proves it is theirs). */
 export async function sendWhatsappVerification(userId: string, ip?: string) {
   if (!twilioTemplateReady("loginCode")) throw new ApiError(503, "whatsapp_unavailable", "WhatsApp codes are not available yet.");
@@ -106,6 +124,8 @@ export async function sendWhatsappVerification(userId: string, ip?: string) {
     await prisma.user.update({ where: { id: userId }, data: { whatsappPhone: fromProfile, whatsappConsentAt: now(), updatedAt: now() } });
     u.whatsappPhone = fromProfile;
   }
+  // C3c: never a code for a number another account has confirmed (sign-up, the check screen, Settings)
+  if (await numberConfirmedElsewhere(u.whatsappPhone, userId)) throw numberTaken();
   // C3: 3 per hour / 10 per day to one number, whatever account asks (sign-up and re-verify)
   const counted = await limitCodeSend("whatsapp-verify", { phone: u.whatsappPhone });
   const issued = await issueEmailCode(userId, "verify_whatsapp", VERIFY_WA_MINUTES, ip);
@@ -133,13 +153,23 @@ export async function sendWhatsappVerification(userId: string, ip?: string) {
 export async function confirmWhatsappVerification(userId: string, code: string) {
   const u = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { whatsappPhone: true } });
   if (!u?.whatsappPhone) throw Err.invalidInput("turn on WhatsApp with your number first");
+  const n = u.whatsappPhone;
+  // C3c: another account confirmed this number since the code was sent
+  if (await numberConfirmedElsewhere(n, userId)) throw numberTaken();
   if (!(await consumeCode(userId, "verify_whatsapp", code))) {
     throw new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
   }
-  // A68: a confirmed number gets codes on BOTH e-mail and WhatsApp unless the person chose WhatsApp only
-  await prisma.$executeRaw`UPDATE users SET whatsapp_verified_phone = ${u.whatsappPhone}, whatsapp_verified_at = now(), updated_at = now(),
-       notify_channel = CASE WHEN notify_channel = 'whatsapp' THEN 'whatsapp' ELSE 'both' END
-     WHERE id = ${userId}::uuid`;
+  // C3c: checked again and written under a lock on the number, so two accounts confirming it at once cannot both win
+  const won = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`whatsapp-number:${n}`}))`;
+    if (await numberConfirmedElsewhere(n, userId, tx)) return false;
+    // A68: a confirmed number gets codes on BOTH e-mail and WhatsApp unless the person chose WhatsApp only
+    await tx.$executeRaw`UPDATE users SET whatsapp_verified_phone = ${n}, whatsapp_verified_at = now(), updated_at = now(),
+         notify_channel = CASE WHEN notify_channel = 'whatsapp' THEN 'whatsapp' ELSE 'both' END
+       WHERE id = ${userId}::uuid`;
+    return true;
+  });
+  if (!won) throw numberTaken();
   return getMyWhatsapp(userId);
 }
 
@@ -169,7 +199,11 @@ export async function setMyWhatsapp(userId: string, input: { consent?: boolean; 
   if (!phone) throw Err.invalidInput("enter a valid WhatsApp number (e.g. 61 234 5678 or +44 …)");
   // A48: a new number must be proved again before codes go there
   const before = await prisma.user.findFirst({ where: { id: userId }, select: { whatsappPhone: true } });
-  if (before?.whatsappPhone !== phone) await codesBackToEmail(userId);
+  if (before?.whatsappPhone !== phone) {
+    // C3c: only a change is checked, so accounts that already shared a number can still turn reminders on / off
+    if (await numberConfirmedElsewhere(phone, userId)) throw numberTaken();
+    await codesBackToEmail(userId);
+  }
   await prisma.user.update({
     where: { id: userId },
     data: { whatsappPhone: phone, whatsappConsentAt: t, whatsappOffAt: null, updatedAt: t },
