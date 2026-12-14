@@ -245,7 +245,7 @@ export async function login(input: {
       : { username: { equals: identifier, mode: "insensitive" }, deletedAt: null },
   });
   // C2: counted before the password check, whether or not the account exists; 429 while locked
-  const attempt = await beginLoginAttempt(identifier, user && { id: user.id, email: user.email, name: user.name });
+  const attempt = await beginLoginAttempt(identifier, user && { id: user.id, email: user.email, name: user.name, isActive: user.isActive });
   const failed = async (userId: string | null) => {
     await attempt.failed();
     await recordLogin({ userId, email: identifier.includes("@") ? identifier : null, method: "password", success: false, ip: input.ip, userAgent: input.userAgent });
@@ -260,9 +260,14 @@ export async function login(input: {
   // G4: migrated accounts keep their WordPress hash in legacy_password_hash (users.password holds a
   // random placeholder). Verify that hash; on success, upgrade to bcrypt in the same request.
   const legacy = isLegacyScheme(user.passwordScheme) && !!user.legacyPasswordHash;
-  const ok = legacy
-    ? verifyLegacy(input.password, user.passwordScheme, user.legacyPasswordHash)
-    : await bcrypt.compare(input.password, user.password);
+  let ok: boolean;
+  if (legacy) {
+    ok = verifyLegacy(input.password, user.passwordScheme, user.legacyPasswordHash);
+    // C2: a WordPress hash checks fast: pay the full bcrypt cost too, so the answer is no faster than an unknown one
+    await bcrypt.compare(input.password, await dummyHash());
+  } else {
+    ok = await bcrypt.compare(input.password, user.password);
+  }
   if (!ok) throw await failed(user.id);
   await attempt.succeeded();
 
@@ -469,7 +474,7 @@ export async function resetPassword(input: { email: string; code: string; passwo
   const invalid = () => new ApiError(400, "invalid_code", "The code is wrong or has expired. Request a new one.");
   const user = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" }, deletedAt: null, isActive: true },
-    select: { id: true, email: true, username: true },
+    select: { id: true, email: true },
   });
   if (!user) throw invalid();
   const used = await consumeCode(user.id, "reset_password", input.code);
@@ -486,7 +491,7 @@ export async function resetPassword(input: { email: string; code: string; passwo
     await endSessions(tx, { userId: user.id });
   }, LOCKED_TX);
   // C2: the new password works at once, even while the account was locked out
-  await endLoginLock([user.email, user.username]);
+  await endLoginLock(user.email);
   // the code reached this inbox, so the address is real (A48: not when it went only to WhatsApp)
   if (used.channel !== "whatsapp") await markEmailVerified(user.id);
   return { ok: true };

@@ -63,6 +63,26 @@ describe("C2: sign-in lock-out per identifier", () => {
     expect((await login(` ${user.email.toUpperCase()} `, DEFAULT_PASSWORD, ip)).status).toBe(429);
   });
 
+  it("an account's e-mail and username share one count", async () => {
+    const user = await createUser();
+    const username = `c2_user_${user.id.slice(0, 8)}`;
+    await prisma.user.update({ where: { id: user.id }, data: { username } });
+    const ip = freshIp();
+    await failTimes(5, user.email, ip);
+    await failTimes(5, username.toUpperCase(), ip);
+
+    expect((await login(user.email, DEFAULT_PASSWORD, ip)).status).toBe(429);
+    expect((await login(username, DEFAULT_PASSWORD, ip)).status).toBe(429);
+  });
+
+  it("a disabled account gets no alert e-mail", async () => {
+    const user = await createUser({ isActive: false });
+    await failTimes(10, user.email, freshIp());
+
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await prisma.sentEmail.count({ where: { toEmail: user.email } })).toBe(0);
+  });
+
   it("an unknown identifier answers exactly like a known one: same statuses, bodies and timing class", async () => {
     const known = await createUser();
     // the real cost (fixtures hash cheaply), so both identifiers pay the same per checked attempt
