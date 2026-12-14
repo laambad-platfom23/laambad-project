@@ -1,2 +1,4 @@
 # H1: Prisma checksums each migration.sql; keep the same bytes (LF) on every machine
 prisma/migrations/** text eol=lf
+# K4: shell scripts run in Linux containers; CRLF breaks them (set: pipefail: invalid option name)
+*.sh text eol=lf
