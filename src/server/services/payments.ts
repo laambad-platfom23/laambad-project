@@ -15,7 +15,8 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { ser } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 
-const PAYMENT_DONE = ["paid", "success", "completed"];
+/** Course payment statuses that count as paid (migrated rows use success / completed). */
+export const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
 export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
@@ -48,14 +49,14 @@ export async function checkoutAmount(courseId: string, couponCode: string | unde
 
 /** Give the user access after a settled payment (reuses the best existing enrollment row). */
 export async function activateEnrollment(userId: string, courseId: string, t: Date) {
-  if (await openEnrollment(prisma, userId, courseId, t)) notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
+  if (await openEnrollment(userId, courseId, t)) notifyEnrolled(userId, courseId); // A4: in-app + e-mail, once per course
 }
 
 /**
  * The enrolment part of `activateEnrollment`, without the message, on any client (F3: inside the settle
  * transaction; the caller sends the message after it commits). true when it opened the course.
  */
-export async function openEnrollment(db: Db, userId: string, courseId: string, t: Date): Promise<boolean> {
+export async function openEnrollment(userId: string, courseId: string, t: Date, db: Db = prisma): Promise<boolean> {
   const existing = await findBestEnrollment(userId, courseId, db);
   if (existing && hasCourseAccess(existing)) return false;
   if (existing) {
@@ -259,7 +260,8 @@ export async function completePayment(paymentId: string, reference?: string) {
   if (PAYMENT_DONE.includes(p.status)) return { ok: true, already: true };
   if (p.status === "refunded") throw Err.conflict("payment_refunded", "this payment was refunded");
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-  await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref });
+  // F3: 0 rows changed → another settle got there first (and opened the course)
+  if (!(await settlePaid({ kind: "course", id: paymentId }, { by: "admin", reference: ref }))) return { ok: true, already: true };
   // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
   if (!p.userId) return { ok: true, enrolled: false };
   return { ok: true };
@@ -316,13 +318,19 @@ export async function rejectPayment(paymentId: string, reason?: string) {
  * for the student, unless they also have it another way (another paid order, a paid diploma). Progress,
  * notes and certificates stay; completing the order again re-opens the same enrolment.
  */
-async function closeCourseAccess(userId: string, courseId: string, exceptPaymentId: string, to: "pending" | "cancelled" | "refunded") {
+async function closeCourseAccess(
+  userId: string,
+  courseId: string,
+  exceptPaymentId: string,
+  to: "pending" | "cancelled" | "refunded",
+  db: Db = prisma
+) {
   const [otherPaid, diploma] = await Promise.all([
-    prisma.payment.count({ where: { userId, courseId, deletedAt: null, status: { in: PAYMENT_DONE }, id: { not: exceptPaymentId } } }),
-    prisma.bundleOrder.count({ where: { userId, status: { in: PAYMENT_DONE }, bundle: { courses: { some: { courseId } } } } }),
+    db.payment.count({ where: { userId, courseId, deletedAt: null, status: { in: PAYMENT_DONE }, id: { not: exceptPaymentId } } }),
+    db.bundleOrder.count({ where: { userId, status: { in: PAYMENT_DONE }, bundle: { courses: { some: { courseId } } } } }),
   ]);
   if (otherPaid || diploma) return false;
-  const r = await prisma.enrollment.updateMany({
+  const r = await db.enrollment.updateMany({
     where: { userId, courseId, deletedAt: null, paymentStatus: { equals: "paid", mode: "insensitive" } },
     data: { paymentStatus: to, updatedAt: now() },
   });
@@ -349,26 +357,30 @@ export async function adminSetPaymentStatus(
   const note = (input.note ?? "").trim().slice(0, 500);
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
-    await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note, clearRefundedAt: true });
-    return { ok: true, from, status: "paid" };
+    // F3: 0 rows changed → another settle got there first
+    const changed = await settlePaid({ kind: "course", id: p.id }, { by: "admin", reference: ref, note, clearRefundedAt: true });
+    return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };
-  await prisma.payment.update({
-    where: { id: p.id },
-    data: {
-      status: to,
-      refundedAt: to === "refunded" ? t : null,
-      ...(to === "pending" ? { paidAt: null } : {}),
-      ...(ref ? { transactionId: ref } : {}),
-      ...(note ? { refundReason: note } : {}),
-      updatedAt: t,
-    },
+  // F3: one transaction, and only from the status read above: a settle or another change that came in
+  // meanwhile makes this one stop (no second coupon release, no access closed for a row that is not paid)
+  const closed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.payment.updateMany({
+      where: { id: p.id, status: from },
+      data: {
+        status: to,
+        refundedAt: to === "refunded" ? t : null,
+        ...(to === "pending" ? { paidAt: null } : {}),
+        ...(ref ? { transactionId: ref } : {}),
+        ...(note ? { refundReason: note } : {}),
+        updatedAt: t,
+      },
+    });
+    if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+    if (!wasPaid) return false;
+    await coupons.releaseUseIn(p.couponId, tx);
+    return p.userId ? closeCourseAccess(p.userId, p.courseId, p.id, to, tx) : false;
   });
-  let closed = false;
-  if (wasPaid) {
-    await coupons.releaseUse(p.couponId);
-    if (p.userId) closed = await closeCourseAccess(p.userId, p.courseId, p.id, to);
-  }
   if (p.userId && (to !== "pending" || closed)) {
     const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } });
     notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed, wa: input.wa });

@@ -166,27 +166,29 @@ export function previewView(r: CouponResult, currency: string) {
   };
 }
 
+/** One more use: called when an order carrying the coupon becomes paid (exactly once per order). */
+export async function countUse(couponId: string | null | undefined) {
+  await countUseIn(couponId, prisma).catch(() => undefined);
+}
+
 /**
- * One more use: called when an order carrying the coupon becomes paid (exactly once per order).
- * Inside a settle transaction (`db` given) a failure is not swallowed: it rolls the settle back.
+ * `countUse` inside a transaction (F3 settle): a failure is not swallowed, it rolls the transaction back.
+ * (A failed statement aborts a Postgres transaction, so it could not be ignored there anyway.)
  */
-export async function countUse(couponId: string | null | undefined, db?: Db) {
+export async function countUseIn(couponId: string | null | undefined, tx: Db) {
   if (!couponId) return;
-  if (db) {
-    await db.coupon.update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } });
-    return;
-  }
-  await prisma.coupon
-    .update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } })
-    .catch(() => undefined);
+  await tx.coupon.update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } });
 }
 
 /** One use back: a paid order carrying the coupon was cancelled, refunded or set back to pending. */
 export async function releaseUse(couponId: string | null | undefined) {
+  await releaseUseIn(couponId, prisma).catch(() => undefined);
+}
+
+/** `releaseUse` inside a transaction (F3: a status change of a paid order); a failure rolls it back. */
+export async function releaseUseIn(couponId: string | null | undefined, tx: Db) {
   if (!couponId) return;
-  await prisma.coupon
-    .updateMany({ where: { id: couponId, usageCount: { gt: 0 } }, data: { usageCount: { decrement: 1 }, updatedAt: now() } })
-    .catch(() => undefined);
+  await tx.coupon.updateMany({ where: { id: couponId, usageCount: { gt: 0 } }, data: { usageCount: { decrement: 1 }, updatedAt: now() } });
 }
 
 // ── Admin ──

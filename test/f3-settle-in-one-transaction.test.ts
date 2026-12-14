@@ -22,7 +22,7 @@ import {
   payCourse,
   student,
 } from "./harness/shop";
-import { installWaafiPayStub } from "./harness/waafipay-stub";
+import { installWaafiPayStub, STUB_TRANSACTION_ID } from "./harness/waafipay-stub";
 
 const waafi = installWaafiPayStub();
 
@@ -82,6 +82,91 @@ describe("F3: a settle that comes second changes nothing", () => {
   });
 });
 
+describe("F3: settles at the same moment", () => {
+  async function pendingCoursePayment(c?: { code: string }) {
+    const s = await student();
+    const course = await paidCourse();
+    waafi.respond("slow");
+    const paymentId = String((await json(await payCourse(s.token, course.id, c ? { coupon_code: c.code } : {}))).id);
+    waafi.respond("approved");
+    return { ...s, course, paymentId };
+  }
+
+  it("two admins approve one payment at once → one settles, the other answers already; coupon counted once, one enrolment", async () => {
+    const c = await coupon(50);
+    const { user, course, paymentId } = await pendingCoursePayment(c);
+    const [a, b] = [await adminToken(), await adminToken()];
+
+    const answers = await Promise.all([
+      api("POST", `v1/payments/${paymentId}/complete`, { token: a, body: {} }).then((r) => json(r)),
+      api("POST", `v1/admin/orders/course/${paymentId}/approve`, { token: b, body: {} }).then((r) => json(r)),
+    ]);
+    expect(answers).toContainEqual({ ok: true });
+    expect(answers).toContainEqual({ ok: true, already: true });
+    expect(await couponUses(c.id)).toBe(1);
+    expect(await enrollments(user.id, course.id)).toBe(1);
+  });
+
+  it("WaafiPay's APPROVED answer and an admin approval at the same moment → coupon counted once, one enrolment", async () => {
+    const { user, token } = await student();
+    const course = await paidCourse();
+    const c = await coupon(50);
+    const admin = await adminToken();
+
+    const held = waafi.hold();
+    const checkout = payCourse(token, course.id, { coupon_code: c.code });
+    await held.arrived;
+    const row = await prisma.payment.findFirstOrThrow({ where: { userId: user.id, status: "pending" } });
+    held.release();
+    const [res, approval] = await Promise.all([checkout, api("POST", `v1/payments/${row.id}/complete`, { token: admin, body: {} })]);
+    expect(res.status).toBe(200);
+    expect(approval.status).toBe(200);
+    expect(await couponUses(c.id)).toBe(1);
+    expect(await enrollments(user.id, course.id)).toBe(1);
+    expect(await hasPaidEnrollment(user, course.id)).toBe(true);
+  });
+
+  it("two refunds of one paid payment at once → the coupon use is given back once", async () => {
+    const { user, token } = await student();
+    const course = await paidCourse();
+    const c = await coupon(50);
+    const paymentId = String((await json(await payCourse(token, course.id, { coupon_code: c.code }))).id);
+    await prisma.coupon.update({ where: { id: c.id }, data: { usageCount: 5 } });
+    const [a, b] = [await adminToken(), await adminToken()];
+
+    await Promise.all([
+      api("POST", `v1/payments/${paymentId}/refund`, { token: a, body: { reason: "one" } }),
+      api("POST", `v1/admin/orders/course/${paymentId}/status`, { token: b, body: { status: "refunded" } }),
+    ]);
+    expect(await couponUses(c.id)).toBe(4);
+    expect(await hasPaidEnrollment(user, course.id)).toBe(false);
+  });
+
+  it("a refund of a pending payment at the moment WaafiPay approves it → either paid and open, or refunded and closed, never in between", async () => {
+    const { user, token } = await student();
+    const course = await paidCourse();
+    const c = await coupon(50);
+    const admin = await adminToken();
+
+    const held = waafi.hold();
+    const checkout = payCourse(token, course.id, { coupon_code: c.code });
+    await held.arrived;
+    const row = await prisma.payment.findFirstOrThrow({ where: { userId: user.id, status: "pending" } });
+    held.release();
+    await Promise.all([checkout, api("POST", `v1/payments/${row.id}/refund`, { token: admin, body: {} })]);
+
+    const { status } = await prisma.payment.findUniqueOrThrow({ where: { id: row.id } });
+    if (status === "paid") {
+      expect(await hasPaidEnrollment(user, course.id)).toBe(true);
+      expect(await couponUses(c.id)).toBe(1);
+    } else {
+      expect(status).toBe("refunded");
+      expect(await hasPaidEnrollment(user, course.id)).toBe(false);
+      expect(await couponUses(c.id)).toBe(0);
+    }
+  });
+});
+
 describe("F3: a failure while giving access rolls the settle back", () => {
   it("WaafiPay approves but the enrolment cannot be written → the payment stays pending, no access, no coupon use; an admin approves it later", async () => {
     const { user, token } = await student();
@@ -94,7 +179,8 @@ describe("F3: a failure while giving access rolls the settle back", () => {
       expect(await json(res)).toMatchObject({ status: "pending", outcome: "unknown" });
     });
     const row = await prisma.payment.findFirstOrThrow({ where: { userId: user.id } });
-    expect(row).toMatchObject({ status: "pending", paidAt: null });
+    // WaafiPay's transaction id is kept for the admin who approves it later
+    expect(row).toMatchObject({ status: "pending", paidAt: null, transactionId: STUB_TRANSACTION_ID });
     expect(await hasPaidEnrollment(user, course.id)).toBe(false);
     expect(await couponUses(c.id)).toBe(0);
 

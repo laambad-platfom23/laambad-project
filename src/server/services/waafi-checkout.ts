@@ -12,7 +12,7 @@ import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { fromMinor } from "@/server/money";
 import { waafiPurchase, type WaafiOutcome } from "@/server/waafipay";
-import { failWaafi, settlePaid, type ProductKind } from "./settle";
+import { failWaafi, keepWaafiTransactionId, settlePaid, type ProductKind } from "./settle";
 import { releasePaymentLock, takePaymentLock } from "./payment-lock";
 
 /** One thing being bought: its kind, its id (course / book / bundle / exam prep) and its price in cents. */
@@ -77,7 +77,7 @@ export async function waafiCheckout(input: {
       rows.push(await createPendingRow({ id: rowIds[i], userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
     }
 
-    const answer = await waafiPurchase({
+    const gatewayAnswer = await waafiPurchase({
       msisdn: input.msisdn,
       amountMinor: input.lines.reduce((s, l) => s + l.amountMinor, 0),
       currency: input.currency,
@@ -87,21 +87,24 @@ export async function waafiCheckout(input: {
     });
     // unknown: the rows stay pending for an admin, and the lock stays until it expires: the PIN prompt
     // may still be open on the payer's phone
-    promptMayBeOpen = answer.kind === "unknown";
+    promptMayBeOpen = gatewayAnswer.kind === "unknown";
 
-    let outcome: WaafiOutcome = answer;
-    if (answer.kind === "approved") {
+    let outcome: WaafiOutcome = gatewayAnswer;
+    if (gatewayAnswer.kind === "approved") {
       const orders = rows.map((r) => ({ kind: r.kind, id: r.row.id }));
       try {
         // F3: one transaction for every row (a cart is all or nothing)
-        await settlePaid(orders, { by: "waafi", transactionId: answer.transactionId, fallbackTransactionId: input.cartRef });
+        await settlePaid(orders, { by: "waafi", transactionId: gatewayAnswer.transactionId, fallbackTransactionId: input.cartRef });
       } catch (err) {
         // the money was taken but the settle rolled back: the rows stay pending for an admin to approve
-        console.error(`[waafi-checkout] approved ref=${referenceId} tx=${answer.transactionId || "-"} but the settle failed`, err);
+        console.error(`[waafi-checkout] approved ref=${referenceId} tx=${gatewayAnswer.transactionId || "-"} but the settle failed`, err);
         outcome = { kind: "unknown", message: "settle failed" };
+        await keepWaafiTransactionId(orders, gatewayAnswer.transactionId).catch((e) =>
+          console.error(`[waafi-checkout] could not keep tx=${gatewayAnswer.transactionId} on ref=${referenceId}`, e)
+        );
       }
-    } else if (answer.kind === "declined") {
-      const note = `waafipay ${answer.code}: ${answer.message}`.slice(0, 500);
+    } else if (gatewayAnswer.kind === "declined") {
+      const note = `waafipay ${gatewayAnswer.code}: ${gatewayAnswer.message}`.slice(0, 500);
       for (const r of rows) await failWaafi({ kind: r.kind, id: r.row.id }, note);
     }
     return { outcome, rows };

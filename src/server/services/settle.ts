@@ -14,7 +14,7 @@
 import { prisma, now, type Db } from "@/lib/db";
 import { notifyBook, notifyEnrolled } from "@/server/notify";
 import * as coupons from "./coupons";
-import { openEnrollment } from "./payments";
+import { PAYMENT_DONE, openEnrollment } from "./payments";
 import { notifyBundleOpen, openBundle } from "./bundles";
 
 export type ProductKind = "course" | "book" | "bundle" | "exam_prep";
@@ -45,11 +45,11 @@ export type SettleHow =
       clearRefundedAt?: boolean;
     };
 
-/** Statuses that already count as paid, per kind (a settle never touches such a row). */
-const PAID_COURSE = ["paid", "success", "completed"];
+/** Book and bundle orders: the one status that counts as paid (courses: PAYMENT_DONE). */
+const ORDER_PAID = ["paid"];
 
-/** Messages to send once the settle has committed. */
-type After = (() => void)[];
+/** Messages to the student, sent once the settle has committed. */
+type PostCommit = (() => void)[];
 
 /**
  * Settles one order, or all rows of a cart together, in one transaction. Returns how many rows it marked
@@ -57,27 +57,27 @@ type After = (() => void)[];
  */
 export async function settlePaid(orders: OrderRef | OrderRef[], how: SettleHow): Promise<number> {
   const list = Array.isArray(orders) ? orders : [orders];
-  const after: After = [];
+  const postCommit: PostCommit = [];
   const changed = await prisma.$transaction(
     async (tx) => {
       let n = 0;
-      for (const order of list) n += await settleOne(tx, order, how, after);
+      for (const order of list) n += await settleOne(tx, order, how, postCommit);
       return n;
     },
     { timeout: 20_000 }
   );
-  for (const send of after) send();
+  for (const send of postCommit) send();
   return changed;
 }
 
-async function settleOne(tx: Db, order: OrderRef, how: SettleHow, after: After): Promise<number> {
+async function settleOne(tx: Db, order: OrderRef, how: SettleHow, postCommit: PostCommit): Promise<number> {
   switch (order.kind) {
     case "course":
-      return settleCourse(tx, order.id, how, after);
+      return settleCourse(tx, order.id, how, postCommit);
     case "book":
-      return settleBook(tx, order.id, how, after);
+      return settleBook(tx, order.id, how, postCommit);
     case "bundle":
-      return settleBundle(tx, order.id, how, after);
+      return settleBundle(tx, order.id, how, postCommit);
     case "exam_prep":
       return settleExamPrep(tx, order.id, how);
   }
@@ -103,6 +103,23 @@ export async function failWaafi(order: OrderRef, note: string): Promise<void> {
   }
 }
 
+/**
+ * WaafiPay approved but the settle rolled back: keep WaafiPay's transaction id on the rows still pending, so
+ * the admin who approves them later sees it (an approval with no reference keeps it). Exam prep keeps the
+ * payer number in its one reference column, so it gets nothing here (the id is in the log).
+ */
+export async function keepWaafiTransactionId(orders: OrderRef[], transactionId: string): Promise<void> {
+  if (!transactionId) return;
+  const t = now();
+  for (const order of orders) {
+    const where = { id: order.id, status: "pending" };
+    const data = { transactionId, updatedAt: t };
+    if (order.kind === "course") await prisma.payment.updateMany({ where, data });
+    else if (order.kind === "book") await prisma.bookOrder.updateMany({ where, data });
+    else if (order.kind === "bundle") await prisma.bundleOrder.updateMany({ where, data });
+  }
+}
+
 function waafiTransactionId(how: Extract<SettleHow, { by: "waafi" }>) {
   return how.transactionId || how.fallbackTransactionId || null;
 }
@@ -117,15 +134,15 @@ function paidFields(how: SettleHow, t: Date) {
   };
 }
 
-/** WaafiPay settles only a pending row; an admin any row not paid yet. */
-function settleable(how: SettleHow, paid: string[]) {
+/** The `status` filter of the conditional update: WaafiPay settles only a pending row; an admin any row not paid yet. */
+function settleableStatus(how: SettleHow, paid: string[]) {
   return how.by === "waafi" ? "pending" : { notIn: paid };
 }
 
-async function settleCourse(tx: Db, id: string, how: SettleHow, after: After) {
+async function settleCourse(tx: Db, id: string, how: SettleHow, postCommit: PostCommit) {
   const t = now();
   const { count } = await tx.payment.updateMany({
-    where: { id, status: settleable(how, PAID_COURSE) },
+    where: { id, status: settleableStatus(how, PAYMENT_DONE) },
     data: {
       ...paidFields(how, t),
       ...(how.by === "admin" && how.clearRefundedAt ? { refundedAt: null } : {}),
@@ -134,34 +151,34 @@ async function settleCourse(tx: Db, id: string, how: SettleHow, after: After) {
   });
   if (count === 0) return 0;
   const p = await tx.payment.findUniqueOrThrow({ where: { id }, select: { userId: true, courseId: true, couponId: true } });
-  await coupons.countUse(p.couponId, tx);
+  await coupons.countUseIn(p.couponId, tx);
   // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
   const userId = p.userId;
-  if (userId && (await openEnrollment(tx, userId, p.courseId, t))) after.push(() => notifyEnrolled(userId, p.courseId));
+  if (userId && (await openEnrollment(userId, p.courseId, t, tx))) postCommit.push(() => notifyEnrolled(userId, p.courseId));
   return count;
 }
 
-async function settleBook(tx: Db, id: string, how: SettleHow, after: After) {
+async function settleBook(tx: Db, id: string, how: SettleHow, postCommit: PostCommit) {
   const t = now();
   const { count } = await tx.bookOrder.updateMany({
-    where: { id, status: settleable(how, ["paid"]) },
+    where: { id, status: settleableStatus(how, ORDER_PAID) },
     data: { ...paidFields(how, t), ...(how.by === "admin" && how.note ? { note: how.note } : {}) },
   });
   if (count === 0) return 0;
   // a book is the student's while a paid order exists: the status update is the access
   const o = await tx.bookOrder.findUniqueOrThrow({ where: { id }, include: { book: { select: { title: true } } } });
-  await coupons.countUse(o.couponId, tx);
-  after.push(() => notifyBook(o.userId, o.id, o.book?.title ?? "your book"));
+  await coupons.countUseIn(o.couponId, tx);
+  postCommit.push(() => notifyBook(o.userId, o.id, o.book?.title ?? "your book"));
   return count;
 }
 
-async function settleBundle(tx: Db, id: string, how: SettleHow, after: After) {
+async function settleBundle(tx: Db, id: string, how: SettleHow, postCommit: PostCommit) {
   const t = now();
-  const { count } = await tx.bundleOrder.updateMany({ where: { id, status: settleable(how, ["paid"]) }, data: paidFields(how, t) });
+  const { count } = await tx.bundleOrder.updateMany({ where: { id, status: settleableStatus(how, ORDER_PAID) }, data: paidFields(how, t) });
   if (count === 0) return 0;
   const o = await tx.bundleOrder.findUniqueOrThrow({ where: { id }, select: { userId: true, bundleId: true } });
-  const opened = await openBundle(tx, o.userId, o.bundleId);
-  if (opened) after.push(() => notifyBundleOpen(o.userId, id, opened));
+  const opened = await openBundle(o.userId, o.bundleId, tx);
+  if (opened) postCommit.push(() => notifyBundleOpen(o.userId, id, opened));
   return count;
 }
 

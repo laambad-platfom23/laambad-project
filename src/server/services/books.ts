@@ -725,7 +725,8 @@ export async function adminApproveOrder(id: string, reference?: string) {
   if (!o) throw Err.notFound("order not found");
   if (o.status === "paid") return { ok: true, already: true };
   const ref = (reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-  await settlePaid({ kind: "book", id }, { by: "admin", reference: ref });
+  // F3: 0 rows changed → another settle got there first
+  if (!(await settlePaid({ kind: "book", id }, { by: "admin", reference: ref }))) return { ok: true, already: true };
   return { ok: true };
 }
 
@@ -752,21 +753,25 @@ export async function adminSetOrderStatus(
     if (wasPaid) return { ok: true, already: true, from, status: from };
     const owned = await prisma.bookOrder.findFirst({ where: { bookId: o.bookId, userId: o.userId, status: "paid", id: { not: o.id } }, select: { id: true } });
     if (owned) throw Err.conflict("already_owned", "the student already has this book (another paid order)");
-    await settlePaid({ kind: "book", id }, { by: "admin", reference: ref, note });
-    return { ok: true, from, status: "paid" };
+    const changed = await settlePaid({ kind: "book", id }, { by: "admin", reference: ref, note });
+    return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };
-  await prisma.bookOrder.update({
-    where: { id },
-    data: {
-      status: to,
-      ...(to === "pending" ? { paidAt: null } : {}),
-      ...(ref ? { transactionId: ref } : {}),
-      ...(note ? { note } : {}),
-      updatedAt: t,
-    },
+  // F3: one transaction, and only from the status read above (see payments.adminSetPaymentStatus)
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.bookOrder.updateMany({
+      where: { id, status: from },
+      data: {
+        status: to,
+        ...(to === "pending" ? { paidAt: null } : {}),
+        ...(ref ? { transactionId: ref } : {}),
+        ...(note ? { note } : {}),
+        updatedAt: t,
+      },
+    });
+    if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+    if (wasPaid) await coupons.releaseUseIn(o.couponId, tx);
   });
-  if (wasPaid) await coupons.releaseUse(o.couponId);
   if (to !== "pending" || wasPaid) notifyOrderStatus(o.userId, o.id, title, to, { kind: "book", note: note || undefined, closed: wasPaid });
   return { ok: true, from, status: to, access_closed: wasPaid };
 }

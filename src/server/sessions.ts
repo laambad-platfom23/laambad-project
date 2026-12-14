@@ -12,9 +12,7 @@
  * as reuse until they expire.
  */
 import type { Prisma } from "@prisma/client";
-import { prisma, now } from "@/lib/db";
-
-type Db = Prisma.TransactionClient | typeof prisma;
+import { now, type Db } from "@/lib/db";
 
 /** expires_at of an ended session */
 export const ENDED = new Date(0);

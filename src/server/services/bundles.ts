@@ -283,7 +283,7 @@ export async function deleteBundle(user: AuthUser, id: string) {
 
 /** Open every course of the bundle for the student (keeps access they already have). */
 export async function grantBundle(userId: string, bundleId: string, orderId: string) {
-  const b = await openBundle(prisma, userId, bundleId);
+  const b = await openBundle(userId, bundleId);
   if (b) notifyBundleOpen(userId, orderId, b);
 }
 
@@ -291,7 +291,7 @@ export async function grantBundle(userId: string, bundleId: string, orderId: str
  * The enrolment part of `grantBundle`, without the message, on any client (F3: inside the settle
  * transaction). Returns what the message needs, or null when the bundle is gone.
  */
-export async function openBundle(db: Db, userId: string, bundleId: string) {
+export async function openBundle(userId: string, bundleId: string, db: Db = prisma) {
   const b = await db.bundle.findFirst({
     where: { id: bundleId, deletedAt: null },
     select: { title: true, courses: { select: { courseId: true }, orderBy: { sortOrder: "asc" } } },
@@ -443,7 +443,8 @@ export async function adminDecide(user: AuthUser, id: string, approve: boolean, 
   if (approve) {
     if (o.status === "paid") return { ok: true, already: true };
     const ref = (text ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
-    await settlePaid({ kind: "bundle", id }, { by: "admin", reference: ref });
+    // F3: 0 rows changed → another settle got there first
+    if (!(await settlePaid({ kind: "bundle", id }, { by: "admin", reference: ref }))) return { ok: true, already: true };
     return { ok: true };
   }
   if (o.status !== "pending") throw Err.conflict("not_pending", "only pending orders can be rejected");
