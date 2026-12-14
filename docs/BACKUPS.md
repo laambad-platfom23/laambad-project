@@ -6,7 +6,9 @@
   Its steps are in `.github/scripts/nightly-backup.sh`:
   1. **Privacy check**: the job stops before taking any dump if the GitHub repository is not private (or its
      visibility cannot be read). An Actions artifact of a public repository can be downloaded by anyone.
-  2. A `backup_runs` row is written with status `running`.
+  2. A `backup_runs` row is written with status `running`. If the database has no `backup_runs` table, the
+     job stops here: `BACKUP_DATABASE_URL` points to the wrong database (for example an old Neon branch
+     instead of the one the app uses).
   3. `pg_dump` of the whole app database (custom format, compressed), with the **PostgreSQL 18** client (the
      live database is 18).
   4. The dump is **encrypted** (GPG, AES-256, with `BACKUP_PASSPHRASE`). The encrypted file is decrypted
@@ -29,7 +31,7 @@
 
    | Secret | Value |
    | --- | --- |
-   | `BACKUP_DATABASE_URL` | the app database connection string (`postgresql://…/…?sslmode=require`). Use the **direct** Neon connection (host without `-pooler`): `pg_dump` does not work well through the pooler. The role needs to read every table and to write `backup_runs`; the app's own role does both. |
+   | `BACKUP_DATABASE_URL` | the app database connection string (`postgresql://…/…?sslmode=require`). Use the **direct** Neon connection (host without `-pooler`): `pg_dump` does not work well through the pooler. The role needs to read every table and to write `backup_runs`; the app's own role does both. It must be the database the app runs on: the job checks for the `backup_runs` table. |
    | `BACKUP_PASSPHRASE` | a long random passphrase, **at least 24 characters** (e.g. the output of `openssl rand -base64 32`). **Store a copy offline** (password manager + paper): without it no backup can be opened. |
 
 2. The workflow file must be on the repository's **default branch**. GitHub runs scheduled workflows only

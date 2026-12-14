@@ -199,5 +199,20 @@ check "workflow fails" '[[ $(rc counts) != 0 ]]'
 check "row failed, restore_ok false" '[[ $(row "status || restore_ok") == failedfalse ]]'
 check "reason names users and both counts" '[[ $(row restore_note) == "Failed: restore test: row counts differ: users restored 26, live 25" ]]'
 
+echo "8. BACKUP_DATABASE_URL points at a database without backup_runs (e.g. an old Neon branch)"
+# shellcheck disable=SC2034 # used inside the checks below
+NO_TABLE="the database BACKUP_DATABASE_URL points to has no backup_runs table"
+live_sql -c "create database old_app" >/dev/null
+docker exec -i "$LIVE" psql -X -q -U app -d old_app -c "create table users (id serial primary key)" >/dev/null
+old=(BACKUP_DATABASE_URL="${LIVE_URL%/*}/old_app" "${common[@]:1}")
+run_workflow notable "${old[@]}" TRIGGER=scheduled
+check "workflow fails" '[[ $(rc notable) != 0 ]]'
+check "the log says plainly that the table is missing" 'grep -q "$NO_TABLE" "$LOGS/k4-notable.log"'
+check "no raw psql error about the relation" '! grep -q "relation \"backup_runs\" does not exist" "$LOGS/k4-notable.log"'
+check "nothing was dumped" 'no_dump notable'
+run_workflow notable-public "${old[@]}" TRIGGER=scheduled FAKE_PRIVATE=false
+check "with an earlier failure, the log keeps that reason too" 'grep -q "backup failed: the repository is not private" "$LOGS/k4-notable-public.log" && grep -q "$NO_TABLE" "$LOGS/k4-notable-public.log"'
+check "no raw psql error about the relation" '! grep -q "relation \"backup_runs\" does not exist" "$LOGS/k4-notable-public.log"'
+
 echo
 if [[ $failures -eq 0 ]]; then echo "all passed"; else echo "$failures failed — logs in $LOGS/k4-*.log"; exit 1; fi

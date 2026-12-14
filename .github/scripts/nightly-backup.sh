@@ -35,6 +35,13 @@ trap '[[ -s $WORK/fail_reason ]] || echo "the $STAGE step failed unexpectedly (l
 need_url() { [[ -n ${BACKUP_DATABASE_URL:-} ]] || fail "the secret BACKUP_DATABASE_URL is not set"; }
 live_psql() { psql "$BACKUP_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 restore_psql() { psql "$RESTORE_DATABASE_URL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
+# the app's database has backup_runs; an old or wrong Neon branch does not, so say so before using it
+need_backup_runs() {
+  local found
+  found=$(live_psql -c "select to_regclass('public.backup_runs') is not null") \
+    || fail "could not reach the database BACKUP_DATABASE_URL points to"
+  [[ $found == t ]] || fail "the database BACKUP_DATABASE_URL points to has no backup_runs table: it is not the app's database (see docs/BACKUPS.md)"
+}
 read_file() { [[ -f $WORK/$1 ]] && cat "$WORK/$1" || true; }
 # count_of <file> <name>: the number count_rows wrote for <name>
 count_of() { awk -v n="$2" '$1 == n { print $2 }' "$WORK/$1"; }
@@ -105,6 +112,7 @@ check-private)
 
 start)
   need_url
+  need_backup_runs
   row_vars
   live_psql "${ROW_ARGS[@]}" <<< "$insert_row_sql" || fail "could not write the backup_runs row (database unreachable?)"
   ;;
@@ -182,7 +190,10 @@ finish)
     [[ -n $reason ]] || reason=$([[ ${JOB_STATUS:-} == cancelled ]] && echo "the run was cancelled" || echo "a step failed; see the run log")
     note="Failed: $reason"
   fi
+  # printed before the row is written, so the reason is in the log even when the row cannot be
+  echo "backup $status${reason:+: $reason}"
   need_url
+  need_backup_runs
   row_vars
   live_psql "${ROW_ARGS[@]}" -v "status=$status" -v "size=$(read_file size_bytes)" -v "tables=$(read_file tables)" \
     -v "restore_ok=$(read_file restore_ok)" -v "restore_note=$note" -v "artifact=$artifact" <<SQL
@@ -194,7 +205,6 @@ update backup_runs
        artifact = nullif(:'artifact', '')
  where id = :'id';
 SQL
-  echo "backup $status${reason:+: $reason}"
   [[ $status == ok ]]
   ;;
 
