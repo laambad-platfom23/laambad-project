@@ -30,13 +30,16 @@ export type StubCall = {
   hadApiKey: boolean;
 };
 
+/** What an approved answer carries, when a test wants it to differ from the request. */
+export type ApprovedAs = { referenceId?: string | null; txAmount?: string };
+
 type Gate = { reach: () => void; opened: Promise<void> };
 
 const WAAFI_HOST = /(^|\.)waafipay\.net$/i;
 export const STUB_TRANSACTION_ID = "WAAFI-TX-1001";
 
 export function installWaafiPayStub() {
-  const state = { answer: "approved" as StubAnswer, calls: [] as StubCall[], gate: null as Gate | null };
+  const state = { answer: "approved" as StubAnswer, approved: {} as ApprovedAs, calls: [] as StubCall[], gate: null as Gate | null };
   const realFetch = globalThis.fetch;
 
   const stub = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -59,13 +62,21 @@ export function installWaafiPayStub() {
       await gate.opened;
     }
     switch (state.answer) {
-      case "approved":
+      case "approved": {
+        const as = state.approved;
+        const echoed = as.referenceId === undefined ? referenceId : as.referenceId;
         return Response.json({
           responseCode: "2001",
           errorCode: "0",
           responseMsg: "RCS_SUCCESS",
-          params: { state: "APPROVED", transactionId: STUB_TRANSACTION_ID, referenceId },
+          params: {
+            state: "APPROVED",
+            transactionId: STUB_TRANSACTION_ID,
+            ...(echoed === null ? {} : { referenceId: echoed }),
+            ...(as.txAmount === undefined ? {} : { txAmount: as.txAmount }),
+          },
         });
+      }
       case "declined":
         return Response.json({ responseCode: "5310", errorCode: "E10205", responseMsg: "RCS_USER_REJECTED", params: null });
       case "slow": {
@@ -80,6 +91,7 @@ export function installWaafiPayStub() {
 
   beforeEach(() => {
     state.answer = "approved";
+    state.approved = {};
     state.calls = [];
     state.gate = null;
     vi.stubEnv("WAAFIPAY_API_USER_ID", "stub-user");
@@ -94,8 +106,13 @@ export function installWaafiPayStub() {
   });
 
   return {
-    respond(answer: StubAnswer) {
+    /**
+     * How the next purchases are answered. With "approved", `as` changes the approved answer: another
+     * `referenceId` (null: none) than the one sent, and a `txAmount` (by default none is returned).
+     */
+    respond(answer: StubAnswer, as: ApprovedAs = {}) {
       state.answer = answer;
+      state.approved = as;
     },
     /**
      * Holds the next purchase back (the payer has not entered the PIN yet) until `release()`:

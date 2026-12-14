@@ -68,7 +68,7 @@ type WaafiResponse = {
   responseCode?: string;
   errorCode?: string;
   responseMsg?: string;
-  params?: { state?: string; transactionId?: string; referenceId?: string } | null;
+  params?: { state?: string; transactionId?: string; referenceId?: string; txAmount?: string | number } | null;
 };
 
 /** Payer-facing text for WaafiPay's refusal messages (which are often technical codes). */
@@ -84,6 +84,22 @@ function declineMessage(r: WaafiResponse): string {
   // WaafiPay's own text is human readable when it is not an RCS_* code; keep it short
   if (raw && !/^RCS_/i.test(raw)) return raw.length > 180 ? `${raw.slice(0, 177)}…` : raw;
   return "The payment was not completed. Please try again.";
+}
+
+/**
+ * F4: why an APPROVED answer is not about the charge we sent, or null when it is. The reference must be
+ * ours; the amount is compared when WaafiPay returns one (in cents, so "10", "10.0" and "10.00" agree).
+ */
+function approvalMismatch(
+  params: WaafiResponse["params"],
+  sent: { referenceId: string; amountMinor: number }
+): string | null {
+  if (String(params?.referenceId ?? "") !== sent.referenceId) return params?.referenceId ? "another reference" : "no reference";
+  const raw = params?.txAmount;
+  if (raw === undefined || raw === null) return null;
+  const amount = typeof raw === "number" ? raw : /^\d+(\.\d{1,2})?$/.test(raw.trim()) ? Number(raw) : NaN;
+  if (!Number.isFinite(amount) || Math.round(amount * 100) !== sent.amountMinor) return "another amount";
+  return null;
 }
 
 export async function waafiPurchase(input: {
@@ -155,11 +171,13 @@ export async function waafiPurchase(input: {
   }
   const state = String(json.params?.state ?? "").toUpperCase();
   if (json.responseCode === "2001" && state === "APPROVED") {
-    return {
-      kind: "approved",
-      transactionId: String(json.params?.transactionId ?? ""),
-      referenceId: String(json.params?.referenceId ?? input.referenceId),
-    };
+    // F4: an approval counts only for the charge we sent; anything else is left for an admin to check
+    const mismatch = approvalMismatch(json.params, input);
+    if (mismatch) {
+      console.warn(`[waafipay] ref=${input.referenceId} APPROVED but ${mismatch}: treated as unknown`);
+      return { kind: "unknown", message: `approval does not match: ${mismatch}` };
+    }
+    return { kind: "approved", transactionId: String(json.params?.transactionId ?? ""), referenceId: input.referenceId };
   }
   // "success" envelope without an APPROVED state: do not guess, let an admin check it
   if (json.responseCode === "2001") return { kind: "unknown", message: `state ${state || "missing"}` };
