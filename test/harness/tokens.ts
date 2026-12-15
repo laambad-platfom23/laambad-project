@@ -17,7 +17,8 @@ async function rolePermissionKeys(roleSlug: string): Promise<string[]> {
 }
 
 export async function tokensFor(user: Pick<TestUser, "id" | "roleSlug">) {
-  const access = await signAccess(user.id, user.roleSlug, await rolePermissionKeys(user.roleSlug));
+  const { tokenVersion } = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { tokenVersion: true } });
+  const access = await signAccess(user.id, user.roleSlug, await rolePermissionKeys(user.roleSlug), tokenVersion);
   const jti = newId();
   const refresh = await signRefresh(user.id, jti);
   const t = new Date();
@@ -37,7 +38,7 @@ export async function tokensFor(user: Pick<TestUser, "id" | "roleSlug">) {
 }
 
 /**
- * An access token with the same claims as a real one, but signed with `secret` and/or `issuer` instead of
+ * An access token with the same claims as a real one but no `tv` (as signed before B3), signed with `secret` and/or `issuer` instead of
  * the app's. For tests of tokens the server must refuse.
  */
 export async function accessTokenSignedWith(

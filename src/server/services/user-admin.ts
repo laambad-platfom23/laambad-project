@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { prisma, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
-import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
+import { LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
 
 export async function listUsers(page = 1, pageSize = 20, opts: { q?: string; role?: string } = {}) {
   const take = Math.min(Math.max(pageSize, 1), 100);
@@ -83,11 +83,12 @@ export async function updateUserRole(id: string, roleSlugIn: string) {
   if (!["admin", "instructor", "editor", "staff", "user"].includes(roleSlug)) throw Err.invalidInput("unknown role");
   const role = await prisma.role.findFirst({ where: { slug: roleSlug, deletedAt: null } });
   if (!role) throw Err.notFound("role not found");
-  // B2: a role change signs the user out everywhere, so an old refresh token cannot renew the old role
+  // B2/B3: a role change signs the user out everywhere: no refresh token renews the old role, and access
+  // tokens issued before get 401 on their next request
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, id);
     await tx.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });
-    await endSessions(tx, { userId: id });
+    await signOutEverywhere(tx, id);
   }, LOCKED_TX);
   return getUser(id);
 }
@@ -103,9 +104,9 @@ export async function setUserActive(id: string, active: boolean) {
           { isActive: true, deactivatedReason: null, deactivatedAt: null, activityClockFrom: t, updatedAt: t }
         : { isActive: false, deactivatedReason: "admin", deactivatedAt: t, updatedAt: t },
     });
-    // a switched-off account is signed out everywhere (B1: ended, not deleted, so after a reactivation an old
-    // device's token is refused without counting as reuse)
-    if (!active) await endSessions(tx, { userId: id });
+    // B3: either way the account is signed out everywhere, so no token from before a switch-off works after a
+    // reactivation (B1: sessions are ended, not deleted, so an old device's refresh is not counted as reuse)
+    await signOutEverywhere(tx, id);
   }, LOCKED_TX);
   return getUser(id);
 }
@@ -150,6 +151,8 @@ export async function deleteUser(adminId: string, id: string) {
         deactivatedAt: t,
         deletedAt: t,
         updatedAt: t,
+        // B3: access tokens issued before stop working at once
+        tokenVersion: { increment: 1 },
       },
     }),
     prisma.session.deleteMany({ where: { userId: id } }),
@@ -174,7 +177,7 @@ export async function setUserPassword(id: string, password: unknown) {
       where: { id },
       data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
     });
-    await endSessions(tx, { userId: id });
+    await signOutEverywhere(tx, id);
   }, LOCKED_TX);
   return getUser(id);
 }

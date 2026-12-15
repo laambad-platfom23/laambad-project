@@ -35,9 +35,11 @@ export type AccessClaims = {
   perms: string[];
   typ: string;
   sub: string;
+  /** B3: the account's token_version when the token was signed; absent in tokens signed before B3 */
+  tv?: number;
 };
 
-export async function signAccess(userId: string, roleSlug: string, permissions: string[]) {
+export async function signAccess(userId: string, roleSlug: string, permissions: string[], tokenVersion: number) {
   const expMs = accessTTLMs();
   const expiresAt = new Date(Date.now() + expMs);
   const token = await new SignJWT({
@@ -45,6 +47,7 @@ export async function signAccess(userId: string, roleSlug: string, permissions: 
     role: roleSlug,
     perms: permissions,
     typ: "access",
+    tv: tokenVersion,
   })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(issuer())
@@ -64,6 +67,7 @@ export async function parseAccess(token: string): Promise<AccessClaims> {
     perms: Array.isArray(payload.perms) ? (payload.perms as string[]) : [],
     typ: "access",
     sub: String(payload.sub),
+    ...(typeof payload.tv === "number" ? { tv: payload.tv } : {}),
   };
 }
 

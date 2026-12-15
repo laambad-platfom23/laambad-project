@@ -20,6 +20,8 @@ model User {
   gender                      String?                   @db.VarChar(20)
   avatarUrl                   String?                   @map("avatar_url") @db.VarChar(1024)
   isActive                    Boolean                   @default(true) @map("is_active")
+  /// B3: access tokens carry it as `tv`; role, active and password changes and a delete increase it
+  tokenVersion                Int                       @default(0) @map("token_version")
   password                    String                    @db.VarChar(255)
   roleId                      String                    @map("role_id") @db.Uuid
   legacyPasswordHash          String?                   @map("legacy_password_hash") @db.VarChar(255)
