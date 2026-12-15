@@ -2,10 +2,9 @@ import { NextRequest } from "next/server";
 import { parseAccess, AccessClaims } from "./jwt";
 import { Err } from "@/lib/api/errors";
 import { prisma } from "@/lib/db";
+import { isUuid } from "@/lib/uuid";
 
 export type AuthUser = AccessClaims;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AccountRow = { token_version: number; is_active: boolean; role: string; perms: string[] };
 
@@ -15,7 +14,7 @@ type AccountRow = { token_version: number; is_active: boolean; role: string; per
  * or was deleted.
  */
 async function currentAccount(userId: string): Promise<AccountRow | null> {
-  if (!UUID.test(userId)) return null;
+  if (!isUuid(userId)) return null;
   const rows = await prisma.$queryRaw<AccountRow[]>`
     SELECT u.token_version, u.is_active, r.slug AS role,
            COALESCE(array_agg(p.key) FILTER (WHERE p.key IS NOT NULL), '{}') AS perms
@@ -51,15 +50,15 @@ async function authenticate(req: NextRequest): Promise<AuthUser | null> {
 }
 
 /** one account read per request: the route and the audit after it share the answer */
-const perRequest = new WeakMap<NextRequest, Promise<AuthUser | null>>();
+const authByRequest = new WeakMap<NextRequest, Promise<AuthUser | null>>();
 
 export async function optionalAuth(req: NextRequest): Promise<AuthUser | null> {
-  let found = perRequest.get(req);
-  if (!found) {
-    found = authenticate(req);
-    perRequest.set(req, found);
+  let auth = authByRequest.get(req);
+  if (!auth) {
+    auth = authenticate(req);
+    authByRequest.set(req, auth);
   }
-  return found;
+  return auth;
 }
 
 export async function requireAuth(req: NextRequest): Promise<AuthUser> {

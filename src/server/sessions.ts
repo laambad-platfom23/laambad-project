@@ -1,5 +1,6 @@
 /**
- * B1/B2 — how sign-in sessions end, without a schema change.
+ * B1/B2 — how sign-in sessions end (without a schema change); B3 — signOutEverywhere also ends the access
+ * tokens already issued, through users.token_version.
  *
  * A refresh token is valid while its session row is live (expires_at in the future). Rotation deletes the
  * row, so a validly signed token with no row at all has already been used: that is reuse, and ends every
@@ -36,15 +37,10 @@ export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
 /**
  * B3: sign the user out everywhere. Every refresh token is ended (B2) and token_version goes up, so every
  * access token issued before also gets 401 on its next request. Call it in the transaction that makes the
- * change (role, active, password, delete), after lockUser. Returns the new version, for tokens issued in the
- * same transaction.
+ * change (role, active, password), after lockUser. Tokens issued later in the same transaction must read the
+ * user again to get the new version.
  */
-export async function signOutEverywhere(tx: Prisma.TransactionClient, userId: string): Promise<number> {
-  const { tokenVersion } = await tx.user.update({
-    where: { id: userId },
-    data: { tokenVersion: { increment: 1 } },
-    select: { tokenVersion: true },
-  });
+export async function signOutEverywhere(tx: Prisma.TransactionClient, userId: string) {
+  await tx.user.update({ where: { id: userId }, data: { tokenVersion: { increment: 1 } } });
   await endSessions(tx, { userId });
-  return tokenVersion;
 }
