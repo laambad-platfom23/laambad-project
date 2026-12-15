@@ -12,6 +12,7 @@ import { assertUuid } from "@/lib/uuid";
 import { noticeMail, sendEmail } from "@/server/email";
 import { notify, siteUrl } from "@/server/notify";
 import { channelOn } from "@/server/notification-rules";
+import { LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -134,10 +135,26 @@ export async function review(admin: AuthUser, id: string, input: { action?: unkn
   if (action === "approve") {
     const role = await prisma.role.findFirst({ where: { slug: "instructor" }, select: { id: true } });
     if (!role) throw Err.notFound("instructor role not found");
-    const user = await prisma.user.findFirst({ where: { email: { equals: a.email, mode: "insensitive" }, deletedAt: null }, select: { id: true } });
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: a.email, mode: "insensitive" }, deletedAt: null },
+      select: { id: true, emailVerifiedAt: true },
+    });
     if (user) {
-      await prisma.user.update({ where: { id: user.id }, data: { roleId: role.id, updatedAt: t } });
-      await prisma.instructorApplication.update({ where: { id }, data: { userId: user.id } });
+      // B5: anyone can apply with any e-mail, so the matching account becomes an instructor only once its owner
+      // has proved the address
+      if (!user.emailVerifiedAt) {
+        throw Err.conflict(
+          "email_not_verified",
+          "The account with this e-mail has not confirmed its e-mail address yet. Ask the applicant to sign in and confirm their e-mail, then approve again.",
+        );
+      }
+      // B2/B3: a role change signs the user out everywhere (sessions and access tokens)
+      await prisma.$transaction(async (tx) => {
+        await lockUser(tx, user.id);
+        await tx.user.update({ where: { id: user.id }, data: { roleId: role.id, updatedAt: t } });
+        await signOutEverywhere(tx, user.id);
+        await tx.instructorApplication.update({ where: { id }, data: { userId: user.id } });
+      }, LOCKED_TX);
     } else {
       // a new account: the person sets the password with "Forgot password" (proves the e-mail is theirs)
       const id2 = newId();

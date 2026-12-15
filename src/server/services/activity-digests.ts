@@ -21,7 +21,7 @@ import { notifyNow, type NotifyEvent } from "@/server/notify";
 import { waDate } from "@/server/wa-templates";
 import { myPlans } from "./study-plan";
 import { rankAll } from "./leaderboard";
-import { endSessions } from "@/server/sessions";
+import { LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
 
 const DAY = 86_400_000;
 const LIMIT_DAYS = 90;
@@ -137,8 +137,12 @@ export async function runInstructorRule(opts: { dryRun?: boolean } = {}) {
       result.deactivated.push({ id: r.id, reason: off[0].reason });
       if (opts.dryRun) continue;
       const at = now();
-      await prisma.user.update({ where: { id: r.id }, data: { isActive: false, deactivatedReason: off[0].reason, deactivatedAt: at, updatedAt: at } });
-      await endSessions(prisma, { userId: r.id }); // B1: ended, not deleted (see server/sessions.ts)
+      // B1/B3: signed out everywhere, sessions and access tokens (see server/sessions.ts)
+      await prisma.$transaction(async (tx) => {
+        await lockUser(tx, r.id);
+        await tx.user.update({ where: { id: r.id }, data: { isActive: false, deactivatedReason: off[0].reason, deactivatedAt: at, updatedAt: at } });
+        await signOutEverywhere(tx, r.id);
+      }, LOCKED_TX);
       const why = off.map((b) => b.text).join("; ");
       await notifyNow({
         userId: r.id,

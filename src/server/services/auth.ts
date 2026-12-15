@@ -12,7 +12,7 @@ import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
 import { notify } from "@/server/notify";
 import { attribute as affiliateAttribute } from "@/server/services/affiliates";
-import { endSessions, LOCKED_TX, lockUser } from "@/server/sessions";
+import { endSessions, LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
 import { beginLoginAttempt, endLoginLock } from "@/server/login-lockout";
 import { rateLimit } from "@/server/rate-limit";
 import { limitCodeSend } from "@/server/code-send-limits";
@@ -96,7 +96,7 @@ async function issueTokens(
 ) {
   if (method) await recordLogin({ userId: user.id, email: user.email, method, success: true, ip, userAgent });
   const perms = permissionKeys(user.role);
-  const access = await signAccess(user.id, user.role.slug, perms);
+  const access = await signAccess(user.id, user.role.slug, perms, user.tokenVersion);
   const jti = newId();
   const refresh = await signRefresh(user.id, jti);
   const t = now();
@@ -404,16 +404,17 @@ export async function changePassword(
   if (!ok) throw new ApiError(400, "wrong_password", "Your current password is not correct. Signed up with Google? Use “Forgot password” to set one.");
   if (current === next) throw Err.invalidInput("the new password must be different");
   const hash = await bcrypt.hash(next, BCRYPT_COST);
-  const full = await findUserWithRole(userId);
-  if (!full) throw Err.notFound("user not found");
-  // B2: every session ends with the old password; this device gets a fresh pair so it stays signed in
+  // B2/B3: every session and access token ends with the old password; this device gets a fresh pair (with
+  // the new token version) so it stays signed in
   const tokens = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     await tx.user.update({
       where: { id: userId },
       data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
     });
-    await endSessions(tx, { userId });
+    await signOutEverywhere(tx, userId);
+    const full = await findUserWithRole(userId, tx);
+    if (!full) throw Err.notFound("user not found");
     return issueTokens(full, meta.ip, meta.userAgent, undefined, tx);
   }, LOCKED_TX);
   return { ok: true, ...tokens };
@@ -484,14 +485,15 @@ export async function resetPassword(input: { email: string; code: string; passwo
   if (!used) throw invalid();
 
   const hash = await bcrypt.hash(password, BCRYPT_COST);
-  // sign out everywhere (B1: ended, not deleted, so an old token is refused without counting as reuse)
+  // sign out everywhere (B1: ended, not deleted, so an old token is refused without counting as reuse; B3:
+  // access tokens too)
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, user.id);
     await tx.user.update({
       where: { id: user.id },
       data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, updatedAt: now() },
     });
-    await endSessions(tx, { userId: user.id });
+    await signOutEverywhere(tx, user.id);
   }, LOCKED_TX);
   // C2: the new password works at once, even while the account was locked out
   await endLoginLock(user.email);

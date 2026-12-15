@@ -32,3 +32,19 @@ export function endSessions(db: Db, where: Prisma.SessionWhereInput) {
 export async function lockUser(tx: Prisma.TransactionClient, userId: string) {
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
 }
+
+/**
+ * B3: sign the user out everywhere. Every refresh token is ended (B2) and token_version goes up, so every
+ * access token issued before also gets 401 on its next request. Call it in the transaction that makes the
+ * change (role, active, password, delete), after lockUser. Returns the new version, for tokens issued in the
+ * same transaction.
+ */
+export async function signOutEverywhere(tx: Prisma.TransactionClient, userId: string): Promise<number> {
+  const { tokenVersion } = await tx.user.update({
+    where: { id: userId },
+    data: { tokenVersion: { increment: 1 } },
+    select: { tokenVersion: true },
+  });
+  await endSessions(tx, { userId });
+  return tokenVersion;
+}
