@@ -214,6 +214,8 @@ export type ClassDetail = {
   progress: ClassProgress;
   next_live: { id: string; title: string; starts_at: string } | null;
   can_see_money: boolean;
+  /** only the admin changes a class; an assigned instructor sees it read-only */
+  can_manage: boolean;
   path: ClassPathItem[];
 };
 

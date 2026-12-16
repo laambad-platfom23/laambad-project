@@ -201,9 +201,11 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
             </button>
           ))}
         </div>
-        <Button onClick={() => setAdding(true)} className="bg-lb-orange text-lb-navy hover:bg-lb-orange/90">
-          <UserPlus className="h-4 w-4" /> Add a learner
-        </Button>
+        {c.can_manage ? (
+          <Button onClick={() => setAdding(true)} className="bg-lb-orange text-lb-navy hover:bg-lb-orange/90">
+            <UserPlus className="h-4 w-4" /> Add a learner
+          </Button>
+        ) : null}
       </div>
       {q.isLoading ? (
         <Skeleton className="h-40 rounded-2xl" />
@@ -251,15 +253,17 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
                 ) : null}
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {r.status !== "accepted" ? (
+                    c.can_manage ? (
                     <Button size="sm" className="h-9 bg-success text-white hover:bg-success/90" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, action: "accept" })}>
                       <CheckCircle2 className="h-4 w-4" /> Accept
                     </Button>
+                    ) : null
                   ) : (
                     <Button size="sm" variant="outline" className="h-9" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                      {open === r.id ? "Close" : "Manage"}
+                      {open === r.id ? "Close" : c.can_manage ? "Manage" : "Path"}
                     </Button>
                   )}
-                  {r.status !== "declined" ? (
+                  {c.can_manage && r.status !== "declined" ? (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -282,7 +286,7 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
                       </span>
                     ))}
                   </div>
-                  <LearnerActions s={r} id={c.id} />
+                  {c.can_manage ? <LearnerActions s={r} id={c.id} /> : null}
                 </div>
               ) : null}
             </div>

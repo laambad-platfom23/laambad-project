@@ -28,7 +28,7 @@ import { ProgramForm, copyProgramLink } from "@/components/mentorship/program-fo
 import { CreateButton, PageHeader } from "@/components/dashboard/page-header";
 import { Face } from "@/components/home/lb-ui";
 import { useAuthStore } from "@/store/auth-store";
-import { isInstructorUser, userCan } from "@/lib/auth-routing";
+import { isAdminUser, isInstructorUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import {
   mentorshipApi,
@@ -43,7 +43,7 @@ const STATUS_STYLE: Record<MentorshipRegistration["status"], string> = {
   declined: "bg-destructive/10 text-destructive",
 };
 
-function Registrations({ program, onClose }: { program: MentorshipProgram | null; onClose: () => void }) {
+function Registrations({ program, onClose, canManage }: { program: MentorshipProgram | null; onClose: () => void; canManage: boolean }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<"all" | MentorshipRegistration["status"]>("pending");
   const q = useQuery({
@@ -120,6 +120,7 @@ function Registrations({ program, onClose }: { program: MentorshipProgram | null
                     {r.motivation ? <p className="m-0 mt-1.5 whitespace-pre-line break-words text-[13.5px]">{r.motivation}</p> : null}
                   </div>
                 </div>
+                {canManage ? (
                 <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-[220px]">
                   {r.status !== "accepted" ? (
                     <Button
@@ -147,6 +148,7 @@ function Registrations({ program, onClose }: { program: MentorshipProgram | null
                     </Button>
                   ) : null}
                 </div>
+                ) : null}
               </div>
             ))
           )}
@@ -159,7 +161,9 @@ function Registrations({ program, onClose }: { program: MentorshipProgram | null
 export default function AdminMentorshipPage() {
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: userCan(user, "catalog") || isInstructorUser(user) });
+  // only the admin creates and manages classes; an instructor sees the classes they mentor, read-only
+  const canManage = isAdminUser(user);
+  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: canManage || isInstructorUser(user) });
   const [form, setForm] = useState<{ open: boolean; program: MentorshipProgram | null }>({ open: false, program: null });
   const [regs, setRegs] = useState<MentorshipProgram | null>(null);
   const del = useMutation({
@@ -171,15 +175,19 @@ export default function AdminMentorshipPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not remove")),
   });
 
-  if (!userCan(user, "catalog") && !isInstructorUser(user)) return <p className="text-sm text-muted-foreground">The team and instructors only.</p>;
+  if (!canManage && !isInstructorUser(user)) return <p className="text-sm text-muted-foreground">Only the admin and the instructors of these classes.</p>;
 
   return (
     <div className="space-y-5">
       <PageHeader
         icon={Sparkles}
         title="Mentorship classes"
-        description="Programs shared by link only, with a registration pop-up. Each one has a hidden class for live sessions, lessons and reports."
-        actions={<CreateButton onClick={() => setForm({ open: true, program: null })}>New program</CreateButton>}
+        description={
+          canManage
+            ? "Programs shared by link only, with a registration pop-up. Each one has a hidden class for live sessions, lessons and reports."
+            : "The classes you mentor. The admin creates and manages them; you can follow your learners here."
+        }
+        actions={canManage ? <CreateButton onClick={() => setForm({ open: true, program: null })}>New program</CreateButton> : undefined}
       />
 
       {q.isLoading ? (
@@ -193,9 +201,11 @@ export default function AdminMentorshipPage() {
       ) : !q.data?.length ? (
         <div className="rounded-2xl border border-dashed p-10 text-center">
           <Sparkles className="mx-auto h-10 w-10 text-lb-orange" />
-          <p className="mt-3 font-semibold">No mentorship programs yet</p>
+          <p className="mt-3 font-semibold">{canManage ? "No mentorship programs yet" : "No class is assigned to you yet"}</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            Create one: you get a page link to send to the people you choose. They register in a pop-up, and you accept them here.
+            {canManage
+              ? "Create one: you get a page link to send to the people you choose. They register in a pop-up, and you accept them here."
+              : "When the admin makes you the mentor of a class, it appears here."}
           </p>
         </div>
       ) : (
@@ -249,7 +259,7 @@ export default function AdminMentorshipPage() {
                 </Button>
                 <Button asChild variant="outline" className="h-10 border-lb-orange/60">
                   <Link href={`/dashboard/mentorship/${p.id}`}>
-                    <LayoutDashboard className="h-4 w-4" /> Manage
+                    <LayoutDashboard className="h-4 w-4" /> {canManage ? "Manage" : "Open"}
                   </Link>
                 </Button>
                 <Button asChild variant="outline" className="h-10">
@@ -257,25 +267,29 @@ export default function AdminMentorshipPage() {
                     <ExternalLink className="h-4 w-4" /> Page
                   </a>
                 </Button>
-                <Button variant="ghost" className="h-10" onClick={() => setForm({ open: true, program: p })}>
-                  <Pencil className="h-4 w-4" /> Edit
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="h-10 text-destructive"
-                  disabled={del.isPending}
-                  onClick={() => window.confirm(`Remove the page of "${p.title}"? Its class and learners stay.`) && del.mutate(p.id)}
-                >
-                  <Trash2 className="h-4 w-4" /> Remove
-                </Button>
+                {canManage ? (
+                  <>
+                    <Button variant="ghost" className="h-10" onClick={() => setForm({ open: true, program: p })}>
+                      <Pencil className="h-4 w-4" /> Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="h-10 text-destructive"
+                      disabled={del.isPending}
+                      onClick={() => window.confirm(`Remove the page of "${p.title}"? Its class and learners stay.`) && del.mutate(p.id)}
+                    >
+                      <Trash2 className="h-4 w-4" /> Remove
+                    </Button>
+                  </>
+                ) : null}
               </div>
             </article>
           ))}
         </div>
       )}
 
-      <ProgramForm program={form.program} open={form.open} onClose={() => setForm({ open: false, program: null })} />
-      <Registrations program={regs} onClose={() => setRegs(null)} />
+      {canManage ? <ProgramForm program={form.program} open={form.open} onClose={() => setForm({ open: false, program: null })} /> : null}
+      <Registrations program={regs} onClose={() => setRegs(null)} canManage={canManage} />
     </div>
   );
 }

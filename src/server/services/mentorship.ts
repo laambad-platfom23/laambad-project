@@ -11,7 +11,7 @@
  */
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
-import { can, type AuthUser } from "@/lib/auth/request";
+import { type AuthUser } from "@/lib/auth/request";
 import { isUuid } from "@/lib/uuid";
 import { toSlug } from "@/server/serialize";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -41,18 +41,19 @@ export type ProgramInput = {
   ends_on?: string | null;
 };
 
-/** A83: the whole team (catalog) runs every class; an instructor runs the classes they mentor */
-export function canRunClass(u: AuthUser, p: { course: { instructorId: string } }) {
-  return can(u, "catalog") || (u.role === "instructor" && p.course.instructorId === u.user_id);
+/** only the admin creates and manages mentorship classes (open / close, path, learners, payments, reminders) */
+export const canManageClasses = (u: AuthUser) => u.role === "admin";
+/** the admin sees every class; an instructor sees, read-only, the classes they are assigned to as mentor */
+export function canSeeClass(u: AuthUser, p: { course: { instructorId: string } }) {
+  return canManageClasses(u) || (u.role === "instructor" && p.course.instructorId === u.user_id);
 }
-const canCreate = (u: AuthUser) => can(u, "catalog") || u.role === "instructor";
 
-/** A83: a program the user may run (404 when missing, 403 when it is not theirs) */
-export async function managedProgram(u: AuthUser, id: string) {
+/** a program the user may manage, or with "view" only see (404 when missing, 403 when not allowed) */
+export async function managedProgram(u: AuthUser, id: string, access: "manage" | "view" = "manage") {
   if (!isUuid(id)) throw Err.notFound("program not found");
   const p = await loadProgram({ id });
   if (!p) throw Err.notFound("program not found");
-  if (!canRunClass(u, p)) throw Err.forbidden();
+  if (!(access === "view" ? canSeeClass(u, p) : canManageClasses(u))) throw Err.forbidden();
   return p;
 }
 
@@ -99,8 +100,7 @@ async function uniqueSlug(base: string, table: "course" | "program", exceptId?: 
 }
 
 async function mentorFor(user: AuthUser, mentorId: string | null | undefined) {
-  // an instructor always mentors their own class
-  if (!mentorId || !can(user, "catalog")) return user.user_id;
+  if (!mentorId) return user.user_id;
   if (!isUuid(mentorId)) throw Err.invalidInput("choose a mentor from the list");
   const m = await prisma.user.findFirst({
     where: { id: mentorId, deletedAt: null, role: { slug: { in: ["admin", "instructor"] } } },
@@ -208,9 +208,9 @@ function serialize(p: ProgramRow, c: { pending: number; accepted: number; declin
 // ── admin ──
 
 export async function adminList(user: AuthUser) {
-  if (!canCreate(user)) throw Err.forbidden();
+  if (!canManageClasses(user) && user.role !== "instructor") throw Err.forbidden();
   const rows = await prisma.mentorshipProgram.findMany({
-    where: { deletedAt: null, ...(can(user, "catalog") ? {} : { course: { instructorId: user.user_id } }) },
+    where: { deletedAt: null, ...(canManageClasses(user) ? {} : { course: { instructorId: user.user_id } }) },
     orderBy: { createdAt: "desc" },
     include: {
       course: {
@@ -224,7 +224,7 @@ export async function adminList(user: AuthUser) {
 
 /** a new program + its hidden course (status "private", the mentor is the course's instructor) */
 export async function create(user: AuthUser, input: ProgramInput) {
-  if (!canCreate(user)) throw Err.forbidden();
+  if (!canManageClasses(user)) throw Err.forbidden();
   const title = text(input.title, 255, "the program name");
   if (!title) throw Err.invalidInput("the program name is required");
   const f = fields(input);
@@ -292,7 +292,7 @@ export async function remove(user: AuthUser, id: string) {
 }
 
 export async function registrations(user: AuthUser, programId: string) {
-  await managedProgram(user, programId);
+  await managedProgram(user, programId, "view");
   const rows = await prisma.mentorshipRegistration.findMany({
     where: { programId },
     orderBy: [{ createdAt: "desc" }],
@@ -341,7 +341,7 @@ export async function decide(user: AuthUser, registrationId: string, action: str
     include: { program: { include: { course: { select: { instructorId: true } } } } },
   });
   if (!r || r.program.deletedAt) throw Err.notFound("registration not found");
-  if (!canRunClass(user, r.program)) throw Err.forbidden();
+  if (!canManageClasses(user)) throw Err.forbidden();
   const t = now();
   if (action === "accept") {
     if (r.status !== "accepted" && r.program.seats != null) {

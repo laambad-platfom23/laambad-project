@@ -37,7 +37,7 @@ export default function ClassWorkspacePage() {
   const [editing, setEditing] = useState(false);
   const q = useQuery({ queryKey: ["mentorship-class", id], queryFn: () => classApi.get(id) });
   // the full program (page text) for the edit form
-  const list = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: editing || tab === "settings" });
+  const list = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: (editing || tab === "settings") && q.data?.can_manage === true });
   const program = list.data?.find((p) => p.id === id) ?? null;
 
   if (q.isLoading) {
@@ -59,6 +59,8 @@ export default function ClassWorkspacePage() {
     );
   }
   const c = q.data;
+  // an assigned instructor follows the class; the path, payments and settings are the admin's
+  const tabs = c.can_manage ? TABS : TABS.filter(([t]) => t !== "path" && t !== "payments" && t !== "settings");
 
   return (
     <div className="space-y-5">
@@ -96,7 +98,7 @@ export default function ClassWorkspacePage() {
         </div>
       </section>
 
-      <ClassTabs tabs={TABS} value={tab} onChange={setTab} />
+      <ClassTabs tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "overview" ? (
         <div className="space-y-4">
@@ -135,7 +137,7 @@ export default function ClassWorkspacePage() {
               </span>
             </Link>
           </div>
-          {!c.path.length ? (
+          {!c.path.length && c.can_manage ? (
             <div className="rounded-2xl border border-dashed p-6 text-center">
               <p className="m-0 font-semibold">Build the learning path</p>
               <p className="m-0 mt-1 text-sm text-lb-soft">Add existing courses, one per month, in &quot;Courses &amp; learning path&quot;.</p>

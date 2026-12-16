@@ -239,8 +239,8 @@ const staffNavGroups: NavGroup[] = [
       { label: "Exam prep", href: "/dashboard/exam-preps", icon: FileQuestion, visible: teachOr("catalog"), badge: "pendingExamPreps" },
       { label: "Diplomas", href: "/dashboard/bundles", icon: Layers, visible: cap("catalog") },
       // A80: programs shared by link only, each with a hidden class
-      // A83: instructors run the classes they mentor
-      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: teachOr("catalog") },
+      // only the admin manages classes; an instructor sees the classes they mentor, read-only
+      { label: "Mentorship classes", href: "/dashboard/mentorship", icon: Sparkles, visible: (u) => admin(u) || isInstructorUser(u) },
       { label: "Certificate templates", href: "/dashboard/certificate-templates", icon: Medal, visible: cap("catalog") },
     ],
   },
