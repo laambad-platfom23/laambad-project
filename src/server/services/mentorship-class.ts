@@ -3,9 +3,10 @@
  *
  * A class (mentorship_programs) keeps its own hidden course for live sessions, attendance, announcements and the
  * class discussion (so they stay separate for every class), and runs a learning path of EXISTING courses
- * (mentorship_program_courses), each opening in a month of the program:
+ * (mentorship_program_courses), each opening in a week of the program (classes set up earlier: a month):
  *  - completed / in progress / available: the learner has the course (bought before or now, included, unlocked);
  *  - upcoming: its date has not come yet;
+ *  - waiting: its date came, but the course before it is not finished yet (a path is taken in order);
  *  - payment required: the date came, the course is paid and the learner does not have it yet (one purchase
  *    counts for every class that uses the course, so nobody pays twice);
  *  - locked: the registration is not accepted, or the class ended for the learner.
@@ -47,26 +48,47 @@ function monthsBetween(a: Date, b: Date) {
   return m;
 }
 
-type ProgramDates = { startsOn: Date | null; months: number | null; endsOn: Date | null };
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 
-/** the class end: its end date, else start + length; null = open-ended */
+/** weeks (the default) or months (classes set up before weeks existed, until the team enters weeks) */
+type ProgramDates = { startsOn: Date | null; months: number | null; weeks: number | null; endsOn: Date | null };
+type PathTiming = { month: number | null; week: number | null };
+
+/** a class counts in weeks unless it was set up in months only */
+function usesWeeks(p: ProgramDates, path: PathTiming[] = []) {
+  if (p.weeks || path.some((c) => c.week)) return true;
+  return !(p.months || path.some((c) => c.month));
+}
+
+/** the class end: its end date, else start + length (the last day of the last week); null = open-ended */
 export function programEnd(p: ProgramDates): Date | null {
   if (p.endsOn) return p.endsOn;
+  if (p.startsOn && p.weeks) return addDays(p.startsOn, p.weeks * 7 - 1);
   if (p.startsOn && p.months) return addMonths(p.startsOn, p.months);
   return null;
 }
-/** the length in months for the "3 of 12 months" bar */
-function programMonths(p: ProgramDates, pathMonths: number): number | null {
+/** the length for the "3 of 12 weeks" bar */
+function programLength(p: ProgramDates, path: PathTiming[], weekly: boolean): number | null {
+  if (weekly) {
+    if (p.weeks) return p.weeks;
+    if (p.startsOn && p.endsOn) return Math.max(1, Math.ceil((Math.round((p.endsOn.getTime() - p.startsOn.getTime()) / DAY) + 1) / 7));
+    return Math.max(0, ...path.map((c) => c.week ?? 0)) || null;
+  }
   if (p.months) return p.months;
   if (p.startsOn && p.endsOn) return Math.max(1, monthsBetween(p.startsOn, p.endsOn) + (p.endsOn.getUTCDate() >= p.startsOn.getUTCDate() ? 0 : 1));
-  return pathMonths || null;
+  return Math.max(0, ...path.map((c) => c.month ?? 0)) || null;
 }
 /** the date a course of the path opens (null = as soon as the learner is accepted) */
-function unlockDate(p: ProgramDates, c: { month: number | null; unlockOn: Date | null }): Date | null {
+function unlockDate(p: ProgramDates, c: PathTiming & { unlockOn: Date | null }): Date | null {
   if (c.unlockOn) return c.unlockOn;
-  if (p.startsOn && c.month && c.month > 1) return addMonths(p.startsOn, c.month - 1);
+  if (p.startsOn && c.week && c.week > 1) return addDays(p.startsOn, (c.week - 1) * 7);
+  if (p.startsOn && !c.week && c.month && c.month > 1) return addMonths(p.startsOn, c.month - 1);
   if (p.startsOn) return p.startsOn;
   return null;
+}
+/** "Week 3", or "Month 2" for a class still set up in months, else "Step 4" */
+export function stageLabel(s: { week: number | null; month: number | null; position: number }) {
+  return s.week ? `Week ${s.week}` : s.month ? `Month ${s.month}` : `Step ${s.position}`;
 }
 /** the last day a learner can use the class (their extension wins over the class end) */
 function learnerEnd(p: ProgramDates, accessUntil: Date | null): Date | null {
@@ -87,6 +109,7 @@ type PathCourse = {
   courseId: string;
   position: number;
   month: number | null;
+  week: number | null;
   unlockOn: Date | null;
   included: boolean;
   slug: string;
@@ -124,6 +147,7 @@ async function loadPath(programId: string): Promise<PathCourse[]> {
     courseId: r.courseId,
     position: r.position,
     month: r.month,
+    week: r.week,
     unlockOn: r.unlockOn,
     included: r.included,
     slug: r.course.slug,
@@ -179,9 +203,24 @@ async function progressMap(userIds: string[], courseIds: string[]) {
   return out;
 }
 
-export type StageStatus = "completed" | "in_progress" | "available" | "payment_required" | "upcoming" | "locked";
+/**
+ * waiting: the course's date came, but the learner has not finished the course before it yet — a path is
+ * taken in order (staff can still open a course early with "unlock"; a course the learner owns stays open).
+ */
+export type StageStatus = "completed" | "in_progress" | "available" | "payment_required" | "waiting" | "upcoming" | "locked";
 
 type Reg = { id: string; userId: string; status: string; accessUntil: Date | null; createdAt: Date | null };
+
+/** where today falls in a course's scheduled time (opens → the day before the next course opens) */
+function period(opens: Date | null, closes: Date | null, t: number) {
+  if (!opens) return { period: null, days_left: null, period_percent: 0 };
+  if (t < opens.getTime()) return { period: "future" as const, days_left: null, period_percent: 0 };
+  if (closes && t > closes.getTime()) return { period: "past" as const, days_left: 0, period_percent: 100 };
+  if (!closes) return { period: "current" as const, days_left: null, period_percent: 0 };
+  const total = Math.round((closes.getTime() - opens.getTime()) / DAY) + 1;
+  const gone = Math.round((t - opens.getTime()) / DAY) + 1;
+  return { period: "current" as const, days_left: Math.max(0, total - gone), period_percent: Math.round((gone / total) * 100) };
+}
 
 function stagesFor(
   p: ProgramDates,
@@ -194,11 +233,14 @@ function stagesFor(
   const end = learnerEnd(p, reg?.accessUntil ?? null);
   const over = ended(end);
   const t = today().getTime();
-  return path
-    .filter((c) => !c.deleted)
-    .map((c, i) => {
+  const live = path.filter((c) => !c.deleted);
+  const dates = live.map((c) => unlockDate(p, c));
+  const classEnd = programEnd(p);
+  // the previous course of the path is finished (a course without lessons cannot be finished: having it counts)
+  let previousDone = true;
+  return live.map((c, i) => {
       const pr = reg ? prog.get(`${reg.userId}:${c.courseId}`) : undefined;
-      const date = unlockDate(p, c);
+      const date = dates[i];
       const due = !date || date.getTime() <= t;
       const free = c.included || c.priceMinor === 0;
       let status: StageStatus;
@@ -206,8 +248,13 @@ function stagesFor(
       else if (!reg || reg.status !== "accepted" || over) status = "locked";
       else if (unlocked.has(c.courseId)) status = "available";
       else if (!due) status = "upcoming";
+      else if (!previousDone) status = "waiting";
       else status = free ? "available" : "payment_required";
+      previousDone = status === "completed" || (!!pr?.access && pr.total === 0);
       const percent = pr?.access ? (pr.finished ? 100 : pr.total ? Math.round((pr.done / pr.total) * 100) : 0) : 0;
+      // the course's time: until the day before a later course opens, the last one until the class ends
+      const next = dates.slice(i + 1).find((d) => d && date && d.getTime() > date.getTime());
+      const closes = next ? addDays(next, -1) : classEnd && date && classEnd.getTime() >= date.getTime() ? classEnd : null;
       return {
         course_id: c.courseId,
         slug: c.slug,
@@ -215,7 +262,10 @@ function stagesFor(
         cover_url: c.cover,
         position: i + 1,
         month: c.month,
+        week: c.week,
         unlock_on: iso(date),
+        closes_on: iso(closes),
+        ...period(date, closes, t),
         included: c.included,
         is_paid: !c.included && c.priceMinor > 0,
         ...(opts.prices ? { price: c.included ? 0 : Number(fromMinor(c.priceMinor)), list_price: Number(fromMinor(c.listMinor)) } : {}),
@@ -232,19 +282,21 @@ export type Stage = ReturnType<typeof stagesFor>[number];
 
 function dualProgress(p: ProgramDates, stages: Stage[], path: PathCourse[]) {
   const completion = stages.length ? Math.round(stages.reduce((n, s) => n + s.percent, 0) / stages.length) : 0;
-  const pathMonths = Math.max(0, ...path.map((c) => c.month ?? 0));
-  const total = programMonths(p, pathMonths);
+  const weekly = usesWeeks(p, path);
+  const total = programLength(p, path, weekly);
   let elapsed = 0;
   if (p.startsOn && total) {
     const t = today();
-    elapsed = t < p.startsOn ? 0 : Math.min(total, monthsBetween(p.startsOn, t) + 1);
+    const passed = weekly ? Math.floor(Math.round((t.getTime() - p.startsOn.getTime()) / DAY) / 7) : monthsBetween(p.startsOn, t);
+    elapsed = t < p.startsOn ? 0 : Math.min(total, passed + 1);
   }
   return {
     completion_percent: completion,
     completed_courses: stages.filter((s) => s.status === "completed").length,
     total_courses: stages.length,
-    months_elapsed: elapsed,
-    months_total: total,
+    duration_unit: weekly ? ("weeks" as const) : ("months" as const),
+    duration_elapsed: elapsed,
+    duration_total: total,
     duration_percent: total ? Math.round((elapsed / total) * 100) : 0,
   };
 }
@@ -293,13 +345,12 @@ export async function syncLearner(p: ProgramForSync, reg: Reg, path?: PathCourse
       where: { userId: reg.userId, courseId: p.courseId, sourceStatus: "mentorship", status: "expired", deletedAt: null },
       data: { status: "active", updatedAt: t },
     });
-    // 3. courses that open by themselves today
+    // 3. courses that open by themselves now: opened by staff, or included / free whose date came and whose
+    //    previous course is finished (stagesFor marks exactly those "available" without access)
     const unlocked = new Set((await prisma.mentorshipUnlock.findMany({ where: { registrationId: reg.id }, select: { courseId: true } })).map((u) => u.courseId));
-    const day = today().getTime();
-    for (const c of live) {
-      const date = unlockDate(p, c);
-      const open = unlocked.has(c.courseId) || ((c.included || c.priceMinor === 0) && (!date || date.getTime() <= day));
-      if (open) await enroll(reg.userId, c.courseId);
+    const prog = await progressMap([reg.userId], live.map((c) => c.courseId));
+    for (const s of stagesFor(p, live, { ...reg, status }, prog, unlocked, { prices: false })) {
+      if (s.status === "available" && !prog.get(`${reg.userId}:${s.course_id}`)?.access) await enroll(reg.userId, s.course_id);
     }
     return status;
   } catch (e) {
@@ -438,6 +489,7 @@ export async function getClass(user: AuthUser, id: string) {
       starts_on: iso(p.startsOn),
       ends_on: iso(end),
       months: p.months,
+      weeks: p.weeks,
       class_course: { id: p.courseId, slug: p.course.slug },
       mentor: { id: p.course.instructor.id, name: decodeHtmlEntities(p.course.instructor.name) },
       is_open: p.isOpen,
@@ -459,7 +511,9 @@ export async function getClass(user: AuthUser, id: string) {
         title: s.title,
         cover_url: s.cover_url,
         month: s.month,
+        week: s.week,
         unlock_on: s.unlock_on,
+        closes_on: s.closes_on,
         included: s.included,
         is_paid: s.is_paid,
         ...(user.role === "admin" ? { price: s.price } : {}),
@@ -468,6 +522,13 @@ export async function getClass(user: AuthUser, id: string) {
       })),
     },
   };
+}
+
+function wholeNumber(v: unknown, max: number, message: string): number | null {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n < 1 || n > max) throw Err.invalidInput(message);
+  return n;
 }
 
 async function unlockSets(regIds: string[]) {
@@ -480,7 +541,7 @@ async function unlockSets(regIds: string[]) {
   return m;
 }
 
-/** PUT admin/mentorship/:id/courses {courses:[{course_id, month, unlock_on, included}]} — the learning path, in order */
+/** PUT admin/mentorship/:id/courses {courses:[{course_id, week, month, unlock_on, included}]} — the learning path, in order */
 export async function setCourses(user: AuthUser, id: string, input: { courses?: unknown }) {
   const p = await managedProgram(user, id);
   const list = Array.isArray(input.courses) ? input.courses : null;
@@ -488,24 +549,22 @@ export async function setCourses(user: AuthUser, id: string, input: { courses?: 
   if (list.length > 60) throw Err.invalidInput("at most 60 courses in a class");
   const seen = new Set<string>();
   const rows = list.map((raw, i) => {
-    const r = (raw ?? {}) as { course_id?: unknown; month?: unknown; unlock_on?: unknown; included?: unknown };
+    const r = (raw ?? {}) as { course_id?: unknown; week?: unknown; month?: unknown; unlock_on?: unknown; included?: unknown };
     const courseId = String(r.course_id ?? "");
     if (!isUuid(courseId)) throw Err.invalidInput("choose the courses from the list");
     if (courseId === p.courseId) throw Err.invalidInput("the class room cannot be a course of its own path");
     if (seen.has(courseId)) throw Err.invalidInput("a course is in the list twice");
     seen.add(courseId);
-    let month: number | null = null;
-    if (r.month !== null && r.month !== undefined && String(r.month).trim() !== "") {
-      month = Math.floor(Number(r.month));
-      if (!Number.isFinite(month) || month < 1 || month > 60) throw Err.invalidInput("the month must be 1–60");
-    }
+    const week = wholeNumber(r.week, 260, "the week must be 1–260");
+    // a month is kept only for a course without a week (classes set up before weeks existed)
+    const month = week ? null : wholeNumber(r.month, 60, "the month must be 1–60");
     let unlockOn: Date | null = null;
     const u = String(r.unlock_on ?? "").trim();
     if (u) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(u) || Number.isNaN(new Date(`${u}T00:00:00Z`).getTime())) throw Err.invalidInput("an opening date is not valid");
       unlockOn = new Date(`${u}T00:00:00Z`);
     }
-    return { programId: p.id, courseId, position: i, month, unlockOn, included: r.included === true };
+    return { programId: p.id, courseId, position: i, month, week, unlockOn, included: r.included === true };
   });
   if (rows.length) {
     const found = await prisma.course.count({ where: { id: { in: rows.map((r) => r.courseId) }, deletedAt: null } });
@@ -752,19 +811,32 @@ export async function attendance(user: AuthUser, id: string) {
 /** GET admin/mentorship/:id/payments — per learner, per paid course: paid / opened by staff / due / upcoming */
 export async function payments(user: AuthUser, id: string) {
   const p = await managedProgram(user, id);
-  const path = (await loadPath(p.id)).filter((c) => !c.deleted && !c.included && c.priceMinor > 0);
+  // the whole path decides each course's state (a paid course waits for the included course before it)
+  const full = (await loadPath(p.id)).filter((c) => !c.deleted);
+  const path = full.filter((c) => !c.included && c.priceMinor > 0);
+  const isPaid = new Set(path.map((c) => c.courseId));
   const regs = await prisma.mentorshipRegistration.findMany({
     where: { programId: p.id, status: "accepted" },
     include: { user: { select: { id: true, name: true, avatarUrl: true } } },
     orderBy: { createdAt: "asc" },
   });
-  const [prog, unlocks] = await Promise.all([progressMap(regs.map((r) => r.userId), path.map((c) => c.courseId)), unlockSets(regs.map((r) => r.id))]);
+  const [prog, unlocks] = await Promise.all([progressMap(regs.map((r) => r.userId), full.map((c) => c.courseId)), unlockSets(regs.map((r) => r.id))]);
   const money = user.role === "admin";
   const rows = regs.map((r) => {
-    const stages = stagesFor(p, path, r, prog, unlocks.get(r.id) ?? new Set(), { prices: money });
+    const stages = stagesFor(p, full, r, prog, unlocks.get(r.id) ?? new Set(), { prices: money }).filter((s) => isPaid.has(s.course_id));
     const cells = stages.map((s) => ({
       course_id: s.course_id,
-      state: s.paid ? "paid" : s.unlocked ? "unlocked" : s.status === "payment_required" ? "due" : s.status === "upcoming" ? "upcoming" : s.status === "locked" ? "locked" : "owned",
+      state: s.paid
+        ? "paid"
+        : s.unlocked
+          ? "unlocked"
+          : s.status === "payment_required"
+            ? "due"
+            : s.status === "upcoming" || s.status === "waiting"
+              ? s.status
+              : s.status === "locked"
+                ? "locked"
+                : "owned",
       unlock_on: s.unlock_on,
     }));
     return {
@@ -779,7 +851,7 @@ export async function payments(user: AuthUser, id: string) {
   });
   return {
     can_see_money: money,
-    courses: path.map((c) => ({ course_id: c.courseId, title: c.title, month: c.month, unlock_on: iso(unlockDate(p, c)), ...(money ? { price: Number(fromMinor(c.priceMinor)) } : {}) })),
+    courses: path.map((c) => ({ course_id: c.courseId, title: c.title, month: c.month, week: c.week, unlock_on: iso(unlockDate(p, c)), ...(money ? { price: Number(fromMinor(c.priceMinor)) } : {}) })),
     learners: rows,
     totals: { paid: rows.reduce((n, r) => n + r.paid, 0), due: rows.reduce((n, r) => n + r.due, 0) },
   };
@@ -828,6 +900,7 @@ export async function reports(user: AuthUser, id: string) {
       course_id: c.courseId,
       title: c.title,
       month: c.month,
+      week: c.week,
       completed: stagesBy.filter((s) => s[i]?.status === "completed").length,
       in_progress: stagesBy.filter((s) => s[i]?.status === "in_progress").length,
       not_started: stagesBy.filter((s) => s[i]?.status === "available").length,
@@ -932,7 +1005,7 @@ export async function runMentorshipReminders(opts: { dryRun?: boolean; deadline?
         if (s.payment && st.status === "payment_required" && opens != null) {
           const weeks = Math.floor((dayMs - opens) / (7 * DAY));
           if (weeks >= 0 && weeks < 3 && (dayMs - opens) % (7 * DAY) < DAY) {
-            await send(r, "payment", `${st.course_id}:${weeks}`, `Month ${st.month ?? st.position}: ${st.title} is open`, `Pay for "${st.title}" to continue ${p.title}. If you already have the course, it is counted — you never pay twice.`);
+            await send(r, "payment", `${st.course_id}:${weeks}`, `${stageLabel(st)}: ${st.title} is open`, `Pay for "${st.title}" to continue ${p.title}. If you already have the course, it is counted — you never pay twice.`);
           }
         }
         if (s.upcoming && st.status === "upcoming" && opens != null && Math.round((opens - dayMs) / DAY) === s.upcoming_days) {
@@ -964,6 +1037,7 @@ export async function publicExtras(p: ProgramForSync, viewerId: string | null) {
       slug: c.slug,
       cover_url: c.cover,
       month: c.month,
+      week: c.week,
       unlock_on: iso(unlockDate(p, c)),
       is_paid: !c.included && c.priceMinor > 0,
     })),
@@ -971,5 +1045,6 @@ export async function publicExtras(p: ProgramForSync, viewerId: string | null) {
     first_payment: firstPaid ? { slug: firstPaid.slug, title: firstPaid.title, price: Number(fromMinor(firstPaid.priceMinor)) } : null,
     ends_on: iso(programEnd(p)),
     months: p.months,
+    weeks: p.weeks,
   };
 }

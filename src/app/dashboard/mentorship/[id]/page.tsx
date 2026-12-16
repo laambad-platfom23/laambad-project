@@ -77,7 +77,7 @@ export default function ClassWorkspacePage() {
             <p className="m-0 mt-1 text-[13px] text-lb-soft">
               Mentor: {c.mentor.name}
               {c.starts_on ? ` · ${shortDate(c.starts_on)} – ${c.ends_on ? shortDate(c.ends_on) : "open-ended"}` : " · no start date yet"}
-              {c.months ? ` · ${c.months} months` : ""}
+              {c.weeks ? ` · ${c.weeks} weeks` : c.months ? ` · ${c.months} months` : ""}
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -104,9 +104,9 @@ export default function ClassWorkspacePage() {
             <Stat label="Learners" value={c.registrations.accepted} hint={c.seats ? `${Math.max(0, c.seats - c.registrations.accepted)} of ${c.seats} seats left` : "no seat limit"} />
             <Stat label="Waiting" value={c.registrations.pending} hint="registrations to review" />
             <Stat label="Average progress" value={`${c.average_completion}%`} hint={`${c.path.length} courses in the path`} />
-            <Stat label="Duration" value={c.progress.months_total ? `${c.progress.months_elapsed} / ${c.progress.months_total}` : "—"} hint="months" />
+            <Stat label="Duration" value={c.progress.duration_total ? `${c.progress.duration_elapsed} / ${c.progress.duration_total}` : "—"} hint={c.progress.duration_unit} />
           </div>
-          {c.progress.months_total ? (
+          {c.progress.duration_total ? (
             <div className="rounded-2xl border border-lb-line bg-lb-card p-4">
               <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.06em] text-lb-soft">Duration progress</p>
               <Bar value={c.progress.duration_percent} tone="navy" className="mt-2" />
@@ -138,7 +138,7 @@ export default function ClassWorkspacePage() {
           {!c.path.length ? (
             <div className="rounded-2xl border border-dashed p-6 text-center">
               <p className="m-0 font-semibold">Build the learning path</p>
-              <p className="m-0 mt-1 text-sm text-lb-soft">Add existing courses, one per month, in &quot;Courses &amp; learning path&quot;.</p>
+              <p className="m-0 mt-1 text-sm text-lb-soft">Add existing courses, each in its week, in &quot;Courses &amp; learning path&quot;.</p>
               <Button className="mt-3 bg-lb-navy text-white hover:bg-lb-navy/90" onClick={() => setTab("path")}>
                 Add courses
               </Button>
@@ -180,11 +180,11 @@ export default function ClassWorkspacePage() {
               <dt className="text-lb-soft">End</dt>
               <dd className="m-0">{c.ends_on ? shortDate(c.ends_on) : "open-ended"}</dd>
               <dt className="text-lb-soft">Length</dt>
-              <dd className="m-0">{c.months ? `${c.months} months` : "—"}</dd>
+              <dd className="m-0">{c.weeks ? `${c.weeks} weeks` : c.months ? `${c.months} months` : "—"}</dd>
               <dt className="text-lb-soft">Seats</dt>
               <dd className="m-0">{c.seats ?? "no limit"}</dd>
               <dt className="text-lb-soft">Registrations</dt>
-              <dd className="m-0">{c.approval === "auto" ? "accepted at once" : "reviewed by the team (paying month 1 also adds the learner)"}</dd>
+              <dd className="m-0">{c.approval === "auto" ? "accepted at once" : "reviewed by the team (paying the first course also adds the learner)"}</dd>
               <dt className="text-lb-soft">Mentor</dt>
               <dd className="m-0">{c.mentor.name}</dd>
             </dl>

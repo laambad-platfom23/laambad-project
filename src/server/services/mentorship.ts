@@ -6,7 +6,7 @@
  *    reads its reports like any course, but it never shows in the catalog.
  *  - Registration: approval "review" → an admin accepts / declines each one; "auto" → the class opens at once.
  *    Accepting = a free enrollment in the hidden course (the usual "enrolled" message is sent).
- * A83 — the class runs a sequence of existing courses month by month (services/mentorship-class.ts); instructors
+ * A83 — the class runs a sequence of existing courses week by week (services/mentorship-class.ts); instructors
  *    create and run their own classes; a pending learner who pays the first course is added at once.
  */
 import { prisma, newId, now } from "@/lib/db";
@@ -39,6 +39,8 @@ export type ProgramInput = {
   /** A83 */
   months?: number | string | null;
   ends_on?: string | null;
+  /** program length in weeks (wins over months) */
+  weeks?: number | string | null;
 };
 
 /** A83: the whole team (catalog) runs every class; an instructor runs the classes they mentor */
@@ -124,6 +126,7 @@ function fields(input: ProgramInput) {
     approval: input.approval === "auto" ? "auto" : "review",
     isOpen: input.is_open === undefined ? true : !!input.is_open,
     months: months(input.months),
+    weeks: weeks(input.weeks),
     endsOn: day(input.ends_on),
   };
 }
@@ -132,6 +135,13 @@ function months(v: unknown): number | null {
   if (v === null || v === undefined || String(v).trim() === "") return null;
   const n = Math.floor(Number(v));
   if (!Number.isFinite(n) || n < 1 || n > 60) throw Err.invalidInput("the length must be 1–60 months");
+  return n;
+}
+
+function weeks(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n < 1 || n > 260) throw Err.invalidInput("the length must be 1–260 weeks");
   return n;
 }
 
@@ -192,6 +202,7 @@ function serialize(p: ProgramRow, c: { pending: number; accepted: number; declin
     approval: p.approval as "review" | "auto",
     is_open: p.isOpen,
     months: p.months,
+    weeks: p.weeks,
     ends_on: p.endsOn ? p.endsOn.toISOString().slice(0, 10) : null,
     created_at: p.createdAt,
     course: { id: p.course.id, slug: p.course.slug, title: p.course.title, status: p.course.status },
@@ -265,6 +276,7 @@ export async function update(user: AuthUser, id: string, input: ProgramInput) {
     approval: p.approval as "review" | "auto",
     is_open: p.isOpen,
     months: p.months,
+    weeks: p.weeks,
     ends_on: p.endsOn ? p.endsOn.toISOString().slice(0, 10) : null,
     starts_on: p.startsOn ? p.startsOn.toISOString().slice(0, 10) : null,
     ...input,

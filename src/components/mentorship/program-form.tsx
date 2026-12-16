@@ -33,6 +33,7 @@ const EMPTY: MentorshipInput = {
   is_open: true,
   mentor_id: "",
   months: "",
+  weeks: "",
   ends_on: "",
 };
 
@@ -53,6 +54,7 @@ function toInput(p: MentorshipProgram): MentorshipInput {
     is_open: p.is_open,
     mentor_id: p.mentor.id,
     months: p.months ?? "",
+    weeks: p.weeks ?? "",
     ends_on: p.ends_on ?? "",
   };
 }
@@ -88,7 +90,9 @@ export function ProgramForm({ program, open, onClose }: { program: MentorshipPro
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { ...f, seats: f.seats === "" ? null : f.seats, months: f.months === "" ? null : f.months, mentor_id: f.mentor_id || undefined };
+      // a length in weeks replaces the old one in months
+      const weeks = f.weeks === "" || f.weeks == null ? null : f.weeks;
+      const body = { ...f, seats: f.seats === "" ? null : f.seats, weeks, months: weeks ? null : f.months === "" ? null : f.months, mentor_id: f.mentor_id || undefined };
       return program ? mentorshipApi.update(program.id, body) : mentorshipApi.create(body);
     },
     onSuccess: async (p) => {
@@ -146,8 +150,9 @@ export function ProgramForm({ program, open, onClose }: { program: MentorshipPro
             <Input id="m-start" type="date" value={f.starts_on ?? ""} onChange={(e) => set("starts_on", e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="m-months">Length (months)</Label>
-            <Input id="m-months" type="number" min={1} max={60} value={f.months ?? ""} onChange={(e) => set("months", e.target.value)} placeholder="12" />
+            <Label htmlFor="m-weeks">Length (weeks)</Label>
+            <Input id="m-weeks" type="number" min={1} max={260} value={f.weeks ?? ""} onChange={(e) => set("weeks", e.target.value)} placeholder="12" />
+            {!f.weeks && f.months ? <p className="m-0 text-[12px] text-lb-soft">Set up as {f.months} months — enter the length in weeks.</p> : null}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="m-end">End date (empty = start + length)</Label>
