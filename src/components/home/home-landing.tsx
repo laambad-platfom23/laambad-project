@@ -7,6 +7,7 @@ import { LbHero } from "./lb-hero";
 import { LbImpact } from "./lb-impact";
 import { LbCategories } from "./lb-categories";
 import { LbFeatured } from "./lb-featured";
+import { LbMentorship } from "./lb-mentorship";
 import { LbInstructors } from "./lb-instructors";
 import { LbAbout, LbWhy } from "./lb-about";
 import { LbTestimonials } from "./lb-testimonials";
@@ -29,6 +30,7 @@ export function HomeLanding({ fontClassName }: { fontClassName?: string }) {
         <LbHero />
         <LbImpact />
         <LbCategories />
+        <LbMentorship />
         <LbFeatured />
         <LbInstructors />
         <LbAbout />
