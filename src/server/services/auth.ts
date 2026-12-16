@@ -716,8 +716,8 @@ async function takeOverUnprovedAccount(userId: string, ip: string): Promise<bool
   const hash = await bcrypt.hash(randomBytes(24).toString("base64url"), BCRYPT_COST);
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    const still = await tx.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
-    if (!still || still.emailVerifiedAt) return false;
+    const current = await tx.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
+    if (!current || current.emailVerifiedAt) return false;
     const t = now();
     await tx.user.update({
       where: { id: userId },
@@ -759,7 +759,10 @@ async function sendTakeoverMail(email: string, googleName: string) {
       ],
       cta: { label: "Set a password", url: `${siteUrl()}/forgot-password?email=${encodeURIComponent(email)}` },
     }),
-  ).catch(() => ({ ok: false }));
+  ).catch((e) => {
+    console.error("[auth] google takeover e-mail failed:", (e as { code?: string })?.code ?? (e as Error)?.message);
+    return { ok: false };
+  });
   if (!sent.ok) console.error("[auth] google takeover e-mail not sent");
 }
 

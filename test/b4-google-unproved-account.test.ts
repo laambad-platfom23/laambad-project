@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db";
 import { api, json } from "./harness/api";
 import { createUser, DEFAULT_PASSWORD } from "./harness/fixtures";
@@ -29,6 +29,10 @@ vi.mock("@/server/email", async (importOriginal) => {
   };
 });
 
+beforeEach(() => {
+  mails.length = 0;
+});
+
 /** "Continue with Google" as that e-mail, through the callback and the ticket trade: the new token pair */
 async function signInWithGoogle(email: string) {
   googleProfile.current = { email, name: "Google Person", picture: null };
@@ -43,6 +47,12 @@ async function signInWithGoogle(email: string) {
 
 function passwordLogin(email: string) {
   return api("POST", "auth/login", { body: { email, password: DEFAULT_PASSWORD } });
+}
+
+function addPasskey(userId: string, name: string) {
+  return prisma.userPasskey.create({
+    data: { id: crypto.randomUUID(), userId, credentialId: `cred-${userId}`, publicKey: Buffer.from([1, 2, 3]), name },
+  });
 }
 
 /** an account someone registered with this e-mail but never proved it */
@@ -75,9 +85,7 @@ describe("B4: Google sign-in to an account whose e-mail was never proved takes i
 
   it("the earlier passkeys are gone", async () => {
     const user = await unprovedAccount();
-    await prisma.userPasskey.create({
-      data: { id: crypto.randomUUID(), userId: user.id, credentialId: `cred-${user.id}`, publicKey: Buffer.from([1, 2, 3]), name: "Squatter's phone" },
-    });
+    await addPasskey(user.id, "Squatter's phone");
 
     const google = await signInWithGoogle(user.email);
 
@@ -95,15 +103,11 @@ describe("B4: Google sign-in to an account whose e-mail was never proved takes i
     const rows = await prisma.auditLog.findMany({ where: { userId: user.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0].path).toBe("auth/google/takeover");
-    const stored = JSON.stringify(rows[0].metadata ?? {});
-    const { password } = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { password: true } });
-    expect(stored).not.toContain(password);
-    expect(stored).not.toMatch(/password/i);
+    expect(rows[0].metadata).toEqual({ action: "google_takeover", passkeys_deleted: 0 });
   });
 
   it("the owner gets an e-mail saying how to set a password", async () => {
     const user = await unprovedAccount();
-    mails.length = 0;
 
     await signInWithGoogle(user.email);
 
@@ -118,10 +122,7 @@ describe("B4: Google sign-in to an account with a proved e-mail changes nothing"
   it("password, sessions, access tokens and passkeys keep working; no audit event, no e-mail", async () => {
     const user = await createUser(); // e-mail proved
     const before = await tokensFor(user);
-    await prisma.userPasskey.create({
-      data: { id: crypto.randomUUID(), userId: user.id, credentialId: `cred-${user.id}`, publicKey: Buffer.from([1, 2, 3]), name: "Owner's phone" },
-    });
-    mails.length = 0;
+    await addPasskey(user.id, "Owner's phone");
 
     const google = await signInWithGoogle(user.email);
 
