@@ -39,6 +39,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "public/hero" && method === "GET") {
     return publicJson(await hero.publicHero(), 60);
   }
+  // the mentorship classes of the home header, listed on the home page with Open / Closed — CDN 1 min
+  if (path === "public/home-classes" && method === "GET") {
+    return publicJson(await hero.publicHomeClasses(), 60);
+  }
   if (path === "public/stats" && method === "GET") {
     return publicJson(await publicStats.publicStats(), 600);
   }

@@ -115,7 +115,7 @@ function LearnerActions({ s, id }: { s: ClassStudent; id: string }) {
   const refresh = useRefresh(id);
   const [until, setUntil] = useState(s.access_until ?? "");
   const [course, setCourse] = useState("");
-  const closed = s.stages.filter((x) => x.status === "upcoming" || x.status === "payment_required" || x.status === "locked");
+  const closed = s.stages.filter((x) => x.status === "upcoming" || x.status === "waiting" || x.status === "payment_required" || x.status === "locked");
   const extend = useMutation({
     mutationFn: () => classApi.extend(s.id, until || null),
     onSuccess: async () => {
@@ -300,7 +300,8 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
 
 // ───────────────────────── Courses & learning path ─────────────────────────
 
-type Item = { course_id: string; title: string; month: string; unlock_on: string; included: boolean; is_paid: boolean; price?: number };
+/** week: the week of the class the course opens in; month: kept only for a course set up before weeks existed */
+type Item = { course_id: string; title: string; week: string; month: number | null; unlock_on: string; included: boolean; is_paid: boolean; price?: number };
 
 export function PathTab({ c }: { c: ClassDetail }) {
   const qc = useQueryClient();
@@ -308,7 +309,7 @@ export function PathTab({ c }: { c: ClassDetail }) {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   useEffect(() => {
-    setItems(c.path.map((p) => ({ course_id: p.course_id, title: p.title, month: p.month ? String(p.month) : "", unlock_on: p.fixed_date ?? "", included: p.included, is_paid: p.is_paid, price: p.price })));
+    setItems(c.path.map((p) => ({ course_id: p.course_id, title: p.title, week: p.week ? String(p.week) : "", month: p.month, unlock_on: p.fixed_date ?? "", included: p.included, is_paid: p.is_paid, price: p.price })));
   }, [c.path]);
   useEffect(() => {
     const t = setTimeout(() => setTerm(q.trim()), 300);
@@ -319,7 +320,7 @@ export function PathTab({ c }: { c: ClassDetail }) {
     mutationFn: () =>
       classApi.setCourses(
         c.id,
-        items.map((i) => ({ course_id: i.course_id, month: i.month ? Number(i.month) : null, unlock_on: i.unlock_on || null, included: i.included }))
+        items.map((i) => ({ course_id: i.course_id, week: i.week ? Number(i.week) : null, month: i.week ? null : i.month, unlock_on: i.unlock_on || null, included: i.included }))
       ),
     onSuccess: async (d) => {
       qc.setQueryData(["mentorship-class", c.id], d);
@@ -339,18 +340,18 @@ export function PathTab({ c }: { c: ClassDetail }) {
     });
   const add = (o: CourseOption) => {
     if (items.some((i) => i.course_id === o.id)) return toast.message("Already in the path");
-    const last = Math.max(0, ...items.map((i) => Number(i.month) || 0));
-    setItems((xs) => [...xs, { course_id: o.id, title: o.title, month: String(last + 1), unlock_on: "", included: false, is_paid: true }]);
+    const last = Math.max(0, ...items.map((i) => Number(i.week) || 0));
+    setItems((xs) => [...xs, { course_id: o.id, title: o.title, week: String(last + 1), month: null, unlock_on: "", included: false, is_paid: true }]);
   };
   const dirty = useMemo(
-    () => JSON.stringify(items.map((i) => [i.course_id, i.month, i.unlock_on, i.included])) !== JSON.stringify(c.path.map((p) => [p.course_id, p.month ? String(p.month) : "", p.fixed_date ?? "", p.included])),
+    () => JSON.stringify(items.map((i) => [i.course_id, i.week, i.unlock_on, i.included])) !== JSON.stringify(c.path.map((p) => [p.course_id, p.week ? String(p.week) : "", p.fixed_date ?? "", p.included])),
     [items, c.path]
   );
   return (
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-3">
         <p className="m-0 text-[13.5px] leading-6 text-lb-soft">
-          Existing courses are reused, never copied — a course keeps its own learners and content. Each course opens in its month (from the start date{c.starts_on ? `, ${shortDate(c.starts_on)}` : ""}) or on a fixed date. &quot;Included&quot; courses open free on their date; the others are bought by the learner (one purchase counts for every class).
+          Existing courses are reused, never copied — a course keeps its own learners and content. Each course opens in its week (week 1 = the start date{c.starts_on ? `, ${shortDate(c.starts_on)}` : ""}) or on a fixed date, and only once the learner has finished the course before it. &quot;Included&quot; courses open free on their date; the others are bought by the learner (one purchase counts for every class).
         </p>
         {!items.length ? (
           <Empty>No course yet — add courses from the list.</Empty>
@@ -373,8 +374,8 @@ export function PathTab({ c }: { c: ClassDetail }) {
                 </div>
                 <div className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-[110px_160px_1fr]">
                   <div className="space-y-1">
-                    <Label className="text-[11.5px]">Month</Label>
-                    <Input type="number" min={1} max={60} value={i.month} onChange={(e) => set(k, { month: e.target.value })} className="h-9" />
+                    <Label className="text-[11.5px]">Week</Label>
+                    <Input type="number" min={1} max={260} value={i.week} onChange={(e) => set(k, { week: e.target.value })} className="h-9" placeholder={i.month ? `was month ${i.month}` : ""} />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-[11.5px]">Fixed date (optional)</Label>
@@ -390,6 +391,12 @@ export function PathTab({ c }: { c: ClassDetail }) {
                     <Switch checked={i.included} onCheckedChange={(v) => set(k, { included: v })} />
                   </label>
                 </div>
+                {!dirty && c.path[k]?.unlock_on ? (
+                  <p className="m-0 mt-2 text-[12px] text-lb-soft">
+                    Scheduled {shortDate(c.path[k].unlock_on)}
+                    {c.path[k].closes_on ? ` – ${shortDate(c.path[k].closes_on)}` : " onwards"}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ol>
@@ -633,6 +640,7 @@ const PAY_STYLE: Record<PaymentState, [string, string]> = {
   owned: ["Owned", "bg-success/10 text-success"],
   unlocked: ["Opened", "bg-sky-500/15 text-sky-700 dark:text-sky-300"],
   due: ["Due", "bg-amber-500/15 text-amber-700 dark:text-amber-300"],
+  waiting: ["After previous", "bg-lb-muted text-lb-ink"],
   upcoming: ["Later", "bg-lb-muted text-lb-soft"],
   locked: ["—", "bg-lb-muted text-lb-soft"],
 };
@@ -743,7 +751,7 @@ export function PaymentsTab({ c }: { c: ClassDetail }) {
                 <th key={co.course_id} className="max-w-[160px] px-2 py-2 text-left font-medium">
                   <span className="block truncate">{co.title}</span>
                   <span className="block text-[11px] font-normal text-lb-soft">
-                    {co.month ? `Month ${co.month}` : ""}
+                    {co.week ? `Week ${co.week}` : co.month ? `Month ${co.month}` : ""}
                     {co.price != null ? ` · $${co.price.toFixed(2)}` : ""}
                   </span>
                 </th>
@@ -811,8 +819,8 @@ export function ReportsTab({ c }: { c: ClassDetail }) {
       ["Payments", "Paid", r.payments.paid, "Due", r.payments.due, "Opened by team", r.payments.unlocked_by_staff],
       ["Engagement", "Messages (30 days)", r.engagement.messages_30d, "Learners posting", r.engagement.learners_posting_30d, "Announcements", r.engagement.announcements, "Active (7 days)", r.engagement.active_learners_7d],
       [],
-      ["Course", "Month", "Completed", "In progress", "Not started", "Waiting payment", "Learners"],
-      ...r.completion.map((x) => [x.title, x.month ?? "", x.completed, x.in_progress, x.not_started, x.waiting_payment, x.learners]),
+      ["Course", "Week", "Completed", "In progress", "Not started", "Waiting payment", "Learners"],
+      ...r.completion.map((x) => [x.title, x.week ?? (x.month ? `month ${x.month}` : ""), x.completed, x.in_progress, x.not_started, x.waiting_payment, x.learners]),
     ];
     const url = URL.createObjectURL(new Blob([csv(rows)], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
@@ -857,7 +865,7 @@ export function ReportsTab({ c }: { c: ClassDetail }) {
               {r.completion.map((x) => (
                 <tr key={x.course_id} className="border-b last:border-0">
                   <td className="max-w-[260px] truncate px-3 py-2 font-medium">
-                    {x.month ? <span className="mr-1.5 text-lb-soft">M{x.month}</span> : null}
+                    {x.week ? <span className="mr-1.5 text-lb-soft">W{x.week}</span> : x.month ? <span className="mr-1.5 text-lb-soft">M{x.month}</span> : null}
                     {x.title}
                   </td>
                   <td className="px-3 py-2 tabular-nums">{x.completed}</td>

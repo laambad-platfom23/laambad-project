@@ -1,8 +1,9 @@
 "use client";
 
 /** A83 — small pieces shared by the learner's and the team's mentorship class workspaces. */
+import { CalendarClock } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STAGE_LABEL, STAGE_STYLE, type ClassProgress, type StageStatus } from "@/services/api/mentorship";
+import { STAGE_LABEL, STAGE_STYLE, type ClassProgress, type ClassStage, type StageStatus } from "@/services/api/mentorship";
 
 export function shortDate(iso: string | null | undefined, withYear = true) {
   if (!iso) return "";
@@ -26,7 +27,7 @@ export function Bar({ value, tone = "orange", className }: { value: number; tone
   );
 }
 
-/** "Program completion" (courses) and "Duration progress" (months) — two separate bars */
+/** "Program completion" (courses) and "Duration progress" (weeks) — two separate bars */
 export function DualProgress({ progress, compact }: { progress: ClassProgress; compact?: boolean }) {
   return (
     <div className={cn("grid gap-4", compact ? "sm:grid-cols-2" : "sm:grid-cols-2 sm:gap-6")}>
@@ -43,10 +44,41 @@ export function DualProgress({ progress, compact }: { progress: ClassProgress; c
       <div className="min-w-0">
         <p className="m-0 text-[12px] font-semibold uppercase tracking-[0.06em] text-lb-soft">Duration progress</p>
         <p className={cn("m-0 font-extrabold text-lb-ink", compact ? "text-lg" : "text-2xl")}>
-          {progress.months_total ? `${progress.months_elapsed} of ${progress.months_total} months` : "—"}
+          {progress.duration_total ? `${progress.duration_elapsed} of ${progress.duration_total} ${progress.duration_unit}` : "—"}
         </p>
         <Bar value={progress.duration_percent} tone="navy" className="mt-2" />
       </div>
+    </div>
+  );
+}
+
+/**
+ * A course's scheduled time, so a learner sees where the class is: "16 Dec – 22 Dec · Now · 4 days left",
+ * with a thin bar of the days gone.
+ */
+export function StageSchedule({ stage, className }: { stage: ClassStage; className?: string }) {
+  if (!stage.unlock_on) return null;
+  const range = stage.closes_on ? `${shortDate(stage.unlock_on, false)} – ${shortDate(stage.closes_on, false)}` : `From ${shortDate(stage.unlock_on, false)}`;
+  const when =
+    stage.period === "current"
+      ? stage.days_left == null
+        ? "Now"
+        : stage.days_left === 0
+          ? "Now · last day"
+          : `Now · ${stage.days_left} day${stage.days_left === 1 ? "" : "s"} left`
+      : stage.period === "past"
+        ? "Time over"
+        : stage.period === "future"
+          ? "Not yet"
+          : null;
+  return (
+    <div className={cn("min-w-0", className)}>
+      <p className="m-0 flex flex-wrap items-center gap-x-1.5 text-[12px] text-lb-soft">
+        <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+        <span className="tabular-nums">{range}</span>
+        {when ? <span className={cn("font-semibold", stage.period === "current" ? "text-lb-orange" : "")}>· {when}</span> : null}
+      </p>
+      {stage.period === "current" && stage.closes_on ? <Bar value={stage.period_percent} tone="navy" className="mt-1 h-1 max-w-[220px]" /> : null}
     </div>
   );
 }

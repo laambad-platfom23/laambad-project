@@ -14,7 +14,7 @@ export default function MyMentorshipPage() {
   const q = useQuery({ queryKey: ["my-mentorship"], queryFn: classApi.mine });
   return (
     <div className="space-y-5">
-      <PageHeader icon={Sparkles} title="Mentorship" description="Your mentorship programs: the learning path month by month, live sessions, attendance and payments." />
+      <PageHeader icon={Sparkles} title="Mentorship" description="Your mentorship programs: the learning path week by week, live sessions, attendance and payments." />
       {q.isLoading ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Skeleton className="h-52 rounded-2xl" />
