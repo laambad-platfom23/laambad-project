@@ -303,6 +303,81 @@ async function resolve(cfg: HeroSlideConfig): Promise<HeroSlide | null> {
   return null;
 }
 
+// ───────────────────────── home page "Mentorship classes" section ─────────────────────────
+
+export type HomeClass = {
+  slug: string;
+  title: string;
+  tagline: string | null;
+  cover_url: string | null;
+  mentor: string | null;
+  starts_on: string | null;
+  ends_on: string | null;
+  duration: string | null;
+  seats_left: number | null;
+  /** open: registration is open and a seat is left; closed: otherwise */
+  status: "open" | "closed";
+  /** a closed class that starts later: the day it starts */
+  opens_on: string | null;
+};
+
+const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
+/**
+ * The mentorship classes the admin put in the home header (a "registration" slide that is not hidden), so the
+ * home page can list them with Open / Closed. Class pages stay reachable by their link only: a class not in the
+ * header is never listed here.
+ */
+export async function publicHomeClasses(): Promise<{ data: HomeClass[] }> {
+  const row = await prisma.siteSetting.findUnique({ where: { key: HERO_SLIDES_KEY } });
+  const slugs = [
+    ...new Set(
+      (parse(row?.value ?? undefined) ?? [])
+        .filter((c) => c.type === "registration" && !c.hidden && c.ref?.startsWith("mentorship:"))
+        .map((c) => c.ref!.slice(11))
+        .filter(Boolean)
+    ),
+  ];
+  if (!slugs.length) return { data: [] };
+  const programs = await prisma.mentorshipProgram.findMany({
+    where: { slug: { in: slugs }, deletedAt: null },
+    include: { course: { select: { instructor: { select: { name: true } } } } },
+  });
+  const taken = new Map(
+    (
+      await prisma.mentorshipRegistration.groupBy({
+        by: ["programId"],
+        where: { programId: { in: programs.map((p) => p.id) }, status: "accepted" },
+        _count: { _all: true },
+      })
+    ).map((r) => [r.programId, r._count._all])
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  const bySlug = new Map(programs.map((p) => [p.slug, p]));
+  const data = slugs
+    .map((slug) => bySlug.get(slug))
+    .filter((p): p is NonNullable<typeof p> => !!p)
+    .map((p) => {
+      const seatsLeft = p.seats != null ? Math.max(0, p.seats - (taken.get(p.id) ?? 0)) : null;
+      const open = p.isOpen && seatsLeft !== 0;
+      const starts = isoDay(p.startsOn);
+      return {
+        slug: p.slug,
+        title: decodeHtmlEntities(p.title),
+        tagline: p.tagline,
+        cover_url: p.coverUrl,
+        mentor: p.course?.instructor?.name ? decodeHtmlEntities(p.course.instructor.name) : null,
+        starts_on: starts,
+        ends_on: isoDay(p.endsOn),
+        duration: p.duration || (p.months ? `${p.months} months` : null),
+        seats_left: seatsLeft,
+        status: open ? ("open" as const) : ("closed" as const),
+        opens_on: !open && starts && starts > today ? starts : null,
+      };
+    });
+  return { data };
+}
+
 let cache: { at: number; value: { data: HeroSlide[] } } | null = null;
 
 /** The slides for the home page (cached 30 s; the admin's "Save changes" clears it). */
