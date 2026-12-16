@@ -216,6 +216,8 @@ export type ClassDetail = {
   can_see_money: boolean;
   /** only the admin changes a class; an assigned instructor sees it read-only */
   can_manage: boolean;
+  /** admin and staff: accept learners, add them, activate courses paid by hand */
+  can_manage_learners: boolean;
   path: ClassPathItem[];
 };
 

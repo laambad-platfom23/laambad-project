@@ -59,8 +59,11 @@ export default function ClassWorkspacePage() {
     );
   }
   const c = q.data;
-  // an assigned instructor follows the class; the path, payments and settings are the admin's
-  const tabs = c.can_manage ? TABS : TABS.filter(([t]) => t !== "path" && t !== "payments" && t !== "settings");
+  // the admin: everything; staff: the learners and payments (activate courses paid by hand); the assigned
+  // instructor follows the class read-only
+  const tabs = c.can_manage
+    ? TABS
+    : TABS.filter(([t]) => t !== "path" && t !== "settings" && (c.can_manage_learners || t !== "payments"));
 
   return (
     <div className="space-y-5">

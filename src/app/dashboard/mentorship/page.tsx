@@ -28,7 +28,7 @@ import { ProgramForm, copyProgramLink } from "@/components/mentorship/program-fo
 import { CreateButton, PageHeader } from "@/components/dashboard/page-header";
 import { Face } from "@/components/home/lb-ui";
 import { useAuthStore } from "@/store/auth-store";
-import { isAdminUser, isInstructorUser } from "@/lib/auth-routing";
+import { isAdminUser, isInstructorUser, isStaffUser } from "@/lib/auth-routing";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 import {
   mentorshipApi,
@@ -161,9 +161,10 @@ function Registrations({ program, onClose, canManage }: { program: MentorshipPro
 export default function AdminMentorshipPage() {
   const user = useAuthStore((s) => s.user);
   const qc = useQueryClient();
-  // only the admin creates and manages classes; an instructor sees the classes they mentor, read-only
+  // only the admin creates and manages classes; staff run the learners; an instructor sees the classes they mentor
   const canManage = isAdminUser(user);
-  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: canManage || isInstructorUser(user) });
+  const canLearners = canManage || isStaffUser(user);
+  const q = useQuery({ queryKey: ["admin-mentorship"], queryFn: mentorshipApi.list, enabled: canLearners || isInstructorUser(user) });
   const [form, setForm] = useState<{ open: boolean; program: MentorshipProgram | null }>({ open: false, program: null });
   const [regs, setRegs] = useState<MentorshipProgram | null>(null);
   const del = useMutation({
@@ -175,7 +176,7 @@ export default function AdminMentorshipPage() {
     onError: (e) => toast.error(getApiErrorMessage(e, "Could not remove")),
   });
 
-  if (!canManage && !isInstructorUser(user)) return <p className="text-sm text-muted-foreground">Only the admin and the instructors of these classes.</p>;
+  if (!canLearners && !isInstructorUser(user)) return <p className="text-sm text-muted-foreground">Only the admin and the instructors of these classes.</p>;
 
   return (
     <div className="space-y-5">
@@ -185,7 +186,9 @@ export default function AdminMentorshipPage() {
         description={
           canManage
             ? "Programs shared by link only, with a registration pop-up. Each one has a hidden class for live sessions, lessons and reports."
-            : "The classes you mentor. The admin creates and manages them; you can follow your learners here."
+            : canLearners
+              ? "Accept registrations and activate the courses learners paid for by hand. The admin creates and sets up the classes."
+              : "The classes you mentor. The admin creates and manages them; you can follow your learners here."
         }
         actions={canManage ? <CreateButton onClick={() => setForm({ open: true, program: null })}>New program</CreateButton> : undefined}
       />
@@ -201,9 +204,9 @@ export default function AdminMentorshipPage() {
       ) : !q.data?.length ? (
         <div className="rounded-2xl border border-dashed p-10 text-center">
           <Sparkles className="mx-auto h-10 w-10 text-lb-orange" />
-          <p className="mt-3 font-semibold">{canManage ? "No mentorship programs yet" : "No class is assigned to you yet"}</p>
+          <p className="mt-3 font-semibold">{canLearners ? "No mentorship programs yet" : "No class is assigned to you yet"}</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            {canManage
+            {canLearners
               ? "Create one: you get a page link to send to the people you choose. They register in a pop-up, and you accept them here."
               : "When the admin makes you the mentor of a class, it appears here."}
           </p>
@@ -289,7 +292,7 @@ export default function AdminMentorshipPage() {
       )}
 
       {canManage ? <ProgramForm program={form.program} open={form.open} onClose={() => setForm({ open: false, program: null })} /> : null}
-      <Registrations program={regs} onClose={() => setRegs(null)} canManage={canManage} />
+      <Registrations program={regs} onClose={() => setRegs(null)} canManage={canLearners} />
     </div>
   );
 }

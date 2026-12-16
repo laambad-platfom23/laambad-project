@@ -1,6 +1,7 @@
 /**
- * Mentorship classes are created and managed by the admin only. An instructor sees, read-only, the classes they
- * are assigned to as mentor; editors and staff no longer manage classes.
+ * Mentorship classes are created and set up by the admin only. Staff run the learners (accept, add, activate a
+ * course paid by hand, never amounts). An instructor sees, read-only, the classes they mentor; editors no longer
+ * manage classes.
  */
 import { describe, expect, it } from "vitest";
 import { prisma, newId } from "@/lib/db";
@@ -12,7 +13,7 @@ async function call(user: TestUser, method: string, path: string, body?: unknown
   return api(method, path, { token: (await tokensFor(user)).accessToken, body });
 }
 
-/** a class mentored by `mentor`, with one learner waiting */
+/** a class mentored by `mentor`, with one learner waiting and one paid course in its path */
 async function classOf(mentor: TestUser) {
   const room = await createCourse({ owner: mentor, status: "private" });
   const program = await prisma.mentorshipProgram.create({
@@ -21,10 +22,12 @@ async function classOf(mentor: TestUser) {
   const reg = await prisma.mentorshipRegistration.create({
     data: { id: newId(), programId: program.id, userId: (await createUser()).id, status: "pending", createdAt: new Date() },
   });
-  return { program, reg };
+  const course = await createCourse({ owner: mentor });
+  await prisma.mentorshipProgramCourse.create({ data: { programId: program.id, courseId: course.id, position: 0 } });
+  return { program, reg, course };
 }
 
-describe("mentorship classes: the admin manages, the assigned instructor only sees", () => {
+describe("mentorship classes: the admin sets up, staff run the learners, the assigned instructor only sees", () => {
   it("only the admin creates a class", async () => {
     const mentor = await createUser({ role: "instructor" });
     for (const role of ["instructor", "editor", "staff", "user"] as RoleSlug[]) {
@@ -37,7 +40,7 @@ describe("mentorship classes: the admin manages, the assigned instructor only se
 
   it("the assigned instructor sees the class but cannot change it", async () => {
     const mentor = await createUser({ role: "instructor" });
-    const { program, reg } = await classOf(mentor);
+    const { program, reg, course } = await classOf(mentor);
 
     const got = await call(mentor, "GET", `v1/admin/mentorship/${program.id}`);
     expect(got.status).toBe(200);
@@ -49,13 +52,31 @@ describe("mentorship classes: the admin manages, the assigned instructor only se
     expect((await call(mentor, "PUT", `v1/admin/mentorship/${program.id}`, { is_open: false })).status).toBe(403);
     expect((await call(mentor, "PUT", `v1/admin/mentorship/${program.id}/courses`, { courses: [] })).status).toBe(403);
     expect((await call(mentor, "POST", `v1/admin/mentorship/registrations/${reg.id}`, { action: "accept" })).status).toBe(403);
+    expect((await call(mentor, "POST", `v1/admin/mentorship/registrations/${reg.id}/unlock`, { course_id: course.id })).status).toBe(403);
     expect((await call(mentor, "DELETE", `v1/admin/mentorship/${program.id}`)).status).toBe(403);
     expect((await prisma.mentorshipRegistration.findUniqueOrThrow({ where: { id: reg.id } })).status).toBe("pending");
   });
 
-  it("another instructor, an editor and staff cannot open the class", async () => {
+  it("staff accept learners and activate a course paid by hand, but cannot set up the class or record amounts", async () => {
+    const { program, reg, course } = await classOf(await createUser({ role: "instructor" }));
+    const staff = await createUser({ role: "staff" });
+
+    const got = await json<{ data: { can_manage: boolean; can_manage_learners: boolean } }>(await call(staff, "GET", `v1/admin/mentorship/${program.id}`));
+    expect(got.data).toMatchObject({ can_manage: false, can_manage_learners: true });
+    expect((await call(staff, "POST", `v1/admin/mentorship/registrations/${reg.id}`, { action: "accept" })).status).toBe(200);
+    expect((await call(staff, "POST", `v1/admin/mentorship/registrations/${reg.id}/unlock`, { course_id: course.id })).status).toBe(200);
+    const enrolled = await prisma.enrollment.count({ where: { userId: reg.userId, courseId: course.id, status: "active", deletedAt: null } });
+    expect(enrolled).toBe(1);
+
+    expect((await call(staff, "PUT", `v1/admin/mentorship/${program.id}`, { is_open: false })).status).toBe(403);
+    expect((await call(staff, "PUT", `v1/admin/mentorship/${program.id}/courses`, { courses: [] })).status).toBe(403);
+    expect((await call(staff, "POST", `v1/admin/mentorship/registrations/${reg.id}/payment`, { course_id: course.id, amount: 10 })).status).toBe(403);
+    expect((await call(staff, "DELETE", `v1/admin/mentorship/${program.id}`)).status).toBe(403);
+  });
+
+  it("another instructor and an editor cannot open the class", async () => {
     const { program } = await classOf(await createUser({ role: "instructor" }));
-    for (const role of ["instructor", "editor", "staff"] as RoleSlug[]) {
+    for (const role of ["instructor", "editor"] as RoleSlug[]) {
       expect((await call(await createUser({ role }), "GET", `v1/admin/mentorship/${program.id}`)).status).toBe(403);
     }
   });

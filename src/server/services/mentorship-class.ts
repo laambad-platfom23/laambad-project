@@ -25,7 +25,7 @@ import { userPhotoUrl } from "@/server/legacy-uploads";
 import { courseCoverUrl } from "@/server/services/courses";
 import { notifyNow } from "@/server/notify";
 import * as manualEnroll from "@/server/services/manual-enroll";
-import { canManageClasses, enroll, managedProgram } from "@/server/services/mentorship";
+import { canManageClasses, canManageLearners, enroll, managedProgram } from "@/server/services/mentorship";
 
 // ───────────────────────── dates ─────────────────────────
 
@@ -455,6 +455,8 @@ export async function getClass(user: AuthUser, id: string) {
       can_see_money: user.role === "admin",
       /** only the admin changes a class; an assigned instructor sees it read-only */
       can_manage: canManageClasses(user),
+      /** admin and staff: accept learners, add them, activate courses paid by hand */
+      can_manage_learners: canManageLearners(user),
       path: stagesFor(p, path, null, new Map(), new Set(), { prices: user.role === "admin" }).map((s) => ({
         course_id: s.course_id,
         slug: s.slug,
@@ -581,7 +583,7 @@ export async function students(user: AuthUser, id: string) {
 
 /** GET admin/mentorship/people?q= — find an account to add (the team: name / e-mail / phone; instructors: exact e-mail or phone) */
 export async function findPeople(user: AuthUser, q: string) {
-  if (!canManageClasses(user)) throw Err.forbidden();
+  if (!canManageLearners(user)) throw Err.forbidden();
   const term = q.trim().slice(0, 120);
   if (term.length < 3) return { data: [] };
   const digits = term.replace(/\D/g, "");
@@ -607,7 +609,7 @@ export async function findPeople(user: AuthUser, q: string) {
 
 /** POST admin/mentorship/:id/students {user_id} — private enrollment: the team adds a learner (accepted at once) */
 export async function addStudent(user: AuthUser, id: string, input: { user_id?: unknown }) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "learners");
   const userId = String(input.user_id ?? "");
   if (!isUuid(userId)) throw Err.invalidInput("choose the learner");
   const person = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true, phone: true } });
@@ -638,7 +640,7 @@ async function managedRegistration(user: AuthUser, registrationId: string) {
     include: { program: { include: { course: { select: { instructorId: true } } } } },
   });
   if (!r || r.program.deletedAt) throw Err.notFound("registration not found");
-  if (!canManageClasses(user)) throw Err.forbidden();
+  if (!canManageLearners(user)) throw Err.forbidden();
   return r;
 }
 
@@ -656,7 +658,10 @@ export async function extend(user: AuthUser, registrationId: string, input: { ac
   return { ok: true, access_until: iso(until) };
 }
 
-/** POST admin/mentorship/registrations/:id/unlock {course_id} — open a course of the path for this learner now */
+/**
+ * POST admin/mentorship/registrations/:id/unlock {course_id} — activate a course of the path for this learner now
+ * (early, or paid by hand: staff use it without an amount; the admin can record the amount with recordPayment)
+ */
 export async function unlock(user: AuthUser, registrationId: string, input: { course_id?: unknown }) {
   const r = await managedRegistration(user, registrationId);
   if (r.status !== "accepted") throw Err.invalidInput("accept the learner first");
