@@ -14,9 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Face } from "@/components/home/lb-ui";
 import { SessionRow } from "@/components/learning/session-row";
 import { AnnouncementsPanel } from "@/components/learning/announcements-panel";
-import { Bar, ClassTabs, DualProgress, StagePill, Stat, STATUS_BADGE, dateTime, shortDate } from "@/components/mentorship/class-ui";
+import { Bar, ClassTabs, DualProgress, StagePill, StageSchedule, Stat, STATUS_BADGE, dateTime, shortDate } from "@/components/mentorship/class-ui";
 import { liveApi } from "@/services/api/course-features";
-import { classApi, type ClassStage, type MyClass } from "@/services/api/mentorship";
+import { classApi, stageLabel, type ClassStage, type MyClass } from "@/services/api/mentorship";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
 const TABS = [
@@ -51,7 +51,8 @@ function StageAction({ s }: { s: ClassStage }) {
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-[12.5px] text-lb-soft">
-      <Lock className="h-3.5 w-3.5" /> {s.unlock_on && s.status === "upcoming" ? `Opens ${shortDate(s.unlock_on)}` : "Locked"}
+      <Lock className="h-3.5 w-3.5" />{" "}
+      {s.status === "waiting" ? "Opens when you finish the course before" : s.unlock_on && s.status === "upcoming" ? `Opens ${shortDate(s.unlock_on)}` : "Locked"}
     </span>
   );
 }
@@ -63,13 +64,18 @@ function PathList({ stages }: { stages: ClassStage[] }) {
       {stages.map((s) => (
         <li key={s.course_id} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-lb-line bg-lb-card p-3.5 sm:flex-row sm:items-center">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lb-muted text-[14px] font-extrabold text-lb-ink">{String(s.position).padStart(2, "0")}</span>
+            <span
+              className={cn(
+                "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[14px] font-extrabold",
+                s.period === "current" ? "bg-lb-orange/15 text-lb-ink ring-1 ring-lb-orange" : "bg-lb-muted text-lb-ink"
+              )}
+            >
+              {String(s.position).padStart(2, "0")}
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-lb-soft">
-                {s.month ? `Month ${String(s.month).padStart(2, "0")}` : `Step ${s.position}`}
-                {s.unlock_on ? ` · ${shortDate(s.unlock_on)}` : ""}
-              </p>
+              <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-lb-soft">{stageLabel(s)}</p>
               <p className="m-0 truncate text-[15px] font-semibold text-lb-ink">{s.title}</p>
+              <StageSchedule stage={s} className="mt-0.5" />
               {s.status === "in_progress" || s.status === "completed" ? (
                 <div className="mt-1.5 flex items-center gap-2">
                   <Bar value={s.percent} tone={s.status === "completed" ? "green" : "orange"} className="h-1.5 max-w-[220px]" />
@@ -149,7 +155,13 @@ export default function MyClassPage() {
   }
   const c = q.data;
   const badge = c.ended ? "ended" : c.status;
-  const current = c.stages.find((s) => s.status === "in_progress") ?? c.stages.find((s) => s.status === "available") ?? c.stages.find((s) => s.status === "payment_required");
+  const current =
+    c.stages.find((s) => s.status === "in_progress") ??
+    c.stages.find((s) => s.status === "available") ??
+    c.stages.find((s) => s.status === "payment_required") ??
+    c.stages.find((s) => s.status === "waiting");
+  // the course whose scheduled time is now (it can differ from the one the learner is on)
+  const scheduledNow = c.stages.find((s) => s.period === "current");
   const paidStages = c.stages.filter((s) => s.is_paid);
 
   return (
@@ -194,10 +206,16 @@ export default function MyClassPage() {
                 <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <p className="m-0 truncate text-[16px] font-bold text-lb-ink">{current.title}</p>
-                    <p className="m-0 text-[12.5px] text-lb-soft">{current.month ? `Month ${current.month}` : `Step ${current.position}`}</p>
+                    <p className="m-0 text-[12.5px] text-lb-soft">{stageLabel(current)}</p>
+                    <StageSchedule stage={current} className="mt-1" />
                   </div>
                   <StageAction s={current} />
                 </div>
+                {scheduledNow && scheduledNow.course_id !== current.course_id && scheduledNow.position > current.position ? (
+                  <p className="m-0 mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-[12.5px] text-amber-800 dark:text-amber-200">
+                    The class is now on {stageLabel(scheduledNow)} ({scheduledNow.title}). Finish {current.title} to open the next course.
+                  </p>
+                ) : null}
               </div>
             ) : null}
             <PathList stages={c.stages.slice(0, 5)} />
@@ -285,7 +303,7 @@ export default function MyClassPage() {
       ) : (
         <div className="space-y-3">
           <p className="m-0 text-[13.5px] leading-6 text-lb-soft">
-            Each month a course of the path opens. Courses you already own are counted — you never pay twice for the same course.
+            The courses of the path open in order, each in its week, once you finish the course before. Courses you already own are counted — you never pay twice for the same course.
           </p>
           {paidStages.length ? (
             <ul className="m-0 list-none divide-y overflow-hidden rounded-2xl border bg-card p-0">
@@ -295,7 +313,7 @@ export default function MyClassPage() {
                     <p className="m-0 truncate text-[14px] font-semibold">{s.title}</p>
                     <p className="m-0 flex items-center gap-1.5 text-[12px] text-lb-soft">
                       <CalendarClock className="h-3.5 w-3.5" />
-                      {s.month ? `Month ${s.month}` : `Step ${s.position}`}
+                      {stageLabel(s)}
                       {s.unlock_on ? ` · ${shortDate(s.unlock_on)}` : ""}
                       {s.price ? ` · $${s.price.toFixed(2)}` : ""}
                     </p>
@@ -311,7 +329,7 @@ export default function MyClassPage() {
                             : "bg-lb-muted text-lb-soft"
                       )}
                     >
-                      {s.unlocked ? "Opened by the team" : s.paid ? "Paid" : ["completed", "in_progress", "available"].includes(s.status) ? "Owned" : s.status === "payment_required" ? "Due" : s.status === "upcoming" ? "Upcoming" : "Locked"}
+                      {s.unlocked ? "Opened by the team" : s.paid ? "Paid" : ["completed", "in_progress", "available"].includes(s.status) ? "Owned" : s.status === "payment_required" ? "Due" : s.status === "waiting" ? "After the previous course" : s.status === "upcoming" ? "Upcoming" : "Locked"}
                     </span>
                     {s.status === "payment_required" ? <StageAction s={s} /> : null}
                   </div>

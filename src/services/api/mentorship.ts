@@ -26,11 +26,12 @@ export type MentorshipPublic = {
   course_slug: string;
   mine: { status: RegistrationStatus; can_open: boolean } | null;
   /** A83 */
-  path: { title: string; slug: string; cover_url: string | null; month: number | null; unlock_on: string | null; is_paid: boolean }[];
+  path: { title: string; slug: string; cover_url: string | null; month: number | null; week: number | null; unlock_on: string | null; is_paid: boolean }[];
   paid_monthly: boolean;
   first_payment: { slug: string; title: string; price: number } | null;
   ends_on: string | null;
   months: number | null;
+  weeks: number | null;
 };
 
 export type MentorshipProgram = {
@@ -49,6 +50,7 @@ export type MentorshipProgram = {
   approval: MentorshipApproval;
   is_open: boolean;
   months: number | null;
+  weeks: number | null;
   ends_on: string | null;
   created_at: string | null;
   course: { id: string; slug: string; title: string; status: string };
@@ -73,6 +75,7 @@ export type MentorshipInput = {
   is_open: boolean;
   mentor_id?: string;
   months?: number | string | null;
+  weeks?: number | string | null;
   ends_on?: string;
 };
 
@@ -114,14 +117,17 @@ export function mentorshipLink(slug: string) {
 
 // ───────────────────────── A83: class workspaces ─────────────────────────
 
-export type StageStatus = "completed" | "in_progress" | "available" | "payment_required" | "upcoming" | "locked";
+/** waiting: the course's date came, but the course before it is not finished yet */
+export type StageStatus = "completed" | "in_progress" | "available" | "payment_required" | "waiting" | "upcoming" | "locked";
 
 export type ClassProgress = {
   completion_percent: number;
   completed_courses: number;
   total_courses: number;
-  months_elapsed: number;
-  months_total: number | null;
+  /** weeks; months only for a class set up before weeks existed */
+  duration_unit: "weeks" | "months";
+  duration_elapsed: number;
+  duration_total: number | null;
   duration_percent: number;
 };
 
@@ -132,7 +138,14 @@ export type ClassStage = {
   cover_url: string | null;
   position: number;
   month: number | null;
+  week: number | null;
   unlock_on: string | null;
+  /** the last day of the course's scheduled time (the day before the next course opens, or the class end) */
+  closes_on: string | null;
+  /** where today falls in that time */
+  period: "past" | "current" | "future" | null;
+  days_left: number | null;
+  period_percent: number;
   included: boolean;
   is_paid: boolean;
   price?: number;
@@ -189,7 +202,9 @@ export type ClassPathItem = {
   title: string;
   cover_url: string | null;
   month: number | null;
+  week: number | null;
   unlock_on: string | null;
+  closes_on: string | null;
   fixed_date: string | null;
   included: boolean;
   is_paid: boolean;
@@ -203,6 +218,7 @@ export type ClassDetail = {
   starts_on: string | null;
   ends_on: string | null;
   months: number | null;
+  weeks: number | null;
   class_course: { id: string; slug: string };
   mentor: { id: string; name: string };
   is_open: boolean;
@@ -239,11 +255,11 @@ export type ClassAttendance = {
   average: number;
 };
 
-export type PaymentState = "paid" | "unlocked" | "due" | "upcoming" | "locked" | "owned";
+export type PaymentState = "paid" | "unlocked" | "due" | "waiting" | "upcoming" | "locked" | "owned";
 
 export type ClassPayments = {
   can_see_money: boolean;
-  courses: { course_id: string; title: string; month: number | null; unlock_on: string | null; price?: number }[];
+  courses: { course_id: string; title: string; month: number | null; week: number | null; unlock_on: string | null; price?: number }[];
   learners: {
     registration_id: string;
     name: string;
@@ -264,6 +280,7 @@ export type ClassReports = {
     course_id: string;
     title: string;
     month: number | null;
+    week: number | null;
     completed: number;
     in_progress: number;
     not_started: number;
@@ -282,7 +299,7 @@ export const classApi = {
   myClass: (slug: string) => apiClient.get<{ data: MyClass }>(`/api/v1/me/mentorship/${encodeURIComponent(slug)}`).then((r) => r.data.data),
 
   get: (id: string) => apiClient.get<{ data: ClassDetail }>(`/api/v1/admin/mentorship/${id}`).then((r) => r.data.data),
-  setCourses: (id: string, courses: { course_id: string; month: number | null; unlock_on: string | null; included: boolean }[]) =>
+  setCourses: (id: string, courses: { course_id: string; week: number | null; month: number | null; unlock_on: string | null; included: boolean }[]) =>
     apiClient.put<{ data: ClassDetail }>(`/api/v1/admin/mentorship/${id}/courses`, { courses }).then((r) => r.data.data),
   courseOptions: (q: string) =>
     apiClient.get<{ data: CourseOption[] }>("/api/v1/admin/mentorship/course-options", { params: { q } }).then((r) => r.data.data),
@@ -307,6 +324,7 @@ export const STAGE_LABEL: Record<StageStatus, string> = {
   in_progress: "In progress",
   available: "Available",
   payment_required: "Payment required",
+  waiting: "Finish the previous course",
   upcoming: "Scheduled",
   locked: "Locked",
 };
@@ -316,6 +334,12 @@ export const STAGE_STYLE: Record<StageStatus, string> = {
   in_progress: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
   available: "bg-lb-orange/15 text-lb-ink",
   payment_required: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  waiting: "bg-lb-muted text-lb-ink",
   upcoming: "bg-lb-muted text-lb-soft",
   locked: "bg-lb-muted text-lb-soft",
 };
+
+/** "Week 3", or "Month 2" for a class set up before weeks existed, else "Step 4" */
+export function stageLabel(s: { week?: number | null; month?: number | null; position: number }) {
+  return s.week ? `Week ${s.week}` : s.month ? `Month ${s.month}` : `Step ${s.position}`;
+}

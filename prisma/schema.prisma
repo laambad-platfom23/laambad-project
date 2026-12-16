@@ -1991,6 +1991,8 @@ model MentorshipProgram {
   /// A83: program length in months, end date, reminder settings
   months        Int?
   endsOn        DateTime?                 @map("ends_on") @db.Date
+  /// program length in weeks; when set it wins over months
+  weeks         Int?
   reminders     Json?
   courses       MentorshipProgramCourse[]
   course        Course                    @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -2030,6 +2032,8 @@ model MentorshipProgramCourse {
   courseId  String            @map("course_id") @db.Uuid
   position  Int               @default(0)
   month     Int?
+  /// the week of the program the course opens in; when set it wins over month
+  week      Int?
   unlockOn  DateTime?         @map("unlock_on") @db.Date
   included  Boolean           @default(false)
   course    Course            @relation(fields: [courseId], references: [id], onDelete: NoAction, onUpdate: NoAction)

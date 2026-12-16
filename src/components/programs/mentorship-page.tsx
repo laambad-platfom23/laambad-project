@@ -4,7 +4,7 @@
  * A80 — a mentorship program's page (reached only by its link): the program, what it covers, how it is
  * delivered, the dates, and a "Register" pop-up. A registered learner sees their status; an accepted one
  * opens the class (the program's hidden course) from here.
- * A83: the learning path month by month, the monthly price, and the new pop-up (components/programs/mentorship-register).
+ * A83: the learning path week by week, the monthly price, and the new pop-up (components/programs/mentorship-register).
  */
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -67,12 +67,12 @@ function Action({ p, onRegister, className }: { p: MentorshipPublic; onRegister:
     );
   }
   if (p.mine?.status === "pending") {
-    // A83: paying month 1 adds the learner at once
+    // A83: paying the first course adds the learner at once
     if (p.first_payment) {
       return (
         <Button asChild className={cn(base, "bg-lb-orange text-lb-navy hover:bg-lb-orange/90", className)}>
           <Link href={`/courses/${encodeURIComponent(p.first_payment.slug)}`}>
-            <CreditCard className="h-5 w-5" /> Registered — pay month 1 to join now
+            <CreditCard className="h-5 w-5" /> Registered — pay the first course to join now
           </Link>
         </Button>
       );
@@ -145,7 +145,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
   const starts = longDate(p.starts_on);
   const ends = longDate(p.ends_on);
   const facts = [
-    p.duration ? { icon: Clock, label: "Duration", value: p.duration } : p.months ? { icon: Clock, label: "Duration", value: `${p.months} months` } : null,
+    p.duration ? { icon: Clock, label: "Duration", value: p.duration } : p.weeks ? { icon: Clock, label: "Duration", value: `${p.weeks} weeks` } : p.months ? { icon: Clock, label: "Duration", value: `${p.months} months` } : null,
     starts ? { icon: CalendarDays, label: "Starts", value: starts } : null,
     ends ? { icon: CalendarDays, label: "Ends", value: ends } : null,
     p.schedule ? { icon: Video, label: "Schedule", value: p.schedule } : null,
@@ -228,13 +228,13 @@ export function MentorshipPage({ slug }: { slug: string }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="m-0 text-[11px] font-bold uppercase tracking-[0.08em] text-lb-soft">
-                        {c.month ? `Month ${String(c.month).padStart(2, "0")}` : `Step ${i + 1}`}
+                        {c.week ? `Week ${String(c.week).padStart(2, "0")}` : c.month ? `Month ${String(c.month).padStart(2, "0")}` : `Step ${i + 1}`}
                         {c.unlock_on ? ` · opens ${longDate(c.unlock_on)}` : ""}
                       </p>
                       <p className="m-0 truncate text-[15px] font-semibold text-lb-ink">{c.title}</p>
                     </div>
                     <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold", c.is_paid ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-success/15 text-success")}>
-                      {c.is_paid ? "Monthly payment" : "Included"}
+                      {c.is_paid ? "Paid course" : "Included"}
                     </span>
                   </li>
                 ))}
@@ -261,7 +261,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
             <Fact
               icon={Sparkles}
               label="Price"
-              value={p.paid_monthly ? "Month by month — pay each course as it opens (courses you own are counted)" : "Free — by registration"}
+              value={p.paid_monthly ? "Course by course — pay each course as it opens (courses you own are counted)" : "Free — by registration"}
             />
           </div>
           <div className="mt-6">
