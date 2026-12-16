@@ -7,10 +7,10 @@ import { deliverCode, sendWhatsappCheckCode } from "@/server/message-delivery";
 import { twilioTemplateReady } from "@/server/twilio";
 import { maskMobile } from "@/server/waafipay";
 import { markWhatsappRequired, needsWhatsapp, normalizeWhatsappNumber, sendWhatsappVerification, skipWhatsappCheck, whatsappSignupOn } from "@/server/services/whatsapp";
-import { confirmCodeMail, sendEmail, verifyEmailMail } from "@/server/email";
+import { confirmCodeMail, noticeMail, sendEmail, verifyEmailMail } from "@/server/email";
 import { signAccess, signRefresh, parseRefresh, refreshTTLMs } from "@/lib/auth/jwt";
 import { isLegacyScheme, verifyLegacy } from "@/server/legacy-password";
-import { notify } from "@/server/notify";
+import { notify, siteUrl } from "@/server/notify";
 import { attribute as affiliateAttribute } from "@/server/services/affiliates";
 import { endSessions, LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
 import { beginLoginAttempt, endLoginLock } from "@/server/login-lockout";
@@ -652,6 +652,7 @@ const GOOGLE_TICKET_TTL_MS = 2 * 60_000;
 /**
  * Google proved the person owns this (verified) e-mail address: sign in to the account with that e-mail,
  * or create a student account (e-mail already verified, random password — "Forgot password" sets one).
+ * B4: an account whose e-mail was never proved is taken over cleanly first (takeOverUnprovedAccount).
  * Returns a single-use, 2-minute ticket; the browser trades it for tokens (POST auth/google/finish), so no
  * token ever appears in a URL.
  */
@@ -659,20 +660,14 @@ export async function googleTicket(profile: { email: string; name: string; pictu
   const t = now();
   let user = await prisma.user.findFirst({
     where: { email: { equals: profile.email, mode: "insensitive" }, deletedAt: null },
-    select: { id: true, isActive: true, emailVerifiedAt: true, avatarUrl: true },
+    select: { id: true, email: true, isActive: true, emailVerifiedAt: true, avatarUrl: true },
   });
   let created = false;
   if (user) {
     if (!user.isActive) throw Err.accountDisabled();
-    if (!user.emailVerifiedAt || !user.avatarUrl) {
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          ...(user.emailVerifiedAt ? {} : { emailVerifiedAt: t }),
-          ...(user.avatarUrl || !profile.picture ? {} : { avatarUrl: profile.picture.slice(0, 1024) }),
-          updatedAt: t,
-        },
-      });
+    if (!user.emailVerifiedAt && (await takeOverUnprovedAccount(user.id, ip))) await sendTakeoverMail(user.email, profile.name);
+    if (!user.avatarUrl && profile.picture) {
+      await prisma.user.update({ where: { id: user.id }, data: { avatarUrl: profile.picture.slice(0, 1024), updatedAt: t } });
     }
   } else {
     const role = await findRoleBySlug("user");
@@ -695,7 +690,7 @@ export async function googleTicket(profile: { email: string; name: string; pictu
         updatedAt: t,
       },
     });
-    user = { id, isActive: true, emailVerifiedAt: t, avatarUrl: profile.picture };
+    user = { id, email: profile.email, isActive: true, emailVerifiedAt: t, avatarUrl: profile.picture };
     notify({ userId: id, kind: "welcome", ref: `welcome:${id}`, title: "Welcome to Laambad 👋", body: "Browse the courses, enroll, and keep a daily streak. Your progress, certificates and notes are all here.", link: "/courses" });
     created = true;
   }
@@ -708,6 +703,64 @@ export async function googleTicket(profile: { email: string; name: string; pictu
   });
   console.info(`[auth] google ${created ? "sign-up" : "sign-in"} ip=${ip.slice(0, 64)}`);
   return { ticket: `${ticketId}.${secret}`, created };
+}
+
+/**
+ * B4: Google proved this e-mail, but the account was registered by someone who never proved it, so that
+ * person may not be the owner. The Google person takes the account over cleanly, in one transaction: a new
+ * random password, every session and access token ended (B3), every passkey deleted, the e-mail proved, and
+ * an audit event (never the password). Returns false when the e-mail was proved meanwhile (a parallel Google
+ * sign-in did it first).
+ */
+async function takeOverUnprovedAccount(userId: string, ip: string): Promise<boolean> {
+  const hash = await bcrypt.hash(randomBytes(24).toString("base64url"), BCRYPT_COST);
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const still = await tx.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } });
+    if (!still || still.emailVerifiedAt) return false;
+    const t = now();
+    await tx.user.update({
+      where: { id: userId },
+      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, emailVerifiedAt: t, updatedAt: t },
+    });
+    await signOutEverywhere(tx, userId);
+    const passkeys = await tx.userPasskey.deleteMany({ where: { userId } });
+    await tx.auditLog.create({
+      data: {
+        id: newId(),
+        createdAt: t,
+        userId,
+        method: "GET",
+        path: "auth/google/takeover",
+        statusCode: BigInt(302),
+        clientIp: ip.slice(0, 128) || null,
+        metadata: { action: "google_takeover", passkeys_deleted: passkeys.count },
+      },
+    });
+    return true;
+  }, LOCKED_TX);
+}
+
+/**
+ * B4: tell the owner what changed. The name is Google's, not the one the unproved registrant typed. A failed
+ * send is logged; the sign-in goes on.
+ */
+async function sendTakeoverMail(email: string, googleName: string) {
+  const sent = await sendEmail(
+    noticeMail({
+      to: email,
+      name: googleName.slice(0, 100),
+      subject: "You signed in to Laambad with Google",
+      title: "You signed in with Google",
+      lines: [
+        "You signed in with Google; this e-mail address is now confirmed.",
+        "For your safety, the earlier password, passkeys and sign-ins on other devices of this account no longer work.",
+        "You can keep signing in with Google. If you want a password as well, set one with Forgot password on the sign-in page.",
+      ],
+      cta: { label: "Set a password", url: `${siteUrl()}/forgot-password?email=${encodeURIComponent(email)}` },
+    }),
+  ).catch(() => ({ ok: false }));
+  if (!sent.ok) console.error("[auth] google takeover e-mail not sent");
 }
 
 /** POST auth/google/finish {ticket} — single use (consumed atomically), then the normal session tokens. */
