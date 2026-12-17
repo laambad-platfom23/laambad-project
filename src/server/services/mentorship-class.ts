@@ -26,7 +26,7 @@ import { userPhotoUrl } from "@/server/legacy-uploads";
 import { courseCoverUrl } from "@/server/services/courses";
 import { notifyNow } from "@/server/notify";
 import * as manualEnroll from "@/server/services/manual-enroll";
-import { canRunClass, enroll, managedProgram } from "@/server/services/mentorship";
+import { canManageClasses, canManageLearners, enroll, managedProgram } from "@/server/services/mentorship";
 
 // ───────────────────────── dates ─────────────────────────
 
@@ -462,7 +462,7 @@ export async function myClass(user: AuthUser, slug: string) {
 
 /** GET admin/mentorship/:id — Overview + the learning path (prices for admins only: the team sees no money) */
 export async function getClass(user: AuthUser, id: string) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "view");
   const path = await loadPath(p.id);
   const regs = await prisma.mentorshipRegistration.findMany({ where: { programId: p.id } });
   const accepted = regs.filter((r) => r.status === "accepted");
@@ -505,6 +505,10 @@ export async function getClass(user: AuthUser, id: string) {
       progress: dualProgress(p, stagesFor(p, path, null, new Map(), new Set(), { prices: false }), path),
       next_live: next ? { id: next.id, title: next.title, starts_at: next.startsAt.toISOString() } : null,
       can_see_money: user.role === "admin",
+      /** only the admin changes a class; an assigned instructor sees it read-only */
+      can_manage: canManageClasses(user),
+      /** admin and staff: accept learners, add them, activate courses paid by hand */
+      can_manage_learners: canManageLearners(user),
       path: stagesFor(p, path, null, new Map(), new Set(), { prices: user.role === "admin" }).map((s) => ({
         course_id: s.course_id,
         slug: s.slug,
@@ -582,7 +586,7 @@ export async function setCourses(user: AuthUser, id: string, input: { courses?: 
 
 /** GET admin/mentorship/course-options?q= — existing courses to reuse in a path (never the class rooms) */
 export async function courseOptions(user: AuthUser, q: string) {
-  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
+  if (!canManageClasses(user)) throw Err.forbidden();
   const term = q.trim().slice(0, 100);
   const rows = await prisma.course.findMany({
     where: {
@@ -600,7 +604,7 @@ export async function courseOptions(user: AuthUser, q: string) {
 
 /** GET admin/mentorship/:id/students — every accepted learner: progress, attendance, path, time left */
 export async function students(user: AuthUser, id: string) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "view");
   const path = await loadPath(p.id);
   const regs = await prisma.mentorshipRegistration.findMany({
     where: { programId: p.id },
@@ -638,7 +642,7 @@ export async function students(user: AuthUser, id: string) {
 
 /** GET admin/mentorship/people?q= — find an account to add (the team: name / e-mail / phone; instructors: exact e-mail or phone) */
 export async function findPeople(user: AuthUser, q: string) {
-  if (!can(user, "catalog") && user.role !== "instructor") throw Err.forbidden();
+  if (!canManageLearners(user)) throw Err.forbidden();
   const term = q.trim().slice(0, 120);
   if (term.length < 3) return { data: [] };
   const digits = term.replace(/\D/g, "");
@@ -664,7 +668,7 @@ export async function findPeople(user: AuthUser, q: string) {
 
 /** POST admin/mentorship/:id/students {user_id} — private enrollment: the team adds a learner (accepted at once) */
 export async function addStudent(user: AuthUser, id: string, input: { user_id?: unknown }) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "learners");
   const userId = String(input.user_id ?? "");
   if (!isUuid(userId)) throw Err.invalidInput("choose the learner");
   const person = await prisma.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true, phone: true } });
@@ -695,7 +699,7 @@ async function managedRegistration(user: AuthUser, registrationId: string) {
     include: { program: { include: { course: { select: { instructorId: true } } } } },
   });
   if (!r || r.program.deletedAt) throw Err.notFound("registration not found");
-  if (!canRunClass(user, r.program)) throw Err.forbidden();
+  if (!canManageLearners(user)) throw Err.forbidden();
   return r;
 }
 
@@ -713,7 +717,10 @@ export async function extend(user: AuthUser, registrationId: string, input: { ac
   return { ok: true, access_until: iso(until) };
 }
 
-/** POST admin/mentorship/registrations/:id/unlock {course_id} — open a course of the path for this learner now */
+/**
+ * POST admin/mentorship/registrations/:id/unlock {course_id} — activate a course of the path for this learner now
+ * (early, or paid by hand: staff use it without an amount; the admin can record the amount with recordPayment)
+ */
 export async function unlock(user: AuthUser, registrationId: string, input: { course_id?: unknown }) {
   const r = await managedRegistration(user, registrationId);
   if (r.status !== "accepted") throw Err.invalidInput("accept the learner first");
@@ -775,7 +782,7 @@ async function attendanceRows(classCourseId: string) {
 
 /** GET admin/mentorship/:id/attendance — every past session × every learner, with the percentage */
 export async function attendance(user: AuthUser, id: string) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "view");
   const regs = await prisma.mentorshipRegistration.findMany({
     where: { programId: p.id, status: "accepted" },
     include: { user: { select: { id: true, name: true, avatarUrl: true } } },
@@ -810,7 +817,7 @@ export async function attendance(user: AuthUser, id: string) {
 
 /** GET admin/mentorship/:id/payments — per learner, per paid course: paid / opened by staff / due / upcoming */
 export async function payments(user: AuthUser, id: string) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "view");
   // the whole path decides each course's state (a paid course waits for the included course before it)
   const full = (await loadPath(p.id)).filter((c) => !c.deleted);
   const path = full.filter((c) => !c.included && c.priceMinor > 0);
@@ -861,7 +868,7 @@ export async function payments(user: AuthUser, id: string) {
 
 /** GET admin/mentorship/:id/reports — enrollment, attendance, progress, completion, payments, engagement */
 export async function reports(user: AuthUser, id: string) {
-  const p = await managedProgram(user, id);
+  const p = await managedProgram(user, id, "view");
   const path = await loadPath(p.id);
   const live = path.filter((c) => !c.deleted);
   const regs = await prisma.mentorshipRegistration.findMany({ where: { programId: p.id } });

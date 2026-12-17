@@ -201,9 +201,11 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
             </button>
           ))}
         </div>
-        <Button onClick={() => setAdding(true)} className="bg-lb-orange text-lb-navy hover:bg-lb-orange/90">
-          <UserPlus className="h-4 w-4" /> Add a learner
-        </Button>
+        {c.can_manage_learners ? (
+          <Button onClick={() => setAdding(true)} className="bg-lb-orange text-lb-navy hover:bg-lb-orange/90">
+            <UserPlus className="h-4 w-4" /> Add a learner
+          </Button>
+        ) : null}
       </div>
       {q.isLoading ? (
         <Skeleton className="h-40 rounded-2xl" />
@@ -251,15 +253,17 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
                 ) : null}
                 <div className="flex shrink-0 flex-wrap gap-2">
                   {r.status !== "accepted" ? (
+                    c.can_manage_learners ? (
                     <Button size="sm" className="h-9 bg-success text-white hover:bg-success/90" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, action: "accept" })}>
                       <CheckCircle2 className="h-4 w-4" /> Accept
                     </Button>
+                    ) : null
                   ) : (
                     <Button size="sm" variant="outline" className="h-9" onClick={() => setOpen(open === r.id ? null : r.id)}>
-                      {open === r.id ? "Close" : "Manage"}
+                      {open === r.id ? "Close" : c.can_manage_learners ? "Manage" : "Path"}
                     </Button>
                   )}
-                  {r.status !== "declined" ? (
+                  {c.can_manage_learners && r.status !== "declined" ? (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -282,7 +286,7 @@ export function StudentsTab({ c }: { c: ClassDetail }) {
                       </span>
                     ))}
                   </div>
-                  <LearnerActions s={r} id={c.id} />
+                  {c.can_manage_learners ? <LearnerActions s={r} id={c.id} /> : null}
                 </div>
               ) : null}
             </div>
@@ -687,9 +691,39 @@ function RecordPayment({ target, onClose, classId }: { target: { reg: string; na
   );
 }
 
+/** staff: open a course for a learner who paid by hand (no amount — money stays with the admin) */
+function ActivateCourse({ target, onClose, classId }: { target: { reg: string; name: string; course_id: string; title: string } | null; onClose: () => void; classId: string }) {
+  const refresh = useRefresh(classId);
+  const save = useMutation({
+    mutationFn: () => classApi.unlock(target!.reg, target!.course_id),
+    onSuccess: async () => {
+      toast.success("Course activated for the learner.");
+      await refresh();
+      onClose();
+    },
+    onError: (e) => toast.error(getApiErrorMessage(e, "Could not activate the course")),
+  });
+  return (
+    <Dialog open={!!target} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-[420px] p-5">
+        <DialogHeader className="text-left">
+          <DialogTitle>Activate the course</DialogTitle>
+          <DialogDescription>
+            {target?.name} — {target?.title}. Do this once the learner has paid by hand (EVC, cash …). The course opens at once; the admin records the amount.
+          </DialogDescription>
+        </DialogHeader>
+        <Button onClick={() => save.mutate()} disabled={save.isPending} className="w-full bg-lb-navy text-white hover:bg-lb-navy/90">
+          {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Activate the course
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function PaymentsTab({ c }: { c: ClassDetail }) {
   const q = useQuery({ queryKey: ["mentorship-class", c.id, "payments"], queryFn: () => classApi.payments(c.id) });
   const [target, setTarget] = useState<{ reg: string; name: string; course_id: string; title: string; price?: number } | null>(null);
+  const [activate, setActivate] = useState<{ reg: string; name: string; course_id: string; title: string } | null>(null);
   if (q.isLoading) return <Skeleton className="h-48 rounded-2xl" />;
   const p = q.data;
   if (!p || !p.courses.length) return <Empty>No paid course in the learning path: nothing to collect.</Empty>;
@@ -702,7 +736,11 @@ export function PaymentsTab({ c }: { c: ClassDetail }) {
       </div>
       <p className="m-0 text-[13px] text-lb-soft">
         A purchase of the course anywhere on Laambad counts here (no double charge).{" "}
-        {p.can_see_money ? "Press “Due” to record a payment made outside the site." : "Amounts are visible to admins only."}
+        {p.can_see_money
+          ? "Press “Due” to record a payment made outside the site — the course opens for the learner."
+          : c.can_manage_learners
+            ? "Press “Due” to activate a course the learner paid by hand. Amounts are visible to admins only."
+            : "Amounts are visible to admins only."}
       </p>
       <div className="overflow-x-auto rounded-2xl border bg-card">
         <table className="w-full min-w-max border-collapse text-[13px]">
@@ -730,10 +768,14 @@ export function PaymentsTab({ c }: { c: ClassDetail }) {
                   const co = p.courses.find((x) => x.course_id === cell.course_id)!;
                   return (
                     <td key={cell.course_id} className="px-2 py-2">
-                      {cell.state === "due" && p.can_see_money ? (
+                      {cell.state === "due" && (p.can_see_money || c.can_manage_learners) ? (
                         <button
                           type="button"
-                          onClick={() => setTarget({ reg: l.registration_id, name: l.name, course_id: cell.course_id, title: co.title, price: co.price })}
+                          onClick={() =>
+                            p.can_see_money
+                              ? setTarget({ reg: l.registration_id, name: l.name, course_id: cell.course_id, title: co.title, price: co.price })
+                              : setActivate({ reg: l.registration_id, name: l.name, course_id: cell.course_id, title: co.title })
+                          }
                           className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold underline-offset-2 hover:underline", style)}
                         >
                           {label}
@@ -751,6 +793,7 @@ export function PaymentsTab({ c }: { c: ClassDetail }) {
         </table>
       </div>
       <RecordPayment target={target} onClose={() => setTarget(null)} classId={c.id} />
+      <ActivateCourse target={activate} onClose={() => setActivate(null)} classId={c.id} />
     </div>
   );
 }
