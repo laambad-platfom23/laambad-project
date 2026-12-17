@@ -818,8 +818,6 @@ export async function attendance(user: AuthUser, id: string) {
 /** GET admin/mentorship/:id/payments — per learner, per paid course: paid / opened by staff / due / upcoming */
 export async function payments(user: AuthUser, id: string) {
   const p = await managedProgram(user, id, "view");
-  const path = (await loadPath(p.id)).filter((c) => !c.deleted && !c.included && c.priceMinor > 0);
-  const p = await managedProgram(user, id);
   // the whole path decides each course's state (a paid course waits for the included course before it)
   const full = (await loadPath(p.id)).filter((c) => !c.deleted);
   const path = full.filter((c) => !c.included && c.priceMinor > 0);
