@@ -24,6 +24,7 @@ import {
 import { cartApi, type CartItemRef, type CartWaafiResult } from "@/services/api/cart";
 import { useCartStore } from "@/store/cart-store";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 const PRIMARY = "bg-brand-navy font-bold text-white hover:bg-brand-navy-soft dark:bg-brand dark:hover:bg-brand-hover";
 
@@ -56,8 +57,9 @@ export function CartCheckout() {
   const cur = d?.currency ?? "USD";
   const totalLabel = formatMinor(d?.total ?? 0, cur);
 
-  // after paying: the bought items leave the cart
-  const done = async () => {
+  // after paying: the bought items leave the cart (and Meta Pixel / GA hear of the purchase, after cookie consent)
+  const done = async (paid = true) => {
+    if (paid) track("Purchase", { value: (d?.total ?? 0) / 100, currency: cur, content_ids: buying.map((l) => l.id), content_name: buying.map((l) => l.title).join(", ").slice(0, 200), content_type: "product" });
     for (const l of buying) removeItem(l.kind, l.id);
     await qc.invalidateQueries({ queryKey: ["my-orders"] });
     await qc.invalidateQueries({ queryKey: ["dashboard-overview"] });
@@ -75,7 +77,7 @@ export function CartCheckout() {
   const manual = useMutation({
     mutationFn: () => cartApi.payManual(buyRefs, { sender_phone: pay.senderPhone.trim() || undefined, reference: pay.payRef.trim() || undefined, coupon_code: coupon }).then((r) => r.data),
     onSuccess: async (r) => {
-      await done();
+      await done(r.total <= 0);
       if (r.total <= 0) {
         toast.success("Everything in your cart is now yours!");
         router.push("/dashboard/my-learning");

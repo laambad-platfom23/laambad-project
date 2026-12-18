@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { booksApi, type Book } from "@/services/api/student-features";
 import { useCartStore } from "@/store/cart-store";
 import { getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 import {
   CheckoutHeader,
   CheckoutSkeleton,
@@ -79,10 +80,23 @@ export function BookCheckout({ slug }: { slug: string }) {
     await qc.invalidateQueries({ queryKey: ["checkout-book", slug] });
   };
 
+  // Meta Pixel / GA: a paid book (after cookie consent)
+  const trackPurchase = () =>
+    track("Purchase", {
+      value: (couponCode && coupon ? coupon.amount_minor : book!.price) / 100,
+      currency: book!.currency,
+      content_ids: [book!.id],
+      content_name: book!.title,
+      content_type: "book",
+    });
+
   const waafi = useMutation({
     mutationFn: async (phone: string) => (await booksApi.payWaafi(book!.id, phone, couponCode)).data as BookWaafiResult,
     onSuccess: async (result) => {
-      if (result.outcome === "approved") removeFromCart("book", book!.id);
+      if (result.outcome === "approved") {
+        trackPurchase();
+        removeFromCart("book", book!.id);
+      }
       setWaafiDialog({ phase: "done", result });
       await qc.invalidateQueries({ queryKey: ["books"] });
     },
@@ -97,6 +111,7 @@ export function BookCheckout({ slug }: { slug: string }) {
       removeFromCart("book", book!.id);
       if (order?.status === "paid") {
         // a 100% coupon: nothing to pay, the book is open now
+        trackPurchase();
         toast.success("Your book is ready!");
         await qc.invalidateQueries({ queryKey: ["books"] });
         router.push(readHref);

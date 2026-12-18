@@ -16,6 +16,7 @@ import { examPrepApi, examPrice, QUESTION_TYPE_LABEL, type QuestionType } from "
 import { money, walletApi } from "@/services/api/wallet";
 import { useAuthStore } from "@/store/auth-store";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 const isMobile = (v: string) => /^(?:\+?252)?0?6\d{8}$/.test(v.replace(/[\s-]/g, ""));
 
@@ -35,8 +36,10 @@ export default function ExamPrepPage() {
   const buy = useMutation({
     mutationFn: (method: "wallet" | "waafi") => examPrepApi.buy(e!.id, { method, phone: method === "waafi" ? phone.trim() : undefined }).then((r) => r.data),
     onSuccess: (r) => {
-      if (r.outcome === "approved") toast.success(r.message);
-      else if (r.outcome === "declined") toast.error(r.message);
+      if (r.outcome === "approved") {
+        toast.success(r.message);
+        track("Purchase", { value: e!.effective_price / 100, currency: "USD", content_ids: [e!.id], content_name: e!.title, content_type: "product" });
+      } else if (r.outcome === "declined") toast.error(r.message);
       else toast.message(r.message);
       qc.invalidateQueries({ queryKey: ["exam-prep", slug] });
       qc.invalidateQueries({ queryKey: ["my-wallet"] });
