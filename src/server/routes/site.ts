@@ -43,6 +43,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "public/home-classes" && method === "GET") {
     return publicJson(await hero.publicHomeClasses(), 60);
   }
+  // every mentorship class, for the public /mentorship page — CDN 1 min
+  if (path === "public/mentorship" && method === "GET") {
+    return publicJson(await hero.publicClassList(), 60);
+  }
   if (path === "public/stats" && method === "GET") {
     return publicJson(await publicStats.publicStats(), 600);
   }

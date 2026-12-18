@@ -142,18 +142,25 @@ function RegistrationSlide({ s, first, moving }: { s: Extract<HeroSlide, { type:
   const facts = [
     date ? { icon: CalendarDays, text: `Starts ${date}` } : null,
     s.duration ? { icon: Clock, text: s.duration } : null,
-    s.seats_left != null ? { icon: Users, text: `${s.seats_left} seat${s.seats_left === 1 ? "" : "s"} left` } : null,
+    s.open && s.seats_left != null ? { icon: Users, text: `${s.seats_left} seat${s.seats_left === 1 ? "" : "s"} left` } : null,
     s.mentor ? { icon: UserRound, text: s.mentor } : null,
   ].filter(Boolean) as { icon: typeof Clock; text: string }[];
   return (
     <Card image={s.image} first={first} moving={moving} alt={s.title}>
-      <Chip className="self-start">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lb-success opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-lb-success" />
-        </span>
-        Registration open
-      </Chip>
+      {s.open === false ? (
+        <Chip className="self-start">
+          <span className="inline-flex h-2 w-2 rounded-full bg-white/50" />
+          {s.opens_on ? `Registration closed · starts ${new Date(`${s.opens_on}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}` : "Registration closed"}
+        </Chip>
+      ) : (
+        <Chip className="self-start">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-lb-success opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-lb-success" />
+          </span>
+          Registration open
+        </Chip>
+      )}
       <h2 className="m-0 line-clamp-2 max-w-[480px] text-[22px] font-extrabold leading-tight tracking-[-0.01em] sm:text-[30px] lg:text-[34px]">{s.title}</h2>
       {s.text ? <p className="m-0 line-clamp-2 max-w-[480px] text-sm leading-6 text-white/80 sm:text-[15px]">{s.text}</p> : null}
       {facts.length ? (

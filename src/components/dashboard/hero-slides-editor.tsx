@@ -248,7 +248,7 @@ function SlideCard({
                   </optgroup>
                 ) : null}
               </select>
-              <p className="m-0 text-xs text-lb-soft">A mentorship slide hides by itself when its registration closes or the seats are full.</p>
+              <p className="m-0 text-xs text-lb-soft">When the class registration closes or its seats are full, the slide stays and shows &ldquo;Registration closed&rdquo; (with the start day when it is later).</p>
             </div>
             <TextFields slide={slide} set={set} titleHint="The class name" textHint="The class's short description" />
             <PictureField value={slide.image} onChange={(v) => set({ image: v })} optional />

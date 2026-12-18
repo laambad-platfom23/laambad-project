@@ -12,6 +12,6 @@ export const heroApi = {
 export const HERO_TYPE_LABELS: Record<HeroType, { label: string; hint: string }> = {
   image: { label: "Picture", hint: "A photo or a designed banner. It can open a page when clicked." },
   discount: { label: "Discount offer", hint: "A running campaign or a course on sale, with its % off and a countdown." },
-  registration: { label: "Open registration", hint: "A mentorship program or a course that is taking learners now." },
+  registration: { label: "Mentorship class", hint: "A mentorship class (Open, or Closed with its start day) or a course taking learners." },
   leaderboard: { label: "Leaderboard winner", hint: "The top learners of the week or the month." },
 };

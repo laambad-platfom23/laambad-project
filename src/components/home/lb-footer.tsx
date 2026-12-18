@@ -17,6 +17,7 @@ const EXPLORE: FooterLink[] = [
   { label: "E-Books", href: "/books" },
   { label: "Exam prep", href: "/exam-prep" },
   { label: "Diplomas", href: "/diplomas" },
+  { label: "Mentorship", href: "/mentorship" },
   { label: "Learning paths", href: "/learning-paths" },
   { label: "Instructors", href: "/instructors" },
   { label: "Leaderboard", href: "/leaderboard" },

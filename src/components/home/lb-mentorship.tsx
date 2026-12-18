@@ -51,7 +51,7 @@ function Cover({ src }: { src: string | null }) {
   );
 }
 
-function ClassCard({ c }: { c: HomeClass }) {
+export function ClassCard({ c }: { c: HomeClass }) {
   const open = c.status === "open";
   const href = `/mentorship/${encodeURIComponent(c.slug)}${open ? "?register=1" : ""}`;
   const dates = c.starts_on ? `${day(c.starts_on)}${c.ends_on ? ` – ${day(c.ends_on)}` : ""}` : null;
@@ -130,9 +130,14 @@ export function LbMentorship() {
           <h2 className="m-0 max-w-[640px] text-[clamp(1.875rem,1.35rem+2.2vw,3rem)] font-bold leading-[1.15] tracking-[-0.02em] text-lb-ink">
             Mentorship <span className="text-lb-orange">classes</span>
           </h2>
-          <p lang="so" className="m-0 text-[15px] leading-6 text-lb-soft">
-            Barnaamijyo uu macallin kula socdo, toddobaad toddobaad.
-          </p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <p lang="so" className="m-0 text-[15px] leading-6 text-lb-soft">
+              Barnaamijyo uu macallin kula socdo, toddobaad toddobaad.
+            </p>
+            <Link href="/mentorship" className="inline-flex items-center gap-1.5 text-sm font-semibold text-lb-ink hover:text-lb-orange">
+              See all classes <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+          </div>
         </div>
         <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
           {isLoading

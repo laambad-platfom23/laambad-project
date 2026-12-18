@@ -2,10 +2,10 @@
  * A81 — the home page header (hero) slides. The admin builds them in Site CMS → "Home header": each slide is
  *   - image         a picture (optional link and caption)
  *   - discount      a running offer: a campaign, or a course on sale ("auto" = the biggest one right now)
- *   - registration  a class whose registration is open: a mentorship program or a course
+ *   - registration  a mentorship class (open, or closed with the day it starts) or a course
  *   - leaderboard   the week's / month's top learners (the winner first)
  * The list is kept as JSON in the site setting "hero_slides". Without it the 5 header pictures are used (A68).
- * A slide whose data is gone (an offer ended, a program closed) is left out instead of showing empty.
+ * A slide whose data is gone (an offer ended, a program deleted) is left out instead of showing empty.
  */
 import { prisma } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
@@ -65,6 +65,10 @@ export type HeroSlide =
       duration: string | null;
       seats_left: number | null;
       mentor: string | null;
+      /** false: registration closed or the seats are full (the slide stays, marked Closed) */
+      open: boolean;
+      /** a closed class that starts later: the day it starts */
+      opens_on: string | null;
     }
   | {
       id: string;
@@ -230,26 +234,28 @@ async function registrationSlide(cfg: HeroSlideConfig): Promise<HeroSlide | null
   const ref = cfg.ref ?? "";
   if (ref.startsWith("mentorship:")) {
     const p = await prisma.mentorshipProgram.findFirst({
-      where: { slug: ref.slice(11), deletedAt: null, isOpen: true },
+      where: { slug: ref.slice(11), deletedAt: null },
       include: { course: { select: { instructor: { select: { name: true } } } } },
     });
     if (!p) return null;
-    const accepted = p.seats ? await prisma.mentorshipRegistration.count({ where: { programId: p.id, status: "accepted" } }) : 0;
-    const seatsLeft = p.seats ? Math.max(0, p.seats - accepted) : null;
-    if (seatsLeft === 0) return null;
+    // a closed or full class stays in the header, marked Closed (with the day it starts when that is later)
+    const [c] = await toHomeClasses([p]);
+    const open = c.status === "open";
     return {
       id: cfg.id,
       type: "registration",
       kind: "mentorship",
-      title: cfg.title || p.title,
+      title: cfg.title || c.title,
       text: cfg.text || p.tagline || null,
       image: cfg.image || p.coverUrl || null,
-      link: `/mentorship/${p.slug}?register=1`,
-      cta: "Register now",
-      starts_on: p.startsOn ? p.startsOn.toISOString().slice(0, 10) : null,
-      duration: p.duration || null,
-      seats_left: seatsLeft,
-      mentor: p.course?.instructor?.name ?? null,
+      link: `/mentorship/${encodeURIComponent(p.slug)}${open ? "?register=1" : ""}`,
+      cta: open ? "Register now" : "View the class",
+      starts_on: c.starts_on,
+      duration: c.duration,
+      seats_left: open ? c.seats_left : null,
+      mentor: c.mentor,
+      open,
+      opens_on: c.opens_on,
     };
   }
   if (ref.startsWith("course:")) {
@@ -268,6 +274,8 @@ async function registrationSlide(cfg: HeroSlideConfig): Promise<HeroSlide | null
       duration: null,
       seats_left: null,
       mentor: c.instructor_name ?? null,
+      open: true,
+      opens_on: null,
     };
   }
   return null;
@@ -323,10 +331,60 @@ export type HomeClass = {
 
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
+type ClassRow = {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string | null;
+  coverUrl: string | null;
+  startsOn: Date | null;
+  endsOn: Date | null;
+  duration: string | null;
+  weeks: number | null;
+  months: number | null;
+  seats: number | null;
+  isOpen: boolean;
+  course: { instructor: { name: string | null } | null } | null;
+};
+
+/** programs → cards: Open while registration is open and a seat is left, else Closed (with the day it starts) */
+async function toHomeClasses(programs: ClassRow[]): Promise<HomeClass[]> {
+  const withSeats = programs.filter((p) => p.seats != null).map((p) => p.id);
+  const taken = new Map(
+    withSeats.length
+      ? (
+          await prisma.mentorshipRegistration.groupBy({
+            by: ["programId"],
+            where: { programId: { in: withSeats }, status: "accepted" },
+            _count: { _all: true },
+          })
+        ).map((r) => [r.programId, r._count._all])
+      : []
+  );
+  const today = new Date().toISOString().slice(0, 10);
+  return programs.map((p) => {
+    const seatsLeft = p.seats != null ? Math.max(0, p.seats - (taken.get(p.id) ?? 0)) : null;
+    const open = p.isOpen && seatsLeft !== 0;
+    const starts = isoDay(p.startsOn);
+    return {
+      slug: p.slug,
+      title: decodeHtmlEntities(p.title),
+      tagline: p.tagline,
+      cover_url: p.coverUrl,
+      mentor: p.course?.instructor?.name ? decodeHtmlEntities(p.course.instructor.name) : null,
+      starts_on: starts,
+      ends_on: isoDay(p.endsOn),
+      duration: p.duration || (p.weeks ? `${p.weeks} weeks` : p.months ? `${p.months} months` : null),
+      seats_left: seatsLeft,
+      status: open ? ("open" as const) : ("closed" as const),
+      opens_on: !open && starts && starts > today ? starts : null,
+    };
+  });
+}
+
 /**
  * The mentorship classes the admin put in the home header (a "registration" slide that is not hidden), so the
- * home page can list them with Open / Closed. Class pages stay reachable by their link only: a class not in the
- * header is never listed here.
+ * home page can list them with Open / Closed. Every class is listed on /mentorship (publicClassList).
  */
 export async function publicHomeClasses(): Promise<{ data: HomeClass[] }> {
   const row = await prisma.siteSetting.findUnique({ where: { key: HERO_SLIDES_KEY } });
@@ -343,39 +401,20 @@ export async function publicHomeClasses(): Promise<{ data: HomeClass[] }> {
     where: { slug: { in: slugs }, deletedAt: null },
     include: { course: { select: { instructor: { select: { name: true } } } } },
   });
-  const taken = new Map(
-    (
-      await prisma.mentorshipRegistration.groupBy({
-        by: ["programId"],
-        where: { programId: { in: programs.map((p) => p.id) }, status: "accepted" },
-        _count: { _all: true },
-      })
-    ).map((r) => [r.programId, r._count._all])
-  );
-  const today = new Date().toISOString().slice(0, 10);
   const bySlug = new Map(programs.map((p) => [p.slug, p]));
-  const data = slugs
-    .map((slug) => bySlug.get(slug))
-    .filter((p): p is NonNullable<typeof p> => !!p)
-    .map((p) => {
-      const seatsLeft = p.seats != null ? Math.max(0, p.seats - (taken.get(p.id) ?? 0)) : null;
-      const open = p.isOpen && seatsLeft !== 0;
-      const starts = isoDay(p.startsOn);
-      return {
-        slug: p.slug,
-        title: decodeHtmlEntities(p.title),
-        tagline: p.tagline,
-        cover_url: p.coverUrl,
-        mentor: p.course?.instructor?.name ? decodeHtmlEntities(p.course.instructor.name) : null,
-        starts_on: starts,
-        ends_on: isoDay(p.endsOn),
-        duration: p.duration || (p.months ? `${p.months} months` : null),
-        seats_left: seatsLeft,
-        status: open ? ("open" as const) : ("closed" as const),
-        opens_on: !open && starts && starts > today ? starts : null,
-      };
-    });
-  return { data };
+  const ordered = slugs.map((slug) => bySlug.get(slug)).filter((p): p is NonNullable<typeof p> => !!p);
+  return { data: await toHomeClasses(ordered) };
+}
+
+/** GET public/mentorship — every mentorship class (not deleted) for the /mentorship page: open ones first, then by start day */
+export async function publicClassList(): Promise<{ data: HomeClass[] }> {
+  const programs = await prisma.mentorshipProgram.findMany({
+    where: { deletedAt: null },
+    include: { course: { select: { instructor: { select: { name: true } } } } },
+    orderBy: [{ startsOn: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+  });
+  const rows = await toHomeClasses(programs);
+  return { data: [...rows.filter((c) => c.status === "open"), ...rows.filter((c) => c.status !== "open")] };
 }
 
 let cache: { at: number; value: { data: HeroSlide[] } } | null = null;
