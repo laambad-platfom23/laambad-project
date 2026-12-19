@@ -12,7 +12,9 @@ import { assertUuid } from "@/lib/uuid";
 import { noticeMail, sendEmail } from "@/server/email";
 import { notify, siteUrl } from "@/server/notify";
 import { channelOn } from "@/server/notification-rules";
-import { LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
+import { LOCKED_TX, signOutEverywhere } from "@/server/sessions";
+import { guardAdminChange, lockedTarget } from "@/server/services/user-admin";
+import { writeUserAdminEvent } from "@/server/services/audit-logs";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
@@ -120,7 +122,12 @@ export async function pendingCount(user: AuthUser) {
 }
 
 /** POST admin/instructor-applications/:id {action: approve|reject, note} */
-export async function review(admin: AuthUser, id: string, input: { action?: unknown; note?: unknown }) {
+export async function review(
+  admin: AuthUser,
+  id: string,
+  input: { action?: unknown; note?: unknown },
+  meta?: { ip: string; userAgent: string },
+) {
   if (admin.role !== "admin") throw Err.forbidden();
   assertUuid(id, "application not found");
   const action = String(input.action ?? "");
@@ -132,6 +139,8 @@ export async function review(admin: AuthUser, id: string, input: { action?: unkn
   if (a.status !== "pending") throw Err.conflict("not_pending", "this application was already reviewed");
   const t = now();
   let created = false;
+  const reviewed = { status: action === "approve" ? "approved" : "rejected", adminNote: note, reviewedAt: t, reviewedBy: admin.user_id };
+  const request = { actor: admin, method: "POST", path: `v1/admin/instructor-applications/${id}`, meta };
   if (action === "approve") {
     const role = await prisma.role.findFirst({ where: { slug: "instructor" }, select: { id: true } });
     if (!role) throw Err.notFound("instructor role not found");
@@ -148,46 +157,58 @@ export async function review(admin: AuthUser, id: string, input: { action?: unkn
           "The account with this e-mail has not confirmed its e-mail address yet. Ask the applicant to sign in and confirm their e-mail, then approve again.",
         );
       }
-      // B2/B3: a role change signs the user out everywhere (sessions and access tokens)
+      // B2/B3: a role change signs the user out everywhere (sessions and access tokens); I1: audited in the same
+      // transaction, with the application's review
       await prisma.$transaction(async (tx) => {
-        await lockUser(tx, user.id);
+        // I2: the same rules as a role change on the users page (not their own account, not the last admin)
+        const before = await lockedTarget(tx, user.id);
+        await guardAdminChange(tx, admin, before, "role", { role: "instructor", active: before.isActive });
         await tx.user.update({ where: { id: user.id }, data: { roleId: role.id, updatedAt: t } });
         await signOutEverywhere(tx, user.id);
-        await tx.instructorApplication.update({ where: { id }, data: { userId: user.id } });
+        await tx.instructorApplication.update({ where: { id }, data: { userId: user.id, ...reviewed } });
+        await writeUserAdminEvent(tx, {
+          ...request,
+          target: user.id,
+          action: "instructor_approve",
+          old: { role: before.role.slug },
+          new: { role: "instructor" },
+        });
       }, LOCKED_TX);
     } else {
       // a new account: the person sets the password with "Forgot password" (proves the e-mail is theirs)
       const id2 = newId();
       const base = a.email.split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").slice(0, 24) || "instructor";
-      await prisma.user.create({
-        data: {
-          id: id2,
-          name: a.name,
-          email: a.email,
-          username: `${base}_${id2.slice(0, 6)}`,
-          phone: a.phone,
-          password: await bcrypt.hash(randomBytes(24).toString("base64url"), 12),
-          roleId: role.id,
-          isActive: true,
-          termsAcceptedAt: a.termsAcceptedAt,
-          createdAt: t,
-          updatedAt: t,
-        },
+      const password = await bcrypt.hash(randomBytes(24).toString("base64url"), 12);
+      await prisma.$transaction(async (tx) => {
+        await tx.user.create({
+          data: {
+            id: id2,
+            name: a.name,
+            email: a.email,
+            username: `${base}_${id2.slice(0, 6)}`,
+            phone: a.phone,
+            password,
+            roleId: role.id,
+            isActive: true,
+            termsAcceptedAt: a.termsAcceptedAt,
+            createdAt: t,
+            updatedAt: t,
+          },
+        });
+        await tx.instructorApplication.update({ where: { id }, data: { userId: id2, ...reviewed } });
+        await writeUserAdminEvent(tx, { ...request, target: id2, action: "instructor_approve", old: null, new: { role: "instructor" } });
       });
-      await prisma.instructorApplication.update({ where: { id }, data: { userId: id2 } });
       created = true;
     }
-  }
-  await prisma.instructorApplication.update({
-    where: { id },
-    data: { status: action === "approve" ? "approved" : "rejected", adminNote: note, reviewedAt: t, reviewedBy: admin.user_id },
-  });
-  try {
-    await prisma.auditLog.create({
-      data: { id: newId(), createdAt: t, userId: admin.user_id, roleSlug: admin.role, method: "POST", path: `admin/instructor-applications/${id}`, statusCode: BigInt(200), metadata: { action, email: a.email, created } },
-    });
-  } catch {
-    /* best effort */
+  } else {
+    await prisma.instructorApplication.update({ where: { id }, data: reviewed });
+    try {
+      await prisma.auditLog.create({
+        data: { id: newId(), createdAt: t, userId: admin.user_id, roleSlug: admin.role, method: "POST", path: `admin/instructor-applications/${id}`, statusCode: BigInt(200), metadata: { decision: "reject", email: a.email } },
+      });
+    } catch {
+      /* best effort: a rejection changes no account */
+    }
   }
   const site = siteUrl();
   const mail =

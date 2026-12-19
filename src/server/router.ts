@@ -61,14 +61,17 @@ const ROUTES: RouteHandler[] = [
  * A21 — Security & audit: every change made by staff (admin / instructor: POST, PUT, PATCH, DELETE on the
  * API) is written to audit_logs with who, what, the answer code, the IP and the device. Request bodies are
  * never stored (they can hold passwords). Chatty endpoints (presence, chat, notes, progress) are left out.
+ * I1: what counts is what the route does, not its prefix: writes outside /api/v1 (the user-admin routes under
+ * /api/users) are recorded too. Sign-in routes (/api/auth/...) are left out: login_events records them.
  */
-const AUDIT_SKIP = /^(me\/presence|presence|track|auth\/refresh|notifications|.*\/discussion|.*\/messages|.*\/notes|.*\/progress|.*\/heartbeat|lessons\/[^/]+\/(complete|watched))/;
+const AUDIT_SKIP = /^(me\/presence|presence|track|auth\/|notifications|.*\/discussion|.*\/messages|.*\/notes|.*\/progress|.*\/heartbeat|lessons\/[^/]+\/(complete|watched))/;
 export async function dispatch(req: NextRequest, pathParts: string[]) {
   const started = Date.now();
   const res = await dispatchInner(req, pathParts);
   const method = req.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS" && pathParts[0] === "v1") {
-    const rel = pathParts.slice(1).join("/");
+  if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
+    const v1 = pathParts[0] === "v1";
+    const rel = (v1 ? pathParts.slice(1) : pathParts).join("/");
     if (!AUDIT_SKIP.test(rel)) {
       try {
         const user = await optionalAuth(req).catch(() => null);
@@ -82,7 +85,7 @@ export async function dispatch(req: NextRequest, pathParts: string[]) {
               userId: user.user_id,
               roleSlug: user.role,
               method,
-              path: `v1/${rel}`.slice(0, 512),
+              path: (v1 ? `v1/${rel}` : rel).slice(0, 512),
               statusCode: BigInt(res.status),
               durationMs: BigInt(Date.now() - started),
               clientIp: meta.ip.slice(0, 128) || null,
