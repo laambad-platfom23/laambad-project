@@ -278,6 +278,23 @@ export async function updateLessonProgress(
  * G5: OTP + playbackInfo for a VdoCipher lesson. Allowed for students with course access, the course
  * instructor and admins. Answers 503 vdocipher_not_configured until the API secret is provided.
  */
+/**
+ * Ticket 04: the server's evidence that a student opened a lesson's video (refund eligibility and certificate
+ * evidence read it). One statement, so parallel OTP requests cannot make a second row for (user, lesson); the time
+ * of the first OTP is kept, and a retake does not clear it.
+ */
+async function recordVideoOpened(userId: string, lessonId: string, enrollmentId: string) {
+  const t = now();
+  await prisma.$executeRaw`
+    INSERT INTO lesson_progresses (id, user_id, lesson_id, enrollment_id, completed, completed_percent, video_opened_at, created_at, updated_at)
+    VALUES (${newId()}::uuid, ${userId}::uuid, ${lessonId}::uuid, ${enrollmentId}::uuid, false, 0, ${t}, ${t}, ${t})
+    ON CONFLICT (user_id, lesson_id) DO UPDATE
+      SET video_opened_at = EXCLUDED.video_opened_at,
+          enrollment_id = COALESCE(lesson_progresses.enrollment_id, EXCLUDED.enrollment_id),
+          updated_at = EXCLUDED.updated_at
+      WHERE lesson_progresses.video_opened_at IS NULL`;
+}
+
 export async function vdocipherPlayback(user: AuthUser, lessonId: string, playbackHost?: string) {
   const lesson = await prisma.lesson.findFirst({
     where: { id: lessonId, deletedAt: null },
@@ -290,16 +307,16 @@ export async function vdocipherPlayback(user: AuthUser, lessonId: string, playba
   if (!lesson || !videoId) throw Err.notFound("lesson video not found");
   const course = lesson.section.course;
   const staff = user.role === "admin" || (user.role === "instructor" && course.instructorId === user.user_id);
-  if (!staff && !lesson.isPreview) {
-    const e = await findBestEnrollment(user.user_id, course.id);
-    if (!e || !hasCourseAccess(e)) throw Err.forbidden();
-  }
+  const e = staff ? null : await findBestEnrollment(user.user_id, course.id);
+  const student = !!e && hasCourseAccess(e);
+  if (!staff && !lesson.isPreview && !student) throw Err.forbidden();
   if (!isVdoCipherConfigured()) {
     throw new ApiError(503, "vdocipher_not_configured", "VdoCipher API secret is not configured yet");
   }
   const viewer = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true, email: true } });
   try {
     const r = await requestVdoCipherOtp(videoId, viewer ?? undefined, playbackHost);
+    if (student && e) await recordVideoOpened(user.user_id, lesson.id, e.id);
     return { provider: "vdocipher", otp: r.otp, playback_info: r.playbackInfo };
   } catch (err) {
     if (err instanceof VdoCipherNotConfiguredError) {

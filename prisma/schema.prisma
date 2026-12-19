@@ -410,6 +410,8 @@ model LessonProgress {
   completed        Boolean     @default(false)
   completedPercent BigInt      @default(0) @map("completed_percent")
   completedAt      DateTime?   @map("completed_at") @db.Timestamptz(6)
+  /// First time the lesson player issued this user a VdoCipher OTP for the lesson; kept on retake.
+  videoOpenedAt    DateTime?   @map("video_opened_at") @db.Timestamptz(6)
   legacyUmetaId    BigInt?     @unique @map("legacy_umeta_id")
   userId           String      @map("user_id") @db.Uuid
   enrollment       Enrollment? @relation(fields: [enrollmentId], references: [id])
