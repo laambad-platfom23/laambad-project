@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, LayoutGrid, Users } from "lucide-react";
+import { BookOpen, GraduationCap, LayoutGrid, Presentation, Users } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
 import { cn } from "@/lib/utils";
 import { LbButton } from "./lb-ui";
@@ -103,17 +103,24 @@ function HeroCarousel({ className }: { className?: string }) {
 export function LbHero() {
   const { data: stats } = useHomeStats();
   const user = useAuthStore((s) => s.user);
-  const learners = stats?.students ?? 0;
+  // real numbers only (a number that is 0 is left out)
+  const facts = [
+    { icon: Users, value: stats?.students ?? 0, label: "learners" },
+    { icon: BookOpen, value: stats?.courses ?? 0, label: "courses" },
+    { icon: Presentation, value: stats?.instructors ?? 0, label: "instructors" },
+  ].filter((f) => f.value > 0);
 
   return (
     <section className="lb-hero-mesh relative overflow-hidden">
-      <div className="mx-auto grid w-full max-w-[1360px] items-center gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:min-h-[calc(100svh-74px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-12 lg:px-8 lg:py-10">
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+      <div className="mx-auto grid w-full max-w-[1360px] items-center gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:min-h-[min(calc(100svh-74px),860px)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-stretch lg:gap-12 lg:px-8 lg:py-10">
+        {/* the text is as tall as the dashboard window: the badge at its top, the numbers at its bottom */}
+        <div className="flex flex-col items-center text-center lg:items-start lg:justify-between lg:py-6 lg:text-left">
           <span className="inline-flex max-w-full items-center gap-2.5 rounded-[20px] border border-lb-orange/[0.32] bg-lb-card px-3 py-2 text-[11px] font-bold uppercase leading-4 text-lb-ink sm:text-[13px]">
-            <BookOpen className="h-4 w-4 shrink-0 text-lb-accent" aria-hidden />
+            <GraduationCap className="h-4 w-4 shrink-0 text-lb-accent" aria-hidden />
             <span className="truncate">Practical skills. Real possibilities.</span>
           </span>
 
+          <div className="flex flex-col items-center lg:items-start">
           <h1 className="m-0 mt-4 max-w-[640px] text-balance text-[clamp(2.1rem,1.2rem+3.6vw,3.5rem)] font-extrabold leading-[1.14] tracking-[-0.02em] text-lb-ink">
             Your future starts with a new skill.
           </h1>
@@ -134,21 +141,27 @@ export function LbHero() {
             </LbButton>
           </div>
 
-          {learners > 0 ? (
-            <div className="mt-7 flex items-center gap-3.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-lb-inverse">
-                <Users className="h-[18px] w-[18px] text-lb-orange" aria-hidden />
-              </span>
-              <span className="flex flex-col text-left leading-tight">
-                <b className="text-[15px] font-bold text-lb-ink">{learners.toLocaleString("en-US")}+ learners</b>
-                <span className="text-xs font-medium text-lb-soft">already learning with us</span>
-              </span>
+          </div>
+
+          {facts.length ? (
+            <div className="mt-8 grid w-full max-w-[560px] grid-cols-3 divide-x divide-lb-line rounded-[20px] border border-lb-line bg-lb-card px-2 py-4 shadow-lb-landing lg:mt-10">
+              {facts.map(({ icon: Icon, value, label }) => (
+                <div key={label} className="flex min-w-0 flex-col items-center gap-1 px-2 sm:flex-row sm:justify-center sm:gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lb-inverse">
+                    <Icon className="h-[18px] w-[18px] text-lb-orange" aria-hidden />
+                  </span>
+                  <span className="flex min-w-0 flex-col items-center leading-tight sm:items-start">
+                    <b className="text-[17px] font-extrabold tabular-nums text-lb-ink sm:text-[20px]">{value.toLocaleString("en-US")}+</b>
+                    <span className="text-xs font-medium text-lb-soft">{label}</span>
+                  </span>
+                </div>
+              ))}
             </div>
           ) : null}
         </div>
 
         {/* the slides inside a "Laambad dashboard" window: time, greeting, streak, top learners, up next */}
-        <HeroShowcase className="lg:h-[min(700px,calc(100svh-110px))] lg:min-h-[560px]">
+        <HeroShowcase className="lg:min-h-[560px]">
           <HeroCarousel className="absolute inset-0 rounded-[18px] shadow-none" />
         </HeroShowcase>
       </div>
