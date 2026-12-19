@@ -9,7 +9,7 @@
  *    revealed once the student passed or has no attempts left (so retries stay meaningful).
  * Staff CRUD stays in services/quizzes.ts.
  */
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, createOrExisting } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -263,23 +263,33 @@ export async function startAttempt(user: AuthUser, quizId: string, meta?: { ip?:
       throw Err.conflict("no_attempts_left", "You have used all attempts for this quiz.");
     }
     const maxScore = quiz.questions.reduce((s, q) => s + Number(q.points), 0);
-    const row = await prisma.quizAttempt.create({
-      data: {
-        id: newId(),
-        quizId,
-        userId: user.user_id,
-        startedAt: t,
-        maxScore,
-        attemptNum: BigInt(rows.length + 1),
-        attemptStatus: "attempt_started",
-        totalQuestions: quiz.questions.length,
-        attemptIp: meta?.ip?.slice(0, 64) || null,
-        createdAt: t,
-        updatedAt: t,
-      },
-    });
+    // G4: a parallel start may open the attempt first (one open attempt per user and quiz): then resume that one
+    const { row } = await createOrExisting(
+      () =>
+        prisma.quizAttempt.create({
+          data: {
+            id: newId(),
+            quizId,
+            userId: user.user_id,
+            startedAt: t,
+            maxScore,
+            attemptNum: BigInt(rows.length + 1),
+            attemptStatus: "attempt_started",
+            totalQuestions: quiz.questions.length,
+            attemptIp: meta?.ip?.slice(0, 64) || null,
+            createdAt: t,
+            updatedAt: t,
+          },
+          select: { id: true, startedAt: true },
+        }),
+      () =>
+        prisma.quizAttempt.findFirst({
+          where: { quizId, userId: user.user_id, finishedAt: null, deletedAt: null },
+          select: { id: true, startedAt: true },
+        }),
+    );
     attemptId = row.id;
-    startedAt = t;
+    startedAt = row.startedAt;
   }
 
   const questions = (quiz.shuffleQuestions ? shuffle(quiz.questions) : quiz.questions).map((q) => ({

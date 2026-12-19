@@ -1,4 +1,4 @@
-import { PrismaClient, type Prisma } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -22,4 +22,23 @@ export function newId(): string {
 
 export function now(): Date {
   return new Date();
+}
+
+/** A unique index refused the write (Prisma P2002): another request made the row first. */
+export function isUniqueViolation(e: unknown): boolean {
+  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+}
+
+/**
+ * Create a row; when a unique index refuses it because a parallel request made the row first, take that row
+ * instead (`created: false`). Any other error, or a refusal with no such row to find, is thrown.
+ */
+export async function createOrExisting<T>(create: () => Promise<T>, existing: () => Promise<T | null>): Promise<{ row: T; created: boolean }> {
+  try {
+    return { row: await create(), created: true };
+  } catch (e) {
+    const other = isUniqueViolation(e) ? await existing() : null;
+    if (!other) throw e;
+    return { row: other, created: false };
+  }
 }
