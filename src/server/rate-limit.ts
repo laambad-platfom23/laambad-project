@@ -18,11 +18,13 @@ import { Err } from "@/lib/api/errors";
 import { startupConfig } from "@/lib/config/runtime";
 import { prisma } from "@/lib/db";
 
-type Options = {
+export type RateLimitOptions = {
   /** the database to count in (default: the app's client); tests pass a second client as a second instance */
   db?: PrismaClient;
   /** the current time (default: now) */
   now?: Date;
+  /** C4: how much this hit counts (default 1), e.g. the characters of a read-aloud request */
+  amount?: number;
 };
 
 /** Windows older than this are deleted by the daily cron (the longest window is 1 day: C3 code sends). */
@@ -40,14 +42,15 @@ export type Hit = { hits: number; windowStart: Date; retryAfterSecs: number };
  * Count one hit for `key` in the current `windowMs` window and return the window's total. Returns null when
  * the database call fails (logged): each caller decides whether that fails open or closed.
  */
-export async function countHit(key: string, windowMs: number, opts: Options = {}): Promise<Hit | null> {
+export async function countHit(key: string, windowMs: number, opts: RateLimitOptions = {}): Promise<Hit | null> {
   const now = (opts.now ?? new Date()).getTime();
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
+  const amount = Math.max(1, Math.round(opts.amount ?? 1));
   try {
     const rows = await (opts.db ?? prisma).$queryRaw<{ hits: number }[]>`
       INSERT INTO rate_limits (key, window_start, hits)
-      VALUES (${rateLimitKey(key)}, ${windowStart}, 1)
-      ON CONFLICT (key, window_start) DO UPDATE SET hits = rate_limits.hits + 1
+      VALUES (${rateLimitKey(key)}, ${windowStart}, ${amount})
+      ON CONFLICT (key, window_start) DO UPDATE SET hits = rate_limits.hits + ${amount}
       RETURNING hits`;
     const msLeft = windowStart.getTime() + windowMs - now;
     return { hits: Number(rows[0]?.hits ?? 0), windowStart, retryAfterSecs: Math.max(1, Math.ceil(msLeft / 1000)) };
@@ -59,7 +62,7 @@ export async function countHit(key: string, windowMs: number, opts: Options = {}
 }
 
 /** Take back one hit counted by countHit (same key and window). Never throws (logged). */
-export async function uncountHit(key: string, hit: Hit, opts: Options = {}): Promise<void> {
+export async function uncountHit(key: string, hit: Hit, opts: RateLimitOptions = {}): Promise<void> {
   try {
     await (opts.db ?? prisma).$executeRaw`
       UPDATE rate_limits SET hits = hits - 1
@@ -70,7 +73,7 @@ export async function uncountHit(key: string, hit: Hit, opts: Options = {}): Pro
 }
 
 /** Forget every window of `key` (C2: a password reset ends the sign-in lock). Throws on a database error. */
-export async function clearRateLimit(key: string, opts: Options = {}): Promise<void> {
+export async function clearRateLimit(key: string, opts: RateLimitOptions = {}): Promise<void> {
   await (opts.db ?? prisma).$executeRaw`DELETE FROM rate_limits WHERE key = ${rateLimitKey(key)}`;
 }
 
@@ -78,13 +81,13 @@ export async function clearRateLimit(key: string, opts: Options = {}): Promise<v
  * Count one hit for `key`; throws 429 (with Retry-After) once more than `max` hits fall in the current
  * `windowMs` window. Never throws for a database error (fail-open, logged).
  */
-export async function rateLimit(key: string, max: number, windowMs: number, opts: Options = {}): Promise<void> {
+export async function rateLimit(key: string, max: number, windowMs: number, opts: RateLimitOptions = {}): Promise<void> {
   const hit = await countHit(key, windowMs, opts);
   if (hit && hit.hits > max) throw Err.tooManyRequests(hit.retryAfterSecs);
 }
 
 /** Daily cron: delete windows that started more than RATE_LIMIT_RETENTION_MS (2 days) ago. */
-export async function pruneRateLimits(opts: Options = {}): Promise<{ deleted: number }> {
+export async function pruneRateLimits(opts: RateLimitOptions = {}): Promise<{ deleted: number }> {
   const before = new Date((opts.now ?? new Date()).getTime() - RATE_LIMIT_RETENTION_MS);
   const deleted = await (opts.db ?? prisma).$executeRaw`DELETE FROM rate_limits WHERE window_start < ${before}`;
   return { deleted };

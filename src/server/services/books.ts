@@ -64,6 +64,14 @@ export async function hasAccess(user: AuthUser, b: BookRow) {
   return !!paid || examGrantsBook(user, b.id);
 }
 
+/**
+ * D6: may this user have the AI write questions from the book's pages? Only the book's owner or someone who
+ * manages the catalog: a book being linked to an exam (or readable) does not let its pages be fed to the AI.
+ */
+export function mayWriteQuestionsFrom(user: AuthUser, b: { createdBy: string | null }) {
+  return can(user, "catalog") || (!!b.createdBy && b.createdBy === user.user_id);
+}
+
 type Extra = {
   owned?: boolean;
   pending?: boolean;

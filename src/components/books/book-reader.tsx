@@ -40,6 +40,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { booksApi, type AiStatus } from "@/services/api/student-features";
+import { cleanForSpeech } from "@/lib/speech-text";
 import { detectLang, type TtsLang } from "@/lib/tts-lang";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
@@ -124,16 +125,6 @@ type SpeechSentence = { text: string; start: number; end: number; rects: SpeechR
 type PageSpeech = { raw: string; sentences: SpeechSentence[]; items: { start: number; end: number; rect: SpeechRect }[] };
 
 const speechCache = new WeakMap<PDFDocumentProxy, Map<number, Promise<PageSpeech>>>();
-
-/** what the voice says: words broken at a line end joined, links and bullets left out */
-function cleanForSpeech(s: string) {
-  return s
-    .replace(/(\w)-\s*\n\s*(\w)/g, "$1$2") // a word broken at the end of a line: "ener-\ngy"
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/[•▪●◦■□►]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 /** sentence-sized pieces of a text, as [start, end) offsets: sentences, a long one cut at commas, short ones joined */
 function sentenceRanges(raw: string): [number, number][] {
@@ -1394,12 +1385,12 @@ function ListenBar({
     });
 
   /** AI voice: the audio of one sentence (fetched once, kept for a while) */
-  const fetchAudio = (text: string, lang: TtsLang) => {
+  const fetchAudio = (text: string, lang: TtsLang, page: number) => {
     const { gender: g, rate: r } = settings.current;
-    const key = `${g}|${r}|${lang}|${text}`;
+    const key = `${g}|${r}|${lang}|${page}|${text}`;
     let p = audioCache.current.get(key);
     if (!p) {
-      p = booksApi.tts(bookId, { text, gender: g, rate: r, lang }).then((res) => ({
+      p = booksApi.tts(bookId, { page, text, gender: g, rate: r, lang }).then((res) => ({
         url: URL.createObjectURL(res.data),
         // A74: some voice services cannot change speed — then the reader plays faster / slower itself
         clientRate: String(res.headers["x-tts-rate-applied"] ?? "1") === "0",
@@ -1418,8 +1409,8 @@ function ListenBar({
   };
 
   /** AI voice: one sentence; true = finished, false = interrupted; throws when the voice service fails */
-  const speakAi = async (text: string, lang: TtsLang, my: number) => {
-    const got = await fetchAudio(text, lang);
+  const speakAi = async (text: string, lang: TtsLang, page: number, my: number) => {
+    const got = await fetchAudio(text, lang, page);
     if (run.current !== my) return false;
     return new Promise<boolean>((resolve) => {
       const a = speechPlayer();
@@ -1526,10 +1517,10 @@ function ListenBar({
         const aiReady = settings.current.useAi && Date.now() - aiDownAt.current > 120_000;
         if (aiReady) {
           // fetch the next sentence while this one plays
-          if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang).catch(() => undefined);
+          if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang, n).catch(() => undefined);
           try {
             setState((s) => (s === "playing" ? s : "loading"));
-            done = await speakAi(part.text, lang, my);
+            done = await speakAi(part.text, lang, n, my);
           } catch (e) {
             if (run.current !== my) return;
             aiDownAt.current = Date.now();
