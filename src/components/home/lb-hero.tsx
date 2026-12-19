@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { LbButton } from "./lb-ui";
 import { useHomeStats } from "./home-data";
 import { HeroSlideView } from "./lb-hero-slides";
+import { HeroShowcase } from "./lb-hero-showcase";
 import { heroApi, type HeroSlide } from "@/services/api/hero";
 
 const AUTOPLAY_MS = 6500;
@@ -97,7 +98,7 @@ function HeroCarousel({ className }: { className?: string }) {
 
 /**
  * Hero (A68): straight under the menu, two columns that fill the screen — the text stays on the left, the
- * pictures slide on the right. On phones the text comes first and the pictures under it.
+ * slides on the right inside a learning dashboard window (lb-hero-showcase). On phones the text comes first.
  */
 export function LbHero() {
   const { data: stats } = useHomeStats();
@@ -146,7 +147,10 @@ export function LbHero() {
           ) : null}
         </div>
 
-        <HeroCarousel className="aspect-[4/3] min-h-[360px] sm:aspect-[16/10] sm:min-h-[400px] lg:aspect-auto lg:h-[min(640px,calc(100svh-150px))] lg:min-h-[420px]" />
+        {/* the slides inside a "Laambad dashboard" window: time, greeting, streak, top learners, up next */}
+        <HeroShowcase className="lg:h-[min(700px,calc(100svh-110px))] lg:min-h-[560px]">
+          <HeroCarousel className="absolute inset-0 rounded-[18px] shadow-none" />
+        </HeroShowcase>
       </div>
     </section>
   );
