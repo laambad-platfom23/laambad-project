@@ -19,7 +19,7 @@ import type { AuthUser } from "@/lib/auth/request";
 const PAYMENT_DONE = ["paid", "success", "completed"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
-export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string) {
+export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string, excludeOrderId?: string | null) {
   const course = await prisma.course.findFirst({
     where: { id: courseId, status: "published", deletedAt: null },
     select: { id: true, title: true, slug: true },
@@ -39,7 +39,7 @@ export async function checkoutAmount(courseId: string, couponCode: string | unde
   if (couponCode?.trim()) {
     // A11: the same rules as the preview (percent / fixed, scope, expiry, usage limit). A code that no
     // longer applies is an error: never take the full price while the student expects the discount.
-    const r = await coupons.evaluate(couponCode, "course", amount, { courseId, userId, onSale: coupons.courseOnSale(pricing) });
+    const r = await coupons.evaluate(couponCode, "course", amount, { courseId, userId, excludeOrderId, onSale: coupons.courseOnSale(pricing) });
     if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
     amount = r.amount_minor;
     couponId = r.coupon_id;
@@ -112,7 +112,13 @@ export async function createPayment(
   courseId: string,
   input?: { coupon_code?: string; provider?: string; sender_phone?: string; reference?: string }
 ) {
-  const { amount, currency, couponId } = await checkoutAmount(courseId, input?.coupon_code, user.user_id);
+  // one open request per course: it is updated instead of piling up duplicates, and re-pricing it is not a
+  // second use of its coupon (F6)
+  const open = await prisma.payment.findFirst({
+    where: { userId: user.user_id, courseId, provider: "offline", status: "pending", deletedAt: null },
+    orderBy: { createdAt: "desc" },
+  });
+  const { amount, currency, couponId } = await checkoutAmount(courseId, input?.coupon_code, user.user_id, open?.id);
   const existing = await findBestEnrollment(user.user_id, courseId);
   if (existing && hasCourseAccess(existing)) throw Err.alreadyEnrolled();
   await prerequisites.assertMet(user, courseId); // A5
@@ -127,14 +133,11 @@ export async function createPayment(
   const reference = (input?.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64) || null;
 
   const t = now();
-  if (amount > 0) {
-    // one open request per course: update it instead of piling up duplicates
-    const open = await prisma.payment.findFirst({
-      where: { userId: user.user_id, courseId, provider: "offline", status: "pending", deletedAt: null },
-      orderBy: { createdAt: "desc" },
-    });
-    if (open) {
-      const row = await prisma.payment.update({
+  // F6: the coupon use is held (uses + young pending orders, under the coupon's lock) with the row write
+  const row = await prisma.$transaction(async (tx) => {
+    if (amount > 0 && open) {
+      // the row lock first, then the coupon lock: the order settle takes them in
+      const updated = await tx.payment.update({
         where: { id: open.id },
         data: {
           amount: fromMinor(amount),
@@ -145,32 +148,32 @@ export async function createPayment(
           updatedAt: t,
         },
       });
-      return paymentView(row);
+      await coupons.holdIn(tx, [couponId], { exclude: [open.id] });
+      return updated;
     }
-  }
-
-  const row = await prisma.payment.create({
-    data: {
-      id: newId(),
-      userId: user.user_id,
-      courseId,
-      amount: fromMinor(amount),
-      currency,
-      status: amount === 0 ? "paid" : "pending",
-      provider,
-      couponId,
-      providerRefId: senderPhone,
-      transactionId: reference,
-      paidAt: amount === 0 ? t : null,
-      idempotencyKey: newId(),
-      createdAt: t,
-      updatedAt: t,
-    },
+    await coupons.holdIn(tx, [couponId]);
+    const created = await tx.payment.create({
+      data: {
+        id: newId(),
+        userId: user.user_id,
+        courseId,
+        amount: fromMinor(amount),
+        currency,
+        status: amount === 0 ? "paid" : "pending",
+        provider,
+        couponId,
+        providerRefId: senderPhone,
+        transactionId: reference,
+        paidAt: amount === 0 ? t : null,
+        idempotencyKey: newId(),
+        createdAt: t,
+        updatedAt: t,
+      },
+    });
+    if (amount === 0) await coupons.countUseIn(couponId, tx, { kind: "course", id: created.id });
+    return created;
   });
-  if (amount === 0) {
-    await coupons.countUse(couponId);
-    await activateEnrollment(user.user_id, courseId, t);
-  }
+  if (amount === 0) await activateEnrollment(user.user_id, courseId, t);
   return paymentView(row);
 }
 
@@ -288,12 +291,15 @@ export async function adminApplyCouponToPayment(paymentId: string, code: string)
   });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
+  // F6: the order takes the coupon only while a use is free (its own reservation aside), under the coupon's lock
+  await prisma.$transaction(async (tx) => {
+    await tx.payment.update({ where: { id: p.id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });
+    await coupons.holdIn(tx, [r.coupon_id], { exclude: [p.id] });
+  });
   if (r.amount_minor === 0) {
-    await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(0), couponId: r.coupon_id, updatedAt: t } });
     await settlePaid({ kind: "course", id: p.id }, { by: "admin" });
     return { ok: true, status: "paid", amount: 0 };
   }
-  await prisma.payment.update({ where: { id: p.id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });
   return { ok: true, status: "pending", amount: r.amount_minor };
 }
 
