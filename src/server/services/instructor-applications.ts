@@ -204,7 +204,7 @@ export async function review(
     await prisma.instructorApplication.update({ where: { id }, data: reviewed });
     try {
       await prisma.auditLog.create({
-        data: { id: newId(), createdAt: t, userId: admin.user_id, roleSlug: admin.role, method: "POST", path: `admin/instructor-applications/${id}`, statusCode: BigInt(200), metadata: { decision: "reject", email: a.email } },
+        data: { id: newId(), createdAt: t, userId: admin.user_id, roleSlug: admin.role, method: "POST", path: `v1/admin/instructor-applications/${id}`, statusCode: BigInt(200), metadata: { decision: "reject", email: a.email } },
       });
     } catch {
       /* best effort: a rejection changes no account */

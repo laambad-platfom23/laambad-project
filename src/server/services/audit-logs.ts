@@ -15,17 +15,20 @@ export type UserAdminAction =
 
 type Values = Record<string, string | number | boolean | null>;
 
-export type UserAdminEvent = {
+/** I1: who asks for a user-admin change, and the request it came with (for the audit row). */
+export type AdminRequest = {
   actor: Pick<AuthUser, "user_id" | "role">;
+  method: string;
+  path: string;
+  meta?: { ip: string; userAgent: string };
+};
+
+export type UserAdminEvent = AdminRequest & {
   /** the account that was changed */
   target: string;
   action: UserAdminAction;
   old: Values | null;
   new: Values | null;
-  /** the request that made the change, as the router would record it */
-  method: string;
-  path: string;
-  meta?: { ip: string; userAgent: string };
 };
 
 /** a value name that could carry a secret: never written to an audit row */

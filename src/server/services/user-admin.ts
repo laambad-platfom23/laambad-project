@@ -6,7 +6,9 @@ import { Err } from "@/lib/api/errors";
 import type { Prisma } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth/request";
 import { LOCKED_TX, lockUser, signOutEverywhere } from "@/server/sessions";
-import { writeUserAdminEvent } from "@/server/services/audit-logs";
+import { writeUserAdminEvent, type AdminRequest } from "@/server/services/audit-logs";
+
+export type { AdminRequest };
 
 export async function listUsers(page = 1, pageSize = 20, opts: { q?: string; role?: string } = {}) {
   const take = Math.min(Math.max(pageSize, 1), 100);
@@ -80,18 +82,6 @@ export async function getUser(id: string) {
   };
 }
 
-/** I1: who asks for a user-admin change, and the request it came with (for the audit row). */
-export type AdminRequest = {
-  actor: AuthUser;
-  method: string;
-  path: string;
-  meta?: { ip: string; userAgent: string };
-};
-
-function eventOf(r: AdminRequest) {
-  return { actor: r.actor, method: r.method, path: r.path, meta: r.meta };
-}
-
 /** I2: a fixed key for the transaction lock that lets one user-admin change run at a time */
 const USER_ADMIN_LOCK = 7_101_102;
 
@@ -150,7 +140,7 @@ export async function updateUserRole(r: AdminRequest, id: string, roleSlugIn: st
     await tx.user.update({ where: { id }, data: { roleId: role.id, updatedAt: now() } });
     await signOutEverywhere(tx, id);
     await writeUserAdminEvent(tx, {
-      ...eventOf(r),
+      ...r,
       target: id,
       action: "role_change",
       old: { role: before.role.slug },
@@ -176,7 +166,7 @@ export async function setUserActive(r: AdminRequest, id: string, active: boolean
     // reactivation (B1: sessions are ended, not deleted, so an old device's refresh is not counted as reuse)
     await signOutEverywhere(tx, id);
     await writeUserAdminEvent(tx, {
-      ...eventOf(r),
+      ...r,
       target: id,
       action: "active_change",
       old: { is_active: before.isActive },
@@ -232,7 +222,7 @@ export async function deleteUser(r: AdminRequest, id: string) {
     await tx.session.deleteMany({ where: { userId: id } });
     // I1: the erased personal details are not copied into the audit row
     await writeUserAdminEvent(tx, {
-      ...eventOf(r),
+      ...r,
       target: id,
       action: "user_delete",
       old: { role: before.role.slug, is_active: before.isActive, deleted: false },
@@ -260,7 +250,7 @@ export async function setUserPassword(r: AdminRequest, id: string, password: unk
     await signOutEverywhere(tx, id);
     // I1: what kind of sign-in the account had, never the password or a hash
     await writeUserAdminEvent(tx, {
-      ...eventOf(r),
+      ...r,
       target: id,
       action: "password_set",
       old: { scheme: before.passwordScheme, must_reset: before.mustResetPassword },
