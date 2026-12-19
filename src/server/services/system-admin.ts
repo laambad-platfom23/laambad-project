@@ -32,9 +32,11 @@ async function userNames(ids: (string | null)[]) {
 function describe(method: string, path: string) {
   const p = path.replace(/^v1\//, "");
   const rules: [RegExp, string][] = [
-    [/^admin\/users\/[^/]+\/role/, "Changed a user's role"],
-    [/^admin\/users\/[^/]+\/(active|status)/, "Enabled / disabled a user"],
-    [/^admin\/users\/[^/]+\/password/, "Set a user's password"],
+    // the user-admin routes are /api/users/... (I1: audited since they are not under v1)
+    [/^(admin\/)?users\/[^/]+\/role/, "Changed a user's role"],
+    [/^(admin\/)?users\/[^/]+\/(active|status)/, "Enabled / disabled a user"],
+    [/^(admin\/)?users\/[^/]+\/password/, "Set a user's password"],
+    [/^(admin\/)?users\/[^/]+$/, method === "DELETE" ? "Deleted a user" : "Changed a user"],
     [/^courses\/[^/]+\/pricing/, "Changed a course price"],
     [/^courses\/[^/]+\/(publish|unpublish|status)/, "Changed a course status"],
     [/^courses\/[^/]+$/, method === "DELETE" ? "Deleted a course" : "Edited a course"],
@@ -93,6 +95,8 @@ export async function auditLogs(user: AuthUser, q: URLSearchParams) {
       user_email: r.userId ? names.get(r.userId)?.email ?? "" : "",
       role: r.roleSlug,
       action: describe(r.method, r.path),
+      // I1: a user-admin event says what changed, with the old and new values
+      change: userAdminChange(r.metadata),
       method: r.method,
       path: r.path,
       status: Number(r.statusCode),
@@ -100,6 +104,12 @@ export async function auditLogs(user: AuthUser, q: URLSearchParams) {
       device: r.userAgent ? deviceLabel(r.userAgent) : null,
     })),
   };
+}
+
+function userAdminChange(metadata: Prisma.JsonValue | null) {
+  const m = metadata && typeof metadata === "object" && !Array.isArray(metadata) ? metadata : null;
+  if (!m || typeof m.action !== "string" || typeof m.target !== "string") return null;
+  return { action: m.action, target: m.target, old: m.old ?? null, new: m.new ?? null };
 }
 
 function deviceLabel(ua: string) {

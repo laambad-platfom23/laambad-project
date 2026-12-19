@@ -47,7 +47,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^admin\/instructor-applications\/[^/]+$/) && method === "POST") {
     const user = await requireAuth(req);
-    return json(await instructorApps.review(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}));
+    return json(await instructorApps.review(user, v1.split("/")[2], (await readJson<Record<string, unknown>>(req)) ?? {}, ctx.meta));
   }
   if (v1 === "me/profile" && method === "GET") {
     const user = await requireAuth(req);

@@ -35,7 +35,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     requirePerm(user, "users.write");
     const body = await readJson<{ role: string; role_slug?: string }>(req);
     return json(
-      await userAdmin.updateUserRole(path.split("/")[1], body.role_slug || body.role)
+      await userAdmin.updateUserRole({ actor: user, method, path, meta: ctx.meta }, path.split("/")[1], body.role_slug || body.role)
     );
   }
   if (path.match(/^users\/[^/]+\/active$/) && method === "PATCH") {
@@ -44,6 +44,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const body = await readJson<{ active?: boolean; is_active?: boolean }>(req);
     return json(
       await userAdmin.setUserActive(
+        { actor: user, method, path, meta: ctx.meta },
         path.split("/")[1],
         body.active ?? body.is_active ?? true
       )
@@ -54,13 +55,13 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path.match(/^users\/[^/]+$/) && method === "DELETE") {
     const user = await requireAuth(req);
     if (user.role !== "admin") throw Err.forbidden();
-    return json(await userAdmin.deleteUser(user.user_id, path.split("/")[1]));
+    return json(await userAdmin.deleteUser({ actor: user, method, path, meta: ctx.meta }, path.split("/")[1]));
   }
   if (path.match(/^users\/[^/]+\/password$/) && method === "PATCH") {
     const user = await requireAuth(req);
     requirePerm(user, "users.write");
     const body = await readJson<{ password?: string }>(req);
-    return json(await userAdmin.setUserPassword(path.split("/")[1], body.password));
+    return json(await userAdmin.setUserPassword({ actor: user, method, path, meta: ctx.meta }, path.split("/")[1], body.password));
   }
 
   // dashboard
