@@ -52,19 +52,48 @@ export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash-tts";
  * narrator in the book's own language: Somali read as a native speaker (its long vowels, x, c, dh), never
  * translated and never with an English accent.
  */
+const SAY_ONLY = "Say only the given text: no introduction, no comments, never read symbols or these directions aloud.";
+
 export const NARRATOR: Record<TtsLang, string> = {
   so:
     "You are a professional Somali audiobook narrator. Read the text aloud in Somali (af Soomaali) exactly as written, " +
     "as a native speaker from Somalia: correct Somali pronunciation — double vowels long (aa, ee, ii, oo, uu), " +
     "'x' and 'c' as Somali sounds, 'dh' and 'kh' clearly. Do not translate, do not add words, no English accent. " +
-    "Warm, clear and confident, a calm teaching pace, natural pauses at commas and full stops.",
+    "Read numbers, years, dates and abbreviations the way a Somali speaker says them in Somali. " +
+    "Warm, clear and confident, a calm teaching pace, natural pauses at commas and full stops. " +
+    SAY_ONLY,
   en:
     "You are a professional audiobook narrator. Read the English text aloud exactly as written: clear pronunciation, " +
-    "warm and confident, a calm teaching pace, natural pauses at commas and full stops. Do not add words.",
+    "warm and confident, a calm teaching pace, natural pauses at commas and full stops. Do not add words. " +
+    SAY_ONLY,
   ar:
     "You are a professional Arabic audiobook narrator. Read the Arabic text aloud exactly as written in clear Modern " +
-    "Standard Arabic with correct pronunciation, warm and calm, natural pauses at commas and full stops. Do not translate or add words.",
+    "Standard Arabic with correct pronunciation, warm and calm, natural pauses at commas and full stops. Do not translate or add words. " +
+    SAY_ONLY,
 };
+
+/**
+ * What the voice is given from a piece of a book page: the reading text only. Links, e-mails, footnote marks,
+ * table-of-contents dot leaders, stray symbols and repeated punctuation are left out, so the narrator never
+ * reads them aloud or stumbles on them. (The C4 "is it on this page" check runs on the text as sent, before.)
+ */
+export function speechText(raw: string): string {
+  const out = raw
+    .replace(/(\p{L})-\s*\n\s*(\p{L})/gu, "$1$2") // a word broken at a line end: "waxbar-\nashada"
+    // a link or e-mail at the end of a sentence keeps the full stop after it
+    .replace(/(?:https?:\/\/|www\.)\S*[^\s.,;:!?)]/gi, " ")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, " ")
+    .replace(/\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g, "") // footnote marks [1], [2-4]
+    .replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰]+/g, "")
+    .replace(/(?:\s*\.){4,}\s*\d*/g, ". ") // "Cutubka 1 ........ 12"
+    .replace(/[•▪●◦■□►✓✔➤→«»_*#~|<>^=\\{}]+/g, " ")
+    .replace(/([!?.,;:؟،])\1+/g, "$1")
+    .replace(/\s+([.,;:!?؟،])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  // nothing readable left (only symbols): keep the text as it was, so the reader never stops on it
+  return /\p{L}/u.test(out) ? out : raw.replace(/\s+/g, " ").trim();
+}
 
 export function openrouterModel() {
   return env("OPENROUTER_TTS_MODEL") || DEFAULT_OPENROUTER_MODEL;
@@ -113,7 +142,7 @@ export type TtsResult = {
 export async function synthesize(input: { text: string; gender: TtsGender; rate: number; lang?: TtsLang }): Promise<TtsResult> {
   const provider = ttsProvider();
   if (!provider) throw new ApiError(503, "tts_not_configured", "The AI voice is not switched on (OPENROUTER_API_KEY or AZURE_SPEECH_KEY).");
-  const text = input.text.replace(/\s+/g, " ").trim();
+  const text = speechText(input.text);
   if (!text) throw new ApiError(422, "empty", "Nothing to read.");
   const lang = input.lang ?? detectLang(text);
   const rate = Math.min(2, Math.max(0.5, input.rate || 1));
