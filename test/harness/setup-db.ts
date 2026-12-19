@@ -4,8 +4,12 @@
  */
 import { afterAll, beforeAll } from "vitest";
 import { migrationsOnDisk, staleMigrationProblems } from "./migrations-check.mjs";
+import { checkoutClientSchemaProblem } from "./prisma-client-check.mjs";
 
 beforeAll(async () => {
+  // a client generated from another worktree's schema fails on unknown columns: stop here instead
+  const clientProblem = checkoutClientSchemaProblem();
+  if (clientProblem) throw new Error(clientProblem);
   const { prisma } = await import("@/lib/db");
   // a test database built before the latest migration fails tests in confusing ways: stop here instead
   const applied = await prisma.$queryRaw<{ name: string; checksum: string }[]>`

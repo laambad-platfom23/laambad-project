@@ -177,13 +177,15 @@ describe("C2: sign-in lock-out per identifier", () => {
 describe("C2: the lock-out when the limiter table cannot be used", () => {
   /** A real database failure for the limiter: its table is renamed for the length of `fn`. */
   async function withoutLimiterTable(fn: () => Promise<void>) {
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    // the failure is expected: keep the app's and Prisma's error logs (Prisma prints through console.log)
+    // out of the test output, so a real error elsewhere in the run stands out
+    const muted = (["error", "log"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
     await prisma.$executeRaw`ALTER TABLE rate_limits RENAME TO rate_limits_c2_off`;
     try {
       await fn();
     } finally {
       await prisma.$executeRaw`ALTER TABLE rate_limits_c2_off RENAME TO rate_limits`;
-      logged.mockRestore();
+      for (const m of muted) m.mockRestore();
     }
   }
 

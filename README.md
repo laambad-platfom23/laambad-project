@@ -53,6 +53,7 @@ The full list of settings, with a comment for each, is in [`.env.example`](.env.
 | `node scripts/apply-app-sql.mjs <file> [--dry-run]` | Retired with `prisma/app-sql/` (H1); kept only for the rehearsal branch until cutover |
 | `npm run test:db` | Starts (or reuses) the test Postgres in Docker on `localhost:55432` and builds a fresh test database from `prisma/migrations` (`prisma migrate deploy`) |
 | `npm test` | Runs the Vitest suite against that database (run `npm run test:db` first; database tests stop with a message when it is not built from the current `prisma/migrations`) |
+| `npm run worktree -- add <id> <branch>` / `remove <id>` | One worktree per ticket in `../laambad-<id>`: a branch from `origin/main`, `node_modules` linked to this checkout's, its own test database; `remove` takes all of it down (the link first) and deletes the merged local branch |
 | `npm run migrate:live -- status\|baseline\|deploy` | Applies Prisma migrations to a real database, with schema checks first (see Deployment) |
 | `npm run test:unit` | Runs only the tests that need no database (`*.unit.test.ts`), so no Docker needed |
 | `npm run typecheck` | TypeScript check (`tsc -p tsconfig.typecheck.json`) |
@@ -68,7 +69,9 @@ reset and runs with `npm run test:unit` even when Docker is down. Every other `*
 database. The suite only runs when `TEST_DATABASE_URL` points at localhost, so it can never reach
 the database in `.env.local`. By default each checkout gets its own database in the shared container,
 named after the checkout folder (`laambad-project` → `laambad_test_laambad_project`), so tests in two git
-worktrees never empty each other's tables; `npm run test:db` creates it. Local uploads go to a temporary folder (`LOCAL_UPLOAD_DIR`), never
+worktrees never empty each other's tables; `npm run test:db` creates it. Worktrees share this checkout's
+`node_modules`, so a `npx prisma generate` in one replaces the Prisma client for all: database tests stop with
+a message when the client was generated from another schema. Local uploads go to a temporary folder (`LOCAL_UPLOAD_DIR`), never
 `public/uploads`. Run `npm run test:db` again after a new migration: it recreates the test database. If `npm run test:db` says Docker did not
 answer, the Docker engine is stuck: restart Docker Desktop.
 
