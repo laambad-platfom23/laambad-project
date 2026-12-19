@@ -7,7 +7,8 @@
  *   GOOGLE_TOKEN_KEY                         32 random bytes (base64) to encrypt refresh tokens (AES-256-GCM)
  * Scope: calendar.events (create / update / delete the instructor's own events) + email.
  */
-import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import type { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/errors";
 import { siteUrl } from "@/server/notify";
 
@@ -48,30 +49,72 @@ export function decrypt(blob: string) {
   return Buffer.concat([d.update(Buffer.from(data, "base64url")), d.final()]).toString("utf8");
 }
 
-/** Signed, 10-minute state for the OAuth round trip (binds the callback to the instructor). */
+// ── B6: the OAuth state is tied to the browser that started the flow ──
+// The start answer puts a random nonce in an HttpOnly cookie that only the shared callback receives; the
+// signed state carries its hash. The callback accepts a state only together with the matching cookie, so a
+// state (or a whole callback URL) started in one browser cannot be finished in another. SameSite=Lax because
+// Google's redirect back is a top-level cross-site GET.
+export const OAUTH_NONCE_COOKIE = "lb_google_oauth";
+const STATE_MS = 10 * 60_000;
+const CALLBACK_PATH = "/api/google/oauth/callback";
+
+/** a fresh nonce for one OAuth round trip */
+export function newOAuthNonce() {
+  return randomBytes(32).toString("base64url");
+}
+function nonceHash(nonce: string) {
+  return createHash("sha256").update(nonce).digest("base64url");
+}
+const cookieAttrs = { httpOnly: true, secure: true, sameSite: "lax" as const, path: CALLBACK_PATH };
+export function setOAuthNonceCookie(res: NextResponse, nonce: string) {
+  res.cookies.set(OAUTH_NONCE_COOKIE, nonce, { ...cookieAttrs, maxAge: STATE_MS / 1000 });
+  return res;
+}
+export function clearOAuthNonceCookie(res: NextResponse) {
+  res.cookies.set(OAUTH_NONCE_COOKIE, "", { ...cookieAttrs, maxAge: 0 });
+  return res;
+}
+
+/** Signed, 10-minute state for the OAuth round trip; `h` is the hash of the browser's nonce (B6). */
 function stateSecret() {
   return process.env.GOOGLE_CLIENT_SECRET!.trim() + (process.env.JWT_SECRET ?? "");
 }
-function signState(userId: string) {
-  const body = Buffer.from(JSON.stringify({ u: userId, e: Date.now() + 10 * 60_000, n: randomBytes(8).toString("hex") })).toString("base64url");
+function signPayload(payload: Record<string, unknown>, nonce: string) {
+  const body = Buffer.from(JSON.stringify({ ...payload, h: nonceHash(nonce), e: Date.now() + STATE_MS, n: randomBytes(8).toString("hex") })).toString("base64url");
   const sig = createHmac("sha256", stateSecret()).update(body).digest("base64url");
   return `${body}.${sig}`;
 }
-export function readState(state: string): string | null {
+/** the payload of a state we signed, or null (bad signature); expiry and nonce are not checked here */
+function signedPayload(state: string): Record<string, unknown> | null {
   const [body, sig] = String(state).split(".");
-  if (!body || !sig) return null;
+  if (!body || !sig || !isGoogleConfigured()) return null;
   const want = Buffer.from(createHmac("sha256", stateSecret()).update(body).digest("base64url"));
   const got = Buffer.from(sig);
   if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
   try {
     const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    return typeof p.u === "string" && p.e > Date.now() ? p.u : null;
+    return p && typeof p === "object" ? p : null;
   } catch {
     return null;
   }
 }
+/** an unexpired state whose nonce hash matches this browser's cookie, or null */
+function boundPayload(state: string, nonce: string | null | undefined) {
+  const p = signedPayload(state);
+  if (!p || !(typeof p.e === "number" && p.e > Date.now())) return null;
+  if (!nonce || typeof p.h !== "string") return null;
+  const want = Buffer.from(nonceHash(nonce));
+  const got = Buffer.from(p.h);
+  return want.length === got.length && timingSafeEqual(want, got) ? p : null;
+}
 
-export function authUrl(userId: string) {
+/** the instructor of a Meet state, or null (bad signature, expired, a login state, or not this browser's) */
+export function readState(state: string, nonce: string | null | undefined): string | null {
+  const p = boundPayload(state, nonce);
+  return p && p.k === undefined && typeof p.u === "string" ? p.u : null;
+}
+
+export function authUrl(userId: string, nonce: string) {
   requireConfigured();
   const q = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
@@ -81,7 +124,7 @@ export function authUrl(userId: string) {
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
-    state: signState(userId),
+    state: signPayload({ u: userId }, nonce),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }
@@ -183,29 +226,19 @@ export async function deleteMeetEvent(token: string, eventId: string) {
 // which flow it is ({k:"login"} — a Meet state carries {u: userId} instead, so neither can replace the other).
 // Scopes: openid email profile only (non-sensitive: no "unverified app" screen).
 
-function signPayload(payload: Record<string, unknown>) {
-  const body = Buffer.from(JSON.stringify({ ...payload, e: Date.now() + 10 * 60_000, n: randomBytes(8).toString("hex") })).toString("base64url");
-  const sig = createHmac("sha256", stateSecret()).update(body).digest("base64url");
-  return `${body}.${sig}`;
+/** the login state, or null (bad signature, expired, a Meet state, or not this browser's) */
+export function readLoginState(state: string, nonce: string | null | undefined): { next: string | null } | null {
+  const p = boundPayload(state, nonce);
+  if (!p || p.k !== "login") return null;
+  return { next: typeof p.next === "string" ? p.next : null };
 }
 
-/** the login state, or null (bad signature, expired, or a Meet state) */
-export function readLoginState(state: string): { next: string | null } | null {
-  const [body, sig] = String(state).split(".");
-  if (!body || !sig || !isGoogleConfigured()) return null;
-  const want = Buffer.from(createHmac("sha256", stateSecret()).update(body).digest("base64url"));
-  const got = Buffer.from(sig);
-  if (want.length !== got.length || !timingSafeEqual(want, got)) return null;
-  try {
-    const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    if (p.k !== "login" || !(p.e > Date.now())) return null;
-    return { next: typeof p.next === "string" ? p.next : null };
-  } catch {
-    return null;
-  }
+/** a login state we signed, whatever its expiry or nonce: the callback sends a refused one back to /login */
+export function isLoginState(state: string) {
+  return signedPayload(state)?.k === "login";
 }
 
-export function loginAuthUrl(next: string | null) {
+export function loginAuthUrl(next: string | null, nonce: string) {
   if (!isGoogleConfigured()) throw new ApiError(503, "google_not_configured", "Google sign-in is not set up on the server yet.");
   const q = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
@@ -213,7 +246,7 @@ export function loginAuthUrl(next: string | null) {
     response_type: "code",
     scope: "openid email profile",
     prompt: "select_account",
-    state: signPayload({ k: "login", next: next ?? null }),
+    state: signPayload({ k: "login", next: next ?? null }, nonce),
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${q}`;
 }

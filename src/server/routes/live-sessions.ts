@@ -2,6 +2,7 @@
  * Live sessions (Google Meet) and the Google connection.
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
+import { NextResponse } from "next/server";
 import { ApiError } from "@/lib/api/errors";
 import { json } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/request";
@@ -15,29 +16,37 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (path === "google/oauth/callback" && method === "GET") {
     const code = url.searchParams.get("code");
     const state = url.searchParams.get("state") ?? "";
-    const login = googleOAuth.readLoginState(state);
+    // B6: the state counts only with the nonce cookie its start set in this browser; the cookie is used once
+    const nonce = req.cookies.get(googleOAuth.OAUTH_NONCE_COOKIE)?.value ?? null;
+    const redirect = (to: string) => googleOAuth.clearOAuthNonceCookie(NextResponse.redirect(new URL(to, req.url), 302));
+    const login = googleOAuth.readLoginState(state, nonce);
     if (login) {
       try {
         if (!code) throw new Error(url.searchParams.get("error") ?? "no code");
         const profile = await googleOAuth.exchangeLoginCode(code);
         const { ticket } = await auth.googleTicket(profile, meta.ip);
         const q = new URLSearchParams({ ticket, ...(login.next ? { next: login.next } : {}) });
-        return Response.redirect(new URL(`/login/google?${q}`, req.url), 302);
+        return redirect(`/login/google?${q}`);
       } catch (e) {
         const why = e instanceof ApiError && e.code === "account_disabled" ? "disabled" : url.searchParams.get("error") === "access_denied" ? "cancelled" : "failed";
         console.error("[google] sign-in failed:", (e as Error)?.message);
-        return Response.redirect(new URL(`/login?google=${why}`, req.url), 302);
+        return redirect(`/login?google=${why}`);
       }
+    }
+    if (googleOAuth.isLoginState(state)) {
+      // a sign-in state that expired or was started in another browser
+      console.error("[google] sign-in refused: state expired or not started in this browser");
+      return redirect("/login?google=failed");
     }
     let result = "connected";
     try {
       if (!code) throw new Error(url.searchParams.get("error") ?? "no code");
-      await liveSessions.googleCallback(code, state);
+      await liveSessions.googleCallback(code, state, nonce);
     } catch (e) {
       console.error("[google] connect failed:", (e as Error)?.message);
       result = e instanceof ApiError && e.code === "google_no_calendar" ? "no_calendar" : "failed";
     }
-    return Response.redirect(new URL(`/dashboard/live-sessions?google=${result}`, req.url), 302);
+    return redirect(`/dashboard/live-sessions?google=${result}`);
   }
 
   // ── A5: live sessions (Google Meet) ──
@@ -84,7 +93,9 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1 === "google/connect" && method === "POST") {
     const user = await requireAuth(req);
-    return json(liveSessions.googleConnectUrl(user));
+    // B6: the nonce cookie ties the state to this browser (the page then opens the URL in the same browser)
+    const nonce = googleOAuth.newOAuthNonce();
+    return googleOAuth.setOAuthNonceCookie(json(liveSessions.googleConnectUrl(user, nonce)), nonce);
   }
   if (v1 === "google/connection" && method === "DELETE") {
     const user = await requireAuth(req);
