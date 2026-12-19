@@ -50,7 +50,7 @@ export function StatusPill({ o }: { o: Pick<Order, "status_group" | "status"> })
   return (
     <Badge className={cn("w-fit gap-1 whitespace-nowrap rounded-full border-0 px-2.5 py-1", st.cls)} title={o.status}>
       <Icon className="h-3.5 w-3.5" />
-      {o.status === "cancelled" || o.status === "canceled" ? "Cancelled" : st.label}
+      {o.status === "cancelled" || o.status === "canceled" ? "Cancelled" : o.status === "refund_requested" ? "Refund requested" : st.label}
     </Badge>
   );
 }
@@ -273,6 +273,8 @@ const STATUS_CHOICES: { value: AdminOrderStatus; label: string }[] = [
 
 /** The order's status as one of the choices (a failed / rejected order is none of them). */
 function currentChoice(o: Order): AdminOrderStatus | null {
+  // F7: a refund request: Completed declines it, Refunded approves it (both can be chosen)
+  if (o.status === "refund_requested") return null;
   if (o.status_group === "completed") return "paid";
   if (o.status_group === "pending") return "pending";
   if (o.status_group === "refunded") return "refunded";
@@ -319,10 +321,18 @@ function StatusEditor({ o, busy, onDone }: { o: Order; busy: boolean; onDone: ()
   });
   const working = busy || change.isPending;
   const warning =
-    to === "paid"
-      ? `The ${what} opens for the student now${o.coupon_code ? " and the coupon use is counted" : ""}.`
+    to === "paid" && o.status === "refund_requested"
+      ? "Declines the refund request: the order stays paid, the course stays open and nothing goes to the balance. The student is told."
+      : to === "paid"
+        ? `The ${what} opens for the student now${o.coupon_code ? " and the coupon use is counted" : ""}.`
       : paidNow && to
-        ? `The student loses access to the ${what} (unless they paid for it another way). Their progress is kept.${to === "refunded" ? " Laambad does not send money back — refund it yourself first (EVC Plus / WaafiPay / bank)." : ""}`
+        ? `The student loses access to the ${what} (unless they paid for it another way). Their progress is kept.${
+            to === "refunded"
+              ? o.status === "refund_requested"
+                ? " The student asked for a refund to their balance: the amount is added to it."
+                : " Laambad does not send money back — refund it yourself first (EVC Plus / WaafiPay / bank)."
+              : ""
+          }`
         : to === "refunded"
           ? "Mark it refunded only after you have sent the money back yourself."
           : to

@@ -225,6 +225,35 @@ export function notifyPaymentRejected(userId: string, paymentId: string, courseT
   });
 }
 
+/** F7: an admin declined a refund the student asked for (over the automatic limit); the course stays open. */
+export function notifyRefundDeclined(userId: string, paymentId: string, courseTitle: string, reason?: string) {
+  const why = reason || "an admin reviewed it";
+  notify({
+    userId,
+    kind: "order_status",
+    ref: `refund_declined:${paymentId}`,
+    wa: { template: "refund_declined", vars: [courseTitle, why] },
+    title: `Refund not approved: ${courseTitle}`,
+    body: `Reason: ${why}. The course stays open for you.`,
+    link: "/dashboard/wallet",
+  });
+}
+
+/** F7: a student asked for a refund over the automatic limit: the admins decide it on the Refunds page. */
+export async function notifyAdminsRefundRequested(paymentId: string, studentName: string, courseTitle: string) {
+  const admins = await prisma.user.findMany({ where: { deletedAt: null, isActive: true, role: { slug: "admin" } }, select: { id: true }, take: 20 });
+  for (const a of admins) {
+    notify({
+      userId: a.id,
+      kind: "order_status",
+      ref: `refund_requested:${paymentId}`,
+      title: `Refund request to review: ${courseTitle}`,
+      body: `${studentName} asked for a refund to their balance. They already had an automatic refund in the last 90 days.`,
+      link: "/dashboard/refunds",
+    });
+  }
+}
+
 /**
  * A49: a WaafiPay attempt was declined. The payer saw it on screen, so: WhatsApp "payment failed" (+ push), no
  * bell entry, at most once per item per day (the WhatsApp send is claimed in email_log by kind + ref).

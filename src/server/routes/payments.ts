@@ -232,7 +232,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const user = await requireAuth(req);
     requireRole(user, "admin");
     const body = await readJson<{ reason?: string }>(req).catch(() => ({ reason: undefined }));
-    return json(await payments.refundPayment(v1.split("/")[1], body.reason));
+    return json(await payments.refundPayment(v1.split("/")[1], body?.reason, user.user_id));
   }
   // ── A25: invoice, password, instructor profile ──
   if (v1.match(/^my\/orders\/(course|book)\/[^/]+\/invoice$/) && method === "GET") {

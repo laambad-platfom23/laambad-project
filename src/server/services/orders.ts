@@ -22,7 +22,8 @@ export type OrderKind = "course" | "book";
 export type StatusGroup = "pending" | "completed" | "failed" | "refunded" | "all";
 const GROUPS: Record<Exclude<StatusGroup, "all">, string[]> = {
   pending: ["pending"],
-  completed: ["paid", "success", "completed"],
+  // F7: refund_requested is still paid (the student keeps the course until an admin decides)
+  completed: ["paid", "success", "completed", "refund_requested"],
   failed: ["failed", "cancelled", "canceled", "rejected"],
   refunded: ["refunded"],
 };
@@ -239,7 +240,7 @@ export async function setStatus(
   const r =
     kind === "book"
       ? await books.adminSetOrderStatus(id, to, { reference: input.reference, note: input.note })
-      : await payments.adminSetPaymentStatus(id, to, { reference: input.reference, note: input.note });
+      : await payments.adminSetPaymentStatus(id, to, { reference: input.reference, note: input.note, by: admin.user_id });
   if (!r.already) {
     const t = now();
     await prisma.auditLog

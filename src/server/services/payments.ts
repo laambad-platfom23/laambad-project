@@ -1,7 +1,8 @@
 /** Course payments: checkout price, manual / WaafiPay payments, admin decisions, refunds. (moved from misc.ts) */
 import * as prerequisites from "./prerequisites";
-import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRejected } from "@/server/notify";
-import type { WaMessage } from "@/server/wa-templates";
+import { notifyEnrolled, notifyOrderStatus, notifyPaymentFailed, notifyPaymentRejected, notifyRefundDeclined } from "@/server/notify";
+import type { Prisma } from "@prisma/client";
+import { waMoney, type WaMessage } from "@/server/wa-templates";
 import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isWaafiPayConfigured, maskMobile, normalizeSomaliMobile } from "@/server/waafipay";
@@ -15,8 +16,11 @@ import { decodeHtmlEntities } from "@/lib/html-entities";
 import { ser } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 
-/** Course payment statuses that count as paid (migrated rows use success / completed). */
-const PAYMENT_DONE = ["paid", "success", "completed"];
+/**
+ * Course payment statuses that count as paid (migrated rows use success / completed). F7: `refund_requested` is a
+ * paid order whose refund waits for an admin: the student keeps the course until the admin decides.
+ */
+const PAYMENT_DONE = ["paid", "success", "completed", "refund_requested"];
 
 /** Server-side price for a checkout (never trusts the browser): active pricing, then a valid coupon. */
 export async function checkoutAmount(courseId: string, couponCode: string | undefined, userId: string, excludeOrderId?: string | null) {
@@ -343,16 +347,76 @@ async function closeCourseAccess(
   return r.count > 0;
 }
 
+/** F7: the balance credit of a refund to the Laambad balance, written in the refund's transaction. */
+export type BalanceCredit = { reason: string; watchedPercent: number | null; createdBy: string | null };
+
+type OrderRow = { id: string; userId: string | null; courseId: string; couponId: string | null; amount: Prisma.Decimal };
+
+/**
+ * F3 + F7: moves a course order from `from` to `to` on the caller's transaction, all or nothing: the status update
+ * (only from the status read: 0 rows → 409 status_changed), the balance credit when one is given (unique per
+ * payment → 409 already_refunded), and for an order that was paid the coupon give-back and the closed course.
+ * Returns true when the course closed.
+ */
+export async function moveOrderIn(
+  tx: Prisma.TransactionClient,
+  p: OrderRow,
+  from: string,
+  to: "pending" | "cancelled" | "refunded",
+  opts: { t: Date; reference?: string; note?: string; credit?: BalanceCredit }
+) {
+  const { t, reference: ref, note, credit } = opts;
+  const { count } = await tx.payment.updateMany({
+    where: { id: p.id, status: from },
+    data: {
+      status: to,
+      refundedAt: to === "refunded" ? t : null,
+      ...(to === "pending" ? { paidAt: null } : {}),
+      ...(ref ? { transactionId: ref } : {}),
+      ...(note ? { refundReason: note } : {}),
+      updatedAt: t,
+    },
+  });
+  if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+  if (credit && p.userId) {
+    try {
+      await tx.walletTransaction.create({
+        data: {
+          id: newId(),
+          userId: p.userId,
+          amount: p.amount,
+          kind: "refund",
+          paymentId: p.id,
+          courseId: p.courseId,
+          reason: credit.reason,
+          watchedPercent: credit.watchedPercent,
+          createdBy: credit.createdBy,
+          createdAt: t,
+        },
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code === "P2002") throw Err.conflict("already_refunded", "this order was already refunded");
+      throw err;
+    }
+  }
+  if (!PAYMENT_DONE.includes(from)) return false;
+  await coupons.releaseUseIn(p.couponId, tx);
+  return p.userId ? closeCourseAccess(p.userId, p.courseId, p.id, to, tx) : false;
+}
+
 /**
  * Admin (Phase 2): put a course order in another status by hand — e.g. WaafiPay took the money but the order
  * failed, or the money was given back. Completed opens the course; Pending / Cancelled / Refunded of a PAID
  * order closes it again (see closeCourseAccess) and gives the coupon use back.
  * Nothing is sent to WaafiPay: giving money back is done outside Laambad.
+ * F7: an order whose student asked for a refund to the balance (`refund_requested`, over the automatic limit):
+ * Refunded approves it (the balance is credited in the same transaction), Completed declines it (the order is paid
+ * again, nothing else changes).
  */
 export async function adminSetPaymentStatus(
   paymentId: string,
   to: "paid" | "pending" | "cancelled" | "refunded",
-  input: { reference?: string; note?: string; wa?: WaMessage | false } = {}
+  input: { reference?: string; note?: string; wa?: WaMessage | false; by?: string } = {}
 ) {
   const p = await prisma.payment.findFirst({ where: { id: paymentId, deletedAt: null } });
   if (!p) throw Err.notFound("payment not found");
@@ -361,6 +425,13 @@ export async function adminSetPaymentStatus(
   const t = now();
   const ref = (input.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64);
   const note = (input.note ?? "").trim().slice(0, 500);
+  const course = async () => decodeHtmlEntities((await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } }))?.title ?? "your course");
+  if (to === "paid" && from === "refund_requested") {
+    const { count } = await prisma.payment.updateMany({ where: { id: p.id, status: from }, data: { status: "paid", updatedAt: t } });
+    if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
+    if (p.userId) notifyRefundDeclined(p.userId, p.id, await course(), note || undefined);
+    return { ok: true, from, status: "paid" };
+  }
   if (to === "paid") {
     if (wasPaid) return { ok: true, already: true, from, status: from };
     assertSettleable(from);
@@ -369,35 +440,26 @@ export async function adminSetPaymentStatus(
     return changed ? { ok: true, from, status: "paid" } : { ok: true, already: true, from, status: "paid" };
   }
   if (from === to) return { ok: true, already: true, from, status: from };
+  // F7: approving a refund the student asked for credits their balance, as the automatic refund does
+  const credit: BalanceCredit | undefined =
+    from === "refund_requested" && to === "refunded"
+      ? { reason: (p.refundReason ?? "refund approved by an admin").slice(0, 1000), watchedPercent: null, createdBy: input.by ?? null }
+      : undefined;
   // F3: one transaction, and only from the status read above: a settle or another change that came in
   // meanwhile makes this one stop (no second coupon release, no access closed for a row that is not paid)
-  const closed = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.payment.updateMany({
-      where: { id: p.id, status: from },
-      data: {
-        status: to,
-        refundedAt: to === "refunded" ? t : null,
-        ...(to === "pending" ? { paidAt: null } : {}),
-        ...(ref ? { transactionId: ref } : {}),
-        ...(note ? { refundReason: note } : {}),
-        updatedAt: t,
-      },
-    });
-    if (count === 0) throw Err.conflict("status_changed", "this order changed meanwhile: reload it and try again");
-    if (!wasPaid) return false;
-    await coupons.releaseUseIn(p.couponId, tx);
-    return p.userId ? closeCourseAccess(p.userId, p.courseId, p.id, to, tx) : false;
-  });
+  const closed = await prisma.$transaction((tx) => moveOrderIn(tx, p, from, to, { t, reference: ref, note, credit }));
   if (p.userId && (to !== "pending" || closed)) {
-    const c = await prisma.course.findFirst({ where: { id: p.courseId }, select: { title: true } });
-    notifyOrderStatus(p.userId, p.id, decodeHtmlEntities(c?.title ?? "your course"), to, { kind: "course", note: note || undefined, closed, wa: input.wa });
+    const title = await course();
+    // A49: an approved refund to the balance gets the same WhatsApp message as the automatic one
+    const wa = credit ? { template: "refund_approved" as const, vars: [title, waMoney(p.amount.toString(), p.currency)] } : input.wa;
+    notifyOrderStatus(p.userId, p.id, title, to, { kind: "course", note: note || undefined, closed, wa });
   }
   return { ok: true, from, status: to, access_closed: closed };
 }
 
 /** Admin: refund a course payment. F3 (SEC PAY-004): the same path as "Refunded" by hand, so access closes. */
-export async function refundPayment(paymentId: string, reason?: string) {
-  const r = await adminSetPaymentStatus(paymentId, "refunded", { note: reason });
+export async function refundPayment(paymentId: string, reason?: string, by?: string) {
+  const r = await adminSetPaymentStatus(paymentId, "refunded", { note: reason, by });
   return { ok: true, already: r.already ?? false, access_closed: r.access_closed ?? false };
 }
 

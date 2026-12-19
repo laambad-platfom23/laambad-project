@@ -30,7 +30,9 @@ export default function WalletPage() {
   const ask = useMutation({
     mutationFn: () => walletApi.requestRefund(refund!.payment_id, reason.trim()),
     onSuccess: (r) => {
-      toast.success(`${money(r.data.credited)} was added to your balance`);
+      // F7: over the automatic limit the request waits for an admin
+      if ("queued" in r.data) toast.info(r.data.message);
+      else toast.success(`${money(r.data.credited)} was added to your balance`);
       setRefund(null);
       setReason("");
       qc.invalidateQueries({ queryKey: ["my-wallet"] });
@@ -69,8 +71,10 @@ export default function WalletPage() {
                 <Undo2 className="h-5 w-5 text-primary" /> Ask for a refund
               </h2>
               <p className="text-sm text-muted-foreground">
-                Possible within {d.rules.days} days of the payment, when you watched no more than {d.rules.maxWatched}% of the course and it
-                was never refunded before. The course closes and the amount goes to your balance right away (no cash is paid back).{" "}
+                Possible within {d.rules.days} days of the payment, when you opened no more than {d.rules.maxVideosOpened}% of the course&apos;s
+                videos, downloaded none of its files, did not take its final quiz, and it was never refunded before. The course closes and the
+                amount goes to your balance right away (no cash is paid back). One refund every {d.rules.autoEveryDays} days is automatic; an
+                admin reviews any other request.{" "}
                 <Link href="/refund-policy" className="font-medium text-brand hover:underline">
                   Refund Policy
                 </Link>
@@ -88,7 +92,7 @@ export default function WalletPage() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{o.course_title}</p>
                         <p className="text-xs text-muted-foreground">
-                          {money(o.amount)} · paid {fmtDate(o.paid_at)} · watched {o.watched}%
+                          {money(o.amount)} · paid {fmtDate(o.paid_at)} · videos opened {o.videos_opened}% · watched {o.watched}%
                           {o.deadline ? ` · refund until ${fmtDate(o.deadline)}` : ""}
                         </p>
                         {!o.eligible ? (
