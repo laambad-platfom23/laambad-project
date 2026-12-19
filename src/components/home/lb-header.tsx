@@ -17,6 +17,7 @@ const NAV = [
   { href: "/books", label: "E-Books" },
   { href: "/exam-prep", label: "Exam prep" },
   { href: "/diplomas", label: "Diplomas" },
+  { href: "/mentorship", label: "Mentorship" },
 ];
 
 /** 42px round icon button with a 1px ink outline (cart, theme). */

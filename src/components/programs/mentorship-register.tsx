@@ -28,6 +28,7 @@ import { whatsappApi } from "@/services/api/student-features";
 import { mentorshipApi, type MentorshipPublic } from "@/services/api/mentorship";
 import type { TokenResponse } from "@/types";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 type Step = "phone" | "signup" | "code" | "signin" | "details" | "verify" | "done";
 
@@ -171,6 +172,7 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
         turnstile_token: bot.token,
       } as unknown as Parameters<typeof authApi.register>[0]).finally(bot.reset);
       await signedIn(data, "Account created");
+      track("CompleteRegistration", { content_name: "mentorship" });
       const sent = (data as TokenResponse & { whatsapp_code_sent?: boolean }).whatsapp_code_sent;
       if (sent) {
         // the WhatsApp code went to the number of the form: confirm it, then the registration is sent
@@ -194,6 +196,7 @@ export function MentorshipRegisterDialog({ p, open, onOpenChange }: { p: Mentors
   const submit = async () => {
     const r = await mentorshipApi.register(p.slug, { phone: phone.trim() || undefined, motivation: motivation.trim() || undefined });
     setDone(r.status === "accepted" ? "accepted" : "pending");
+    track("Lead", { content_name: p.title });
     setStep("done");
     await qc.invalidateQueries({ queryKey: ["mentorship", p.slug] });
     await qc.invalidateQueries({ queryKey: ["student-nav"] });

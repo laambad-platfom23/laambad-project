@@ -12,6 +12,7 @@ import { bundleApi, money, type Bundle } from "@/services/api/course-features";
 import { LAAMBAD_CONTACT } from "@/lib/laambad-contact";
 import { MANUAL_PAYMENT_TEXT, WAAFI_WALLETS } from "@/lib/payment-info";
 import { cn, getApiErrorMessage } from "@/lib/utils";
+import { track } from "@/lib/analytics";
 
 /** Buy a diploma (all its courses at once): WaafiPay (EVC Plus · Zaad · Sahal) or a manual transfer; free ones open at once. */
 export function BuyDiplomaDialog({ bundle, onClose, onDone }: { bundle: Bundle; onClose: () => void; onDone?: () => void }) {
@@ -40,6 +41,9 @@ export function BuyDiplomaDialog({ bundle, onClose, onDone }: { bundle: Bundle; 
     onSuccess: (r) => {
       refresh();
       if (r.outcome === "approved") {
+        if (bundle.effective_price > 0) {
+          track("Purchase", { value: bundle.effective_price / 100, currency: bundle.currency, content_ids: [bundle.id], content_name: bundle.title, content_type: "product" });
+        }
         toast.success("All courses are open — good luck!");
         onDone?.();
         onClose();

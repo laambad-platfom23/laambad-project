@@ -6,10 +6,9 @@ import { MentorshipPage } from "@/components/programs/mentorship-page";
 
 type Props = { params: Promise<{ slug: string }> };
 
-/** A80: a mentorship program is shared by its link only — not in search engines */
+/** A80: a mentorship program page. Public: listed on /mentorship and open to search engines. */
 export const metadata: Metadata = {
   title: "Mentorship program — Laambad",
-  robots: { index: false, follow: false },
 };
 
 export default async function MentorshipProgramPage({ params }: Props) {
