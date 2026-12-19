@@ -11,8 +11,7 @@ const vdo = installVdoCipherStub();
 async function enrolledStudentWithVideoLesson(opts: { isPreview?: boolean } = {}) {
   const instructor = await createUser({ role: "instructor" });
   const course = await createCourse({ owner: instructor });
-  const created = await createLesson({ course, isPreview: opts.isPreview });
-  const lesson = await prisma.lesson.update({ where: { id: created.id }, data: { vdocipherVideoId: TEST_VDOCIPHER_VIDEO_ID } });
+  const lesson = await createLesson({ course, isPreview: opts.isPreview, vdocipherVideoId: TEST_VDOCIPHER_VIDEO_ID });
   const student = await createUser();
   const enrollment = await createEnrollment({ user: student, course });
   return { instructor, course, lesson, student, enrollment };
@@ -23,11 +22,64 @@ async function openVideo(user: TestUser, lessonId: string) {
   return api("GET", `v1/lessons/${lessonId}/vdocipher`, { token });
 }
 
+/**
+ * The losing interleaving of a progress save and an OTP request, made certain. A test trigger makes the save's
+ * INSERT (video_opened_at empty) wait on an advisory lock that the test holds; the save has already read "no row".
+ * While it waits, `otp()` runs to the end and commits its row; then the lock is let go and the save's INSERT meets
+ * that row.
+ */
+async function saveLosesRaceToOtp(save: () => Promise<Response>, otp: () => Promise<Response>) {
+  const LOCK = 4_040_404;
+  await prisma.$executeRawUnsafe(`
+    CREATE OR REPLACE FUNCTION test_wait_for_otp() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.video_opened_at IS NULL THEN PERFORM pg_advisory_xact_lock(${LOCK}); END IF;
+      RETURN NEW;
+    END $$`);
+  await prisma.$executeRawUnsafe(
+    `CREATE TRIGGER test_wait_for_otp BEFORE INSERT ON lesson_progresses FOR EACH ROW EXECUTE FUNCTION test_wait_for_otp()`,
+  );
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  let holding!: () => void;
+  const held = new Promise<void>((r) => (holding = r));
+  const lockHolder = prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${LOCK})`);
+      holding();
+      await released;
+    },
+    { timeout: 15_000 },
+  );
+  try {
+    await held;
+    const saving = save();
+    // wait until the save is blocked in its INSERT
+    for (let i = 0; ; i++) {
+      const [{ n }] = await prisma.$queryRawUnsafe<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND objid = ${LOCK} AND NOT granted`,
+      );
+      if (n > 0) break;
+      if (i > 200) throw new Error("the progress save never reached its INSERT");
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const opened = await otp();
+    release();
+    await lockHolder;
+    return { save: await saving, otp: opened };
+  } finally {
+    release();
+    await lockHolder.catch(() => undefined);
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS test_wait_for_otp ON lesson_progresses`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS test_wait_for_otp()`);
+  }
+}
+
 function progressRows(userId: string, lessonId: string) {
   return prisma.lessonProgress.findMany({ where: { userId, lessonId } });
 }
 
-describe("04: the lesson player's VdoCipher OTP records when the student first opened the video", () => {
+describe("Ticket 04: the lesson player's VdoCipher OTP records when the student first opened the video", () => {
   it("the first OTP sets video_opened_at", async () => {
     const { lesson, student } = await enrolledStudentWithVideoLesson();
     const before = new Date();
@@ -64,6 +116,23 @@ describe("04: the lesson player's VdoCipher OTP records when the student first o
     const rows = await progressRows(student.id, lesson.id);
     expect(rows).toHaveLength(1);
     expect(Number(rows[0].completedPercent)).toBe(40);
+    expect(rows[0].videoOpenedAt).not.toBeNull();
+  });
+
+  it("the player's first progress save still succeeds when the OTP's row lands between its read and its insert", async () => {
+    const { lesson, student } = await enrolledStudentWithVideoLesson();
+    const token = (await tokensFor(student)).accessToken;
+
+    const res = await saveLosesRaceToOtp(
+      () => api("PATCH", `v1/lessons/${lesson.id}/progress`, { token, body: { watched_percent: 10 } }),
+      () => openVideo(student, lesson.id),
+    );
+
+    expect(res.otp.status).toBe(200);
+    expect(res.save.status).toBe(200);
+    const rows = await progressRows(student.id, lesson.id);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].completedPercent)).toBe(10);
     expect(rows[0].videoOpenedAt).not.toBeNull();
   });
 

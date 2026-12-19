@@ -1,5 +1,5 @@
 /**
- * A local VdoCipher stand-in. `installVdoCipherStub()` sets a test API secret and replaces `fetch` for
+ * Ticket 04 — a local VdoCipher stand-in. `installVdoCipherStub()` sets a test API secret and replaces `fetch` for
  * VdoCipher's API host only (every other fetch goes through unchanged), so no test reaches the real API. Each
  * OTP request is answered with a fresh fake OTP and recorded.
  *
