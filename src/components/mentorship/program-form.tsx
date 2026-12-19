@@ -111,7 +111,7 @@ export function ProgramForm({ program, open, onClose }: { program: MentorshipPro
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>{program ? "Edit mentorship program" : "New mentorship program"}</DialogTitle>
           <DialogDescription>
-            The page is shared by its link only. A hidden class is made for it: add live sessions, lessons and quizzes there like in any course.
+            The page is public: it is listed on the home page and on /mentorship. A hidden class is made for it: add live sessions, lessons and quizzes there like in any course.
           </DialogDescription>
         </DialogHeader>
         <form
