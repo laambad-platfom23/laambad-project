@@ -16,7 +16,7 @@
  */
 import { Prisma } from "@prisma/client";
 import { prisma, newId, now, isUniqueViolation } from "@/lib/db";
-import { ApiError, Err } from "@/lib/api/errors";
+import { Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
 import { userPhotoUrl } from "@/server/legacy-uploads";
@@ -477,7 +477,7 @@ export async function requestWithdrawal(
   if (!Number.isFinite(amount) || amount <= 0) throw Err.invalidInput("write the amount");
   const cfg = await settings();
   if (amount < cfg.min_withdrawal) throw Err.invalidInput(`the minimum withdrawal is $${cfg.min_withdrawal.toFixed(2)}`);
-  const pendingError = () => new ApiError(409, "withdrawal_pending", "you already have a request waiting; wait for it or cancel it first");
+  const pendingError = () => Err.conflict("withdrawal_pending", "you already have a request waiting; wait for it or cancel it first");
   const open = await prisma.instructorWithdrawal.count({ where: { userId: user.user_id, status: "pending" } });
   if (open) throw pendingError();
   const t = (await totalsByInstructor([user.user_id])).get(user.user_id);

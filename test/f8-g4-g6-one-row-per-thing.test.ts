@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { Prisma } from "@prisma/client";
-import { prisma, newId } from "@/lib/db";
+import { prisma, newId, isUniqueViolation } from "@/lib/db";
 import { api, json } from "./harness/api";
 import { createCourse, createEnrollment, createLesson, createUser, type TestUser } from "./harness/fixtures";
 import { tokensFor } from "./harness/tokens";
@@ -78,8 +78,68 @@ async function assignmentWithStudent() {
   return { instructor, student, course, assignment };
 }
 
-function isUnique(e: unknown) {
-  return e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002";
+/** A course with one lesson, and an enrolled student who has completed it (ready for the certificate). */
+async function courseReadyForCertificate() {
+  const instructor = await createUser({ role: "instructor" });
+  const student = await createUser();
+  const course = await createCourse({ owner: instructor });
+  const enrollment = await createEnrollment({ user: student, course });
+  const lesson = await createLesson({ course });
+  const t = new Date();
+  await prisma.lessonProgress.create({
+    data: { id: newId(), enrollmentId: enrollment.id, lessonId: lesson.id, userId: student.id, completed: true, completedPercent: 100, completedAt: t, createdAt: t, updatedAt: t },
+  });
+  return { instructor, student, course };
+}
+
+/**
+ * The losing interleaving of two parallel requests, made certain. A test trigger makes the request's INSERT into
+ * `table` wait on an advisory lock the test holds; the request has already read "no row". While it waits, the test
+ * commits the winner's row (the trigger lets that id through), then lets go: the request's INSERT meets the
+ * winner on the unique index.
+ */
+async function loseRaceTo(table: string, winnerId: string, request: () => Promise<Response>, insertWinner: () => Promise<unknown>) {
+  const LOCK = 1_212_121;
+  await prisma.$executeRawUnsafe(`
+    CREATE OR REPLACE FUNCTION test_wait_for_winner() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.id <> '${winnerId}'::uuid THEN PERFORM pg_advisory_xact_lock(${LOCK}); END IF;
+      RETURN NEW;
+    END $$`);
+  await prisma.$executeRawUnsafe(`CREATE TRIGGER test_wait_for_winner BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION test_wait_for_winner()`);
+  let release!: () => void;
+  const released = new Promise<void>((r) => (release = r));
+  let holding!: () => void;
+  const held = new Promise<void>((r) => (holding = r));
+  const lockHolder = prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(${LOCK})`);
+      holding();
+      await released;
+    },
+    { timeout: 15_000 },
+  );
+  try {
+    await held;
+    const pending = request();
+    for (let i = 0; ; i++) {
+      const [{ n }] = await prisma.$queryRawUnsafe<{ n: number }[]>(
+        `SELECT count(*)::int AS n FROM pg_locks WHERE locktype = 'advisory' AND objid = ${LOCK} AND NOT granted`,
+      );
+      if (n > 0) break;
+      if (i > 200) throw new Error(`the request never reached its INSERT into ${table}`);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    await insertWinner();
+    release();
+    await lockHolder;
+    return await pending;
+  } finally {
+    release();
+    await lockHolder.catch(() => undefined);
+    await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS test_wait_for_winner ON ${table}`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION IF EXISTS test_wait_for_winner()`);
+  }
 }
 
 describe("F8: one pending instructor withdrawal", () => {
@@ -147,21 +207,13 @@ describe("G4: one open attempt per (user, quiz)", () => {
       prisma.quizAttempt.create({ data: { id: newId(), quizId: quiz.id, userId: student.id, startedAt: new Date(), finishedAt } });
     await attempt(new Date());
     await attempt(null);
-    await expect(attempt(null)).rejects.toSatisfy(isUnique);
+    await expect(attempt(null)).rejects.toSatisfy(isUniqueViolation);
   });
 });
 
 describe("G5: one live certificate per (user, course)", () => {
   it("10 parallel issues → all 201 with the same certificate, one row", async () => {
-    const instructor = await createUser({ role: "instructor" });
-    const student = await createUser();
-    const course = await createCourse({ owner: instructor });
-    const enrollment = await createEnrollment({ user: student, course });
-    const lesson = await createLesson({ course });
-    const t = new Date();
-    await prisma.lessonProgress.create({
-      data: { id: newId(), enrollmentId: enrollment.id, lessonId: lesson.id, userId: student.id, completed: true, completedPercent: 100, completedAt: t, createdAt: t, updatedAt: t },
-    });
+    const { student, course } = await courseReadyForCertificate();
     const token = await tokenOf(student);
     const res = await Promise.all(Array.from({ length: 10 }, () => api("POST", `v1/courses/${course.id}/certificate`, { token })));
     expect(res.map((r) => r.status)).toEqual(Array(10).fill(201));
@@ -182,6 +234,53 @@ describe("G6: one live submission per (assignment, student)", () => {
     const rows = await prisma.submission.findMany({ where: { assignmentId: assignment.id, studentId: student.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0].body).toMatch(/^answer \d$/);
+  });
+});
+
+describe("a request that loses the race returns the winner's row (the unique error is caught)", () => {
+  it("quiz start resumes the attempt a parallel start opened", async () => {
+    const { student, quiz } = await quizWithStudent();
+    const token = await tokenOf(student);
+    const winner = newId();
+    const res = await loseRaceTo(
+      "quiz_attempts",
+      winner,
+      () => api("POST", `v1/quizzes/${quiz.id}/attempts`, { token }),
+      () => prisma.quizAttempt.create({ data: { id: winner, quizId: quiz.id, userId: student.id, startedAt: new Date(), attemptStatus: "attempt_started" } }),
+    );
+    expect(res.status).toBe(201);
+    expect((await json<{ attempt_id: string }>(res)).attempt_id).toBe(winner);
+    expect(await prisma.quizAttempt.count({ where: { quizId: quiz.id, userId: student.id } })).toBe(1);
+  });
+
+  it("certificate issue returns the certificate a parallel issue made", async () => {
+    const { student, course } = await courseReadyForCertificate();
+    const token = await tokenOf(student);
+    const winner = newId();
+    const res = await loseRaceTo(
+      "certificates",
+      winner,
+      () => api("POST", `v1/courses/${course.id}/certificate`, { token }),
+      () => prisma.certificate.create({ data: { id: winner, userId: student.id, courseId: course.id, verificationId: winner.slice(0, 16), issuedAt: new Date() } }),
+    );
+    expect(res.status).toBe(201);
+    expect((await json<{ id: string }>(res)).id).toBe(winner);
+    expect(await prisma.certificate.count({ where: { userId: student.id, courseId: course.id } })).toBe(1);
+  });
+
+  it("submit keeps the submission a parallel submit made", async () => {
+    const { student, assignment } = await assignmentWithStudent();
+    const token = await tokenOf(student);
+    const winner = newId();
+    const res = await loseRaceTo(
+      "submissions",
+      winner,
+      () => api("POST", `v1/assignments/${assignment.id}/submissions`, { token, body: { body: "late answer" } }),
+      () => prisma.submission.create({ data: { id: winner, assignmentId: assignment.id, studentId: student.id, submittedAt: new Date(), body: "first answer" } }),
+    );
+    expect(res.status).toBe(201);
+    const rows = await prisma.submission.findMany({ where: { assignmentId: assignment.id, studentId: student.id } });
+    expect(rows.map((r) => [r.id, r.body])).toEqual([[winner, "first answer"]]);
   });
 });
 
@@ -281,17 +380,18 @@ describe("the migration keeps the row Decision 8 names and only soft-deletes", (
     );
   });
 
-  it("submissions: the graded one stays even when older; without a graded one the newest stays", async () => {
+  it("submissions: the graded one stays even when older (the newest graded of several); without a graded one the newest stays", async () => {
     const { student, assignment } = await assignmentWithStudent();
     const second = await createUser();
     const t = Date.now();
-    const graded = { older: newId(), gradedOne: newId(), newest: newId() };
+    const graded = { older: newId(), olderGraded: newId(), gradedOne: newId(), newest: newId() };
     const ungraded = { older: newId(), newest: newId() };
     await migrateWithDuplicates(
       async (tx) => {
         const row = (id: string, studentId: string, ago: number, extra: Partial<Prisma.SubmissionUncheckedCreateInput> = {}) =>
           tx.submission.create({ data: { id, assignmentId: assignment.id, studentId, submittedAt: new Date(t - ago), body: id, ...extra } });
         await row(graded.older, student.id, 30 * MIN);
+        await row(graded.olderGraded, student.id, 40 * MIN, { grade: 50, gradedAt: new Date(t - 35 * MIN) });
         await row(graded.gradedOne, student.id, 20 * MIN, { grade: 80, gradedAt: new Date(t - 15 * MIN) });
         await row(graded.newest, student.id, 10 * MIN);
         await row(ungraded.older, second.id, 30 * MIN);
@@ -299,8 +399,9 @@ describe("the migration keeps the row Decision 8 names and only soft-deletes", (
       },
       async (tx) => {
         const rows = new Map((await tx.submission.findMany({ where: { assignmentId: assignment.id } })).map((r) => [r.id, r]));
-        expect(rows.size).toBe(5);
+        expect(rows.size).toBe(6);
         expect(rows.get(graded.gradedOne)!.deletedAt).toBeNull();
+        expect(rows.get(graded.olderGraded)!.deletedAt).toBeInstanceOf(Date);
         expect(rows.get(graded.older)!.deletedAt).toBeInstanceOf(Date);
         expect(rows.get(graded.newest)!.deletedAt).toBeInstanceOf(Date);
         expect(rows.get(ungraded.newest)!.deletedAt).toBeNull();
