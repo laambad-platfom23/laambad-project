@@ -11,7 +11,7 @@ export const BASELINE = "0_baseline";
  * @returns {string[]}
  */
 export function connectionProblems(url) {
-  if (!url) return ["DATABASE_URL is not set: set it in this terminal only (never in a file in the repo)"];
+  if (!url) return ["DATABASE_URL is not set: run with node --env-file=<file outside the repo> (README → Deployment), or set it in this terminal"];
   let u;
   try {
     u = new URL(url);
@@ -54,4 +54,16 @@ export function deployPlan({ applied, onDisk, empty = false }) {
     };
   const pending = onDisk.filter((name) => !applied.includes(name)).sort();
   return pending.length ? { kind: "apply", pending } : { kind: "up-to-date" };
+}
+
+/**
+ * May this code be deployed on this database? (scripts/migrations-before-deploy.mjs, run by `npm run build`
+ * on Vercel.) Only migrations this checkout has and the database lacks block it: a database that is ahead
+ * (a later PR's migration applied before its merge, as the README asks) is fine.
+ * @param {{ applied: string[], onDisk: string[] }} state
+ * @returns {{ ok: true } | { ok: false, pending: string[] }}
+ */
+export function deployGate({ applied, onDisk }) {
+  const pending = onDisk.filter((name) => !applied.includes(name)).sort();
+  return pending.length ? { ok: false, pending } : { ok: true };
 }

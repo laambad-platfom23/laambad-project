@@ -13,8 +13,8 @@
  *            `prisma migrate deploy`. Refuses while 0_baseline is not recorded, except on an empty database
  *            (no tables: a new Neon project at cutover), which gets the whole history.
  *
- * DATABASE_URL: set it in this terminal only, the DIRECT (non-pooled) connection string. Never put it in
- * a file in the repo. The comparison needs an empty scratch database: SHADOW_DATABASE_URL, or by default a
+ * DATABASE_URL: the DIRECT (non-pooled) connection string, from a file outside the repo
+ * (`node --env-file=../db.env scripts/migrate-live.mjs <command>`) or set in this terminal. Never in the repo. The comparison needs an empty scratch database: SHADOW_DATABASE_URL, or by default a
  * temporary one in the local test container (`npm run test:db` starts it), dropped afterwards.
  * --confirm-host=<host> answers the confirmation without a prompt (the host must still match).
  */
