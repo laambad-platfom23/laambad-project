@@ -27,7 +27,8 @@ export const REPORTS = ["sales", "courses", "learning", "users", "traffic", "ses
 export type ReportName = (typeof REPORTS)[number];
 
 const TZ = "Africa/Mogadishu";
-const PAID = ["paid", "success", "completed", "wc-completed"];
+// F7: refund_requested is still a sale until an admin approves the refund
+const PAID = ["paid", "success", "completed", "wc-completed", "refund_requested"];
 const PENDING = ["pending", "on-hold", "on_hold", "processing"];
 const UUID = /^[0-9a-f-]{36}$/i;
 const n = (v: unknown) => Number(v ?? 0);

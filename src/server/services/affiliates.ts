@@ -22,7 +22,8 @@ import { ORDER_UNION } from "./orders";
 import { notify } from "@/server/notify";
 import { waMoney } from "@/server/wa-templates";
 
-const PAID = ["paid", "success", "completed", "wc-completed"];
+// F7: refund_requested is still paid until an admin decides (its commission is held, see syncCommissions)
+const PAID = ["paid", "success", "completed", "wc-completed", "refund_requested"];
 const UNDONE = ["refunded", "cancelled", "canceled", "rejected", "failed"];
 const CODE = /^[a-z0-9-]{3,32}$/;
 const n = (v: unknown) => Math.round(Number(v ?? 0) * 100) / 100;
@@ -103,8 +104,10 @@ export async function sync() {
     WHERE c.order_kind = o.kind AND c.order_id = o.id AND c.status IN ('pending', 'approved') AND lower(o.status) = ANY(${UNDONE})`;
   // A38: after the refund window the commission is available in the balance
   await prisma.$executeRaw`
-    UPDATE affiliate_commissions SET status = 'approved', approved_at = now()
-    WHERE status = 'pending' AND created_at < now() - make_interval(days => ${APPROVE_AFTER_DAYS}::int)`;
+    UPDATE affiliate_commissions c SET status = 'approved', approved_at = now()
+    WHERE c.status = 'pending' AND c.created_at < now() - make_interval(days => ${APPROVE_AFTER_DAYS}::int)
+      -- F7: not while the student's refund request waits for an admin
+      AND NOT EXISTS (SELECT 1 FROM payments p WHERE c.order_kind = 'course' AND p.id = c.order_id AND p.status = 'refund_requested')`;
   await balanceAlerts().catch((e) => console.error("[affiliate] alerts:", (e as Error).message));
 }
 

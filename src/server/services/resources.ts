@@ -120,20 +120,44 @@ export async function courseResources(user: AuthUser, courseId: string, pre?: { 
   return { course, course_links, lessons: perLesson, total };
 }
 
+/** F7: the audit_logs path prefix of a course's file downloads (refund eligibility reads them). */
+export const fileDownloadPrefix = (courseId: string) => `courses/${courseId}/files/`;
+
+/**
+ * F7: the server's record that this user got a course file's address (a download). Awaited before the address is
+ * answered, so a file nobody recorded is never handed out.
+ */
+async function recordDownload(user: AuthUser, courseId: string, fileId: string) {
+  await prisma.auditLog.create({
+    data: {
+      id: newId(),
+      createdAt: now(),
+      userId: user.user_id,
+      roleSlug: user.role,
+      method: "GET",
+      path: `${fileDownloadPrefix(courseId)}${fileId}/download`.slice(0, 512),
+      statusCode: BigInt(200),
+      metadata: { event: "course_file_download", course_id: courseId, file_id: fileId },
+    },
+  });
+}
+
 /**
  * The address of one file, for a member of its course only: a builder file (Vercel Blob) or a
- * migrated file in the old site's S3 bucket (signed link when the S3 keys are configured).
+ * migrated file in the old site's S3 bucket (signed link when the S3 keys are configured). F7: each one is recorded.
  */
 export async function resourceLink(user: AuthUser, id: string) {
   if (isUuid(id)) {
     const r = await prisma.courseResource.findFirst({ where: { id, deletedAt: null } });
     if (!r) throw Err.notFound("file not found");
     await courseContext(user, r.courseId, "member");
+    await recordDownload(user, r.courseId, r.id);
     return { name: r.title, url: r.url };
   }
   const f = index().get(id);
   if (!f) throw Err.notFound("file not found");
   await courseContext(user, f.course_id, "member");
+  await recordDownload(user, f.course_id, f.id);
   // A5: signed S3 link (expires in 5 minutes) once the S3 keys are configured
   const link = await downloadLink(f.url, f.name);
   return { name: f.name, ...link };
