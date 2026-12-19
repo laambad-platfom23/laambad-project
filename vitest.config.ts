@@ -6,6 +6,8 @@ import { assertLocalDatabaseUrl, TEST_DATABASE_URL } from "./test/harness/db-gua
 assertLocalDatabaseUrl(TEST_DATABASE_URL);
 
 const alias = { "@": path.resolve(__dirname, "src") };
+// tsconfig keeps JSX for Next ("preserve"); tests that render a server component need the React 17+ transform
+const esbuild = { jsx: "automatic" } as const;
 
 // Two projects. "unit" (*.unit.test.ts) needs no database, so it runs without Docker
 // (`npm run test:unit`). "db" (every other *.test.ts) gets an emptied test database before each file.
@@ -17,6 +19,7 @@ export default defineConfig({
     projects: [
       {
         resolve: { alias },
+        esbuild,
         test: {
           name: "unit",
           environment: "node",
@@ -27,6 +30,7 @@ export default defineConfig({
       },
       {
         resolve: { alias },
+        esbuild,
         test: {
           name: "db",
           environment: "node",

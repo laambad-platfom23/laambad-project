@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { decodeHtmlEntities } from "@/lib/html-entities";
 import { courseCoverUrl } from "@/server/services/courses";
@@ -14,12 +15,19 @@ const plain = (s: string | null | undefined) =>
     .replace(/\s+/g, " ")
     .trim();
 
+/**
+ * L2: the course for this slug, whatever its status, or a 404 when there is no live course. A database error
+ * gives null instead: the page then loads as before and asks the API itself, so a short outage is not a 404.
+ */
 async function load(slug: string) {
+  const decoded = safeDecode(slug);
+  let course;
   try {
-    return await prisma.course.findFirst({
-      where: { slug: decodeURIComponent(slug), deletedAt: null, status: "published" },
+    course = await prisma.course.findFirst({
+      where: { slug: decoded, deletedAt: null },
       select: {
         id: true,
+        status: true,
         title: true,
         slug: true,
         excerpt: true,
@@ -36,12 +44,26 @@ async function load(slug: string) {
   } catch {
     return null;
   }
+  if (!course) notFound();
+  return course;
+}
+
+/** a malformed escape ("%E0%A4%A") cannot name a course */
+function safeDecode(slug: string) {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    notFound();
+  }
 }
 
 /** A25 — SEO for every course page: title, description, canonical link, social preview image. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const c = await load((await params).slug);
   if (!c) return { title: "Course — Laambad" };
+  // L2/D3: a course that is not published may only be shown to some visitors, and this HTML goes to everyone.
+  // Nothing about it here, and search engines are told to leave it out.
+  if (c.status !== "published") return { title: "Course — Laambad", robots: { index: false, follow: false } };
   const title = c.seoTitle?.trim() || `${decodeHtmlEntities(c.title)} — Laambad`;
   const description = (c.seoDescription?.trim() || plain(c.excerpt) || plain(c.description)).slice(0, 300) || "Learn online with Laambad and earn a certificate.";
   const cover = courseCoverUrl(c);
@@ -58,7 +80,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** The page itself is a client component; this layout adds the metadata and Course structured data. */
 export default async function CourseLayout({ params, children }: Props) {
   const c = await load((await params).slug);
-  if (!c) return children;
+  // L2/D3: only a published course gets its structured data; the page asks the API for the rest
+  if (!c || c.status !== "published") return children;
   const rating = await prisma.courseReview
     .aggregate({ where: { courseId: c.id, deletedAt: null, isApproved: true }, _avg: { rating: true }, _count: { _all: true } })
     .catch(() => null);
