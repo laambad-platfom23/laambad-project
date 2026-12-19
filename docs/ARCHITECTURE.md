@@ -37,6 +37,12 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   Read-aloud takes `page` and speaks only text whose letters and digits appear on that page (else 422). AI
   question writing from a book (exam prep sections, course quizzes) needs the book's owner or `catalog` (D6).
   AI and voice provider errors are logged; the client gets a fixed message (I5).
+- **Coupons** (F6 + C5, `src/server/services/coupons.ts`): a pending order that carries a coupon and is younger
+  than 15 minutes reserves a use. Any code that writes an order with a coupon calls `coupons.holdIn(tx, ids)`
+  in that transaction (locks the coupon row, refuses over uses + reservations); the use is counted with
+  `countUseIn` (over a full limit at settle: still counted, audit row `coupons/<id>/over-limit`). Coupon
+  preview: 20 per user per hour (course and book share the count); unknown, expired and full coupons all
+  answer "this coupon cannot be used".
 - **`src/server/login-lockout.ts`** (C2) — password sign-in lock-out per identifier (lower-cased e-mail or
   username, known or not): 10 failures in a 15-minute window lock it until the window ends (429, even with the
   right password); one alert e-mail to the owner per lock; a password reset ends it. Sign-in is also limited to
