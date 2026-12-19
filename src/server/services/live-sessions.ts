@@ -387,12 +387,12 @@ export async function googleStatus(user: AuthUser) {
   const g = await prisma.googleConnection.findUnique({ where: { userId: user.user_id }, select: { googleEmail: true, connectedAt: true } });
   return { configured: google.isGoogleConfigured(), connected: !!g, email: g?.googleEmail ?? null, connected_at: g?.connectedAt.toISOString() ?? null };
 }
-export function googleConnectUrl(user: AuthUser) {
+export function googleConnectUrl(user: AuthUser, nonce: string) {
   if (!isContentAdmin(user) && user.role !== "instructor") throw Err.forbidden();
-  return { url: google.authUrl(user.user_id) };
+  return { url: google.authUrl(user.user_id, nonce) };
 }
-export async function googleCallback(code: string, state: string) {
-  const userId = google.readState(state);
+export async function googleCallback(code: string, state: string, nonce: string | null) {
+  const userId = google.readState(state, nonce);
   if (!userId || !isUuid(userId)) throw new ApiError(400, "google_state", "This Google sign-in link expired. Please try again.");
   const r = await google.exchangeCode(code);
   if (!google.grantsCalendar(r.scope)) {

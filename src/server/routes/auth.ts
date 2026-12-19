@@ -2,6 +2,7 @@
  * Sign-up, sign-in (password, passkeys, Google), the signed-in account and e-mail verification.
  * Called in order by server/router.ts: returns the answer of the first route that matches, or undefined.
  */
+import { NextResponse } from "next/server";
 import { json, noContent } from "@/lib/api/response";
 import { requireAuth } from "@/lib/auth/request";
 import * as auth from "@/server/services/auth";
@@ -93,7 +94,8 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     await rateLimit(`google:${meta.ip}`, 30, 3_600_000);
     const next = safeNextPath(url.searchParams.get("next"));
     try {
-      return Response.redirect(googleOAuth.loginAuthUrl(next), 302);
+      // B6: the nonce cookie ties the state to this browser
+      return googleOAuth.withOAuthNonce((nonce) => NextResponse.redirect(googleOAuth.loginAuthUrl(next, nonce), 302));
     } catch {
       return Response.redirect(new URL("/login?google=unavailable", req.url), 302);
     }
