@@ -31,6 +31,12 @@ Next.js 15 (App Router) + Prisma (PostgreSQL on Neon). One codebase serves the p
   shared helpers `readJson`, `pageParams`.
 - **`src/server/rate-limit.ts`** (C1) — `await rateLimit(key, max, windowMs)`: the shared rate limiter, counted in
   the `rate_limits` table so it holds across instances and restarts; 429 with `Retry-After` when over.
+  `{ amount }` makes one hit count more than 1 (C4: read-aloud characters). It fails open on a database error.
+- **AI limits** (C4, `src/server/services/ai-study.ts`), per user per hour in `rate_limits`: "Ask AI" 40, course
+  quiz "Write with AI" 60, read-aloud 20,000 characters (each piece costs at least 50, at most 700 per request).
+  Read-aloud takes `page` and speaks only text whose letters and digits appear on that page (else 422). AI
+  question writing from a book (exam prep sections, course quizzes) needs the book's owner or `catalog` (D6).
+  AI and voice provider errors are logged; the client gets a fixed message (I5).
 - **`src/server/login-lockout.ts`** (C2) — password sign-in lock-out per identifier (lower-cased e-mail or
   username, known or not): 10 failures in a 15-minute window lock it until the window ends (429, even with the
   right password); one alert e-mail to the owner per lock; a password reset ends it. Sign-in is also limited to

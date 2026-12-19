@@ -12,6 +12,7 @@ import { plain } from "@/lib/plain-text";
 import { aiJson, aiProvider, aiText, compatModels } from "@/server/ai/provider";
 import { pagesForPrompt, pdfPageTexts } from "@/server/ai/pdf-text";
 import * as books from "./books";
+import { rateLimit, type RateLimitOptions } from "@/server/rate-limit";
 import { synthesize, ttsConfigured, voiceNames, type TtsGender, type TtsLang } from "@/server/ai/tts";
 
 /** status for the UI: is AI on, and which service */
@@ -27,36 +28,101 @@ export function status() {
   };
 }
 
-// A73: pieces of a book read aloud per reader per hour (each piece is a sentence or two; ~a page = 8–15 pieces)
-const spoken = new Map<string, number[]>();
+/** C4: the longest piece read aloud in one request (a sentence or two) */
+const READ_ALOUD_MAX_CHARS = 700;
 
-/** POST v1/books/:id/tts {text, gender?, rate?, lang?} — one piece of the page the reader is on, as MP3 */
-export async function readAloud(user: AuthUser, bookId: string, input: { text?: unknown; gender?: unknown; rate?: unknown; lang?: unknown }) {
+/**
+ * C4: what must match between a piece the reader sends and the page: its letters and digits only. The reader
+ * cuts the page into sentences at every "." (also inside links) and joins words broken at a line end, so
+ * spacing and punctuation differ from the PDF's text; the words themselves must be on the page.
+ */
+const onPageKey = (s: string) => s.normalize("NFC").replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+
+/**
+ * C4: a page's text as onPageKey. Kept a few minutes in memory because the reader asks for one page's
+ * sentences one after another (only a cache: every instance can read the PDF).
+ */
+const PAGE_TEXT_TTL_MS = 10 * 60_000;
+const PAGE_TEXT_MAX = 200;
+const pageTextCache = new Map<string, { key: string; at: number }>();
+async function pageKey(fileUrl: string, page: number): Promise<string> {
+  const cacheKey = `${fileUrl}#${page}`;
+  const hit = pageTextCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < PAGE_TEXT_TTL_MS) return hit.key;
+  let key = "";
+  try {
+    key = onPageKey((await pdfPageTexts(fileUrl, page, page)).pages[0]?.text ?? "");
+  } catch (e) {
+    // a page after the book's last page has no text
+    if (!(e instanceof ApiError && e.status === 400)) throw e;
+  }
+  pageTextCache.delete(cacheKey);
+  pageTextCache.set(cacheKey, { key, at: Date.now() });
+  if (pageTextCache.size > PAGE_TEXT_MAX) pageTextCache.delete(pageTextCache.keys().next().value as string);
+  return key;
+}
+
+/**
+ * POST v1/books/:id/tts {page, text, gender?, rate?, lang?} — one piece of the page the reader is on, as MP3.
+ * C4: the text must be on that page of this book (else 422), so the voice only ever reads the book. The
+ * piece is charged to the hour's budget before the page is read, so refused text is not free either.
+ */
+export async function readAloud(user: AuthUser, bookId: string, input: { page?: unknown; text?: unknown; gender?: unknown; rate?: unknown; lang?: unknown }) {
   assertUuid(bookId, "book not found");
   const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
   if (!b || !b.fileUrl) throw Err.notFound("book not found");
   if (!(await books.hasAccess(user, b))) throw Err.forbidden();
   const text = String(input.text ?? "").trim();
   if (!text) throw new ApiError(422, "empty", "Nothing to read.");
-  if (text.length > 700) throw new ApiError(422, "too_long", "Send one sentence or two at a time.");
-  const t = Date.now();
-  const list = (spoken.get(user.user_id) ?? []).filter((x) => t - x < 3_600_000);
-  if (list.length >= 900) throw new ApiError(429, "too_many_requests", "You have listened a lot this hour — the AI voice is back soon (the device voice still works).");
-  list.push(t);
-  spoken.set(user.user_id, list);
+  if (text.length > READ_ALOUD_MAX_CHARS) throw new ApiError(422, "too_long", "Send one sentence or two at a time.");
+  const page = Number(input.page);
+  if (!Number.isInteger(page) || page < 1) throw new ApiError(422, "page_required", "Say which page this text is on.");
+  await limitReadAloud(user.user_id, text.length);
+  const wanted = onPageKey(text);
+  if (!wanted || !(await pageKey(b.fileUrl, page)).includes(wanted)) {
+    throw new ApiError(422, "not_on_page", "This text is not on that page of the book.");
+  }
   const gender: TtsGender = input.gender === "male" ? "male" : "female";
   const lang = (["so", "en", "ar"] as const).includes(input.lang as TtsLang) ? (input.lang as TtsLang) : undefined;
   return synthesize({ text, gender, rate: Number(input.rate) || 1, lang });
 }
 
-// a learner's AI questions per hour (free models have limits, and every answer costs)
-const asked = new Map<string, number[]>();
-function limit(userId: string, max: number) {
-  const t = Date.now();
-  const list = (asked.get(userId) ?? []).filter((x) => t - x < 3_600_000);
-  if (list.length >= max) throw new ApiError(429, "too_many_requests", `You can ask the AI ${max} times an hour — try again later.`);
-  list.push(t);
-  asked.set(userId, list);
+// C4: AI requests per user per hour, counted in the shared limiter (rate_limits), so the limit holds across
+// server instances (free models have limits, and every answer costs)
+const HOUR_MS = 3_600_000;
+export const ASK_PER_HOUR = 40;
+const QUIZ_QUESTIONS_PER_HOUR = 60;
+/** C4: the characters one user may have read aloud per hour (about 10 pages), on top of the per-request cap */
+export const READ_ALOUD_CHARS_PER_HOUR = 20_000;
+/** C4: a piece costs at least this much, so tiny pieces cannot make the server read PDFs 20,000 times an hour */
+export const READ_ALOUD_MIN_CHARGE = 50;
+
+/** A 429 from the limiter, with words for this feature (code, Retry-After and the rest kept). */
+async function limited(check: Promise<void>, message: string) {
+  try {
+    await check;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 429) throw new ApiError(429, e.code, message, e.details, e.headers);
+    throw e;
+  }
+}
+
+/** Count one "Ask AI" for this user; 429 from the 41st in the hour. */
+export function limitAsk(userId: string, opts?: RateLimitOptions) {
+  return limited(rateLimit(`ai-ask:${userId}`, ASK_PER_HOUR, HOUR_MS, opts), `You can ask the AI ${ASK_PER_HOUR} times an hour — try again later.`);
+}
+
+/** Count one "Write with AI" run of the course quiz editor for this user; 429 from the 61st in the hour. */
+function limitQuizQuestions(userId: string) {
+  return limited(rateLimit(`ai-quiz-questions:${userId}`, QUIZ_QUESTIONS_PER_HOUR, HOUR_MS), `The AI can write questions ${QUIZ_QUESTIONS_PER_HOUR} times an hour — try again later.`);
+}
+
+/** Charge `chars` read-aloud characters (at least READ_ALOUD_MIN_CHARGE) to this user; 429 once the hour's total is over the budget. */
+export function limitReadAloud(userId: string, chars: number, opts?: RateLimitOptions) {
+  return limited(
+    rateLimit(`ai-read-aloud-chars:${userId}`, READ_ALOUD_CHARS_PER_HOUR, HOUR_MS, { ...opts, amount: Math.max(READ_ALOUD_MIN_CHARGE, chars) }),
+    "You have listened a lot this hour — the AI voice is back soon (the device voice still works)."
+  );
 }
 
 const IMAGE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -67,7 +133,7 @@ export async function askBook(user: AuthUser, bookId: string, input: { page?: un
   const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null } });
   if (!b || !b.fileUrl) throw Err.notFound("book not found");
   if (!(await books.hasAccess(user, b))) throw Err.forbidden(); // admin, the book's instructor, or a reader who has it
-  limit(user.user_id, 40);
+  await limitAsk(user.user_id);
   const page = Math.max(1, Math.round(Number(input.page) || 1));
   const question = String(input.question ?? "").trim().slice(0, 1000);
   const image = typeof input.image === "string" && input.image.length < 5_000_000 && IMAGE.test(input.image) ? input.image : null;
@@ -169,7 +235,7 @@ export async function quizQuestions(
   const course = await prisma.course.findFirst({ where: { id: courseId, deletedAt: null }, select: { title: true, instructorId: true } });
   if (!course) throw Err.notFound("course not found");
   if (!isContentAdmin(user) && course.instructorId !== user.user_id) throw Err.forbidden();
-  limit(user.user_id, 60);
+  await limitQuizQuestions(user.user_id);
   const count = Math.min(15, Math.max(1, Math.round(Number(input.count) || 5)));
   const types = (Array.isArray(input.types) ? input.types.map(String) : []).filter((t): t is QuizType => (QUIZ_TYPES as readonly string[]).includes(t));
   if (!types.length) types.push("single_choice", "true_false");
@@ -188,8 +254,9 @@ export async function quizQuestions(
   } else if (source === "book") {
     const bookId = String(input.book_id ?? "");
     if (!isUuid(bookId)) throw Err.invalidInput("choose a book");
-    const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { id: true, title: true, fileUrl: true } });
+    const b = await prisma.book.findFirst({ where: { id: bookId, deletedAt: null }, select: { id: true, title: true, fileUrl: true, createdBy: true } });
     if (!b?.fileUrl) throw Err.invalidInput("this book has no PDF");
+    if (!books.mayWriteQuestionsFrom(user, b)) throw Err.forbidden(); // D6
     const from = Math.max(1, Math.round(Number(input.page_from) || 1));
     const to = Math.max(from, Math.round(Number(input.page_to) || from));
     if (to - from > 40) throw Err.invalidInput("choose at most 40 pages at once");

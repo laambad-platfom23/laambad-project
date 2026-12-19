@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A80 — a mentorship program's page (reached only by its link): the program, what it covers, how it is
+ * A80 — a mentorship program's page (public, listed on /mentorship and the home page): the program, what it covers, how it is
  * delivered, the dates, and a "Register" pop-up. A registered learner sees their status; an accepted one
  * opens the class (the program's hidden course) from here.
  * A83: the learning path week by week, the monthly price, and the new pop-up (components/programs/mentorship-register).
@@ -54,8 +54,8 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string;
   );
 }
 
-/** the main button: Register / waiting / open the class / closed */
-function Action({ p, onRegister, className }: { p: MentorshipPublic; onRegister: () => void; className?: string }) {
+/** the main button: Register / waiting / open the class / closed (also used by the home page section) */
+export function MentorshipAction({ p, onRegister, className }: { p: MentorshipPublic; onRegister: () => void; className?: string }) {
   const base = "h-12 w-full rounded-xl text-[15px] font-semibold sm:w-auto sm:px-7";
   if (p.mine?.can_open || p.mine?.status === "accepted") {
     return (
@@ -171,7 +171,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
               </div>
             </div>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Action p={p} onRegister={() => setOpen(true)} />
+              <MentorshipAction p={p} onRegister={() => setOpen(true)} />
               {p.learners > 0 ? (
                 <span className="inline-flex items-center gap-1.5 text-[14px] text-white/75">
                   <Users className="h-4 w-4" /> {p.learners} {p.learners === 1 ? "learner" : "learners"} registered
@@ -265,7 +265,7 @@ export function MentorshipPage({ slug }: { slug: string }) {
             />
           </div>
           <div className="mt-6">
-            <Action p={p} onRegister={() => setOpen(true)} className="sm:w-full" />
+            <MentorshipAction p={p} onRegister={() => setOpen(true)} className="sm:w-full" />
           </div>
           <p className="m-0 mt-3 text-center text-[12.5px] text-lb-soft">
             {p.approval === "auto" ? "Register and the class opens at once." : "Each registration is reviewed by our team."}
