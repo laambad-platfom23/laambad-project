@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * A80 (admin) — Mentorship classes: make a program (its page is shared by link only), copy the link, see and
+ * A80 (admin) — Mentorship classes: make a program (its page is public, listed on /mentorship), copy the link, see and
  * accept the registrations, and open the program's hidden class to add live sessions, lessons and quizzes.
  * A83: "Manage" opens the class workspace (/dashboard/mentorship/<id>); instructors run their own classes here.
  */
@@ -185,7 +185,7 @@ export default function AdminMentorshipPage() {
         title="Mentorship classes"
         description={
           canManage
-            ? "Programs shared by link only, with a registration pop-up. Each one has a hidden class for live sessions, lessons and reports."
+            ? "Programs listed on the website (home page and /mentorship), with a registration pop-up. Each one has a hidden class for live sessions, lessons and reports."
             : canLearners
               ? "Accept registrations and activate the courses learners paid for by hand. The admin creates and sets up the classes."
               : "The classes you mentor. The admin creates and manages them; you can follow your learners here."
