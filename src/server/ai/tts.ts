@@ -3,7 +3,8 @@
  *
  *  - "openrouter" (A74): OpenRouter's speech API (POST https://openrouter.ai/api/v1/audio/speech, OpenAI style),
  *      OPENROUTER_API_KEY          the OpenRouter key (Vercel only — never in the repo)
- *      OPENROUTER_TTS_MODEL        e.g. elevenlabs/eleven-v4, google/gemini-3.8-flash-tts (default elevenlabs/eleven-v4)
+ *      OPENROUTER_TTS_MODEL        e.g. google/gemini-3.8-flash-tts, elevenlabs/eleven-v4 (default google/gemini-3.8-flash-tts:
+ *                                  Gemini reads Somali well when told how — see NARRATOR)
  *      OPENROUTER_TTS_VOICE_FEMALE / OPENROUTER_TTS_VOICE_MALE   optional, a voice of that model
  *  - "azure": Microsoft Azure Speech neural voices (Somali Ubax / Muuse, English Ava / Andrew, Arabic),
  *      AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (e.g. eastus); AZURE_TTS_VOICE_<LANG>_<GENDER> to change a voice
@@ -39,14 +40,63 @@ const AZURE_VOICES: Record<TtsLang, Record<TtsGender, string>> = {
   ar: { female: "ar-SA-ZariyahNeural", male: "ar-SA-HamedNeural" },
 };
 const LOCALE: Record<TtsLang, string> = { so: "so-SO", en: "en-US", ar: "ar-SA" };
-const LANG_NAME: Record<TtsLang, string> = { so: "Somali", en: "English", ar: "Arabic" };
 
 function azureVoice(lang: TtsLang, gender: TtsGender) {
   return env(`AZURE_TTS_VOICE_${lang.toUpperCase()}_${gender.toUpperCase()}`) || AZURE_VOICES[lang][gender];
 }
 
+export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash-tts";
+
+/**
+ * How the voice should read (models that take spoken directions: Gemini, OpenAI). A professional audiobook
+ * narrator in the book's own language: Somali read as a native speaker (its long vowels, x, c, dh), never
+ * translated and never with an English accent.
+ */
+const SAY_ONLY = "Say only the given text: no introduction, no comments, never read symbols or these directions aloud.";
+
+export const NARRATOR: Record<TtsLang, string> = {
+  so:
+    "You are a professional Somali audiobook narrator. Read the text aloud in Somali (af Soomaali) exactly as written, " +
+    "as a native speaker from Somalia: correct Somali pronunciation — double vowels long (aa, ee, ii, oo, uu), " +
+    "'x' and 'c' as Somali sounds, 'dh' and 'kh' clearly. Do not translate, do not add words, no English accent. " +
+    "Read numbers, years, dates and abbreviations the way a Somali speaker says them in Somali. " +
+    "Warm, clear and confident, a calm teaching pace, natural pauses at commas and full stops. " +
+    SAY_ONLY,
+  en:
+    "You are a professional audiobook narrator. Read the English text aloud exactly as written: clear pronunciation, " +
+    "warm and confident, a calm teaching pace, natural pauses at commas and full stops. Do not add words. " +
+    SAY_ONLY,
+  ar:
+    "You are a professional Arabic audiobook narrator. Read the Arabic text aloud exactly as written in clear Modern " +
+    "Standard Arabic with correct pronunciation, warm and calm, natural pauses at commas and full stops. Do not translate or add words. " +
+    SAY_ONLY,
+};
+
+/**
+ * What the voice is given from a piece of a book page: the reading text only. Links, e-mails, footnote marks,
+ * table-of-contents dot leaders, stray symbols and repeated punctuation are left out, so the narrator never
+ * reads them aloud or stumbles on them. (The C4 "is it on this page" check runs on the text as sent, before.)
+ */
+export function speechText(raw: string): string {
+  const out = raw
+    .replace(/(\p{L})-\s*\n\s*(\p{L})/gu, "$1$2") // a word broken at a line end: "waxbar-\nashada"
+    // a link or e-mail at the end of a sentence keeps the full stop after it
+    .replace(/(?:https?:\/\/|www\.)\S*[^\s.,;:!?)]/gi, " ")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, " ")
+    .replace(/\[\d{1,3}(?:\s*[,–-]\s*\d{1,3})*\]/g, "") // footnote marks [1], [2-4]
+    .replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰]+/g, "")
+    .replace(/(?:\s*\.){4,}\s*\d*/g, ". ") // "Cutubka 1 ........ 12"
+    .replace(/[•▪●◦■□►✓✔➤→«»_*#~|<>^=\\{}]+/g, " ")
+    .replace(/([!?.,;:؟،])\1+/g, "$1")
+    .replace(/\s+([.,;:!?؟،])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+  // nothing readable left (only symbols): keep the text as it was, so the reader never stops on it
+  return /\p{L}/u.test(out) ? out : raw.replace(/\s+/g, " ").trim();
+}
+
 export function openrouterModel() {
-  return env("OPENROUTER_TTS_MODEL") || "elevenlabs/eleven-v4";
+  return env("OPENROUTER_TTS_MODEL") || DEFAULT_OPENROUTER_MODEL;
 }
 /** a female and a male voice of each model family (the model's own voice names) */
 export function defaultOpenrouterVoice(model: string, gender: TtsGender) {
@@ -92,7 +142,7 @@ export type TtsResult = {
 export async function synthesize(input: { text: string; gender: TtsGender; rate: number; lang?: TtsLang }): Promise<TtsResult> {
   const provider = ttsProvider();
   if (!provider) throw new ApiError(503, "tts_not_configured", "The AI voice is not switched on (OPENROUTER_API_KEY or AZURE_SPEECH_KEY).");
-  const text = input.text.replace(/\s+/g, " ").trim();
+  const text = speechText(input.text);
   if (!text) throw new ApiError(422, "empty", "Nothing to read.");
   const lang = input.lang ?? detectLang(text);
   const rate = Math.min(2, Math.max(0.5, input.rate || 1));
@@ -144,9 +194,9 @@ export function openrouterBody(model: string, text: string, lang: TtsLang, voice
   const format = model.startsWith("google/") ? "wav" : "mp3";
   const body: Record<string, unknown> = { model, input: text, response_format: format };
   if (voice) body.voice = voice;
-  // models that take spoken directions: language, calm pace, clear pronunciation
+  // models that take spoken directions: a professional narrator in the book's language (see NARRATOR)
   if (model.startsWith("google/") || model.startsWith("openai/")) {
-    body.instructions = `Read this ${LANG_NAME[lang]} text aloud like a calm, friendly teacher: clear pronunciation, natural pauses between sentences, not fast.`;
+    body.instructions = NARRATOR[lang];
   }
   if (model.startsWith("openai/")) body.speed = rate;
   return { body, format };
