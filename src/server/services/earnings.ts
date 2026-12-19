@@ -485,8 +485,8 @@ export async function requestWithdrawal(
   if (cents(amount) > balance) throw Err.invalidInput(`you can withdraw at most $${money(balance).toFixed(2)}`);
   const ts = now();
   // F8: a parallel request can pass the count above; the index "one pending per user" refuses the second insert
-  const row = await prisma.instructorWithdrawal
-    .create({
+  try {
+    const row = await prisma.instructorWithdrawal.create({
       data: {
         id: newId(),
         userId: user.user_id,
@@ -499,11 +499,11 @@ export async function requestWithdrawal(
         createdAt: ts,
         updatedAt: ts,
       },
-    })
-    .catch((e: unknown) => {
-      throw isUniqueViolation(e) ? pendingError() : e;
     });
-  return withdrawalView(row);
+    return withdrawalView(row);
+  } catch (e) {
+    throw isUniqueViolation(e) ? pendingError() : e;
+  }
 }
 
 /** DELETE my/withdrawals/:id — the instructor cancels a request still waiting. */

@@ -9,7 +9,7 @@
  *    revealed once the student passed or has no attempts left (so retries stay meaningful).
  * Staff CRUD stays in services/quizzes.ts.
  */
-import { prisma, newId, now, isUniqueViolation } from "@/lib/db";
+import { prisma, newId, now, createOrExisting } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
@@ -263,33 +263,31 @@ export async function startAttempt(user: AuthUser, quizId: string, meta?: { ip?:
       throw Err.conflict("no_attempts_left", "You have used all attempts for this quiz.");
     }
     const maxScore = quiz.questions.reduce((s, q) => s + Number(q.points), 0);
-    const row = await prisma.quizAttempt
-      .create({
-        data: {
-          id: newId(),
-          quizId,
-          userId: user.user_id,
-          startedAt: t,
-          maxScore,
-          attemptNum: BigInt(rows.length + 1),
-          attemptStatus: "attempt_started",
-          totalQuestions: quiz.questions.length,
-          attemptIp: meta?.ip?.slice(0, 64) || null,
-          createdAt: t,
-          updatedAt: t,
-        },
-        select: { id: true, startedAt: true },
-      })
-      .catch(async (e: unknown) => {
-        // G4: a parallel start opened the attempt first (one open attempt per user and quiz): resume that one
-        if (!isUniqueViolation(e)) throw e;
-        const other = await prisma.quizAttempt.findFirst({
+    // G4: a parallel start may open the attempt first (one open attempt per user and quiz): then resume that one
+    const { row } = await createOrExisting(
+      () =>
+        prisma.quizAttempt.create({
+          data: {
+            id: newId(),
+            quizId,
+            userId: user.user_id,
+            startedAt: t,
+            maxScore,
+            attemptNum: BigInt(rows.length + 1),
+            attemptStatus: "attempt_started",
+            totalQuestions: quiz.questions.length,
+            attemptIp: meta?.ip?.slice(0, 64) || null,
+            createdAt: t,
+            updatedAt: t,
+          },
+          select: { id: true, startedAt: true },
+        }),
+      () =>
+        prisma.quizAttempt.findFirst({
           where: { quizId, userId: user.user_id, finishedAt: null, deletedAt: null },
           select: { id: true, startedAt: true },
-        });
-        if (!other) throw e;
-        return other;
-      });
+        }),
+    );
     attemptId = row.id;
     startedAt = row.startedAt;
   }

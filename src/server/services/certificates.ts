@@ -2,7 +2,7 @@
 import { notifyCertificate } from "@/server/notify";
 import { defaultDesign } from "@/server/services/certificate-templates";
 import { randomBytes } from "node:crypto";
-import { prisma, newId, now, isUniqueViolation } from "@/lib/db";
+import { prisma, newId, now, createOrExisting } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { findBestEnrollment, hasCourseAccess } from "@/server/enrollment-status";
 import * as certificateRules from "@/server/services/certificate-rules";
@@ -128,7 +128,8 @@ export async function completeCourseAndIssue(userId: string, courseId: string) {
   const enrollment = await findBestEnrollment(userId, courseId);
   if (!enrollment || !hasCourseAccess(enrollment)) throw Err.forbidden();
 
-  const liveCertificate = () => prisma.certificate.findFirst({ where: { userId, courseId, deletedAt: null }, select: { id: true } });
+  const liveCertificate = () =>
+    prisma.certificate.findFirst({ where: { userId, courseId, deletedAt: null }, select: { id: true, verificationId: true } });
   const existing = await liveCertificate();
   if (existing) return getCertificate(userId, existing.id);
 
@@ -142,25 +143,17 @@ export async function completeCourseAndIssue(userId: string, courseId: string) {
   }
   if (!courseIssuesCertificate(courseId)) return null;
 
-  let row;
-  try {
-    row = await prisma.certificate.create({
-      data: {
-        id: newId(),
-        userId,
-        courseId,
-        verificationId: await newVerificationId(),
-        issuedAt: t,
-        createdAt: t,
-        updatedAt: t,
-      },
-    });
-  } catch (e) {
-    // G5: a parallel request issued it first (one live certificate per user and course): return that one
-    const other = isUniqueViolation(e) ? await liveCertificate() : null;
-    if (!other) throw e;
-    return getCertificate(userId, other.id);
-  }
+  // G5: a parallel request may issue it first (one live certificate per user and course): then return that one
+  const verificationId = await newVerificationId();
+  const { row, created } = await createOrExisting(
+    () =>
+      prisma.certificate.create({
+        data: { id: newId(), userId, courseId, verificationId, issuedAt: t, createdAt: t, updatedAt: t },
+        select: { id: true, verificationId: true },
+      }),
+    liveCertificate,
+  );
+  if (!created) return getCertificate(userId, row.id);
   const courseRow = await prisma.course.findFirst({ where: { id: courseId }, select: { title: true } });
   notifyCertificate(userId, row.id, decodeHtmlEntities(courseRow?.title ?? "your course"), row.verificationId);
   return getCertificate(userId, row.id);
