@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma, newId } from "@/lib/db";
+import { prisma } from "@/lib/db";
 import { api, json } from "./harness/api";
-import { createUser, type RoleSlug } from "./harness/fixtures";
+import { createResearchPaper as createPaper, createUser, RESEARCH_PDF as PDF, type RoleSlug } from "./harness/fixtures";
 import { tokensFor } from "./harness/tokens";
 
 async function signedIn(role: RoleSlug) {
@@ -9,14 +9,6 @@ async function signedIn(role: RoleSlug) {
   return { user, token: (await tokensFor(user)).accessToken };
 }
 
-const PDF = "https://storeid123.public.blob.vercel-storage.com/research/paper.pdf";
-
-async function createPaper(opts: { author: { id: string }; status: string }) {
-  const t = new Date();
-  return prisma.researchPaper.create({
-    data: { id: newId(), authorId: opts.author.id, title: `Paper ${opts.status}`, pdfUrl: PDF, status: opts.status, createdAt: t, updatedAt: t },
-  });
-}
 
 describe("D2: research answers carry no author e-mail", () => {
   it("the list, the detail and the public list have no email field anywhere", async () => {
@@ -60,7 +52,7 @@ async function listIds(token: string) {
 }
 
 describe("D2: papers that are not approved are only for their author and moderators", () => {
-  it.each(["draft", "submitted", "rejected"])("a %s paper is 404 and unlisted for another student", async (status) => {
+  it.each(["draft", "submitted", "rejected"] as const)("a %s paper is 404 and unlisted for another student", async (status) => {
     const { user: author } = await signedIn("user");
     const paper = await createPaper({ author, status });
     const { token } = await signedIn("user");
@@ -169,5 +161,27 @@ describe("D2: a moderator can only set a known status", () => {
     const res = await setStatus(token, paper.id, status);
     expect(res.status).toBe(200);
     expect((await json<{ status: string }>(res)).status).toBe(status);
+  });
+});
+
+describe("D2: editing or submitting someone else's paper does not reveal it", () => {
+  it.each([
+    ["edit", (id: string) => ["PATCH", `v1/research/papers/${id}`, { title: "Taken over" }] as const],
+    ["submit", (id: string) => ["POST", `v1/research/papers/${id}/submit`, undefined] as const],
+  ])("%s of another student's draft → 404 and the paper is unchanged", async (_label, call) => {
+    const paper = await createPaper({ author: (await signedIn("user")).user, status: "draft" });
+    const { token } = await signedIn("user");
+    const [method, path, body] = call(paper.id);
+
+    expect((await api(method, path, { token, body })).status).toBe(404);
+    const after = await prisma.researchPaper.findUniqueOrThrow({ where: { id: paper.id } });
+    expect([after.title, after.status]).toEqual([paper.title, "draft"]);
+  });
+
+  it("a moderator may still submit someone else's draft", async () => {
+    const paper = await createPaper({ author: (await signedIn("user")).user, status: "draft" });
+    const { token } = await signedIn("admin");
+
+    expect((await api("POST", `v1/research/papers/${paper.id}/submit`, { token })).status).toBe(200);
   });
 });

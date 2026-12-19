@@ -70,7 +70,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^research\/papers\/[^/]+$/) && method === "GET") {
     const user = await requireAuth(req);
-    return json(await research.getResearchPaper(v1.split("/")[2], user));
+    return json(await research.getResearchPaper(user, v1.split("/")[2]));
   }
   if (v1.match(/^research\/papers\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);

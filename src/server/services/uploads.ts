@@ -204,9 +204,21 @@ export async function uploadFileLocally(user: AuthUser, form: FormData) {
 }
 
 /** Our Blob store's public host (the store id is part of the read-write token: vercel_blob_rw_<store>_<secret>). */
-export function ourBlobHost(): string | null {
+function ourBlobHost(): string | null {
   const m = (process.env.BLOB_READ_WRITE_TOKEN ?? "").match(/^vercel_blob_rw_([A-Za-z0-9]+)_/);
   return m ? `${m[1].toLowerCase()}.public.blob.vercel-storage.com` : null;
+}
+
+/** D2: an https address on our own Blob store. Without a Blob token there is no host of ours, so nothing is. */
+export function isOnOurStorage(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  const host = ourBlobHost();
+  return u.protocol === "https:" && host !== null && u.hostname === host;
 }
 
 /**

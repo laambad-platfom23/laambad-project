@@ -3,12 +3,14 @@ import { prisma, newId, now } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { ser, toSlug } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
+import { isOnOurStorage } from "@/server/services/uploads";
+import type { PaperStatus } from "@/server/validation/research";
 
 /** D2: the author as every research answer shows them: no e-mail. */
 const AUTHOR = { select: { id: true, name: true } } as const;
 
-/** D2: what the moderator's Approve button sets is what everyone may read (the list used to ask for "published", which nothing sets). */
-const PUBLISHED = "approved";
+/** D2: the status the moderator's Approve button sets, and the only one everyone may read (the lists used to ask for "published", which nothing sets). */
+const APPROVED: PaperStatus = "approved";
 
 /**
  * D2: approved papers for everyone signed in; any other status only for its author and `research.moderate`.
@@ -16,13 +18,26 @@ const PUBLISHED = "approved";
  */
 function visibleTo(user: AuthUser) {
   if (user.perms.includes("research.moderate")) return {};
-  return { OR: [{ status: PUBLISHED }, { authorId: user.user_id }] };
+  return { OR: [{ status: APPROVED }, { authorId: user.user_id }] };
+}
+
+/** D2: only the author and `research.moderate` change a paper; for anyone else it does not exist (404). */
+function editableBy(user: AuthUser) {
+  if (user.perms.includes("research.moderate")) return {};
+  return { authorId: user.user_id };
+}
+
+/** D2: a paper's PDF must be an https file on our own storage. */
+function checkPdfUrl(raw: string) {
+  const url = raw.trim();
+  if (!isOnOurStorage(url)) throw Err.invalidInput("pdf_url: must be an https file on Laambad's storage");
+  return url;
 }
 
 export async function publicResearch(page = 1, pageSize = 20) {
   const take = Math.min(Math.max(pageSize, 1), 100);
   const skip = (Math.max(page, 1) - 1) * take;
-  const where = { status: PUBLISHED, deletedAt: null };
+  const where = { status: APPROVED, deletedAt: null };
   const [total, rows] = await Promise.all([
     prisma.researchPaper.count({ where }),
     prisma.researchPaper.findMany({
@@ -127,10 +142,15 @@ export async function listResearchPapers(user: AuthUser, page = 1, pageSize = 20
   };
 }
 
-/** One paper. With a viewer, only if they may see it (D2); without, for callers that already checked access. */
-export async function getResearchPaper(id: string, viewer?: AuthUser) {
+/** One paper, if the user may see it (D2); otherwise 404. */
+export async function getResearchPaper(user: AuthUser, id: string) {
+  return paperAnswer({ id, deletedAt: null, ...visibleTo(user) });
+}
+
+/** The answer for one paper. Callers pass the access filter, or a paper they have just checked or written. */
+async function paperAnswer(where: { id: string; deletedAt: null }) {
   const p = await prisma.researchPaper.findFirst({
-    where: { id, deletedAt: null, ...(viewer ? visibleTo(viewer) : {}) },
+    where,
     include: {
       author: AUTHOR,
       reviews: true,
@@ -162,8 +182,8 @@ export async function createResearchPaper(
       authorId: user.user_id,
       title: input.title.trim(),
       abstract: input.abstract || null,
-      pdfUrl: input.pdf_url,
-      status: "draft",
+      pdfUrl: checkPdfUrl(input.pdf_url),
+      status: "draft" satisfies PaperStatus,
       createdAt: t,
       updatedAt: t,
     },
@@ -177,7 +197,7 @@ export async function createResearchPaper(
       skipDuplicates: true,
     });
   }
-  return getResearchPaper(id);
+  return paperAnswer({ id, deletedAt: null });
 }
 
 export async function updateResearchPaper(
@@ -185,38 +205,38 @@ export async function updateResearchPaper(
   id: string,
   input: { title?: string; abstract?: string; pdf_url?: string }
 ) {
-  const p = await prisma.researchPaper.findFirst({ where: { id, deletedAt: null } });
+  const pdfUrl = input.pdf_url === undefined ? undefined : checkPdfUrl(input.pdf_url);
+  const p = await prisma.researchPaper.findFirst({ where: { id, deletedAt: null, ...editableBy(user) } });
   if (!p) throw Err.notFound("paper not found");
-  if (p.authorId !== user.user_id && user.role !== "admin") throw Err.forbidden();
   await prisma.researchPaper.update({
     where: { id },
     data: {
       title: input.title?.trim(),
       abstract: input.abstract,
-      pdfUrl: input.pdf_url,
+      pdfUrl,
       updatedAt: now(),
     },
   });
-  return getResearchPaper(id);
+  return paperAnswer({ id, deletedAt: null });
 }
 
 export async function submitResearchPaper(user: AuthUser, id: string) {
-  const p = await prisma.researchPaper.findFirst({ where: { id, deletedAt: null } });
+  const p = await prisma.researchPaper.findFirst({ where: { id, deletedAt: null, ...editableBy(user) } });
   if (!p) throw Err.notFound("paper not found");
-  if (p.authorId !== user.user_id && user.role !== "admin") throw Err.forbidden();
   await prisma.researchPaper.update({
     where: { id },
-    data: { status: "submitted", updatedAt: now() },
+    data: { status: "submitted" satisfies PaperStatus, updatedAt: now() },
   });
-  return getResearchPaper(id);
+  return paperAnswer({ id, deletedAt: null });
 }
 
-export async function setResearchPaperStatus(id: string, status: string) {
+/** Moderators only (the route checks `research.moderate`). */
+export async function setResearchPaperStatus(id: string, status: PaperStatus) {
   await prisma.researchPaper.update({
     where: { id },
     data: { status, updatedAt: now() },
   });
-  return getResearchPaper(id);
+  return paperAnswer({ id, deletedAt: null });
 }
 
 export async function addResearchReview(
@@ -224,6 +244,8 @@ export async function addResearchReview(
   paperId: string,
   input: { comment: string; rating?: number }
 ) {
+  // D2: a reviewer reviews only papers they may read, so a review cannot be used to read a draft
+  await getResearchPaper(user, paperId);
   const t = now();
   await prisma.researchReview.create({
     data: {
@@ -236,5 +258,5 @@ export async function addResearchReview(
       updatedAt: t,
     },
   });
-  return getResearchPaper(paperId);
+  return getResearchPaper(user, paperId);
 }
