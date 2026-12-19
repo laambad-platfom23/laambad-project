@@ -95,8 +95,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     const next = safeNextPath(url.searchParams.get("next"));
     try {
       // B6: the nonce cookie ties the state to this browser
-      const nonce = googleOAuth.newOAuthNonce();
-      return googleOAuth.setOAuthNonceCookie(NextResponse.redirect(googleOAuth.loginAuthUrl(next, nonce), 302), nonce);
+      return googleOAuth.withOAuthNonce((nonce) => NextResponse.redirect(googleOAuth.loginAuthUrl(next, nonce), 302));
     } catch {
       return Response.redirect(new URL("/login?google=unavailable", req.url), 302);
     }

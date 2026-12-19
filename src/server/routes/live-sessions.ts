@@ -94,8 +94,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1 === "google/connect" && method === "POST") {
     const user = await requireAuth(req);
     // B6: the nonce cookie ties the state to this browser (the page then opens the URL in the same browser)
-    const nonce = googleOAuth.newOAuthNonce();
-    return googleOAuth.setOAuthNonceCookie(json(liveSessions.googleConnectUrl(user, nonce)), nonce);
+    return googleOAuth.withOAuthNonce((nonce) => json(liveSessions.googleConnectUrl(user, nonce)));
   }
   if (v1 === "google/connection" && method === "DELETE") {
     const user = await requireAuth(req);

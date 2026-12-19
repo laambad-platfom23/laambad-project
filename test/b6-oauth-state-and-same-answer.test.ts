@@ -125,6 +125,7 @@ describe("B6: the Google OAuth state is tied to the browser that started the flo
 
     expect(location(res).pathname).toBe("/login");
     expect(location(res).searchParams.get("ticket")).toBeNull();
+    expectCleared(res);
   });
 
   it("sign-in: with the matching cookie it works, and the cookie is cleared", async () => {
@@ -148,6 +149,20 @@ describe("B6: the Google OAuth state is tied to the browser that started the flo
 
     expect(location(res).pathname).toBe("/dashboard/live-sessions");
     expect(location(res).searchParams.get("google")).toBe("failed");
+    const status = await (await api("GET", "v1/google/status", { token: accessToken })).json();
+    expect(status.connected).toBe(false);
+  });
+
+  it("Meet: a valid state with another browser's cookie is refused; nothing is connected", async () => {
+    const instructor = await createUser({ role: "instructor" });
+    const { accessToken } = await tokensFor(instructor);
+    const attacker = await startMeetConnect(accessToken);
+    const victim = await startSignIn();
+
+    const res = await callback(attacker.state, victim.cookie.value);
+
+    expect(location(res).searchParams.get("google")).toBe("failed");
+    expectCleared(res);
     const status = await (await api("GET", "v1/google/status", { token: accessToken })).json();
     expect(status.connected).toBe(false);
   });

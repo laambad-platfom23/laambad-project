@@ -58,15 +58,14 @@ export const OAUTH_NONCE_COOKIE = "lb_google_oauth";
 const STATE_MS = 10 * 60_000;
 const CALLBACK_PATH = "/api/google/oauth/callback";
 
-/** a fresh nonce for one OAuth round trip */
-export function newOAuthNonce() {
-  return randomBytes(32).toString("base64url");
-}
 function nonceHash(nonce: string) {
   return createHash("sha256").update(nonce).digest("base64url");
 }
 const cookieAttrs = { httpOnly: true, secure: true, sameSite: "lax" as const, path: CALLBACK_PATH };
-export function setOAuthNonceCookie(res: NextResponse, nonce: string) {
+/** Start an OAuth round trip: `build` gets a fresh nonce for the state; its answer carries the nonce cookie. */
+export function withOAuthNonce(build: (nonce: string) => NextResponse) {
+  const nonce = randomBytes(32).toString("base64url");
+  const res = build(nonce);
   res.cookies.set(OAUTH_NONCE_COOKIE, nonce, { ...cookieAttrs, maxAge: STATE_MS / 1000 });
   return res;
 }
