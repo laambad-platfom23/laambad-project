@@ -2,18 +2,20 @@
  * F1–F3: the one WaafiPay checkout flow behind the five checkouts (course, cart, book, bundle, exam prep).
  *
  * Each checkout keeps its own price and access rules (and its own guards) and then calls `waafiCheckout()`:
- * take the user's payment lock (F1) → create the pending rows, each with the reference sent (F2) → call
+ * take the user's payment lock (F1) → create the pending rows, each with the reference sent (F2), holding
+ * their coupon uses (F6) → call
  * WaafiPay → settle (`settlePaid`, one transaction for all rows) or fail (`failWaafi`) → release the lock
  * (after an unclear answer it is kept until it expires). An approval whose settle fails is answered as
  * unknown: the rows stay pending for an admin. The checkout turns the outcome into its own answer.
  */
 import type { BookOrder, BundleOrder, ExamPrepPurchase, Payment } from "@prisma/client";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { Err } from "@/lib/api/errors";
 import { fromMinor } from "@/server/money";
 import { waafiPurchase, type WaafiOutcome } from "@/server/waafipay";
 import { failWaafi, keepWaafiTransactionId, settlePaid, type ProductKind } from "./settle";
 import { releasePaymentLock, takePaymentLock } from "./payment-lock";
+import * as coupons from "./coupons";
 
 /** One thing being bought: its kind, its id (course / book / bundle / exam prep) and its price in cents. */
 export type CheckoutLine = {
@@ -72,10 +74,16 @@ export async function waafiCheckout(input: {
   let promptMayBeOpen = false;
   try {
     const t = now();
-    const rows: CreatedRow[] = [];
-    for (const [i, line] of input.lines.entries()) {
-      rows.push(await createPendingRow({ id: rowIds[i], userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
-    }
+    // F6: the coupon uses are checked (uses + young pending orders) and reserved by the rows, under the
+    // coupon's lock, in one transaction: parallel checkouts cannot pass the limit together
+    const rows = await prisma.$transaction(async (tx) => {
+      await coupons.holdIn(tx, input.lines.map((l) => l.couponId));
+      const created: CreatedRow[] = [];
+      for (const [i, line] of input.lines.entries()) {
+        created.push(await createPendingRow(tx, { id: rowIds[i], userId: input.userId, msisdn: input.msisdn, line, t, referenceId, cartRef: input.cartRef }));
+      }
+      return created;
+    });
 
     const gatewayAnswer = await waafiPurchase({
       msisdn: input.msisdn,
@@ -113,7 +121,7 @@ export async function waafiCheckout(input: {
   }
 }
 
-async function createPendingRow(input: {
+async function createPendingRow(db: Db, input: {
   id: string;
   userId: string;
   msisdn: string;
@@ -137,7 +145,7 @@ async function createPendingRow(input: {
     case "course":
       return {
         kind: "course",
-        row: await prisma.payment.create({
+        row: await db.payment.create({
           data: {
             ...base,
             courseId: line.productId,
@@ -151,7 +159,7 @@ async function createPendingRow(input: {
     case "book":
       return {
         kind: "book",
-        row: await prisma.bookOrder.create({
+        row: await db.bookOrder.create({
           data: {
             ...base,
             bookId: line.productId,
@@ -165,12 +173,12 @@ async function createPendingRow(input: {
     case "bundle":
       return {
         kind: "bundle",
-        row: await prisma.bundleOrder.create({ data: { ...base, bundleId: line.productId, provider: "wafi", providerRefId: msisdn } }),
+        row: await db.bundleOrder.create({ data: { ...base, bundleId: line.productId, provider: "wafi", providerRefId: msisdn } }),
       };
     case "exam_prep":
       return {
         kind: "exam_prep",
-        row: await prisma.examPrepPurchase.create({ data: { ...base, examId: line.productId, provider: "waafi", providerRef: msisdn } }),
+        row: await db.examPrepPurchase.create({ data: { ...base, examId: line.productId, provider: "waafi", providerRef: msisdn } }),
       };
   }
 }

@@ -8,6 +8,7 @@ import { requireAuth, requireRole, requireAdminOr, requireTeacherOr, optionalAut
 import * as auth from "@/server/services/auth";
 import * as bundles from "@/server/services/bundles";
 import * as learningPaths from "@/server/services/learning-paths";
+import * as coupons from "@/server/services/coupons";
 import * as books from "@/server/services/books";
 import * as bookReading from "@/server/services/book-reading";
 import * as aiStudy from "@/server/services/ai-study";
@@ -61,6 +62,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^books\/[^/]+\/coupon-preview$/) && method === "POST") {
     const user = await requireAuth(req);
+    await coupons.limitPreview(user.user_id); // C5
     const body = await readJson<{ code?: string }>(req);
     return json(await books.previewCoupon(v1.split("/")[1], String(body?.code ?? ""), user.user_id));
   }

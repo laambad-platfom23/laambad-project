@@ -131,6 +131,7 @@ export async function adminEnroll(
   const paymentStatus = amount > 0 ? "paid" : "not_required";
   let paymentId: string | null = null;
   await prisma.$transaction(async (tx) => {
+    await coupons.holdIn(tx, [couponId]); // F6: under the coupon's lock, counted below in the same transaction
     if (amount > 0) {
       paymentId = newId();
       await tx.payment.create({
@@ -171,8 +172,8 @@ export async function adminEnroll(
         metadata: { action: "manual_enroll", student: userId, course: courseId, amount, note, payment_id: paymentId },
       },
     });
+    await coupons.countUseIn(couponId, tx, { kind: "course", id: paymentId });
   });
-  if (couponId) await coupons.countUse(couponId);
   notifyEnrolled(userId, courseId);
   return { ok: true, student: student.name, course: decodeHtmlEntities(course.title), amount, payment_id: paymentId };
 }
@@ -208,6 +209,7 @@ async function adminEnrollBook(
   const t = now();
   const id = newId();
   await prisma.$transaction(async (tx) => {
+    await coupons.holdIn(tx, [couponId]); // F6: under the coupon's lock, counted below in the same transaction
     await tx.bookOrder.create({
       data: {
         id,
@@ -239,8 +241,8 @@ async function adminEnrollBook(
         metadata: { action: "manual_book", student: userId, book: bookId, amount: amount / 100, note, order_id: id },
       },
     });
+    await coupons.countUseIn(couponId, tx, { kind: "book", id });
   });
-  if (couponId) await coupons.countUse(couponId);
   notifyBook(userId, id, book.title);
   return { ok: true, student: student.name, book: book.title, amount: amount / 100, order_id: id };
 }

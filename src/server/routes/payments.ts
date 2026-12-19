@@ -121,6 +121,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   }
   if (v1.match(/^courses\/[^/]+\/coupon-preview$/) && method === "POST") {
     const user = await requireAuth(req);
+    await coupons.limitPreview(user.user_id); // C5
     const courseId = v1.split("/")[1];
     const body = await readJson<{ code: string }>(req);
     return json(await courses.previewCoupon(courseId, body.code, user.user_id));

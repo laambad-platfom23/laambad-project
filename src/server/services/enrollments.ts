@@ -66,34 +66,39 @@ export async function enroll(
 
   const t = now();
   const enrollmentId = newId();
-  await prisma.enrollment.create({
-    data: {
-      id: enrollmentId,
-      userId: user.user_id,
-      courseId,
-      status: "active",
-      paymentStatus: "paid",
-      enrolledAt: t,
-      createdAt: t,
-      updatedAt: t,
-    },
+  const paymentId = newId();
+  // F6: the coupon use is held and counted with the rows, under the coupon's lock
+  await prisma.$transaction(async (tx) => {
+    await coupons.holdIn(tx, [couponId]);
+    await tx.enrollment.create({
+      data: {
+        id: enrollmentId,
+        userId: user.user_id,
+        courseId,
+        status: "active",
+        paymentStatus: "paid",
+        enrolledAt: t,
+        createdAt: t,
+        updatedAt: t,
+      },
+    });
+    await tx.payment.create({
+      data: {
+        id: paymentId,
+        userId: user.user_id,
+        courseId,
+        amount: fromMinor(0),
+        currency,
+        status: "paid",
+        provider: "free",
+        couponId,
+        paidAt: t,
+        createdAt: t,
+        updatedAt: t,
+      },
+    });
+    await coupons.countUseIn(couponId, tx, { kind: "course", id: paymentId });
   });
-  await prisma.payment.create({
-    data: {
-      id: newId(),
-      userId: user.user_id,
-      courseId,
-      amount: fromMinor(0),
-      currency,
-      status: "paid",
-      provider: "free",
-      couponId,
-      paidAt: t,
-      createdAt: t,
-      updatedAt: t,
-    },
-  });
-  await coupons.countUse(couponId);
 
   notifyEnrolled(user.user_id, courseId);
   return {

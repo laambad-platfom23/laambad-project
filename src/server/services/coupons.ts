@@ -5,6 +5,13 @@
  * "all" items, only "courses" or only "books". The price is always computed here on the server.
  * A use is counted when an order that carries the coupon is settled (paid), once per order, and given
  * back when an admin moves a paid order to cancelled / refunded / pending.
+ *
+ * F6 (Decision 10): a pending order that carries the coupon and is younger than 15 minutes RESERVES a use.
+ * The limit is checked against uses + reservations, under a lock on the coupon row (`holdIn`), in the same
+ * transaction that writes the order; a failed or older pending order frees its use. The count at settle is
+ * conditional; when the money was taken over a full limit the order still settles, the count goes one over
+ * and an audit row (`coupons/<id>/over-limit`) tells the admin.
+ * C5: unknown, expired and full coupons all get one message (COUPON_CANNOT_BE_USED).
  * Admins manage coupons on /dashboard/coupons and can put a coupon on a pending order.
  *
  * A16 rules (all optional): only these courses / never these courses, uses per learner, a start date,
@@ -15,6 +22,7 @@ import { Err } from "@/lib/api/errors";
 import { fromMinor, toMinor, toMinorOrNull } from "@/server/money";
 import { assertUuid, isUuid } from "@/lib/uuid";
 import { decodeHtmlEntities } from "@/lib/html-entities";
+import { rateLimit } from "@/server/rate-limit";
 
 export type CouponTarget = "course" | "book";
 export const COUPON_SCOPES = ["all", "courses", "books"] as const;
@@ -29,6 +37,50 @@ const PAID = ["paid", "success", "completed"];
 const isFixed = (c: Pick<CouponRow, "discountType" | "discountAmount">) => c.discountType !== "percent" && c.discountAmount != null;
 
 const dollars = (minor: number) => `$${(minor / 100).toFixed(2)}`;
+
+/** F6 / Decision 10: how long a pending order that carries a coupon keeps its use reserved. */
+export const RESERVATION_MS = 15 * 60_000;
+
+/** C5: the one answer for an unknown, expired or full coupon (it does not tell which). */
+export const COUPON_CANNOT_BE_USED = "this coupon cannot be used";
+
+/** Pending orders that carry the coupon and are younger than RESERVATION_MS, except `exclude` (orders being re-priced). */
+async function reserved(db: Db, couponId: string, exclude: string[]) {
+  const since = new Date(now().getTime() - RESERVATION_MS);
+  const notThese = exclude.length ? { id: { notIn: exclude } } : {};
+  const [courses, books] = await Promise.all([
+    db.payment.count({ where: { couponId, status: "pending", deletedAt: null, createdAt: { gte: since }, ...notThese } }),
+    db.bookOrder.count({ where: { couponId, status: "pending", createdAt: { gte: since }, ...notThese } }),
+  ]);
+  return courses + books;
+}
+
+/** Uses taken plus uses reserved by young pending orders. */
+async function usedOrReserved(db: Db, couponId: string, usageCount: bigint, exclude: string[]) {
+  return Number(usageCount) + (await reserved(db, couponId, exclude));
+}
+
+/**
+ * F6: take the coupon uses of orders about to be written, inside the transaction that writes them. Locks the
+ * coupons' rows (in id order, so two checkouts wait instead of deadlocking) and refuses with 400
+ * "coupon: this coupon cannot be used" when uses + reservations + the new orders go over a limit. A coupon
+ * listed twice (a cart) takes two uses. `exclude`: orders already written that are being re-priced.
+ * A caller that also changes an existing order row updates it first (row lock, then coupon lock, as settle does).
+ */
+export async function holdIn(tx: Db, couponIds: (string | null | undefined)[], opts: { exclude?: string[] } = {}) {
+  const wanted = new Map<string, number>();
+  for (const id of couponIds) if (id) wanted.set(id, (wanted.get(id) ?? 0) + 1);
+  if (!wanted.size) return;
+  const rows = await tx.$queryRaw<{ id: string; usage_count: bigint; usage_limit: bigint | null }[]>`
+    SELECT id::text AS id, usage_count, usage_limit FROM coupons
+    WHERE id = ANY(${[...wanted.keys()]}::uuid[]) ORDER BY id FOR UPDATE`;
+  const exclude = (opts.exclude ?? []).filter(isUuid);
+  for (const r of rows) {
+    if (r.usage_limit == null) continue;
+    const used = await usedOrReserved(tx, r.id, r.usage_count, exclude);
+    if (used + (wanted.get(r.id) ?? 0) > Number(r.usage_limit)) throw Err.invalidInput(`coupon: ${COUPON_CANNOT_BE_USED}`);
+  }
+}
 
 export async function findByCode(code: string | null | undefined) {
   const s = String(code ?? "").trim();
@@ -106,11 +158,15 @@ export async function evaluate(
 ): Promise<CouponResult> {
   const no = (message: string): CouponResult => ({ valid: false, amount_minor: originalMinor, original_amount_minor: originalMinor, saved_minor: 0, message });
   const c = await findByCode(code);
-  if (!c || !c.isActive) return no("invalid coupon");
+  // C5: one answer for unknown, expired and full (uses + reservations, F6) coupons
+  if (!c || !c.isActive) return no(COUPON_CANNOT_BE_USED);
   const t = now();
   if (c.startsAt && c.startsAt > t) return no(`this coupon starts on ${c.startsAt.toISOString().slice(0, 10)}`);
-  if (c.expiresAt && c.expiresAt < t) return no("coupon expired");
-  if (c.usageLimit != null && c.usageCount >= c.usageLimit) return no("coupon usage limit reached");
+  if (c.expiresAt && c.expiresAt < t) return no(COUPON_CANNOT_BE_USED);
+  const exclude = ctx.excludeOrderId && isUuid(ctx.excludeOrderId) ? [ctx.excludeOrderId] : [];
+  if (c.usageLimit != null && (await usedOrReserved(prisma, c.id, c.usageCount, exclude)) >= Number(c.usageLimit)) {
+    return no(COUPON_CANNOT_BE_USED);
+  }
   const scope = (c.appliesTo || "all") as Scope;
   if (scope === "courses" && target !== "course") return no("this coupon is for courses only");
   if (scope === "books" && target !== "book") return no("this coupon is for books only");
@@ -151,6 +207,14 @@ export async function evaluate(
   };
 }
 
+/** C5: coupon previews per user per hour (course and book previews share the count), with the C1 limiter. */
+export const PREVIEWS_PER_HOUR = 20;
+
+/** C5: count one coupon preview for the user; the 21st in an hour → 429. */
+export async function limitPreview(userId: string) {
+  await rateLimit(`coupon-preview:${userId}`, PREVIEWS_PER_HOUR, 3_600_000);
+}
+
 /** Public shape of a preview (what the checkout shows); never exposes the coupon id. */
 export function previewView(r: CouponResult, currency: string) {
   if (!r.valid) return { valid: false, currency, amount_minor: r.amount_minor, original_amount_minor: r.original_amount_minor, saved_minor: 0, message: r.message };
@@ -166,18 +230,41 @@ export function previewView(r: CouponResult, currency: string) {
   };
 }
 
-/** One more use: called when an order carrying the coupon becomes paid (exactly once per order). */
-export async function countUse(couponId: string | null | undefined) {
-  await countUseIn(couponId, prisma).catch(() => undefined);
-}
+/** The order a use is counted for (the over-limit audit row names it; null: an admin enrolment without a payment row). */
+export type UseOf = { kind: "course" | "book"; id: string | null };
 
 /**
- * `countUse` inside a transaction (F3 settle): a failure is not swallowed, it rolls the transaction back.
- * (A failed statement aborts a Postgres transaction, so it could not be ignored there anyway.)
+ * One more use, inside the transaction that marks the order paid (F3 settle, or a free / balance / admin
+ * order written after `holdIn`), exactly once per order. F6: the count goes up only while under the limit.
+ * Over a full limit the money was already taken, so the order still counts (the count goes one over) and an
+ * audit row tells the admin. A failure is not swallowed: it rolls the transaction back.
  */
-export async function countUseIn(couponId: string | null | undefined, tx: Db) {
+export async function countUseIn(couponId: string | null | undefined, tx: Db, order: UseOf) {
   if (!couponId) return;
-  await tx.coupon.update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: now() } });
+  const t = now();
+  const counted = await tx.$executeRaw`
+    UPDATE coupons SET usage_count = usage_count + 1, updated_at = ${t}
+    WHERE id = ${couponId}::uuid AND (usage_limit IS NULL OR usage_count < usage_limit)`;
+  if (counted) return;
+  const c = await tx.coupon.update({ where: { id: couponId }, data: { usageCount: { increment: 1 }, updatedAt: t } });
+  console.warn(`[coupons] ${c.code} used over its limit (${c.usageCount}/${c.usageLimit}) by ${order.kind} order ${order.id}`);
+  await tx.auditLog.create({
+    data: {
+      id: newId(),
+      createdAt: t,
+      method: "SETTLE",
+      path: `coupons/${c.id}/over-limit`,
+      statusCode: BigInt(200),
+      metadata: {
+        action: "coupon_over_limit",
+        coupon_id: c.id,
+        code: c.code,
+        usage_limit: Number(c.usageLimit),
+        usage_count: Number(c.usageCount),
+        order: { kind: order.kind, id: order.id },
+      },
+    },
+  });
 }
 
 /** One use back: a paid order carrying the coupon was cancelled, refunded or set back to pending. */

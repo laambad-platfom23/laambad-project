@@ -214,6 +214,8 @@ export async function buyCourse(user: AuthUser, courseId: string, input: { coupo
   const t = now();
   const paymentId = newId();
   const balance = await prisma.$transaction(async (tx) => {
+    // F6: the coupon use is held and counted with the payment, under the coupon's lock
+    await coupons.holdIn(tx, [couponId]);
     await tx.payment.create({
       data: {
         id: paymentId,
@@ -230,9 +232,10 @@ export async function buyCourse(user: AuthUser, courseId: string, input: { coupo
         updatedAt: t,
       },
     });
-    return spend(tx, user.user_id, amount, { paymentId, courseId, reason: `Course: ${decodeHtmlEntities(course.title)}` });
+    const left = await spend(tx, user.user_id, amount, { paymentId, courseId, reason: `Course: ${decodeHtmlEntities(course.title)}` });
+    await coupons.countUseIn(couponId, tx, { kind: "course", id: paymentId });
+    return left;
   });
-  await coupons.countUse(couponId);
   await activateEnrollment(user.user_id, courseId, t);
   return { ok: true, payment_id: paymentId, status: "paid", amount, balance, course_slug: course.slug };
 }

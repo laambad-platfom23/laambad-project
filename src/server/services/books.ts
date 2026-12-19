@@ -585,10 +585,10 @@ export async function buyable(user: AuthUser, bookId: string) {
 }
 
 /** Price after an optional coupon (A11). A code that does not apply is an error, never a silent full price. */
-export async function priceWithCoupon(b: BookRow, couponCode: string | null | undefined, userId: string) {
+export async function priceWithCoupon(b: BookRow, couponCode: string | null | undefined, userId: string, excludeOrderId?: string | null) {
   const list = priceMinor(b);
   if (!couponCode?.trim()) return { amount: list, couponId: null as string | null };
-  const r = await coupons.evaluate(couponCode, "book", list, { bookId: b.id, userId });
+  const r = await coupons.evaluate(couponCode, "book", list, { bookId: b.id, userId, excludeOrderId });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   return { amount: r.amount_minor, couponId: r.coupon_id };
 }
@@ -601,13 +601,17 @@ export async function previewCoupon(bookId: string, code: string, userId: string
   return coupons.previewView(await coupons.evaluate(code, "book", priceMinor(b), { bookId: b.id, userId }), b.currency);
 }
 
-/** A coupon brought the price to 0: the order is settled at once. */
+/** A coupon brought the price to 0: the order is settled at once (F6: with its coupon use held and counted). */
 export async function settleFree(user: AuthUser, b: BookRow, couponId: string | null) {
   const t = now();
-  const row = await prisma.bookOrder.create({
-    data: { id: newId(), bookId: b.id, userId: user.user_id, amount: fromMinor(0), currency: b.currency, status: "paid", provider: "free", couponId, paidAt: t, createdAt: t, updatedAt: t },
+  const row = await prisma.$transaction(async (tx) => {
+    await coupons.holdIn(tx, [couponId]);
+    const created = await tx.bookOrder.create({
+      data: { id: newId(), bookId: b.id, userId: user.user_id, amount: fromMinor(0), currency: b.currency, status: "paid", provider: "free", couponId, paidAt: t, createdAt: t, updatedAt: t },
+    });
+    await coupons.countUseIn(couponId, tx, { kind: "book", id: created.id });
+    return created;
   });
-  await coupons.countUse(couponId);
   notifyBook(user.user_id, row.id, b.title);
   return row;
 }
@@ -667,7 +671,11 @@ export async function payWithWaafi(user: AuthUser, bookId: string, input: { phon
 export async function requestManual(user: AuthUser, bookId: string, input: { sender_phone?: string; reference?: string; coupon_code?: string }) {
   const b = await buyable(user, bookId);
   if (priceMinor(b) === 0) throw Err.conflict("free_book", "this book is free");
-  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code, user.user_id);
+  // one open request per book: it is updated, and re-pricing it is not a second use of its coupon (F6)
+  const open = await prisma.bookOrder.findFirst({
+    where: { bookId, userId: user.user_id, provider: "offline", status: "pending" },
+  });
+  const { amount, couponId } = await priceWithCoupon(b, input.coupon_code, user.user_id, open?.id);
   if (amount === 0) return orderView(await settleFree(user, b, couponId));
   const reference = (input.reference ?? "").replace(/[^\w\-./ #]/g, "").trim().slice(0, 64) || null;
   const senderRaw = String(input.sender_phone ?? "").trim();
@@ -675,15 +683,18 @@ export async function requestManual(user: AuthUser, bookId: string, input: { sen
   if (senderRaw && !sender) throw Err.invalidInput("enter a valid Somali mobile number for the sender");
   if (!sender && !reference) throw Err.invalidInput("enter the number you paid from, or the transaction / bank reference");
   const t = now();
-  const open = await prisma.bookOrder.findFirst({
-    where: { bookId, userId: user.user_id, provider: "offline", status: "pending" },
-  });
-  const row = open
-    ? await prisma.bookOrder.update({
+  // F6: the coupon use is held with the row write (an updated row first takes its own lock, as settle does)
+  const row = await prisma.$transaction(async (tx) => {
+    if (open) {
+      const updated = await tx.bookOrder.update({
         where: { id: open.id },
         data: { amount: fromMinor(amount), couponId, providerRefId: sender ?? open.providerRefId, transactionId: reference ?? open.transactionId, updatedAt: t },
-      })
-    : await prisma.bookOrder.create({
+      });
+      await coupons.holdIn(tx, [couponId], { exclude: [open.id] });
+      return updated;
+    }
+    await coupons.holdIn(tx, [couponId]);
+    return tx.bookOrder.create({
         data: {
           id: newId(),
           bookId,
@@ -699,6 +710,7 @@ export async function requestManual(user: AuthUser, bookId: string, input: { sen
           updatedAt: t,
         },
       });
+  });
   return orderView(row);
 }
 
@@ -812,11 +824,14 @@ export async function adminApplyCoupon(id: string, code: string) {
   const r = await coupons.evaluate(code, "book", priceMinor(o.book), { bookId: o.bookId, userId: o.userId, excludeOrderId: o.id });
   if (!r.valid) throw Err.invalidInput(`coupon: ${r.message}`);
   const t = now();
+  // F6: the order takes the coupon only while a use is free (its own reservation aside), under the coupon's lock
+  await prisma.$transaction(async (tx) => {
+    await tx.bookOrder.update({ where: { id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });
+    await coupons.holdIn(tx, [r.coupon_id], { exclude: [id] });
+  });
   if (r.amount_minor === 0) {
-    await prisma.bookOrder.update({ where: { id }, data: { amount: fromMinor(0), couponId: r.coupon_id, updatedAt: t } });
     await settlePaid({ kind: "book", id }, { by: "admin", note: `coupon ${r.code} by admin` });
     return { ok: true, status: "paid", amount: 0 };
   }
-  await prisma.bookOrder.update({ where: { id }, data: { amount: fromMinor(r.amount_minor), couponId: r.coupon_id, updatedAt: t } });
   return { ok: true, status: "pending", amount: r.amount_minor };
 }

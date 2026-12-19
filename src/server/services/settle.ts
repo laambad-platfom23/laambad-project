@@ -149,7 +149,7 @@ async function settleCourse(tx: Db, id: string, how: SettleHow, postCommit: Post
   });
   if (count === 0) return 0;
   const p = await tx.payment.findUniqueOrThrow({ where: { id }, select: { userId: true, courseId: true, couponId: true } });
-  await coupons.countUseIn(p.couponId, tx);
+  await coupons.countUseIn(p.couponId, tx, { kind: "course", id });
   // G11: migrated guest-checkout payments have no user; there is nobody to enroll.
   const userId = p.userId;
   if (userId && (await openEnrollment(userId, p.courseId, t, tx))) postCommit.push(() => notifyEnrolled(userId, p.courseId));
@@ -165,7 +165,7 @@ async function settleBook(tx: Db, id: string, how: SettleHow, postCommit: PostCo
   if (count === 0) return 0;
   // a book is the student's while a paid order exists: the status update is the access
   const o = await tx.bookOrder.findUniqueOrThrow({ where: { id }, include: { book: { select: { title: true } } } });
-  await coupons.countUseIn(o.couponId, tx);
+  await coupons.countUseIn(o.couponId, tx, { kind: "book", id });
   postCommit.push(() => notifyBook(o.userId, o.id, o.book?.title ?? "your book"));
   return count;
 }
