@@ -209,6 +209,18 @@ function ourBlobHost(): string | null {
   return m ? `${m[1].toLowerCase()}.public.blob.vercel-storage.com` : null;
 }
 
+/** D2: an https address on our own Blob store. Without a Blob token there is no host of ours, so nothing is. */
+export function isOnOurStorage(raw: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  const host = ourBlobHost();
+  return u.protocol === "https:" && host !== null && u.hostname === host;
+}
+
 /**
  * Step 3: the URL a create call names must be a file uploaded through step 1 for THIS target
  * (our Blob store, the right path; or the local folder in development).

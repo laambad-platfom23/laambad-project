@@ -108,6 +108,24 @@ export async function createCourse(opts: { owner: { id: string }; status?: Cours
   });
 }
 
+/** A research paper on our test Blob store (host storeid123…, see the D2 tests' BLOB_READ_WRITE_TOKEN). */
+export const RESEARCH_PDF = "https://storeid123.public.blob.vercel-storage.com/research/paper.pdf";
+
+export async function createResearchPaper(opts: { author: { id: string }; status: "draft" | "submitted" | "approved" | "rejected" }) {
+  const t = new Date();
+  return prisma.researchPaper.create({
+    data: {
+      id: newId(),
+      authorId: opts.author.id,
+      title: unique(`Paper ${opts.status}`),
+      pdfUrl: RESEARCH_PDF,
+      status: opts.status,
+      createdAt: t,
+      updatedAt: t,
+    },
+  });
+}
+
 /** A lesson in a new section of the course. */
 export async function createLesson(opts: {
   course: { id: string };

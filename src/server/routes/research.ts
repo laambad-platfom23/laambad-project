@@ -5,6 +5,8 @@
 import { json, publicJson, noContent, paginated } from "@/lib/api/response";
 import { requireAuth, requirePerm } from "@/lib/auth/request";
 import * as research from "@/server/services/research";
+import { parseBody } from "@/server/validation";
+import { createPaperBody, paperStatusBody, updatePaperBody } from "@/server/validation/research";
 import { type RouteContext, readJson, pageParams } from "./context";
 
 export async function handle(ctx: RouteContext): Promise<Response | undefined> {
@@ -40,19 +42,14 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     return noContent();
   }
   if (v1 === "research/papers" && method === "GET") {
-    await requireAuth(req);
+    const user = await requireAuth(req);
     const { page, pageSize } = pageParams(url);
-    const result = await research.listResearchPapers(page, pageSize);
+    const result = await research.listResearchPapers(user, page, pageSize);
     return paginated(result.data, result.total, result.page);
   }
   if (v1 === "research/papers" && method === "POST") {
     const user = await requireAuth(req);
-    const body = await readJson<{
-      title: string;
-      abstract?: string;
-      pdf_url: string;
-      category_ids?: string[];
-    }>(req);
+    const body = parseBody(createPaperBody, await readJson(req));
     return json(await research.createResearchPaper(user, body), 201);
   }
   if (v1.match(/^research\/papers\/[^/]+\/submit$/) && method === "POST") {
@@ -62,7 +59,7 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   if (v1.match(/^research\/papers\/[^/]+\/status$/) && method === "PATCH") {
     const user = await requireAuth(req);
     requirePerm(user, "research.moderate");
-    const body = await readJson<{ status: string }>(req);
+    const body = parseBody(paperStatusBody, await readJson(req));
     return json(await research.setResearchPaperStatus(v1.split("/")[2], body.status));
   }
   if (v1.match(/^research\/papers\/[^/]+\/reviews$/) && method === "POST") {
@@ -72,12 +69,12 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
     return json(await research.addResearchReview(user, v1.split("/")[2], body), 201);
   }
   if (v1.match(/^research\/papers\/[^/]+$/) && method === "GET") {
-    await requireAuth(req);
-    return json(await research.getResearchPaper(v1.split("/")[2]));
+    const user = await requireAuth(req);
+    return json(await research.getResearchPaper(user, v1.split("/")[2]));
   }
   if (v1.match(/^research\/papers\/[^/]+$/) && method === "PATCH") {
     const user = await requireAuth(req);
-    const body = await readJson<{ title?: string; abstract?: string; pdf_url?: string }>(req);
+    const body = parseBody(updatePaperBody, await readJson(req));
     return json(await research.updateResearchPaper(user, v1.split("/")[2], body));
   }
   return undefined;
