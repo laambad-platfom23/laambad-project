@@ -6,7 +6,7 @@
     "dev": "next dev",
     "dev:clean": "rm -rf .next && next dev",
     "dev:rehearsal": "node scripts/dev-rehearsal.mjs",
-    "build": "node scripts/build-legacy-manifest.mjs && prisma generate && next build",
+    "build": "node scripts/build-legacy-manifest.mjs && prisma generate && node scripts/migrations-before-deploy.mjs && next build",
     "start": "next start",
     "lint": "next lint",
     "prisma:generate": "prisma generate",

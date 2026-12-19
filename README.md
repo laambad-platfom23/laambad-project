@@ -110,16 +110,22 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
   only once a day. It needs the repository variable `APP_URL` and the repository secret `CRON_SECRET` (same value as in
   Vercel); without them it is skipped with a warning. Admins handle the payments it finds on
   `/dashboard/unconfirmed-payments`.
-- Database changes are Prisma migrations (`prisma/migrations/`). The owner applies them to the app's database (the
-  Neon branch Vercel's `DATABASE_URL` uses) **before** the code that needs them is deployed, always through
-  `npm run migrate:live` (header of [`scripts/migrate-live.mjs`](scripts/migrate-live.mjs)), with `DATABASE_URL`
-  set in that terminal only (direct connection, not `-pooler`):
-  - `npm run migrate:live -- status`: what is recorded and pending; no writes.
-  - `npm run migrate:live -- baseline`: once per existing database; records `0_baseline` only if the database matches it
-    exactly, otherwise prints the differences and stops (wrong or drifted database).
-  - `npm run migrate:live -- deploy`: shows the SQL, asks you to type the database host, then applies.
-  An empty database (the new Neon project at cutover) gets the whole history from `deploy`. `npm run build` never
-  touches the database.
+- Database changes are Prisma migrations (`prisma/migrations/`). They are applied to the app's database (the
+  Neon branch Vercel's `DATABASE_URL` uses) **before the PR is merged**, because Vercel deploys on merge. Always
+  through `npm run migrate:live` (header of [`scripts/migrate-live.mjs`](scripts/migrate-live.mjs)), with the
+  direct connection string (not `-pooler`) from a file outside the repo:
+  ```
+  npm run test:db                                                  # the scratch database it compares with
+  node --env-file=../db.env scripts/migrate-live.mjs status        # what is recorded and pending; no writes
+  node --env-file=../db.env scripts/migrate-live.mjs deploy --confirm-host=<host>
+  ```
+  `../db.env` holds one line, `DATABASE_URL=postgresql://…`. `--confirm-host` answers the "type the database
+  host" question, which a non-interactive shell cannot (the host must still match). `deploy` prints the SQL
+  first. `baseline` is once per existing database; it records `0_baseline` only if the database matches it
+  exactly. An empty database (the new Neon project at cutover) gets the whole history from `deploy`.
+- `npm run build` on Vercel stops when this code needs a migration the database has not recorded
+  ([`scripts/migrations-before-deploy.mjs`](scripts/migrations-before-deploy.mjs)): the live deployment stays
+  live. Apply the migration, then redeploy. It only reads `_prisma_migrations`; off Vercel it is skipped.
 - Nightly encrypted database backups with a restore test: see [`docs/BACKUPS.md`](docs/BACKUPS.md).
 
 ## Security
