@@ -109,7 +109,13 @@ export async function createCourse(opts: { owner: { id: string }; status?: Cours
 }
 
 /** A lesson in a new section of the course. */
-export async function createLesson(opts: { course: { id: string }; title?: string; isPreview?: boolean }) {
+export async function createLesson(opts: {
+  course: { id: string };
+  title?: string;
+  isPreview?: boolean;
+  /** a 32-hex VdoCipher video id: the lesson plays through lessons/:id/vdocipher */
+  vdocipherVideoId?: string;
+}) {
   const t = new Date();
   const section = await prisma.section.create({
     data: { id: newId(), courseId: opts.course.id, title: "Section 1", createdAt: t, updatedAt: t },
@@ -120,6 +126,7 @@ export async function createLesson(opts: { course: { id: string }; title?: strin
       sectionId: section.id,
       title: opts.title ?? "Lesson 1",
       isPreview: opts.isPreview ?? false,
+      vdocipherVideoId: opts.vdocipherVideoId ?? null,
       createdAt: t,
       updatedAt: t,
     },

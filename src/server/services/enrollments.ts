@@ -1,4 +1,5 @@
 import * as prerequisites from "./prerequisites";
+import { Prisma } from "@prisma/client";
 import { prisma, newId, now } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { isVdoCipherConfigured, requestVdoCipherOtp, VdoCipherNotConfiguredError } from "@/server/vdocipher";
@@ -180,11 +181,13 @@ export async function getProgress(user: AuthUser, courseId: string) {
   };
 }
 
-export async function updateLessonProgress(
-  user: AuthUser,
-  lessonId: string,
-  input: { completed?: boolean; completed_percent?: number; watched_percent?: number }
-) {
+type ProgressInput = { completed?: boolean; completed_percent?: number; watched_percent?: number };
+
+export async function updateLessonProgress(user: AuthUser, lessonId: string, input: ProgressInput) {
+  return saveLessonProgress(user, lessonId, input, false);
+}
+
+async function saveLessonProgress(user: AuthUser, lessonId: string, input: ProgressInput, retried: boolean) {
   if (input.completed === undefined && input.completed_percent === undefined && input.watched_percent === undefined) {
     throw Err.invalidInput("completed, completed_percent or watched_percent required");
   }
@@ -238,19 +241,27 @@ export async function updateLessonProgress(
       },
     });
   } else {
-    await prisma.lessonProgress.create({
-      data: {
-        id: newId(),
-        userId: user.user_id,
-        enrollmentId: enrollment.id,
-        lessonId,
-        completed,
-        completedPercent: BigInt(Math.max(0, Math.min(100, Math.floor(pct)))),
-        completedAt: completed ? t : null,
-        createdAt: t,
-        updatedAt: t,
-      },
-    });
+    try {
+      await prisma.lessonProgress.create({
+        data: {
+          id: newId(),
+          userId: user.user_id,
+          enrollmentId: enrollment.id,
+          lessonId,
+          completed,
+          completedPercent: BigInt(Math.max(0, Math.min(100, Math.floor(pct)))),
+          completedAt: completed ? t : null,
+          createdAt: t,
+          updatedAt: t,
+        },
+      });
+    } catch (err) {
+      // the lesson player's OTP request (ticket 04) made the row since it was read: save onto that row, once
+      if (!retried && err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        return saveLessonProgress(user, lessonId, input, true);
+      }
+      throw err;
+    }
   }
 
   // A2 streak: any saved progress counts as learning today.
@@ -275,8 +286,26 @@ export async function updateLessonProgress(
 }
 
 /**
+ * Ticket 04 (P2-6, P2-10 prefactor): the server's evidence that a student opened a lesson's video (refund eligibility and certificate
+ * evidence read it). One statement, so parallel OTP requests cannot make a second row for (user, lesson); the time
+ * of the first OTP is kept, and a retake does not clear it.
+ */
+async function recordVideoOpened(userId: string, lessonId: string, enrollmentId: string) {
+  const t = now();
+  await prisma.$executeRaw`
+    INSERT INTO lesson_progresses (id, user_id, lesson_id, enrollment_id, completed, completed_percent, video_opened_at, created_at, updated_at)
+    VALUES (${newId()}::uuid, ${userId}::uuid, ${lessonId}::uuid, ${enrollmentId}::uuid, false, 0, ${t}, ${t}, ${t})
+    ON CONFLICT (user_id, lesson_id) DO UPDATE
+      SET video_opened_at = EXCLUDED.video_opened_at,
+          enrollment_id = COALESCE(lesson_progresses.enrollment_id, EXCLUDED.enrollment_id),
+          updated_at = EXCLUDED.updated_at
+      WHERE lesson_progresses.video_opened_at IS NULL`;
+}
+
+/**
  * G5: OTP + playbackInfo for a VdoCipher lesson. Allowed for students with course access, the course
- * instructor and admins. Answers 503 vdocipher_not_configured until the API secret is provided.
+ * instructor and admins. An enrolled student's first OTP
+ * for the lesson is recorded (recordVideoOpened). Answers 503 vdocipher_not_configured until the API secret is provided.
  */
 export async function vdocipherPlayback(user: AuthUser, lessonId: string, playbackHost?: string) {
   const lesson = await prisma.lesson.findFirst({
@@ -290,23 +319,24 @@ export async function vdocipherPlayback(user: AuthUser, lessonId: string, playba
   if (!lesson || !videoId) throw Err.notFound("lesson video not found");
   const course = lesson.section.course;
   const staff = user.role === "admin" || (user.role === "instructor" && course.instructorId === user.user_id);
-  if (!staff && !lesson.isPreview) {
-    const e = await findBestEnrollment(user.user_id, course.id);
-    if (!e || !hasCourseAccess(e)) throw Err.forbidden();
-  }
+  const enrollment = staff ? null : await findBestEnrollment(user.user_id, course.id);
+  const studentEnrollment = enrollment && hasCourseAccess(enrollment) ? enrollment : null;
+  if (!staff && !lesson.isPreview && !studentEnrollment) throw Err.forbidden();
   if (!isVdoCipherConfigured()) {
     throw new ApiError(503, "vdocipher_not_configured", "VdoCipher API secret is not configured yet");
   }
   const viewer = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true, email: true } });
+  let r: { otp: string; playbackInfo: string };
   try {
-    const r = await requestVdoCipherOtp(videoId, viewer ?? undefined, playbackHost);
-    return { provider: "vdocipher", otp: r.otp, playback_info: r.playbackInfo };
+    r = await requestVdoCipherOtp(videoId, viewer ?? undefined, playbackHost);
   } catch (err) {
     if (err instanceof VdoCipherNotConfiguredError) {
       throw new ApiError(503, "vdocipher_not_configured", "VdoCipher API secret is not configured yet");
     }
     throw new ApiError(502, "vdocipher_error", "could not start the video, try again");
   }
+  if (studentEnrollment) await recordVideoOpened(user.user_id, lesson.id, studentEnrollment.id);
+  return { provider: "vdocipher", otp: r.otp, playback_info: r.playbackInfo };
 }
 
 /**
