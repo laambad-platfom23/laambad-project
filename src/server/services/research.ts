@@ -4,10 +4,25 @@ import { Err } from "@/lib/api/errors";
 import { ser, toSlug } from "@/server/serialize";
 import type { AuthUser } from "@/lib/auth/request";
 
+/** D2: the author as every research answer shows them: no e-mail. */
+const AUTHOR = { select: { id: true, name: true } } as const;
+
+/** D2: what the moderator's Approve button sets is what everyone may read (the list used to ask for "published", which nothing sets). */
+const PUBLISHED = "approved";
+
+/**
+ * D2: approved papers for everyone signed in; any other status only for its author and `research.moderate`.
+ * Papers outside this filter answer 404, as if they did not exist.
+ */
+function visibleTo(user: AuthUser) {
+  if (user.perms.includes("research.moderate")) return {};
+  return { OR: [{ status: PUBLISHED }, { authorId: user.user_id }] };
+}
+
 export async function publicResearch(page = 1, pageSize = 20) {
   const take = Math.min(Math.max(pageSize, 1), 100);
   const skip = (Math.max(page, 1) - 1) * take;
-  const where = { status: "published", deletedAt: null };
+  const where = { status: PUBLISHED, deletedAt: null };
   const [total, rows] = await Promise.all([
     prisma.researchPaper.count({ where }),
     prisma.researchPaper.findMany({
@@ -15,7 +30,7 @@ export async function publicResearch(page = 1, pageSize = 20) {
       skip,
       take,
       orderBy: { createdAt: "desc" },
-      include: { author: { select: { id: true, name: true, email: true } } },
+      include: { author: AUTHOR },
     }),
   ]);
   return {
@@ -80,10 +95,10 @@ export async function deleteResearchCategory(id: string) {
   });
 }
 
-export async function listResearchPapers(page = 1, pageSize = 20) {
+export async function listResearchPapers(user: AuthUser, page = 1, pageSize = 20) {
   const take = Math.min(Math.max(pageSize, 1), 100);
   const skip = (Math.max(page, 1) - 1) * take;
-  const where = { deletedAt: null };
+  const where = { deletedAt: null, ...visibleTo(user) };
   const [total, rows] = await Promise.all([
     prisma.researchPaper.count({ where }),
     prisma.researchPaper.findMany({
@@ -91,7 +106,7 @@ export async function listResearchPapers(page = 1, pageSize = 20) {
       skip,
       take,
       orderBy: { createdAt: "desc" },
-      include: { author: { select: { id: true, name: true, email: true } } },
+      include: { author: AUTHOR },
     }),
   ]);
   return {
@@ -112,11 +127,12 @@ export async function listResearchPapers(page = 1, pageSize = 20) {
   };
 }
 
-export async function getResearchPaper(id: string) {
+/** One paper. With a viewer, only if they may see it (D2); without, for callers that already checked access. */
+export async function getResearchPaper(id: string, viewer?: AuthUser) {
   const p = await prisma.researchPaper.findFirst({
-    where: { id, deletedAt: null },
+    where: { id, deletedAt: null, ...(viewer ? visibleTo(viewer) : {}) },
     include: {
-      author: { select: { id: true, name: true, email: true } },
+      author: AUTHOR,
       reviews: true,
     },
   });

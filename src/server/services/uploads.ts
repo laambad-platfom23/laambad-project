@@ -204,7 +204,7 @@ export async function uploadFileLocally(user: AuthUser, form: FormData) {
 }
 
 /** Our Blob store's public host (the store id is part of the read-write token: vercel_blob_rw_<store>_<secret>). */
-function ourBlobHost(): string | null {
+export function ourBlobHost(): string | null {
   const m = (process.env.BLOB_READ_WRITE_TOKEN ?? "").match(/^vercel_blob_rw_([A-Za-z0-9]+)_/);
   return m ? `${m[1].toLowerCase()}.public.blob.vercel-storage.com` : null;
 }
