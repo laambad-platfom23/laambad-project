@@ -101,13 +101,15 @@ export async function synthesize(input: { text: string; gender: TtsGender; rate:
 
 async function failOn(res: Response | null, service: string) {
   if (!res) throw new ApiError(502, "tts_unreachable", "The voice service did not answer — try again.");
+  if (!res.ok) {
+    // I5: the service's own words go to the server log only; the client gets a fixed message
+    const detail = (await res.text().catch(() => "")).slice(0, 300);
+    console.error(`[tts] ${service} ${res.status}: ${detail}`);
+  }
   if (res.status === 401 || res.status === 403) throw new ApiError(502, "tts_key", `The ${service} key is wrong or not allowed.`);
   if (res.status === 402) throw new ApiError(502, "tts_credits", `The ${service} account has no credits left.`);
   if (res.status === 429) throw new ApiError(429, "tts_busy", "The voice service is busy — try again in a moment.");
-  if (!res.ok) {
-    const detail = (await res.text().catch(() => "")).slice(0, 200);
-    throw new ApiError(502, "tts_failed", `The voice service failed (${res.status})${detail ? `: ${detail}` : ""}.`);
-  }
+  if (!res.ok) throw new ApiError(502, "tts_failed", `The voice service failed (${res.status}) — try again.`);
 }
 
 // ───────────────────────── Azure ─────────────────────────

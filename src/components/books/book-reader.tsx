@@ -1394,12 +1394,12 @@ function ListenBar({
     });
 
   /** AI voice: the audio of one sentence (fetched once, kept for a while) */
-  const fetchAudio = (text: string, lang: TtsLang) => {
+  const fetchAudio = (text: string, lang: TtsLang, page: number) => {
     const { gender: g, rate: r } = settings.current;
-    const key = `${g}|${r}|${lang}|${text}`;
+    const key = `${g}|${r}|${lang}|${page}|${text}`;
     let p = audioCache.current.get(key);
     if (!p) {
-      p = booksApi.tts(bookId, { text, gender: g, rate: r, lang }).then((res) => ({
+      p = booksApi.tts(bookId, { page, text, gender: g, rate: r, lang }).then((res) => ({
         url: URL.createObjectURL(res.data),
         // A74: some voice services cannot change speed — then the reader plays faster / slower itself
         clientRate: String(res.headers["x-tts-rate-applied"] ?? "1") === "0",
@@ -1418,8 +1418,8 @@ function ListenBar({
   };
 
   /** AI voice: one sentence; true = finished, false = interrupted; throws when the voice service fails */
-  const speakAi = async (text: string, lang: TtsLang, my: number) => {
-    const got = await fetchAudio(text, lang);
+  const speakAi = async (text: string, lang: TtsLang, page: number, my: number) => {
+    const got = await fetchAudio(text, lang, page);
     if (run.current !== my) return false;
     return new Promise<boolean>((resolve) => {
       const a = speechPlayer();
@@ -1526,10 +1526,10 @@ function ListenBar({
         const aiReady = settings.current.useAi && Date.now() - aiDownAt.current > 120_000;
         if (aiReady) {
           // fetch the next sentence while this one plays
-          if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang).catch(() => undefined);
+          if (parts[i + 1]) void fetchAudio(parts[i + 1].text, lang, n).catch(() => undefined);
           try {
             setState((s) => (s === "playing" ? s : "loading"));
-            done = await speakAi(part.text, lang, my);
+            done = await speakAi(part.text, lang, n, my);
           } catch (e) {
             if (run.current !== my) return;
             aiDownAt.current = Date.now();

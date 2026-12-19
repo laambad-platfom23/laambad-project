@@ -260,7 +260,7 @@ export const booksApi = {
     apiClient.post<{ answer: string; page: number; read_as: "text" | "image" }>(`/api/v1/books/${id}/ai`, data, { timeout: 180_000 }),
   aiStatus: () => apiClient.get<AiStatus>("/api/v1/ai/status"),
   /** A73: one piece of text read by the AI voice (Azure Speech), as MP3 */
-  tts: (id: string, data: { text: string; gender: "female" | "male"; rate: number; lang?: "so" | "en" | "ar" }) =>
+  tts: (id: string, data: { page: number; text: string; gender: "female" | "male"; rate: number; lang?: "so" | "en" | "ar" }) =>
     apiClient.post<Blob>(`/api/v1/books/${id}/tts`, data, { responseType: "blob", timeout: 45_000 }),
   saveProgress: (id: string, data: { last_page?: number; page_count?: number; bookmarks?: number[] }) =>
     apiClient.put<BookProgress>(`/api/v1/books/${id}/progress`, data),

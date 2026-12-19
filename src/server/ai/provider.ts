@@ -181,10 +181,11 @@ async function compatChat(ask: AiAsk): Promise<string> {
     } catch {
       /* not JSON */
     }
+    // I5: the provider's own words go to the server log only; the client gets a fixed message
     console.error(`[ai] ${model} ${res.status}: ${msg}`);
-    if (res.status === 429) throw new ApiError(429, "ai_busy", `The AI is busy (free models have limits) — try again in a minute. (${msg})`.slice(0, 300));
-    if (res.status === 401 || res.status === 403) throw new ApiError(503, "ai_not_configured", `The AI key was refused (${msg}) — check OPENAI_COMPATIBLE_API_KEY.`.slice(0, 300));
-    throw new ApiError(502, "ai_failed", `The AI could not answer (${res.status}: ${msg}).`.slice(0, 300));
+    if (res.status === 429) throw new ApiError(429, "ai_busy", "The AI is busy (free models have limits) — try again in a minute.");
+    if (res.status === 401 || res.status === 403) throw new ApiError(503, "ai_not_configured", "The AI key was refused — check OPENAI_COMPATIBLE_API_KEY.");
+    throw new ApiError(502, "ai_failed", "The AI could not answer — try again in a moment.");
   }
   let j: { choices?: { message?: { content?: unknown } }[] };
   try {
@@ -220,9 +221,11 @@ async function claudeChat(ask: AiAsk): Promise<string> {
     return m.content.map((b) => (b.type === "text" ? b.text : "")).join("");
   } catch (e) {
     if (e instanceof ApiError) throw e;
+    // I5: the provider's own words go to the server log only; the client gets a fixed message
+    if (e instanceof Anthropic.APIError) console.error(`[ai] ${CLAUDE_MODEL} ${e.status}: ${e.message.slice(0, 300)}`);
     if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_busy", "The AI is busy — try again in a minute.");
     if (e instanceof Anthropic.AuthenticationError) throw new ApiError(503, "ai_not_configured", "The AI key is not valid — check ANTHROPIC_API_KEY.");
-    if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_failed", `The AI could not answer (${e.status}: ${e.message.slice(0, 200)}).`);
+    if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_failed", "The AI could not answer — try again in a moment.");
     throw e;
   }
 }

@@ -17,7 +17,7 @@ import { assertUuid } from "@/lib/uuid";
 import { checkQuestion, examForStaffById, QUESTION_TYPES } from "@/server/services/exam-prep";
 import { aiJson, parseJsonLoose, requireAi, type AiProvider } from "@/server/ai/provider";
 import { pagesForPrompt, pdfPageTexts } from "@/server/ai/pdf-text";
-import { readBookPdf } from "@/server/services/books";
+import { mayWriteQuestionsFrom, readBookPdf } from "@/server/services/books";
 
 const MODEL = "claude-opus-5-5";
 // A38: 10 per run keeps one run near a minute (well inside the server limit); press again for the rest
@@ -211,8 +211,10 @@ export async function generateSection(user: AuthUser, sectionId: string) {
   const exam = await examForStaffById(user, sec.examId);
   if (!exam.bookId) throw Err.invalidInput("add the reference book first");
   if (!sec.pageFrom) throw Err.invalidInput("set the section's pages first");
-  const book = await prisma.book.findFirst({ where: { id: exam.bookId, deletedAt: null }, select: { title: true, fileUrl: true } });
+  const book = await prisma.book.findFirst({ where: { id: exam.bookId, deletedAt: null }, select: { title: true, fileUrl: true, createdBy: true } });
   if (!book?.fileUrl) throw Err.invalidInput("upload the book's PDF first");
+  // D6: an exam may point at any published book, but only its owner or a catalog manager has the AI read it
+  if (!mayWriteQuestionsFrom(user, book)) throw Err.forbidden();
   // A40: Claude reads the PDF itself; an OpenAI-compatible model (e.g. Qwen) gets the pages as text.
   // A52: EXAM_AI_PROVIDER can pick a stronger AI for question writing than for the book reader
   const provider = requireAi("exam"); // a clear 503 when no AI is switched on
@@ -360,30 +362,30 @@ async function runSection(provider: AiProvider, ai: Anthropic | null, sec: Secti
         },
       },
     ];
-    /** the API's own words, for the staff toast and the log (never contains the key) */
+    /** the API's own words, for the server log only (I5) */
     const detail = (e: unknown) => {
       const err = e as { status?: number; error?: { error?: { message?: string } }; message?: string };
       return `${err.status ?? "network"}: ${String(err.error?.error?.message ?? err.message ?? "unknown error").slice(0, 220)}`;
     };
     let answer: Answer | null = null;
-    let lastError: unknown = null;
     for (const a of attempts) {
       try {
         answer = await a.run();
         break;
       } catch (e) {
-        lastError = e;
         if (e instanceof Anthropic.RateLimitError) throw new ApiError(429, "ai_busy", "The AI is busy — try again in a minute.");
         if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) {
-          throw new ApiError(503, "ai_not_configured", `The AI key was refused (${detail(e)}) — check ANTHROPIC_API_KEY on Vercel.`);
+          // I5: the API's words go to the log only
+          console.error(`[exam-ai] ${a.name} key refused ${detail(e)}`);
+          throw new ApiError(503, "ai_not_configured", "The AI key was refused — check ANTHROPIC_API_KEY on Vercel.");
         }
         console.error(`[exam-ai] ${a.name} failed ${detail(e)}`);
         if (e instanceof Anthropic.BadRequestError) continue; // try the next, simpler way
-        if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_failed", `The AI could not write the questions (${detail(e)}). Try again in a moment.`);
+        if (e instanceof Anthropic.APIError) throw new ApiError(502, "ai_failed", "The AI could not write the questions. Try again in a moment.");
         throw e;
       }
     }
-    if (!answer) throw new ApiError(502, "ai_failed", `The AI could not write the questions (${detail(lastError)}).`);
+    if (!answer) throw new ApiError(502, "ai_failed", "The AI could not write the questions. Try again in a moment.");
     if (answer.stop === "refusal") {
       throw new ApiError(422, "ai_refused", "The AI declined these pages — write the questions by hand.");
     }
