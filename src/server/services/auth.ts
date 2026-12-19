@@ -708,9 +708,10 @@ export async function googleTicket(profile: { email: string; name: string; pictu
 /**
  * B4: Google proved this e-mail, but the account was registered by someone who never proved it, so that
  * person may not be the owner. The Google person takes the account over cleanly, in one transaction: a new
- * random password, every session and access token ended (B3), every passkey deleted, the e-mail proved, and
- * an audit event (never the password). Returns false when the e-mail was proved meanwhile (a parallel Google
- * sign-in did it first).
+ * random password, every session and access token ended (B3), every passkey deleted, the registrant's
+ * WhatsApp number removed and every unused login / reset code cancelled (so no code reaches their phone),
+ * the e-mail proved, and an audit event (never the password). Returns false when the e-mail was proved
+ * meanwhile (a parallel Google sign-in did it first).
  */
 async function takeOverUnprovedAccount(userId: string, ip: string): Promise<boolean> {
   const hash = await bcrypt.hash(randomBytes(24).toString("base64url"), BCRYPT_COST);
@@ -721,10 +722,23 @@ async function takeOverUnprovedAccount(userId: string, ip: string): Promise<bool
     const t = now();
     await tx.user.update({
       where: { id: userId },
-      data: { password: hash, passwordScheme: "bcrypt", legacyPasswordHash: null, mustResetPassword: false, emailVerifiedAt: t, updatedAt: t },
+      data: {
+        password: hash,
+        passwordScheme: "bcrypt",
+        legacyPasswordHash: null,
+        mustResetPassword: false,
+        emailVerifiedAt: t,
+        // codes go by e-mail only until the owner proves a WhatsApp number of their own
+        whatsappPhone: null,
+        whatsappVerifiedPhone: null,
+        whatsappVerifiedAt: null,
+        notifyChannel: "email",
+        updatedAt: t,
+      },
     });
     await signOutEverywhere(tx, userId);
     const passkeys = await tx.userPasskey.deleteMany({ where: { userId } });
+    await tx.emailCode.updateMany({ where: { userId, consumedAt: null }, data: { consumedAt: t } });
     await tx.auditLog.create({
       data: {
         id: newId(),
@@ -754,7 +768,7 @@ async function sendTakeoverMail(email: string, googleName: string) {
       title: "You signed in with Google",
       lines: [
         "You signed in with Google; this e-mail address is now confirmed.",
-        "For your safety, the earlier password, passkeys and sign-ins on other devices of this account no longer work.",
+        "For your safety, the earlier password, passkeys, WhatsApp number and sign-ins on other devices of this account no longer work.",
         "You can keep signing in with Google. If you want a password as well, set one with Forgot password on the sign-in page.",
       ],
       cta: { label: "Set a password", url: `${siteUrl()}/forgot-password?email=${encodeURIComponent(email)}` },
