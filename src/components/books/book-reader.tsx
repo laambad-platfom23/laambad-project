@@ -40,7 +40,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { booksApi, type AiStatus } from "@/services/api/student-features";
-import { cleanForSpeech } from "@/lib/speech-text";
 import { detectLang, type TtsLang } from "@/lib/tts-lang";
 import { cn, getApiErrorMessage } from "@/lib/utils";
 
@@ -125,6 +124,16 @@ type SpeechSentence = { text: string; start: number; end: number; rects: SpeechR
 type PageSpeech = { raw: string; sentences: SpeechSentence[]; items: { start: number; end: number; rect: SpeechRect }[] };
 
 const speechCache = new WeakMap<PDFDocumentProxy, Map<number, Promise<PageSpeech>>>();
+
+/** what the voice says: words broken at a line end joined, links and bullets left out */
+function cleanForSpeech(s: string) {
+  return s
+    .replace(/(\w)-\s*\n\s*(\w)/g, "$1$2") // a word broken at the end of a line: "ener-\ngy"
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/[•▪●◦■□►]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /** sentence-sized pieces of a text, as [start, end) offsets: sentences, a long one cut at commas, short ones joined */
 function sentenceRanges(raw: string): [number, number][] {

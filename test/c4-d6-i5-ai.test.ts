@@ -5,7 +5,7 @@ import { PrismaClient } from "@prisma/client";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
 import { prisma, newId } from "@/lib/db";
-import { limitAsk, limitReadAloud } from "@/server/services/ai-study";
+import { ASK_PER_HOUR, READ_ALOUD_CHARS_PER_HOUR, READ_ALOUD_MIN_CHARGE, limitAsk, limitReadAloud } from "@/server/services/ai-study";
 import { installAiStub } from "./harness/ai-stub";
 import { api, json } from "./harness/api";
 import { createCourse, createUser, type RoleSlug, type TestUser } from "./harness/fixtures";
@@ -15,13 +15,17 @@ const ai = installAiStub();
 
 const PAGE_1 = "The heart pumps blood through the body. Arteries carry blood away from the heart.";
 const PAGE_2 = "Plants make food from sunlight. This process is called photosynthesis.";
+/** page 4: a link and a word broken at the end of a line, as real book pages have */
+const PAGE_4 = ["See https://example.com/notes.html for more. The sun gives the ener-", "gy that plants need to grow."];
 
-/** A real PDF on the local book store: page 1 and 2 hold text, page 3 is blank (a picture page). */
+/** A real PDF on the local book store: pages 1, 2 and 4 hold text, page 3 is blank (a picture page). */
 async function bookPdf() {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   for (const text of [PAGE_1, PAGE_2]) doc.addPage([600, 400]).drawText(text, { x: 20, y: 350, size: 10, font });
   doc.addPage([600, 400]);
+  const p4 = doc.addPage([600, 400]);
+  PAGE_4.forEach((line, i) => p4.drawText(line, { x: 20, y: 350 - i * 14, size: 10, font }));
   const bytes = await doc.save();
   const name = `${createHash("sha256").update(bytes).digest("hex")}.pdf`;
   const dir = path.join(process.cwd(), ".private-uploads", "books");
@@ -50,7 +54,8 @@ describe("C4: Ask is limited to 40 an hour per user, in the shared limiter", () 
     const { user, token } = await signedIn("user");
     const second = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
     try {
-      // 20 Asks counted by another server instance (its own Prisma client)
+      // half the hour's Asks counted by another server instance (its own Prisma client)
+      expect(ASK_PER_HOUR).toBe(40);
       for (let i = 0; i < 20; i++) await limitAsk(user.id, { db: second });
 
       for (let i = 0; i < 20; i++) expect((await ask(token, book.id)).status).toBe(200);
@@ -76,6 +81,17 @@ describe("C4: read-aloud reads only the book's own page", () => {
     expect(ai.ttsCalls).toBe(1);
   });
 
+  it("reads the pieces the reader cuts around links and words broken at a line end", async () => {
+    const book = await createBook({ owner: await createUser({ role: "instructor" }) });
+    const { token } = await signedIn("user");
+
+    // the reader cuts sentences at every ".", so a link is split, and a long sentence may be cut inside "ener-gy"
+    for (const text of ["com/notes.", "html for more.", "The sun gives the ener-", "gy that plants need to grow.", "The sun gives the energy that plants need to grow."]) {
+      const res = await readAloud(token, book.id, { page: 4, text });
+      expect(res.status, text).toBe(200);
+    }
+  });
+
   it("refuses text that is not on the given page with 422, without calling the voice service", async () => {
     const book = await createBook({ owner: await createUser({ role: "instructor" }) });
     const { token } = await signedIn("user");
@@ -94,17 +110,19 @@ describe("C4: read-aloud reads only the book's own page", () => {
 });
 
 describe("C4: read-aloud has a character budget of 20,000 an hour per user", () => {
+  const sentence = "Plants make food from sunlight."; // 31 characters: charged as the minimum (50)
+
   it("reads within the budget and refuses with 429 once the hour's characters are spent, across instances", async () => {
+    expect(READ_ALOUD_CHARS_PER_HOUR).toBe(20_000);
     const book = await createBook({ owner: await createUser({ role: "instructor" }) });
     const { user, token } = await signedIn("user");
-    const sentence = "Plants make food from sunlight."; // 31 characters
     const second = new PrismaClient({ datasourceUrl: process.env.DATABASE_URL });
     try {
-      // another server instance already read 19,950 characters for this user this hour
-      await limitReadAloud(user.id, 19_950, { db: second });
+      // another server instance already used all but one request's worth of this user's hour
+      await limitReadAloud(user.id, READ_ALOUD_CHARS_PER_HOUR - READ_ALOUD_MIN_CHARGE, { db: second });
 
-      expect((await readAloud(token, book.id, { page: 2, text: sentence })).status).toBe(200); // 19,981
-      const res = await readAloud(token, book.id, { page: 2, text: sentence }); // 20,012
+      expect((await readAloud(token, book.id, { page: 2, text: sentence })).status).toBe(200);
+      const res = await readAloud(token, book.id, { page: 2, text: sentence });
 
       expect(res.status).toBe(429);
       expect((await json<{ error: { code: string } }>(res)).error.code).toBe("too_many_requests");
@@ -114,13 +132,23 @@ describe("C4: read-aloud has a character budget of 20,000 an hour per user", () 
     }
   });
 
+  it("text that is refused (not on the page) uses the budget too, so it cannot make the server read PDFs for free", async () => {
+    const book = await createBook({ owner: await createUser({ role: "instructor" }) });
+    const { user, token } = await signedIn("user");
+    await limitReadAloud(user.id, READ_ALOUD_CHARS_PER_HOUR - READ_ALOUD_MIN_CHARGE);
+
+    expect((await readAloud(token, book.id, { page: 2, text: "x" })).status).toBe(422);
+
+    expect((await readAloud(token, book.id, { page: 2, text: sentence })).status).toBe(429);
+  });
+
   it("another user's budget is their own", async () => {
     const book = await createBook({ owner: await createUser({ role: "instructor" }) });
     const spent = await createUser();
-    await limitReadAloud(spent.id, 20_000);
+    await limitReadAloud(spent.id, READ_ALOUD_CHARS_PER_HOUR);
     const { token } = await signedIn("user");
 
-    expect((await readAloud(token, book.id, { page: 2, text: "Plants make food from sunlight." })).status).toBe(200);
+    expect((await readAloud(token, book.id, { page: 2, text: sentence })).status).toBe(200);
   });
 });
 

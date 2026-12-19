@@ -23,9 +23,10 @@ export type RateLimitOptions = {
   db?: PrismaClient;
   /** the current time (default: now) */
   now?: Date;
-  /** C4: how much this hit counts (default 1), e.g. the characters of a read-aloud request */
-  amount?: number;
 };
+
+/** C4: a hit that counts more than 1 (e.g. the characters of a read-aloud request); used by countHit and rateLimit only */
+type CountOptions = RateLimitOptions & { amount?: number };
 
 /** Windows older than this are deleted by the daily cron (the longest window is 1 day: C3 code sends). */
 export const RATE_LIMIT_RETENTION_MS = 2 * 24 * 3_600_000;
@@ -42,7 +43,7 @@ export type Hit = { hits: number; windowStart: Date; retryAfterSecs: number };
  * Count one hit for `key` in the current `windowMs` window and return the window's total. Returns null when
  * the database call fails (logged): each caller decides whether that fails open or closed.
  */
-export async function countHit(key: string, windowMs: number, opts: RateLimitOptions = {}): Promise<Hit | null> {
+export async function countHit(key: string, windowMs: number, opts: CountOptions = {}): Promise<Hit | null> {
   const now = (opts.now ?? new Date()).getTime();
   const windowStart = new Date(Math.floor(now / windowMs) * windowMs);
   const amount = Math.max(1, Math.round(opts.amount ?? 1));
@@ -81,7 +82,7 @@ export async function clearRateLimit(key: string, opts: RateLimitOptions = {}): 
  * Count one hit for `key`; throws 429 (with Retry-After) once more than `max` hits fall in the current
  * `windowMs` window. Never throws for a database error (fail-open, logged).
  */
-export async function rateLimit(key: string, max: number, windowMs: number, opts: RateLimitOptions = {}): Promise<void> {
+export async function rateLimit(key: string, max: number, windowMs: number, opts: CountOptions = {}): Promise<void> {
   const hit = await countHit(key, windowMs, opts);
   if (hit && hit.hits > max) throw Err.tooManyRequests(hit.retryAfterSecs);
 }
