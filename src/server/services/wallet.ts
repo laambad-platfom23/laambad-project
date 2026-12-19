@@ -15,7 +15,7 @@
  * payment `refund_requested` and an admin approves it with the existing admin refund, or declines it.
  */
 import { Prisma } from "@prisma/client";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, type Db } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
@@ -42,13 +42,13 @@ export async function balanceMinor(userId: string, tx: Prisma.TransactionClient 
 }
 
 /** share of the course the browser says the student watched: every lesson counts 100 when completed, else its watched % (shown, decides nothing) */
-async function watchedPercent(userId: string, courseId: string) {
-  const lessons = await prisma.lesson.findMany({
+async function watchedPercent(userId: string, courseId: string, db: Db) {
+  const lessons = await db.lesson.findMany({
     where: { deletedAt: null, section: { courseId, deletedAt: null } },
     select: { id: true },
   });
   if (!lessons.length) return 0;
-  const progress = await prisma.lessonProgress.findMany({
+  const progress = await db.lessonProgress.findMany({
     where: { userId, deletedAt: null, lessonId: { in: lessons.map((l) => l.id) } },
     select: { completed: true, completedPercent: true },
   });
@@ -60,8 +60,8 @@ async function watchedPercent(userId: string, courseId: string) {
  * F7: share of the course's VdoCipher video lessons the server issued this student an OTP for (ticket 04's
  * `video_opened_at`). A soft-deleted progress row still counts: the video was opened.
  */
-async function videosOpenedPercent(userId: string, courseId: string) {
-  const lessons = await prisma.lesson.findMany({
+async function videosOpenedPercent(userId: string, courseId: string, db: Db) {
+  const lessons = await db.lesson.findMany({
     where: {
       deletedAt: null,
       section: { courseId, deletedAt: null },
@@ -70,23 +70,23 @@ async function videosOpenedPercent(userId: string, courseId: string) {
     select: { id: true },
   });
   if (!lessons.length) return 0;
-  const opened = await prisma.lessonProgress.count({
+  const opened = await db.lessonProgress.count({
     where: { userId, lessonId: { in: lessons.map((l) => l.id) }, videoOpenedAt: { not: null } },
   });
   return Math.round((opened * 100) / lessons.length);
 }
 
 /** F7: the student finished an attempt on a quiz of the course that counts toward the certificate (the final quiz). */
-async function finalQuizAttempted(userId: string, courseId: string) {
-  const n = await prisma.quizAttempt.count({
+async function finalQuizAttempted(userId: string, courseId: string, db: Db) {
+  const n = await db.quizAttempt.count({
     where: { userId, deletedAt: null, finishedAt: { not: null }, quiz: { courseId, requiredForCert: true, deletedAt: null } },
   });
   return n > 0;
 }
 
 /** F7: the student got the address of one of the course's files since the payment (resources.recordDownload). */
-async function fileDownloaded(userId: string, courseId: string, since: Date | null) {
-  const n = await prisma.auditLog.count({
+async function fileDownloaded(userId: string, courseId: string, since: Date | null, db: Db) {
+  const n = await db.auditLog.count({
     where: { userId, path: { startsWith: fileDownloadPrefix(courseId) }, ...(since ? { createdAt: { gte: since } } : {}) },
   });
   return n > 0;
@@ -95,7 +95,7 @@ async function fileDownloaded(userId: string, courseId: string, since: Date | nu
 type PaymentRow = { id: string; courseId: string; amount: Prisma.Decimal; status: string; paidAt: Date | null; createdAt: Date | null; provider: string };
 
 /** F7: the refund rules, decided by the server's own evidence; the browser's watched % is returned for the page only. */
-async function eligibility(userId: string, p: PaymentRow, refundedCourses: Set<string>) {
+async function eligibility(userId: string, p: PaymentRow, refundedCourses: Set<string>, db: Db = prisma) {
   const paidAt = p.paidAt ?? p.createdAt;
   const reasons: string[] = [];
   if (p.status === "refund_requested") reasons.push("your refund request for this order is waiting for an admin");
@@ -105,17 +105,17 @@ async function eligibility(userId: string, p: PaymentRow, refundedCourses: Set<s
   if (!deadline || deadline.getTime() < Date.now()) reasons.push(`more than ${REFUND_RULES.days} days have passed since the payment`);
   if (refundedCourses.has(p.courseId)) reasons.push("this course was already refunded once (no retake)");
   const [watched, videosOpened, finalQuiz, downloaded] = await Promise.all([
-    watchedPercent(userId, p.courseId),
-    videosOpenedPercent(userId, p.courseId),
-    finalQuizAttempted(userId, p.courseId),
-    fileDownloaded(userId, p.courseId, paidAt),
+    watchedPercent(userId, p.courseId, db),
+    videosOpenedPercent(userId, p.courseId, db),
+    finalQuizAttempted(userId, p.courseId, db),
+    fileDownloaded(userId, p.courseId, paidAt, db),
   ]);
   if (videosOpened > REFUND_RULES.maxVideosOpened) {
     reasons.push(`you opened ${videosOpened}% of the course's videos (the limit is ${REFUND_RULES.maxVideosOpened}%)`);
   }
   if (downloaded) reasons.push("you downloaded files of the course");
   if (finalQuiz) reasons.push("you took the course's final quiz");
-  const cert = await prisma.certificate.count({ where: { userId, courseId: p.courseId, deletedAt: null } }).catch(() => 0);
+  const cert = await db.certificate.count({ where: { userId, courseId: p.courseId, deletedAt: null } });
   if (cert) reasons.push("you already have the certificate of this course");
   return { eligible: reasons.length === 0, reasons, watched, videos_opened: videosOpened, deadline: deadline?.toISOString() ?? null };
 }
@@ -132,7 +132,8 @@ export async function myWallet(user: AuthUser) {
     balanceMinor(user.user_id),
     prisma.walletTransaction.findMany({ where: { userId: user.user_id }, orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.payment.findMany({
-      where: { userId: user.user_id, deletedAt: null, status: { in: PAID }, OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }] },
+      // F7: an order whose refund waits for an admin stays on the page (its reason says so)
+      where: { userId: user.user_id, deletedAt: null, status: { in: [...PAID, "refund_requested"] }, OR: [{ paidAt: { gte: since } }, { paidAt: null, createdAt: { gte: since } }] },
       orderBy: { createdAt: "desc" },
       include: { course: { select: { title: true, slug: true } } },
       take: 30,
@@ -204,7 +205,7 @@ export async function requestRefund(user: AuthUser, input: { payment_id?: unknow
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"wallet:" + user.user_id}))`;
       await tx.$executeRaw`SELECT 1 FROM payments WHERE id = ${p.id}::uuid FOR UPDATE`;
       const row = await tx.payment.findUniqueOrThrow({ where: { id: p.id } });
-      const e = await eligibility(user.user_id, row, await refundedCourseIds(user.user_id, tx));
+      const e = await eligibility(user.user_id, row, await refundedCourseIds(user.user_id, tx), tx);
       if (!e.eligible) return { kind: "declined", reasons: e.reasons };
       const t = now();
       if ((await automaticRefundsSince(user.user_id, new Date(t.getTime() - REFUND_RULES.autoEveryDays * DAY), tx)) > 0) {

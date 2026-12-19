@@ -31,7 +31,8 @@ type Scope = (typeof COUPON_SCOPES)[number];
 type CouponRow = NonNullable<Awaited<ReturnType<typeof prisma.coupon.findFirst>>>;
 
 /** Order statuses that mean "paid" (course payments migrated from WooCommerce use all three). */
-const PAID = ["paid", "success", "completed"];
+// F7: refund_requested is still paid (a use) until an admin decides
+const PAID = ["paid", "success", "completed", "refund_requested"];
 
 /** Migrated WooCommerce coupons are "percent", "fixed_cart" or "fixed_product"; new ones "percent" | "fixed". */
 const isFixed = (c: Pick<CouponRow, "discountType" | "discountAmount">) => c.discountType !== "percent" && c.discountAmount != null;

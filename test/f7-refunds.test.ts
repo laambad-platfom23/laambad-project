@@ -228,7 +228,8 @@ describe("F7: one automatic refund per 90 days (Decision 6)", () => {
     expect((await prisma.payment.findUniqueOrThrow({ where: { id: paymentId } })).status).toBe("refund_requested");
     expect(await hasPaidEnrollment(first.user, course.id)).toBe(true);
     expect(await balance(first.token)).toBe(1000);
-    // asking again changes nothing
+    // the wallet page still lists it, with why it cannot be asked again; asking again changes nothing
+    expect((await refundable(first.token, paymentId))?.reasons.join(" ")).toMatch(/waiting for an admin/);
     expect((await askRefund(first.token, paymentId)).status).toBe(409);
 
     const admin = await adminToken();

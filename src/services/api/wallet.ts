@@ -47,7 +47,7 @@ export const walletApi = {
     apiClient.post<{ ok: true; status: string; amount: number; balance: number; course_slug: string }>(`/api/v1/courses/${courseId}/payments/wallet`, coupon_code ? { coupon_code } : {}),
   admin: () => apiClient.get<AdminWallet>("/api/v1/admin/wallet"),
   /** F7: approve a waiting refund request (the existing admin refund: credits the balance, closes the course) */
-  approveRequest: (paymentId: string) => apiClient.post(`/api/v1/payments/${paymentId}/refund`, { reason: "refund request approved" }),
+  approveRequest: (paymentId: string) => apiClient.post(`/api/v1/payments/${paymentId}/refund`, {}),
   /** F7: decline it: the order is Completed (paid) again and the course stays open */
   declineRequest: (paymentId: string, note?: string) => apiClient.post(`/api/v1/admin/orders/course/${paymentId}/status`, { status: "paid", note }),
   adjust: (user_id: string, amount: number, reason: string) => apiClient.post<{ ok: true; balance: number }>("/api/v1/admin/wallet/adjust", { user_id, amount, reason }),
