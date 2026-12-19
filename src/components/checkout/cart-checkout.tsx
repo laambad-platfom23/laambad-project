@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { isAxiosError } from "axios";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, GraduationCap, Loader2, Lock, ShoppingBag, Tag, Wallet } from "lucide-react";
@@ -50,7 +51,16 @@ export function CartCheckout() {
     queryFn: () => cartApi.quote(items, coupon).then((r) => r.data),
     enabled: authed && items.length > 0,
     retry: false,
+    // C5: a quote with a coupon counts toward the coupon-try limit: only ask again when the cart or the code changes
+    refetchOnWindowFocus: false,
   });
+  // C5: too many coupon tries → drop the code and show the cart at its normal prices
+  useEffect(() => {
+    if (coupon && isAxiosError(q.error) && q.error.response?.status === 429) {
+      toast.error("Too many coupon tries. Please try again later.");
+      setCoupon(undefined);
+    }
+  }, [coupon, q.error]);
   const d = q.data;
   const buying = (d?.lines ?? []).filter((l) => !l.skipped);
   const buyRefs: CartItemRef[] = buying.map((l) => ({ kind: l.kind, id: l.id }));

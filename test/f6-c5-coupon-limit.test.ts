@@ -1,7 +1,8 @@
 /**
  * F6 + C5 — a coupon's usage limit holds under parallel checkouts, a use is reserved while an order is
  * pending (Decision 10: 15 minutes), a settle over a full limit still settles and is logged, and the coupon
- * preview is throttled (20 an hour per user) with one message for unknown, expired and full coupons.
+ * preview (course, book, and a cart quote with a code) is throttled (20 an hour per user, one count) with one
+ * message for unknown, expired, not-yet-started and full coupons.
  * The gateway is the local stand-in (test/harness/waafipay-stub.ts).
  */
 import { describe, expect, it } from "vitest";
@@ -155,17 +156,19 @@ describe("C5: coupon preview", () => {
   const previewCourse = (token: string, courseId: string, code: string) => api("POST", `v1/courses/${courseId}/coupon-preview`, { token, body: { code } });
   const previewBook = (token: string, bookId: string, code: string) => api("POST", `v1/books/${bookId}/coupon-preview`, { token, body: { code } });
 
-  it("unknown, expired and full coupons get the same message", async () => {
+  it("unknown, expired, not-yet-started and full coupons get the same message", async () => {
     const { token } = await student();
     const course = await paidCourse();
     const expired = await coupon(50);
     await prisma.coupon.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - 60 * MINUTE) } });
+    const later = await coupon(50);
+    await prisma.coupon.update({ where: { id: later.id }, data: { startsAt: new Date(Date.now() + 24 * 60 * MINUTE) } });
     const full = await limitedCoupon(3, 0);
     const reserved = await limitedCoupon(1);
     await pendingOrder(reserved.code, 1);
 
     const answers = [];
-    for (const code of ["NO-SUCH-CODE", expired.code, full.code, reserved.code]) {
+    for (const code of ["NO-SUCH-CODE", expired.code, later.code, full.code, reserved.code]) {
       const res = await previewCourse(token, course.id, code);
       expect(res.status).toBe(200);
       answers.push(await json(res));
@@ -188,5 +191,32 @@ describe("C5: coupon preview", () => {
 
     // another user has their own count
     expect((await previewCourse((await student()).token, course.id, "TRY-1")).status).toBe(200);
+  });
+
+  it("a cart quote with a code shares the preview count; a quote without a code is not counted", async () => {
+    const { token } = await student();
+    const course = await paidCourse();
+    const items = [{ kind: "course", id: course.id }];
+    const quote = (code?: string) => api("POST", "v1/cart/quote", { token, body: { items, coupon_code: code } });
+
+    for (let i = 0; i < 10; i++) expect((await previewCourse(token, course.id, `TRY-${i}`)).status).toBe(200);
+    for (let i = 10; i < 20; i++) expect((await quote(`TRY-${i}`)).status).toBe(200);
+    for (let i = 0; i < 25; i++) expect((await quote()).status).toBe(200);
+
+    expect((await quote("TRY-21")).status).toBe(429);
+    expect((await previewCourse(token, course.id, "TRY-22")).status).toBe(429);
+    expect((await quote()).status).toBe(200);
+  });
+
+  it("paying a cart with a code is not a preview: it is not refused by the preview count", async () => {
+    const { token } = await student();
+    const course = await paidCourse();
+    const c = await coupon(50);
+    for (let i = 0; i < 20; i++) expect((await previewCourse(token, course.id, `TRY-${i}`)).status).toBe(200);
+    waafi.respond("approved");
+
+    const res = await payCart(token, [{ kind: "course", id: course.id }], { coupon_code: c.code });
+    expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ outcome: "approved" });
   });
 });

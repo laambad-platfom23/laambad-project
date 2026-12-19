@@ -11,7 +11,7 @@
  * transaction that writes the order; a failed or older pending order frees its use. The count at settle is
  * conditional; when the money was taken over a full limit the order still settles, the count goes one over
  * and an audit row (`coupons/<id>/over-limit`) tells the admin.
- * C5: unknown, expired and full coupons all get one message (COUPON_CANNOT_BE_USED).
+ * C5: unknown, expired, not-yet-started and full coupons all get one message (COUPON_CANNOT_BE_USED).
  * Admins manage coupons on /dashboard/coupons and can put a coupon on a pending order.
  *
  * A16 rules (all optional): only these courses / never these courses, uses per learner, a start date,
@@ -41,7 +41,7 @@ const dollars = (minor: number) => `$${(minor / 100).toFixed(2)}`;
 /** F6 / Decision 10: how long a pending order that carries a coupon keeps its use reserved. */
 export const RESERVATION_MS = 15 * 60_000;
 
-/** C5: the one answer for an unknown, expired or full coupon (it does not tell which). */
+/** C5: the one answer for an unknown, expired, not-yet-started or full coupon (it does not tell which). */
 export const COUPON_CANNOT_BE_USED = "this coupon cannot be used";
 
 /** Pending orders that carry the coupon and are younger than RESERVATION_MS, except `exclude` (orders being re-priced). */
@@ -158,10 +158,11 @@ export async function evaluate(
 ): Promise<CouponResult> {
   const no = (message: string): CouponResult => ({ valid: false, amount_minor: originalMinor, original_amount_minor: originalMinor, saved_minor: 0, message });
   const c = await findByCode(code);
-  // C5: one answer for unknown, expired and full (uses + reservations, F6) coupons
+  // C5: one answer for unknown, expired, not-yet-started and full (uses + reservations, F6) coupons. Not-yet-started
+  // is the owner's extension of the spec's list (19 Dec): a start date would tell a stranger the code exists.
   if (!c || !c.isActive) return no(COUPON_CANNOT_BE_USED);
   const t = now();
-  if (c.startsAt && c.startsAt > t) return no(`this coupon starts on ${c.startsAt.toISOString().slice(0, 10)}`);
+  if (c.startsAt && c.startsAt > t) return no(COUPON_CANNOT_BE_USED);
   if (c.expiresAt && c.expiresAt < t) return no(COUPON_CANNOT_BE_USED);
   const exclude = ctx.excludeOrderId && isUuid(ctx.excludeOrderId) ? [ctx.excludeOrderId] : [];
   if (c.usageLimit != null && (await usedOrReserved(prisma, c.id, c.usageCount, exclude)) >= Number(c.usageLimit)) {
@@ -207,7 +208,7 @@ export async function evaluate(
   };
 }
 
-/** C5: coupon previews per user per hour (course and book previews share the count), with the C1 limiter. */
+/** C5: coupon previews per user per hour (course and book previews and cart quotes with a code share the count), with the C1 limiter. */
 export const PREVIEWS_PER_HOUR = 20;
 
 /** C5: count one coupon preview for the user; the 21st in an hour → 429. */

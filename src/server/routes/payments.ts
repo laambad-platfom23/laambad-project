@@ -185,7 +185,10 @@ export async function handle(ctx: RouteContext): Promise<Response | undefined> {
   // ── A39: the whole cart at once (courses + books, one coupon) ──
   if (v1 === "cart/quote" && method === "POST") {
     const user = await requireAuth(req);
-    const { _lines: _l, ...q } = await cart.quote(user, parseBody(cartBody, await readJson(req)));
+    const body = parseBody(cartBody, await readJson(req));
+    // C5: a quote with a code tells whether the code works: it counts as a coupon preview
+    if (String(body.coupon_code ?? "").trim()) await coupons.limitPreview(user.user_id);
+    const { _lines: _l, ...q } = await cart.quote(user, body);
     void _l;
     return json(q);
   }
