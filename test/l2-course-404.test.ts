@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import CourseLayout, { generateMetadata } from "@/app/courses/[slug]/layout";
 import { renderToStaticMarkup } from "react-dom/server";
+import {
+  getAccessFallbackHTTPStatus,
+  isHTTPAccessFallbackError,
+  type HTTPAccessFallbackError,
+} from "next/dist/client/components/http-access-fallback/http-access-fallback";
 import { prisma } from "@/lib/db";
 import { createCourse, createUser } from "./harness/fixtures";
 
@@ -11,9 +16,14 @@ import { createCourse, createUser } from "./harness/fixtures";
  */
 const props = (slug: string) => ({ params: Promise.resolve({ slug }), children: null });
 
-/** what Next's notFound() throws; the framework turns it into a 404 response */
+/** Next's notFound() throws an error that its renderer turns into this HTTP status (the same functions it uses) */
 async function expectNotFound(p: Promise<unknown>) {
-  await expect(p).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e
+  );
+  expect(isHTTPAccessFallbackError(err)).toBe(true);
+  expect(getAccessFallbackHTTPStatus(err as HTTPAccessFallbackError)).toBe(404);
 }
 
 describe("L2: an unknown course answers a real 404", () => {
