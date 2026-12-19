@@ -12,7 +12,7 @@
  *  Old Tutor data: descriptions and answers are WordPress HTML (shown as safe blocks / plain text),
  *  answer files are links to the old site.
  */
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, isUniqueViolation } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import { ser } from "@/server/serialize";
 import { isContentAdmin, type AuthUser } from "@/lib/auth/request";
@@ -334,11 +334,20 @@ export async function submit(
     submittedAt: t,
     updatedAt: t,
   };
+  let created = false;
   if (existing) await prisma.submission.update({ where: { id: existing.id }, data });
-  else await prisma.submission.create({ data: { id: newId(), assignmentId: a.id, studentId: user.user_id, createdAt: t, ...data } });
+  else {
+    try {
+      await prisma.submission.create({ data: { id: newId(), assignmentId: a.id, studentId: user.user_id, createdAt: t, ...data } });
+      created = true;
+    } catch (e) {
+      // G6: a parallel submit made the row first (one live submission per assignment and student): that one stands
+      if (!isUniqueViolation(e)) throw e;
+    }
+  }
 
   await recordLearningActivity(user.user_id, t);
-  if (!existing) {
+  if (created) {
     const student = await prisma.user.findFirst({ where: { id: user.user_id }, select: { name: true } });
     notify({
       userId: a.course.instructorId,

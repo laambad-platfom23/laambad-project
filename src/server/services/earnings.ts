@@ -15,7 +15,7 @@
  * Courses / books of admins are platform sales (no instructor share). Diplomas (bundles) are platform sales.
  */
 import { Prisma } from "@prisma/client";
-import { prisma, newId, now } from "@/lib/db";
+import { prisma, newId, now, isUniqueViolation } from "@/lib/db";
 import { ApiError, Err } from "@/lib/api/errors";
 import type { AuthUser } from "@/lib/auth/request";
 import { assertUuid } from "@/lib/uuid";
@@ -477,26 +477,32 @@ export async function requestWithdrawal(
   if (!Number.isFinite(amount) || amount <= 0) throw Err.invalidInput("write the amount");
   const cfg = await settings();
   if (amount < cfg.min_withdrawal) throw Err.invalidInput(`the minimum withdrawal is $${cfg.min_withdrawal.toFixed(2)}`);
+  const pendingError = () => new ApiError(409, "withdrawal_pending", "you already have a request waiting; wait for it or cancel it first");
   const open = await prisma.instructorWithdrawal.count({ where: { userId: user.user_id, status: "pending" } });
-  if (open) throw new ApiError(409, "withdrawal_pending", "you already have a request waiting; wait for it or cancel it first");
+  if (open) throw pendingError();
   const t = (await totalsByInstructor([user.user_id])).get(user.user_id);
   const balance = t ? t.balance : 0;
   if (cents(amount) > balance) throw Err.invalidInput(`you can withdraw at most $${money(balance).toFixed(2)}`);
   const ts = now();
-  const row = await prisma.instructorWithdrawal.create({
-    data: {
-      id: newId(),
-      userId: user.user_id,
-      amount: new Prisma.Decimal(amount),
-      status: "pending",
-      method,
-      account,
-      accountName,
-      note: String(input.note ?? "").trim().slice(0, 1000) || null,
-      createdAt: ts,
-      updatedAt: ts,
-    },
-  });
+  // F8: a parallel request can pass the count above; the index "one pending per user" refuses the second insert
+  const row = await prisma.instructorWithdrawal
+    .create({
+      data: {
+        id: newId(),
+        userId: user.user_id,
+        amount: new Prisma.Decimal(amount),
+        status: "pending",
+        method,
+        account,
+        accountName,
+        note: String(input.note ?? "").trim().slice(0, 1000) || null,
+        createdAt: ts,
+        updatedAt: ts,
+      },
+    })
+    .catch((e: unknown) => {
+      throw isUniqueViolation(e) ? pendingError() : e;
+    });
   return withdrawalView(row);
 }
 
